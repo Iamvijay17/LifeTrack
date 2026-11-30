@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, formatMoney, monthStart, paiseToInput } from '@lifetrack/utils'
+import { fmtDay, formatMoney, monthKey, monthStart, paiseToInput } from '@lifetrack/utils'
 import { chartPalette, colors as tokens } from '@lifetrack/design-tokens'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
-import { PAYMENT_METHODS, budgetAlert, budgetTone, filterTransactions, financeMonth, savingsGoalPercent, savingsShareOfIncome, signFor, TYPE_TONE } from '@lifetrack/core/finance'
+import { DEFAULT_PERIOD, activeFilterCount, bucketSeries, bucketUnit, budgetAlert, budgetMonthOf, budgetTone, change, filterTransactions, financeMonth, inPeriod, resolvePeriod, savingsGoalPercent, savingsShareOfIncome, shiftPeriod, signFor, totals, transactionStats, trendWindow, TYPE_TONE } from '@lifetrack/core/finance'
 import { api, store } from '../../../src/data/client'
 import { useTable } from '../../../src/data/useTable'
 import { useTables } from '../../../src/hooks/useTables'
@@ -13,10 +13,13 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { AmountSheet, RecurringRuleForm, SavingsGoalForm, TransactionForm } from '../../../src/features/finance/forms'
+import { CategoryBudgets } from '../../../src/features/finance/CategoryBudgets'
+import { EMPTY_FILTERS, FilterSheet, toQuery } from '../../../src/features/finance/FilterSheet'
+import { FilteredSummary } from '../../../src/features/finance/FilteredSummary'
 import { BarChart, DonutChart, GroupedBarChart } from '../../../src/ui/charts'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, Chip, DataGate, EmptyState, MonthNav, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, DataGate, EmptyState, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Hero } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
 
@@ -32,8 +35,6 @@ export default function Finance() {
   // Read on its own: until migration 0008 is applied the table is missing, and that must not take the whole screen down.
   const { rows: ruleRows } = useTable('recurring_rules')
   const rules: any[] = useMemo(() => sortRules(ruleRows), [ruleRows])
-  const [month, setMonth] = useState<string | null>(null)
-  const m = month ?? monthStart(today)
   const [txForm, setTxForm] = useState<{ open: boolean; txn: any | null; type: TxType }>({ open: false, txn: null, type: 'expense' })
   const [txMenu, setTxMenu] = useState<any | null>(null)
   const [budgetOpen, setBudgetOpen] = useState(false)
@@ -42,18 +43,65 @@ export default function Finance() {
   const [funds, setFunds] = useState<any | null>(null)
   const [ruleForm, setRuleForm] = useState<{ open: boolean; rule: any | null }>({ open: false, rule: null })
   const [ruleMenu, setRuleMenu] = useState<any | null>(null)
-  const [f, setF] = useState({ type: '', category: '', method: '', q: '' })
+  // The dates and the filters are separate, so moving between months keeps the filters.
+  const [period, setPeriod] = useState(DEFAULT_PERIOD as { preset: string; shift: number; from: string; to: string })
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [sort, setSort] = useState('newest')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [limit, setLimit] = useState(PAGE)
+  const changePeriod = (p: typeof period) => { setPeriod(p); setLimit(PAGE) }
+  const changeFilters = (f: typeof filters) => { setFilters(f); setLimit(PAGE) }
+  const clearFilters = () => changeFilters(EMPTY_FILTERS)
 
-  const fin: any = useMemo(() => financeMonth({ transactions: data.transactions, budgets: data.budgets, defaultBudget: settings.monthly_budget_paise, month: m, today }), [data.transactions, data.budgets, settings.monthly_budget_paise, m, today])
-  const { summary: sum, breakdown, monthTx } = fin
-  const filtered: any[] = useMemo(() => filterTransactions(monthTx, f), [monthTx, f])
+  const all: any[] = data.transactions
+  const weekStartsOn = Number(settings.week_starts_on ?? 1)
+  const resolved: any = useMemo(() => resolvePeriod(period, today, { weekStartsOn, transactions: all }), [period, today, weekStartsOn, all])
+  const query = useMemo(() => toQuery(filters), [filters])
+  const filtering = activeFilterCount(query) > 0
+  const periodTx: any[] = useMemo(() => inPeriod(all, resolved), [all, resolved])
+  const filtered: any[] = useMemo(() => filterTransactions(periodTx, query, sort), [periodTx, query, sort])
+  const stats: any = useMemo(() => transactionStats(filtered), [filtered])
+  const trend = useMemo(() => trendWindow(resolved), [resolved])
+  const trendSeries: any[] = useMemo(() => bucketSeries(filterTransactions(inPeriod(all, trend), query), trend, { unit: bucketUnit(trend) === 'year' ? 'year' : 'month' }), [all, trend, query])
+  // A period that is still running stops at today, unless something is already dated later.
+  const spread: any[] = useMemo(() => {
+    const upto = resolved.from <= today && today < resolved.to ? filtered.reduce((l: string, t: any) => (t.txn_date > l ? t.txn_date : l), today) : resolved.to
+    return bucketSeries(filtered, { from: resolved.from, to: upto }, { weekStartsOn })
+  }, [filtered, resolved, today, weekStartsOn])
+  // A running period is compared with the same number of days before it, so only the days up to today count on this side.
+  const expenseChange = useMemo(() => {
+    const prev = resolved.previous
+    if (!prev) return null
+    const now = totals(prev.partial ? filtered.filter((t) => t.txn_date <= today) : filtered)
+    return change(now.expense, totals(filterTransactions(inPeriod(all, prev), query)).expense)
+  }, [resolved, filtered, all, query, today])
+
+  // Budgets are monthly and count all of the month's spending, whatever is filtered.
+  const budgetMonth: string | null = budgetMonthOf(resolved)
+  const m = budgetMonth ?? monthStart(today)
+  const fin: any = useMemo(() => financeMonth({ transactions: all, budgets: data.budgets, defaultBudget: settings.monthly_budget_paise, month: m, today }), [all, data.budgets, settings.monthly_budget_paise, m, today])
+  const sum = stats
+  const breakdown: any[] = stats.categories
+  const categories = useMemo(() => [...new Set<string>([...periodTx.map((t) => t.category), ...filters.categories])].sort((a, b) => a.localeCompare(b)), [periodTx, filters.categories])
+  const showDate = resolved.from.slice(0, 4) !== resolved.to.slice(0, 4) ? 'EEE, d MMM yyyy' : 'EEE, d MMM'
+  const noun = stats.basis === 'expense' ? 'spending' : stats.basis
+  // At most 16 bars fit a phone: neighbouring days are added together, never skipped.
+  const spreadBars = useMemo(() => {
+    const size = Math.max(1, Math.ceil(spread.length / 16))
+    return Array.from({ length: Math.ceil(spread.length / size) }, (_, i) => {
+      const chunk = spread.slice(i * size, (i + 1) * size)
+      return { label: chunk[0].label as string, value: Math.round(chunk.reduce((a: number, x: any) => a + x[stats.basis], 0) / 100) }
+    })
+  }, [spread, stats.basis])
   const [del] = useAction((id: string) => store.remove('transactions', id))
+  // A copy dated today; a copy of a recurring charge is an ordinary transaction.
+  const [duplicate] = useAction((t: any) => store.insert('transactions', { type: t.type, amount_paise: t.amount_paise, category: t.category, txn_date: today, payment_method: t.payment_method ?? 'Other', note: t.note ?? '' }))
   const [delGoal] = useAction((id: string) => store.remove('savings_goals', id))
   const [delRule] = useAction((id: string) => store.remove('recurring_rules', id))
   const [toggleRule] = useAction((r: any) => api.toggleRecurringRule(r, today))
-  const used = sum.budgetUsed
-  const alert: any = budgetAlert(sum)
+  const month = fin.summary
+  const used = budgetMonth ? month.budgetUsed : null
+  const alert: any = budgetMonth ? budgetAlert(month) : null
   const toneKey = budgetTone(used) as 'primary' | 'success' | 'warning' | 'danger'
   const pal = chartPalette
   const raw = tokens[scheme]
@@ -68,11 +116,21 @@ export default function Finance() {
           <Button title="＋ Add" onPress={() => setTxForm({ open: true, txn: null, type: 'expense' })} />
         </View>
         <DataGate loading={loading} error={error} onRetry={refetch}>
-          <MonthNav month={m} thisMonth={monthStart(today)} onChange={(v) => { setMonth(v); setLimit(PAGE); setF({ type: '', category: '', method: '', q: '' }) }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {resolved.canShift ? <Button title="‹" accessibilityLabel="Previous period" variant="ghost" onPress={() => changePeriod(shiftPeriod(period, -1))} /> : null}
+            <Text accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', color: colors.foreground, fontWeight: '600' }}>{resolved.label}</Text>
+            {resolved.canShift ? <Button title="›" accessibilityLabel="Next period" variant="ghost" onPress={() => changePeriod(shiftPeriod(period, 1))} /> : null}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+            <View style={{ flex: 1 }}><Field label="Search" value={filters.q} onChangeText={(q) => changeFilters({ ...filters, q })} placeholder="Note, category…" autoCapitalize="none" /></View>
+            <Button title={filtering ? `Filters (${activeFilterCount(query)})` : 'Filters'} variant="ghost" onPress={() => setFiltersOpen(true)} />
+          </View>
+          {period.preset !== 'this_month' || period.shift !== 0 ? <Button title="This month" variant="ghost" onPress={() => changePeriod(DEFAULT_PERIOD as typeof period)} /> : null}
+          {filtering ? <FilteredSummary stats={stats} total={periodTx.length} periodLabel={resolved.label} money={money} onClear={clearFilters} /> : null}
           <Hero>
             <Txt variant="small" muted>Expenses</Txt>
             <AnimatedNumber value={money(sum.expense)} style={{ color: colors.foreground, fontSize: 34, fontWeight: '700', letterSpacing: -1 }} />
-            <Txt variant="small" muted>{fin.expenseCount} transactions</Txt>
+            <Txt variant="small" muted>{filtered.filter((t) => t.type === 'expense').length} transactions{expenseChange?.percent != null ? ` · ${expenseChange.diff > 0 ? '▲' : '▼'} ${Math.abs(expenseChange.percent)}% vs ${fmtDay(resolved.previous.from, 'd MMM')} – ${fmtDay(resolved.previous.to, 'd MMM')}` : ''}</Txt>
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 12 }}>
               <View style={{ flex: 1 }}>
                 <Txt variant="small" muted>Income</Txt>
@@ -84,10 +142,13 @@ export default function Finance() {
                 {sum.income ? <Txt variant="small" muted>{savingsShareOfIncome(sum)}% of income</Txt> : null}
               </View>
             </View>
+            <Txt variant="small" muted>Cash flow (income − expenses − savings): {money(sum.net)}</Txt>
           </Hero>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Edit monthly budget" onPress={() => setBudgetOpen(true)} style={{ flexBasis: '100%', flexGrow: 1 }}>
-              <StatTile label="Budget left" value={sum.remaining == null ? 'No budget' : money(sum.remaining)} sub={sum.budget ? `of ${money(sum.budget)}${fin.overall ? '' : ' (default)'} · tap to edit` : 'Tap to set a monthly budget'} progress={used == null ? null : Math.min(100, used * 100)} tone={toneKey === 'success' || toneKey === 'warning' ? toneKey : undefined} />
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit monthly budget" disabled={!budgetMonth} onPress={() => setBudgetOpen(true)} style={{ flexBasis: '100%', flexGrow: 1 }}>
+              <StatTile label={`Budget left · ${fmtDay(m, 'MMMM')}`} value={!budgetMonth ? '—' : month.remaining == null ? 'No budget' : money(month.remaining)}
+                sub={!budgetMonth ? 'Budgets are monthly: pick one month' : month.budget ? `of ${money(month.budget)}${fin.overall ? '' : ' (default)'}${filtering ? ' · all spending' : ''} · tap to edit` : 'Tap to set a monthly budget'}
+                progress={used == null ? null : Math.min(100, used * 100)} tone={toneKey === 'success' || toneKey === 'warning' ? toneKey : undefined} />
             </Pressable>
           </View>
 
@@ -98,25 +159,26 @@ export default function Finance() {
           ) : null}
 
           <Card>
-            <Txt variant="heading">Spending by category</Txt>
-            {breakdown.length === 0 ? <Txt muted>No expenses this month.</Txt> : (<>
-              <DonutChart slices={breakdown.map((b: any, i: number) => ({ label: b.category, value: b.paise, color: pal[i % pal.length] }))} centerLabel={money(sum.expense, { compact: true })} summary={`Spending by category: ${breakdown.map((b: any) => `${b.category} ${money(b.paise)}`).join(', ')}`} />
+            <Txt variant="heading">{noun[0].toUpperCase() + noun.slice(1)} by category</Txt>
+            {breakdown.length === 0 ? <Txt muted>Nothing to show for these dates and filters.</Txt> : (<>
+              <DonutChart slices={breakdown.map((b: any, i: number) => ({ label: b.key, value: b.paise, color: pal[i % pal.length] }))} centerLabel={money(stats.basisTotal, { compact: true })} summary={`${noun} by category: ${breakdown.map((b: any) => `${b.key} ${money(b.paise)}`).join(', ')}`} />
               {breakdown.slice(0, 6).map((b: any, i: number) => (
-                <View key={b.category} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pal[i % pal.length] }} /><Text style={{ color: colors.foreground }}>{b.category}</Text></View>
+                <View key={b.key} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: pal[i % pal.length] }} /><Text style={{ color: colors.foreground }}>{b.key}</Text></View>
                   <Text style={{ color: colors.mutedForeground, fontVariant: ['tabular-nums'] }}>{money(b.paise)} · {Math.round(b.share * 100)}%</Text>
                 </View>
               ))}
             </>)}
           </Card>
           <Card>
-            <Txt variant="heading">Last 6 months</Txt>
-            <GroupedBarChart data={fin.series.map((s: any) => ({ label: s.label, values: [s.income, s.expense, s.savings] }))} series={series} summary={`Income, expenses and savings, last 6 months: ${fin.series.map((s: any) => `${s.label} income ${money(s.income)} expenses ${money(s.expense)}`).join('; ')}`} />
+            <Txt variant="heading">{trendSeries.length === 6 ? 'Last 6 months' : 'Income and expenses over time'}</Txt>
+            <GroupedBarChart data={trendSeries.slice(-12).map((s: any) => ({ label: s.label, values: [s.income, s.expense, s.savings] }))} series={series} summary={`Income, expenses, savings and cash flow: ${trendSeries.map((s: any) => `${s.label} income ${money(s.income)} expenses ${money(s.expense)} cash flow ${money(s.net)}`).join('; ')}`} />
           </Card>
           <Card>
-            <Txt variant="heading">Daily spending</Txt>
-            <BarChart data={fin.daily.filter((_: any, i: number, a: any[]) => a.length <= 16 || i % Math.ceil(a.length / 16) === 0).map((d: any) => ({ label: String(d.day), value: Math.round(d.paise / 100) }))} color={colors.danger} summary={`Daily spending this month, total ${money(sum.expense)}`} />
+            <Txt variant="heading">{noun[0].toUpperCase() + noun.slice(1)} over time</Txt>
+            <BarChart data={spreadBars} color={colors.danger} summary={`${noun} over time, total ${money(stats.basisTotal)}`} />
           </Card>
+          <CategoryBudgets budgets={data.budgets} transactions={all} month={budgetMonth} money={money} />
 
           <Card>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -159,18 +221,8 @@ export default function Finance() {
 
           <Card>
             <Txt variant="heading">Transactions</Txt>
-            <Field label="Search" value={f.q} onChangeText={(q) => { setF({ ...f, q }); setLimit(PAGE) }} placeholder="Note, category…" autoCapitalize="none" />
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-              <Chip label="All types" selected={f.type === ''} onPress={() => setF({ ...f, type: '' })} />
-              {(['expense', 'income', 'savings'] as const).map((tt) => <Chip key={tt} label={tt[0].toUpperCase() + tt.slice(1)} selected={f.type === tt} onPress={() => setF({ ...f, type: f.type === tt ? '' : tt })} />)}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-              {fin.categories.map((c: string) => <Chip key={c} label={c} selected={f.category === c} onPress={() => setF({ ...f, category: f.category === c ? '' : c })} />)}
-            </ScrollView>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4 }}>
-              {(PAYMENT_METHODS as string[]).map((pm) => <Chip key={pm} label={pm} selected={f.method === pm} onPress={() => setF({ ...f, method: f.method === pm ? '' : pm })} />)}
-            </ScrollView>
-            {monthTx.length === 0 ? <EmptyState title="No transactions this month" description="Log expenses as they happen — it takes a few seconds." action={{ label: 'Add a transaction', onPress: () => setTxForm({ open: true, txn: null, type: 'expense' }) }} />
+            <Txt variant="small" muted>{filtered.length === periodTx.length ? `${periodTx.length} transactions` : `${filtered.length} of ${periodTx.length} transactions`}</Txt>
+            {periodTx.length === 0 ? <EmptyState title="No transactions for these dates" description="Log expenses as they happen — it takes a few seconds." action={{ label: 'Add a transaction', onPress: () => setTxForm({ open: true, txn: null, type: 'expense' }) }} />
               : filtered.length === 0 ? <Txt muted style={{ textAlign: 'center' }}>No transactions match these filters.</Txt>
               : (<>
                 {filtered.slice(0, limit).map((tx) => (
@@ -179,7 +231,7 @@ export default function Finance() {
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{tx.note || tx.category}</Text>
                       <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <Txt variant="small" muted>{fmtDay(tx.txn_date, 'EEE, d MMM')}</Txt>
+                        <Txt variant="small" muted>{fmtDay(tx.txn_date, showDate)}</Txt>
                         <Badge tone={(TYPE_TONE as any)[tx.type]}>{tx.category}</Badge>
                         {tx.payment_method && tx.payment_method !== 'Other' ? <Txt variant="small" muted>· {tx.payment_method}</Txt> : null}
                         {tx.recurring_date ? <Txt variant="small" muted>· Recurring</Txt> : null}
@@ -196,6 +248,7 @@ export default function Finance() {
 
       <ActionSheet visible={!!t} title={t ? `${signFor(t.type)}${money(t.amount_paise)} · ${t.category}` : ''} onClose={() => setTxMenu(null)} actions={t ? [
         { label: 'Edit', onPress: () => setTxForm({ open: true, txn: t, type: t.type }) },
+        { label: 'Duplicate', onPress: () => duplicate(t) },
         { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this transaction?', `${money(t.amount_paise)} · ${t.category}`)) del(t.id) } },
       ] : []} />
       <ActionSheet visible={!!g} title={g?.name ?? ''} onClose={() => setGoalMenu(null)} actions={g ? [
@@ -213,6 +266,7 @@ export default function Finance() {
       <TransactionForm visible={txForm.open} txn={txForm.txn} defaultType={txForm.type} today={today} onClose={() => setTxForm({ open: false, txn: null, type: 'expense' })} />
       <SavingsGoalForm visible={goalForm.open} goal={goalForm.goal} onClose={() => setGoalForm({ open: false, goal: null })} />
       <AmountSheet visible={!!funds} title={funds ? `Add to “${funds.name}”` : ''} description={funds ? `${money(funds.saved_paise)} of ${money(funds.target_paise)} saved` : undefined} label="Amount" submitLabel="Add" errorText="Enter an amount greater than 0." onSubmit={(p) => api.addSavingsFunds(funds, p)} onClose={() => setFunds(null)} />
+      <FilterSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} period={period} resolved={resolved} onPeriod={changePeriod} filters={filters} onFilters={changeFilters} onClear={clearFilters} sort={sort} onSort={(v) => { setSort(v); setLimit(PAGE) }} categories={categories} />
       <AmountSheet visible={budgetOpen} title={`Budget for ${fmtDay(m, 'MMMM yyyy')}`} description="Overrides your default monthly budget for this month only." label="Monthly expense budget" initial={fin.budget ? paiseToInput(fin.budget) : ''} submitLabel="Save budget" allowZero errorText="Enter a valid amount, e.g. 25000" onSubmit={(p) => api.setMonthBudget(m, p)} onClose={() => setBudgetOpen(false)} />
     </SafeAreaView>
   )

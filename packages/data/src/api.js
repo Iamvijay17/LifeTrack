@@ -255,9 +255,9 @@ export function createApi(store) {
   }
 
   // ------------------------------------------------------------------ finance
-  /** Sets the overall budget (category '') for a month. `month` is 'yyyy-MM-01'; `paise` an integer >= 0. */
-  function setMonthBudget(month, paise) {
-    return store.upsert('budgets', { month, category: '', amount_paise: paise }, { onConflict: CONFLICT_KEYS.budgets })
+  /** Sets a month's budget: the overall one (category '') or one category's. `month` is 'yyyy-MM-01'; `paise` an integer >= 0. */
+  function setMonthBudget(month, paise, category = '') {
+    return store.upsert('budgets', { month, category, amount_paise: paise }, { onConflict: CONFLICT_KEYS.budgets })
   }
   /** Adds to a savings goal inside the database (add_savings), so additions from several devices never overwrite each other. */
   async function addSavingsFunds(goal, paise) {

@@ -57,7 +57,7 @@ test.describe('finance', () => {
     await expect(page.getByRole('listitem').filter({ hasText: 'Coffee beans' })).toContainText('₹450.50')
 
     await page.getByRole('button', { name: 'Previous month' }).click()
-    await expect(page.getByText('No transactions this month')).toBeVisible()
+    await expect(page.getByText('No transactions for these dates')).toBeVisible()
     await page.getByRole('button', { name: 'This month' }).click()
 
     await page.getByRole('listitem').filter({ hasText: 'Coffee beans' }).getByRole('button', { name: 'Transaction actions' }).click()

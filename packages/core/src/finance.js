@@ -1,5 +1,8 @@
 import { monthKey, eachDay, addMonths, monthStart, monthEnd, fmtDay } from '@lifetrack/utils'
 
+// Filtering, periods, statistics and category budgets live next door so both finance entry points share them.
+export * from './financeAnalytics'
+
 export const EXPENSE_CATEGORIES = ['Food', 'Travel', 'Shopping', 'Bills', 'Subscriptions', 'EMI', 'Health', 'Entertainment', 'Other']
 export const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Interest', 'Gift', 'Other']
 export const SAVINGS_CATEGORIES = ['Emergency fund', 'Investments', 'Goal', 'Other']
@@ -89,12 +92,4 @@ export function financeMonth({ transactions, budgets, defaultBudget = 0, month, 
     expenseCount: monthTx.filter((t) => t.type === 'expense').length,
     categories: [...new Set(monthTx.map((t) => t.category))],
   }
-}
-
-/** Transactions of a month matching the filters, newest first. `f`: { type, category, method, q, from, to }. */
-export function filterTransactions(monthTx, f = {}) {
-  const q = (f.q ?? '').trim().toLowerCase()
-  return monthTx
-    .filter((t) => (!f.type || t.type === f.type) && (!f.category || t.category === f.category) && (!f.method || t.payment_method === f.method) && (!f.from || t.txn_date >= f.from) && (!f.to || t.txn_date <= f.to) && (!q || `${t.note} ${t.category} ${t.payment_method}`.toLowerCase().includes(q)))
-    .sort((a, b) => (b.txn_date + b.created_at).localeCompare(a.txn_date + a.created_at))
 }

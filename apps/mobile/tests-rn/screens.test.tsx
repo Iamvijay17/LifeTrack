@@ -142,3 +142,19 @@ describe('LifeTabBar', () => {
     expect(navigateToTab).toHaveBeenCalledWith('finance')
   })
 })
+
+describe('finance filters', () => {
+  it('shows totals for exactly what is filtered', async () => {
+    const now = new Date()
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    const row = (id: string, payment_method: string, amount_paise: number) => ({ id, type: 'expense', category: 'Food', amount_paise, payment_method, txn_date: day, note: id, created_at: `${day}T08:00:00Z`, recurring_date: null })
+    mockTables = { transactions: [row('Flight', 'Credit card', 900000), row('Tea', 'Cash', 2000)] }
+    await show(Finance, 'finance')
+    await screen.findByText('Flight', {}, { timeout: 8000 })
+    await fireEvent.press(screen.getByRole('button', { name: 'Filters' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Credit card' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
+    expect(await screen.findByText('1 of 2 transactions')).toBeTruthy()
+    expect(screen.getByText('Filtered results')).toBeTruthy()
+  }, 20000)
+})

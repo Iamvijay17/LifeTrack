@@ -22,11 +22,11 @@ export function Txt({ children, variant = 'body', muted, style }: { children: Re
   return <Text style={[styles[variant], { color: muted ? colors.mutedForeground : colors.foreground }, style]}>{children}</Text>
 }
 
-export function Button({ title, onPress, loading, variant = 'primary', disabled }: { title: string; onPress: () => void; loading?: boolean; variant?: 'primary' | 'ghost' | 'danger'; disabled?: boolean }) {
+export function Button({ title, onPress, loading, variant = 'primary', disabled, accessibilityLabel }: { title: string; accessibilityLabel?: string; onPress: () => void; loading?: boolean; variant?: 'primary' | 'ghost' | 'danger'; disabled?: boolean }) {
   const { colors, radius } = useTheme()
   const fg = variant === 'ghost' ? colors.foreground : colors.primaryForeground
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }} disabled={disabled || loading} onPress={onPress}
+    <PressableScale accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? title} accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }} disabled={disabled || loading} onPress={onPress}
       style={{ minHeight: 48, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', backgroundColor: variant === 'danger' ? colors.dangerSolid : variant === 'ghost' ? colors.card : colors.primarySolid, opacity: disabled || loading ? 0.6 : 1, borderWidth: variant === 'ghost' ? 1 : 0, borderColor: colors.border, paddingHorizontal: 16 }}>
       {variant === 'primary' ? <Gradient from="#7C3AED" to="#6246EA" /> : null}
       {loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontWeight: '600', fontSize: 16 }}>{title}</Text>}

@@ -1,6 +1,7 @@
 import { PiggyBank, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import { AnimatedValue, ease, m } from '@/components/motion/primitives'
 import { budgetTone, savingsRate } from '@/domain/finance'
+import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -58,8 +59,37 @@ function Figure({ icon: Icon, label, value, sub, tint }) {
   )
 }
 
-/** The month as a ledger: money in, money out, money kept, and what's left of the budget. `sum` is summarize(); clicking the budget edits it. */
-export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudget }) {
+// Whether a rise is good news (income, savings) or bad (expenses).
+const RISE_IS_GOOD = { income: true, expense: false, savings: true }
+
+/** "▲ 12% vs before", coloured by whether that direction is welcome. Nothing when there is nothing to compare with. */
+function Change({ kind, change }) {
+  if (!change || change.percent == null) return null
+  if (change.diff === 0) return <span>No change</span>
+  const up = change.diff > 0
+  return (
+    <span className={up === RISE_IS_GOOD[kind] ? 'text-success' : 'text-danger'}>
+      {up ? '▲' : '▼'} {Math.abs(change.percent)}%<span className="sr-only">{up ? ' up' : ' down'}</span>
+    </span>
+  )
+}
+
+const withChange = (text, kind, change) =>
+  change?.percent == null ? (
+    text
+  ) : (
+    <>
+      <Change kind={kind} change={change} />
+      {text ? ` · ${text}` : ''}
+    </>
+  )
+
+/**
+ * Money in, money out, money kept, and what's left of the budget. `sum` is totals() of what is on screen plus the budget figures
+ * of summarize(); clicking the budget edits it. `changes` compares with `previous` (a window); `budgetNote` says which spending the
+ * budget counts; `noBudgetMonth` is set when the dates span more than one month, where a monthly budget means nothing.
+ */
+export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudget, changes, previous, budgetNote, noBudgetMonth }) {
   const used = sum.budgetUsed
   const rate = savingsRate(sum)
   const flow = sum.income + sum.expense + sum.savings
@@ -71,24 +101,31 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
   return (
     <section className="lt-hero">
       <div className="grid grid-cols-2 divide-border/70 lg:grid-cols-[1fr_1fr_1fr_1.15fr] lg:divide-x">
-        <Figure icon={TrendingUp} tint="bg-success/15 text-success" label="Income" value={money(sum.income)} />
+        <Figure
+          icon={TrendingUp}
+          tint="bg-success/15 text-success"
+          label="Income"
+          value={money(sum.income)}
+          sub={withChange(undefined, 'income', changes?.income)}
+        />
         <Figure
           icon={TrendingDown}
           tint="bg-rose-500/15 text-rose-500"
           label="Expenses"
           value={money(sum.expense)}
-          sub={plural(expenseCount, 'transaction')}
+          sub={withChange(plural(expenseCount, 'transaction'), 'expense', changes?.expense)}
         />
         <Figure
           icon={PiggyBank}
           tint="bg-violet-500/15 text-violet-500"
           label="Savings"
           value={money(sum.savings)}
-          sub={rate == null ? undefined : `${rate}% of income`}
+          sub={withChange(rate == null ? undefined : `${rate}% of income`, 'savings', changes?.savings)}
         />
         <button
           type="button"
           onClick={onEditBudget}
+          disabled={noBudgetMonth}
           className="group flex min-w-0 items-center justify-between gap-2 p-4 text-left transition-colors hover:bg-mod/[0.06] md:p-5"
         >
           <span className="min-w-0">
@@ -99,11 +136,16 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
               Budget left
             </span>
             <span className="lt-stat-value mt-2 block truncate text-[1.5rem] leading-tight md:text-[1.75rem]">
-              <AnimatedValue value={sum.remaining == null ? 'No budget' : money(sum.remaining)} />
+              <AnimatedValue value={noBudgetMonth ? '—' : sum.remaining == null ? 'No budget' : money(sum.remaining)} />
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
-              {sum.budget ? `of ${money(sum.budget)}${isOverride ? '' : ' (default)'}` : 'Set a monthly budget'}
+              {noBudgetMonth
+                ? 'Budgets are monthly: pick one month'
+                : sum.budget
+                  ? `of ${money(sum.budget)}${isOverride ? '' : ' (default)'}`
+                  : 'Set a monthly budget'}
             </span>
+            {budgetNote && !noBudgetMonth && <span className="block text-xs text-muted-foreground">{budgetNote}</span>}
           </span>
           <span
             className="max-sm:hidden"
@@ -132,6 +174,19 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
             ) : null,
           )}
         </div>
+      )}
+      {sum.net != null && (
+        <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-border/70 px-4 py-2 text-xs text-muted-foreground md:px-5">
+          <span data-testid="cash-flow">
+            Cash flow (income − expenses − savings): <strong className="tabular-nums text-foreground">{money(sum.net)}</strong>
+          </span>
+          {previous && (
+            <span>
+              Compared with {fmtDay(previous.from, 'd MMM yyyy')} – {fmtDay(previous.to, 'd MMM yyyy')}
+              {previous.partial && ' (same number of days)'}
+            </span>
+          )}
+        </p>
       )}
     </section>
   )
