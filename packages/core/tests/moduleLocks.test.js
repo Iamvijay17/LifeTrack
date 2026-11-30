@@ -92,7 +92,7 @@ describe('closedModules', () => {
 
 describe('tables', () => {
   it('lists the tables of the chosen modules', () => {
-    expect(tablesOf(['health'])).toEqual(['health_logs', 'body_measurements'])
+    expect(tablesOf(['health'])).toEqual(['health_logs', 'body_measurements', 'sleep_sessions'])
     expect(tablesOf(['nope'])).toEqual([])
   })
   it('says whether a table is closed', () => {

@@ -25,6 +25,7 @@ export const KIND_LINK = {
   custom: '/notifications',
   job: '/jobs',
   goal: '/goals',
+  health: '/health',
   event: '/calendar',
   system: '/notifications',
 }

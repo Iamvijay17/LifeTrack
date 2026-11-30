@@ -120,6 +120,15 @@ describe.each([
   }, 20000)
 })
 
+describe('Health sections', () => {
+  it.each([['Sleep', 'Sleep debt (estimate)'], ['Water', 'Last 30 days'], ['Mood', 'Daily check-in'], ['Reminders', 'Health reminders']])('the %s section renders', async (tab, heading) => {
+    mockTables = { ...TABLES, user_settings: [{ id: 's', user_id: 'u', ...SETTINGS }] }
+    await show(Health, 'health')
+    await fireEvent.press(await screen.findByRole('button', { name: tab }, { timeout: 8000 }))
+    expect(await screen.findByText(heading)).toBeTruthy()
+  }, 20000)
+})
+
 describe('sign-in', () => {
   it('shows the brand and the form', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><SignIn /></ThemeProvider></SafeAreaProvider>)

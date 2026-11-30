@@ -1,0 +1,69 @@
+import { useState } from 'react'
+import { Alert, Text, View } from 'react-native'
+import { waterByHour, waterHistory } from '@lifetrack/core/healthWellness'
+import { addDays, fmtDay } from '@lifetrack/utils'
+import { api } from '../../data/client'
+import { useTable } from '../../data/useTable'
+import { useAction } from '../../hooks/useAction'
+import { useTheme } from '../../providers/ThemeProvider'
+import { Sheet } from '../../ui/Sheet'
+import { BarChart } from '../../ui/charts'
+import { confirm } from '../../ui/confirm'
+import { DateNav, TimeField } from '../../ui/controls'
+import { Button, Card, Field, Txt } from '../../ui'
+import { Facts } from './Facts'
+
+/** Daily totals and goal history, the separate drinks of a day (edit or delete), and the time of day you drink. */
+export function WaterTab({ logs, today, goalMl }: { logs: any[]; today: string; goalMl: number }) {
+  const { colors } = useTheme()
+  const { rows, error } = useTable<any>('water_logs')
+  const [date, setDate] = useState<string | null>(null)
+  const day = date ?? today
+  const [editing, setEditing] = useState<any>(null)
+  const [form, setForm] = useState({ ml: '', time: '' })
+  const history: any = waterHistory(logs, { goalMl, today, days: 30 })
+  const chart = [...history.rows].reverse().map((r: any) => ({ label: fmtDay(r.date, 'd MMM'), value: r.ml }))
+  const entries = rows.filter((w) => w.log_date === day).sort((a, b) => String(b.log_time ?? '').localeCompare(String(a.log_time ?? '')))
+  const total = logs.find((h) => h.log_date === day)?.water_ml ?? 0
+  const hours = waterByHour(rows, { from: addDays(today, -29), to: today }).filter((h: any) => h.ml > 0).map((h: any) => ({ label: h.label, value: h.ml }))
+  const [save, saving] = useAction(async () => {
+    const ml = Number(form.ml)
+    if (!Number.isInteger(ml) || ml < 1 || ml > 5000) { Alert.alert('Check the amount', 'Enter a whole number from 1 to 5000.'); return }
+    await api.editWaterLog(editing, ml, form.time || null)
+    setEditing(null)
+  })
+  const [remove] = useAction((w: any) => api.removeWaterLog(w))
+  return (
+    <View style={{ gap: 14 }}>
+      <Card>
+        <Txt variant="heading">Last 30 days</Txt>
+        <Facts items={[['Average on logged days', history.average == null ? null : `${history.average} ml`], ['Days logged', history.rows.length], ['Goal met', history.met == null || !history.rows.length ? null : `${history.met} of ${history.rows.length} days`], ['Daily goal', goalMl > 0 ? `${goalMl} ml` : null]]} />
+        <BarChart data={chart} refLine={goalMl || undefined} color={colors.success} summary={`Water over ${chart.length} logged days, average ${history.average ?? 0} ml`} />
+      </Card>
+      {error ? <Card><Txt muted>{error.message}</Txt></Card> : (
+        <>
+          <Card>
+            <Txt variant="heading">Drinks · {total} ml</Txt>
+            <DateNav date={day} today={today} onChange={setDate} />
+            {entries.length === 0 ? <Txt muted>No separate drinks on this day.</Txt> : entries.map((w) => (
+              <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 4 }}>
+                <Text style={{ color: colors.foreground, flex: 1 }}>{w.log_time?.slice(0, 5) ?? '—'} · {w.amount_ml} ml</Text>
+                <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${w.amount_ml} ml`} onPress={() => { setForm({ ml: String(w.amount_ml), time: w.log_time?.slice(0, 5) ?? '' }); setEditing(w) }} />
+                <Button title="Delete" variant="ghost" accessibilityLabel={`Delete ${w.amount_ml} ml`} onPress={async () => { if (await confirm('Delete this water entry?', `${w.amount_ml} ml comes off the day.`)) remove(w) }} />
+              </View>
+            ))}
+          </Card>
+          <Card>
+            <Txt variant="heading">When you drink (30 days)</Txt>
+            {hours.length === 0 ? <Txt muted>Add drinks to see the time of day you have them.</Txt> : <BarChart data={hours} color={colors.secondary} summary={`Water by hour: ${hours.map((h) => `${h.label}:00 ${h.value} ml`).join(', ')}`} />}
+          </Card>
+        </>
+      )}
+      <Sheet visible={!!editing} title="Edit water entry" onClose={() => setEditing(null)}>
+        <Field label="Amount (ml)" value={form.ml} onChangeText={(ml) => setForm((f) => ({ ...f, ml }))} keyboardType="number-pad" maxLength={4} />
+        <TimeField label="Time" value={form.time} onChange={(time) => setForm((f) => ({ ...f, time }))} clearable />
+        <Button title="Save" loading={saving} onPress={save} />
+      </Sheet>
+    </View>
+  )
+}

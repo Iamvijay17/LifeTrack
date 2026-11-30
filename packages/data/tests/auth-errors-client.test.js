@@ -90,6 +90,13 @@ describe('toAppError', () => {
     expect(toAppError({ userMessage: 'Custom' }).message).toBe('Custom')
     expect(toAppError('plain string').message).toBe('plain string')
   })
+  it('names the migration to run when a Sleep & Health column or table is missing', () => {
+    const column = (name) => toAppError({ code: 'PGRST204', message: `Could not find the '${name}' column of 'health_logs' in the schema cache` })
+    expect(column('sleep_quality').message).toMatch(/0033_sleep_quality\.sql/)
+    expect(column('mood_tags').message).toMatch(/0034_health_wellness\.sql/)
+    expect(column('something_else').message).not.toMatch(/0033|0034/)
+    expect(toAppError({ code: 'PGRST205', message: "Could not find the table 'public.sleep_sessions'" }).message).toMatch(/0034_health_wellness\.sql/)
+  })
 })
 
 describe('client factory', () => {

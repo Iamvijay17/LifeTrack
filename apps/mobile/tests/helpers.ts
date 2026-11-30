@@ -56,6 +56,14 @@ export function fakeDb() {
         tables.water_logs = rows('water_logs').filter((x) => x.id !== args.p_id)
         return add(found.log_date, -found.amount_ml)
       }
+      if (fn === 'update_water_log') { // migration 0034
+        const entry = rows('water_logs').find((x) => x.id === args.p_id)
+        if (!entry) throw new Error('water entry not found')
+        const health = rows('health_logs').find((x) => x.log_date === entry.log_date)!
+        health.water_ml = Math.max(0, health.water_ml + args.p_ml - entry.amount_ml)
+        Object.assign(entry, { amount_ml: args.p_ml, log_time: args.p_time ?? null })
+        return { entry: { ...entry }, health: { ...health } }
+      }
       if (fn === 'add_savings') {
         const ex = rows('savings_goals').find((x) => x.id === args.p_goal)
         if (!ex) throw new Error('Savings goal not found.')

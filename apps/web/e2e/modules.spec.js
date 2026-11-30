@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import AxeBuilder from '@axe-core/playwright'
 import { register, addTask, pickOption, pickTime } from './helpers'
 
 test.describe('planner', () => {
@@ -238,6 +239,118 @@ test.describe('sleep & health', () => {
     await expect(page.getByRole('dialog').getByText('250 ml of 3000 ml today')).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: '500' }).click()
     await expect(page.getByRole('dialog').getByText('750 ml of 3000 ml today')).toBeVisible()
+  })
+})
+
+test.describe('sleep & health tracking', () => {
+  test('quality, ranges, history filters, body goals and exact water undo survive a reload', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await register(page)
+    await page.goto('/health')
+    await pickTime(page.getByLabel('Bedtime'), '23:30')
+    await pickTime(page.getByLabel('Wake-up'), '06:30')
+    await page.getByRole('button', { name: 'Sleep quality 4 of 5: Good' }).click()
+    await page.getByRole('button', { name: 'Sleep details (optional)' }).click()
+    await page.getByLabel('Times woken').fill('2')
+    await page.getByRole('button', { name: 'Noise' }).click()
+    await page.getByRole('spinbutton', { name: 'Weight (kg)' }).fill('80')
+    await page.getByRole('button', { name: 'Save log' }).click()
+    await expect(page.getByText('Health log saved').first()).toBeVisible()
+
+    await page.getByRole('button', { name: 'Log water' }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: '500' }).click()
+    await expect(dialog.getByText('500 ml of 3000 ml today')).toBeVisible()
+    await dialog.getByRole('button', { name: '150' }).click()
+    await expect(dialog.getByText('650 ml of 3000 ml today')).toBeVisible()
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Noise' })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByLabel('Times woken')).toHaveValue('2')
+    await page.getByRole('button', { name: 'Log water' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Undo last 150 ml' }).click()
+    await expect(page.getByRole('dialog').getByText('500 ml of 3000 ml today')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('tab', { name: '1y' }).click()
+    await expect(page.getByText('Sleep — last 1 year (hours)')).toBeVisible()
+    await page.getByRole('tab', { name: 'Custom' }).click()
+    await expect(page.getByLabel('From')).toBeVisible()
+
+    await page.getByRole('button', { name: 'Set height and target' }).click()
+    await page.getByLabel('Height (cm)').fill('175')
+    await page.getByLabel('Target weight (kg)').fill('72')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByTestId('body-card')).toContainText('26.1')
+    await expect(page.getByTestId('body-card')).toContainText('8 kg to go')
+
+    await pickOption(page.getByLabel('Sleep goal filter'), 'met')
+    await expect(page.getByText('No logs match these filters.')).toBeVisible()
+    await page.screenshot({ path: 'test-results/health-p0.png', fullPage: true })
+    expect(errors).toEqual([])
+  })
+})
+
+test.describe('sleep & health wellness', () => {
+  test('naps and debt, editing a drink, a mood check-in and reminders persist', async ({ page }) => {
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await register(page)
+    await page.goto('/health')
+    await pickTime(page.getByLabel('Bedtime'), '23:00')
+    await pickTime(page.getByLabel('Wake-up'), '05:00')
+    await page.getByRole('button', { name: 'Save log' }).click()
+    await page.getByRole('button', { name: 'Log water' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '250' }).click()
+    await expect(page.getByRole('dialog').getByText('250 ml of 3000 ml today')).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('tab', { name: 'Sleep', exact: true }).click()
+    await expect(page.getByTestId('sleep-debt')).toContainText('1h 30m')
+    await page.getByRole('button', { name: 'Add sleep' }).click()
+    await pickTime(page.getByLabel('Fell asleep'), '14:00')
+    await pickTime(page.getByLabel('Woke up'), '15:00')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByText('14:00–15:00 · 1h')).toBeVisible()
+    await expect(page.getByTestId('sleep-debt')).toContainText('30m')
+
+    await page.getByRole('tab', { name: 'Water' }).click()
+    await page.getByRole('button', { name: /^Edit 250 ml/ }).click()
+    await page.getByLabel('Amount (ml)').fill('400')
+    await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByTestId('water-entries')).toContainText('Drinks · 400 ml')
+
+    await page.getByRole('tab', { name: 'Mood' }).click()
+    await page.getByRole('button', { name: 'Mood 4 of 5' }).click()
+    await page.getByRole('button', { name: 'Calm' }).click()
+    await page.getByRole('button', { name: 'Save check-in' }).click()
+    await expect(page.getByText('Check-in saved').first()).toBeVisible()
+
+    await page.getByRole('tab', { name: 'Reminders' }).click()
+    await page.getByRole('switch', { name: 'Water reminder' }).click()
+    await page.getByRole('button', { name: 'Save reminders' }).click()
+    await expect(page.getByText('Reminders saved').first()).toBeVisible()
+
+    await page.reload()
+    await page.getByRole('tab', { name: 'Mood' }).click()
+    await expect(page.getByRole('button', { name: 'Mood 4 of 5', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.screenshot({ path: 'test-results/health-p1-mood.png', fullPage: true })
+    await page.getByRole('tab', { name: 'Reminders' }).click()
+    await expect(page.getByRole('switch', { name: 'Water reminder' })).toHaveAttribute('aria-checked', 'true')
+    expect(errors).toEqual([])
+  })
+
+  test('every health tab passes the accessibility scan', async ({ page }) => {
+    await register(page)
+    await page.goto('/health')
+    for (const name of ['Overview', 'Sleep', 'Water', 'Mood', 'Reminders']) {
+      await page.getByRole('tab', { name, exact: true }).click()
+      await page.waitForTimeout(600)
+      // Same rules as a11y.spec.js (contrast is left out there: the sidebar's 10px version label sits just under 4.5:1).
+      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).disableRules(['color-contrast']).analyze()
+      const serious = result.violations.filter((v) => ['serious', 'critical'].includes(v.impact))
+      expect(serious.map((v) => `${name}: ${v.id}`)).toEqual([])
+    }
   })
 })
 

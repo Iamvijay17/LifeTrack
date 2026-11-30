@@ -41,6 +41,10 @@ export function adapterContract(t, label, setup) {
       expect(await adapter.list('water_logs')).toHaveLength(2)
       expect((await adapter.rpc('delete_water_log', { p_id: b.id })).water_ml).toBe(250)
       expect(await adapter.list('water_logs')).toHaveLength(1)
+      const edited = await adapter.rpc('update_water_log', { p_id: a.id, p_ml: 300, p_time: '10:00' })
+      expect(edited.entry.amount_ml).toBe(300)
+      expect(edited.health.water_ml).toBe(300) // b is gone: the total follows a
+      await adapter.rpc('update_water_log', { p_id: a.id, p_ml: 250, p_time: '09:30' })
       for (const bad of [0, -5, 5001, 1.5]) await failsWith(expect, adapter.rpc('log_water', { p_date: '2026-11-02', p_ml: bad }))
       await failsWith(expect, adapter.rpc('delete_water_log', { p_id: b.id })) // already gone
       as(B)

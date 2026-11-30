@@ -25,6 +25,7 @@ export const {
   addWater,
   logWater,
   removeWaterLog,
+  editWaterLog,
   saveNutritionGoals,
   saveFavoriteFoods,
   saveFoodCopy,

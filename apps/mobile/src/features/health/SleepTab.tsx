@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import { Alert, Text, View } from 'react-native'
+import { DEBT_NOTE, SESSION_KINDS, sessionLabel, sleepDebt, validateSession } from '@lifetrack/core/healthWellness'
+import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
+import { api, store } from '../../data/client'
+import { useTable } from '../../data/useTable'
+import { useAction } from '../../hooks/useAction'
+import { useTheme } from '../../providers/ThemeProvider'
+import { Sheet } from '../../ui/Sheet'
+import { LineChart } from '../../ui/charts'
+import { confirm } from '../../ui/confirm'
+import { ChipGroup, DateField, TimeField } from '../../ui/controls'
+import { Button, Card, Field, Txt } from '../../ui'
+import { Facts } from './Facts'
+
+const blank = (today: string) => ({ log_date: today, kind: 'nap', start_time: '', end_time: '', notes: '' })
+
+/** Sleep debt (an estimate) and every sleep besides the night's main one. */
+export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: string; goalMinutes: number }) {
+  const { colors } = useTheme()
+  const { rows: sessions, error } = useTable<any>('sleep_sessions')
+  const [editing, setEditing] = useState<any>(null)
+  const [form, setForm] = useState(blank(today))
+  const debt: any = sleepDebt(logs, sessions, { goalMinutes, today })
+  const duration = (m: number | null) => (m == null ? null : m === 0 ? 'None' : fmtDuration(m))
+  const points = debt.rows.filter((r: any) => r.balance != null).map((r: any) => ({ label: r.label, value: r.balance }))
+  const open = (s: any) => {
+    setForm(s ? { log_date: s.log_date, kind: s.kind, start_time: s.start_time.slice(0, 5), end_time: s.end_time.slice(0, 5), notes: s.notes ?? '' } : blank(today))
+    setEditing(s ?? {})
+  }
+  const [save, saving] = useAction(async () => {
+    let row
+    try { row = validateSession(form, { logs, sessions, id: editing.id }) } catch (e) { Alert.alert('Check the sleep', (e as Error).message); return }
+    await api.saveRow('sleep_sessions', editing.id ? editing : null, row)
+    setEditing(null)
+  })
+  const [remove] = useAction((id: string) => store.remove('sleep_sessions', id))
+  const length = sleepMinutes(form.start_time, form.end_time)
+  const set = (patch: Partial<ReturnType<typeof blank>>) => setForm((f) => ({ ...f, ...patch }))
+  if (error) return <Card><Txt muted>{error.message}</Txt></Card>
+  return (
+    <View style={{ gap: 14 }}>
+      <Card>
+        <Txt variant="heading">Sleep debt (estimate)</Txt>
+        <Facts items={[['Short today', duration(debt.today)], [`Short over 7 days (${debt.weekNights} logged)`, duration(debt.week)], ['Running debt, 14 days', duration(debt.balance)], ['Goal met', debt.nights ? `${debt.metGoal} of ${debt.nights} days` : null]]} />
+        {points.length >= 2 ? <LineChart data={points} unit=" min" summary={`Running sleep debt, latest ${points.at(-1)!.value} minutes`} /> : <Txt muted>Log two or more nights to see how the debt moves.</Txt>}
+        <Txt variant="small" muted>{DEBT_NOTE}</Txt>
+      </Card>
+      <Card>
+        <Txt variant="heading">Naps and other sleep</Txt>
+        {sessions.length === 0 ? <Txt muted>No naps logged.</Txt> : [...sessions].sort((a, b) => `${b.log_date}${b.start_time}`.localeCompare(`${a.log_date}${a.start_time}`)).slice(0, 30).map((s) => (
+          <View key={s.id} style={{ paddingVertical: 8, gap: 6 }}>
+            <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(s.log_date, 'EEE, d MMM')} · {sessionLabel(s.kind)}</Text>
+            <Txt variant="small" muted>{s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)} · {fmtDuration(s.duration_minutes)}{s.notes ? ` · ${s.notes}` : ''}</Txt>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${sessionLabel(s.kind)} on ${fmtDay(s.log_date, 'd MMM')}`} onPress={() => open(s)} />
+              <Button title="Delete" variant="ghost" accessibilityLabel={`Delete ${sessionLabel(s.kind)} on ${fmtDay(s.log_date, 'd MMM')}`} onPress={async () => { if (await confirm('Delete this sleep?')) remove(s.id) }} />
+            </View>
+          </View>
+        ))}
+        <Button title="Add sleep" onPress={() => open(null)} />
+      </Card>
+      <Sheet visible={!!editing} title={editing?.id ? 'Edit sleep' : 'Add a nap or other sleep'} onClose={() => setEditing(null)}>
+        <Txt muted>The night’s main sleep stays in the daily log. Use the date this sleep ended.</Txt>
+        <DateField label="Date" value={form.log_date} onChange={(log_date) => set({ log_date })} />
+        <ChipGroup label="Type" value={form.kind} options={SESSION_KINDS} onChange={(kind) => set({ kind })} />
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TimeField label="Fell asleep" value={form.start_time} onChange={(start_time) => set({ start_time })} />
+          <TimeField label="Woke up" value={form.end_time} onChange={(end_time) => set({ end_time })} />
+        </View>
+        {length != null ? <Txt>Duration: {fmtDuration(length)}</Txt> : null}
+        <Field label="Notes" value={form.notes} onChangeText={(notes) => set({ notes })} maxLength={500} />
+        <Button title="Save" loading={saving} onPress={save} />
+      </Sheet>
+    </View>
+  )
+}

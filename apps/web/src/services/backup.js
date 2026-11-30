@@ -72,6 +72,7 @@ const NATURAL = [
   'learning_topics',
   'exercises',
   'health_logs',
+  'sleep_sessions',
   'journal_entries',
   'body_measurements',
   'budgets',

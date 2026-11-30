@@ -142,6 +142,14 @@ const insertShapes = {
     log_date: day, bedtime: time.nullable().optional(), wake_time: time.nullable().optional(), sleep_minutes: int().min(0).max(1440).nullable().optional(),
     water_ml: int().min(0).max(20000).optional(), steps: int().min(0).max(200000).optional(), energy_level: int().min(1).max(5).nullable().optional(),
     weight_kg: z.number().min(20).max(500).nullable().optional(), notes: text().optional(),
+    sleep_quality: int().min(1).max(5).nullable().optional(), refreshed: int().min(1).max(5).nullable().optional(),
+    sleep_latency_minutes: int().min(0).max(600).nullable().optional(), awakenings: int().min(0).max(50).nullable().optional(),
+    awake_minutes: int().min(0).max(1440).nullable().optional(), sleep_disturbances: z.array(z.string().max(40)).max(10).optional(), sleep_environment: z.string().max(200).optional(),
+    mood: int().min(1).max(5).nullable().optional(), stress: int().min(1).max(5).nullable().optional(), motivation: int().min(1).max(5).nullable().optional(),
+    wellbeing: int().min(1).max(5).nullable().optional(), mood_tags: z.array(z.string().max(40)).max(10).optional(),
+  },
+  sleep_sessions: {
+    log_date: day, kind: z.enum(['nap', 'short_nap', 'custom']).optional(), start_time: time, end_time: time, duration_minutes: int().min(1).max(1439), notes: z.string().max(500).optional(),
   },
   foods: {
     name: str(1, 80), category: str(1, 40).optional(), base_key: str(1, 60).nullable().optional(), serving_label: str(1, 60).optional(),
@@ -190,7 +198,7 @@ const insertShapes = {
   },
   device_push_tokens: { token: z.string().regex(/^(Expo|Exponent)PushToken\[[^\]]+\]$/), platform: z.enum(['ios', 'android']), device_name: str(0, 80).optional(), last_seen_at: ts.optional() },
   notifications: {
-    kind: z.enum([...REMINDER_KINDS, 'system', 'event', 'job', 'goal']).optional(), title: str(1, 200), body: text().optional(), link: text().optional(),
+    kind: z.enum([...REMINDER_KINDS, 'system', 'event', 'job', 'goal', 'health']).optional(), title: str(1, 200), body: text().optional(), link: text().optional(),
     dedupe_key: text().nullable().optional(), read_at: ts.nullable().optional(), priority: z.enum(NOTIFICATION_PRIORITIES).optional(),
     due_at: ts.nullable().optional(), snoozed_until: ts.nullable().optional(), dismissed_at: ts.nullable().optional(),
   },

@@ -4,6 +4,9 @@ import { DateNav } from '@/components/shared/DateNav'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, Input, Textarea } from '@/components/ui/form'
+import { SLEEP_NUMBER_FIELDS, SLEEP_QUALITY_LABELS } from '@lifetrack/utils'
+import { RatingButtons } from './RatingButtons'
+import { SleepDetailsFields } from './SleepDetailsFields'
 import { formToLog, logToForm } from '@/domain/health'
 import { sleepMinutes } from '@/domain/sleep'
 import { numberInRange, optionalTime } from '@/lib/validation'
@@ -12,7 +15,6 @@ import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useRecordForm } from '@/hooks/useRecordForm'
 import { saveHealth } from '@/services/api'
-import { cn } from '@/lib/utils'
 
 const schema = z
   .object({
@@ -23,6 +25,11 @@ const schema = z
     energy_level: z.string(),
     weight_kg: numberInRange(20, 500, 'Weight'),
     notes: z.string().max(1000),
+    sleep_quality: z.string(),
+    refreshed: z.string(),
+    ...Object.fromEntries(SLEEP_NUMBER_FIELDS.map((f) => [f.key, numberInRange(f.min, f.max, f.label, { int: true })])),
+    sleep_disturbances: z.array(z.string()).max(10),
+    sleep_environment: z.string().max(200, 'Keep it under 200 characters'),
   })
   .superRefine((v, ctx) => {
     if (!!v.bedtime !== !!v.wake_time)
@@ -50,7 +57,7 @@ export function DailyLogForm({ day, today, log, onDayChange }) {
 
   const [save, saving] = useAction(
     async (v) => {
-      await saveHealth(day, formToLog(v))
+      await saveHealth(day, formToLog(v, log))
       reset(v) // what was just saved is the new baseline
     },
     { success: 'Health log saved' },
@@ -78,6 +85,14 @@ export function DailyLogForm({ day, today, log, onDayChange }) {
               Sleep: <b>{fmtDuration(liveSleep)}</b>
             </p>
           )}
+          <RatingButtons
+            label="Sleep quality"
+            hint="1 very poor · 5 excellent"
+            names={SLEEP_QUALITY_LABELS}
+            value={watch('sleep_quality')}
+            onChange={(v) => setValue('sleep_quality', v, { shouldDirty: true })}
+          />
+          <SleepDetailsFields key={day} register={register} watch={watch} setValue={setValue} errors={errors} />
           <div className="grid grid-cols-2 gap-3">
             <Field label="Water (ml)" error={errors.water_ml?.message}>
               <Input type="number" inputMode="numeric" min={0} {...register('water_ml')} />
@@ -86,29 +101,12 @@ export function DailyLogForm({ day, today, log, onDayChange }) {
               <Input type="number" inputMode="numeric" min={0} {...register('steps')} />
             </Field>
           </div>
-          <div className="space-y-1.5">
-            <p className="flex justify-between text-[13px] font-medium text-foreground/90">
-              Energy level
-              <span className="text-xs font-normal text-muted-foreground">1 low · 5 high</span>
-            </p>
-            <div role="group" aria-label="Energy level" className="flex gap-1.5">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={energy === String(n)}
-                  aria-label={`Energy ${n} of 5`}
-                  onClick={() => setValue('energy_level', energy === String(n) ? '' : String(n), { shouldDirty: true })}
-                  className={cn(
-                    'lt-press h-11 flex-1 rounded-md border text-sm font-medium tabular-nums transition-colors duration-150 md:h-9',
-                    energy === String(n) ? 'border-mod bg-mod/15 text-mod-text' : 'border-border text-muted-foreground hover:bg-muted/60',
-                  )}
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          </div>
+          <RatingButtons
+            label="Energy level"
+            hint="1 low · 5 high"
+            value={energy}
+            onChange={(v) => setValue('energy_level', v, { shouldDirty: true })}
+          />
           <Field label="Weight (kg)" error={errors.weight_kg?.message}>
             <Input type="number" inputMode="decimal" step="0.1" {...register('weight_kg')} />
           </Field>

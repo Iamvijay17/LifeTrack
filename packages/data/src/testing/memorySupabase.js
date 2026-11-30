@@ -170,6 +170,16 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
         new Query('water_logs').delete().eq('id', cur.id).run()
         return rpc('add_water', { p_date: cur.log_date, p_ml: -cur.amount_ml })
       }
+      if (fn === 'update_water_log') {
+        if (!Number.isInteger(args.p_ml) || args.p_ml < 1 || args.p_ml > 5000) return { data: null, error: err('23514', 'amount must be between 1 and 5000 ml') }
+        const cur = own('water_logs').find((r) => r.id === args.p_id)
+        if (!cur) return { data: null, error: err('P0002', 'water entry not found') }
+        const delta = args.p_ml - cur.amount_ml
+        const entry = new Query('water_logs').update({ amount_ml: args.p_ml, log_time: args.p_time ?? null }).eq('id', cur.id).select().single().run()
+        if (entry.error) return entry
+        const health = await rpc('add_water', { p_date: cur.log_date, p_ml: delta })
+        return health.error ? health : { data: { entry: entry.data, health: health.data }, error: null }
+      }
       if (fn === 'add_savings') {
         if (!Number.isInteger(args.p_paise) || args.p_paise <= 0) return { data: null, error: err('P0001', 'Enter an amount greater than 0.') }
         const cur = own('savings_goals').find((r) => r.id === args.p_goal)

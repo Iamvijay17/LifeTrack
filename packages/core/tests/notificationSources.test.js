@@ -163,7 +163,7 @@ describe('dueCandidates and sourceTables', () => {
   })
   it('loads only the tables for categories that are on', () => {
     expect(sourceTables({}, settings)).toEqual(expect.arrayContaining(['tasks', 'habits', 'habit_logs', 'recurring_rules', 'goals']))
-    expect(sourceTables({ task: false, habit: false, workout: false, job: false, bill: false, study: false }, settings)).toEqual(['goals', 'milestones'])
+    expect(sourceTables({ task: false, habit: false, workout: false, job: false, bill: false, study: false, health: false }, settings)).toEqual(['goals', 'milestones'])
     expect(sourceTables({}, notificationSettings({ smart: false }))).toEqual([])
     expect(new Set(sourceTables({}, settings)).size).toBe(sourceTables({}, settings).length)
   })

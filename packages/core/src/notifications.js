@@ -37,6 +37,7 @@ export const CATEGORIES = [
   { value: 'study', label: 'Learning' },
   { value: 'job', label: 'Jobs' },
   { value: 'goal', label: 'Goals' },
+  { value: 'health', label: 'Health' },
   { value: 'system', label: 'System' },
 ]
 export const categoryLabel = (kind) => CATEGORIES.find((c) => c.value === kind)?.label ?? 'Other'

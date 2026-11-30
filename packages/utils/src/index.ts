@@ -1,4 +1,5 @@
 export * from './dates'
+export * from './sleepDetails'
 export * from './money'
 export * from './id'
 export * from './text'

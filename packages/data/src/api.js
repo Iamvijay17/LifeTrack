@@ -220,6 +220,18 @@ export function createApi(store) {
     if (health) store.patch('health_logs', [health])
     return health
   }
+  /** Changes one entry's amount or time and moves the day's total by the difference (same transaction, migration 0034).
+   * @param {any} entry
+   * @param {number} ml
+   * @param {string | null} [time]
+   */
+  async function editWaterLog(entry, ml, time = null) {
+    if (!Number.isInteger(ml) || ml < 1 || ml > 5000) throw new AppError('Enter an amount between 1 and 5000 ml.')
+    const out = await store.rpc('update_water_log', { p_id: entry.id, p_ml: ml, p_time: time })
+    store.patchGroup('water_logs', (w) => w.id === entry.id, [out.entry])
+    store.patch('health_logs', [out.health])
+    return out.entry
+  }
   /** Saves the user's targets; empty goals are stored as null ("not set"). `waterGoalMl` lives in user_settings, shared with Sleep & Health. */
   async function saveNutritionGoals(settings, waterGoalMl) {
     const row = await store.upsert('nutrition_settings', settings, { onConflict: CONFLICT_KEYS.nutrition_settings })
@@ -669,5 +681,5 @@ export function createApi(store) {
   const automation = createAutomationApi(store, { raiseNotification, setTaskStatus })
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
 
-  return { ...automation, ...challenges, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }
