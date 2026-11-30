@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { FormDialog } from '@/components/shared/FormDialog'
-import { Field, Input, Select, Textarea } from '@/components/ui/form'
+import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
+import { AlertsField, TimeSelect } from '@/features/calendar/fields'
+import { useCalendarPrefs } from '@/features/calendar/calendarPrefs'
+import { DEFAULT_DURATION } from '@/domain/calendar'
+import { localDayMinutes, minutesToTime, timeToMinutes } from '@/lib/dates'
 import { TASK_CATEGORIES, PRIORITIES } from '@/domain/defaults'
 import { RECURRENCES } from '@/domain/recurrence'
 import { optionalDay } from '@/lib/validation'
@@ -18,15 +22,25 @@ const schema = z
     due_date: optionalDay,
     recurrence: z.enum(RECURRENCES.map((r) => r.value)),
     recurrence_until: optionalDay,
+    timed: z.boolean(),
+    start_time: z.string(),
+    end_time: z.string(),
+    alerts: z.array(z.number()).max(5, 'At most 5 alerts'),
   })
   .superRefine((v, ctx) => {
     if (v.recurrence !== 'none' && !v.due_date)
       ctx.addIssue({ code: 'custom', path: ['due_date'], message: 'Repeating tasks need a due date' })
     if (v.recurrence_until && v.due_date && v.recurrence_until < v.due_date)
       ctx.addIssue({ code: 'custom', path: ['recurrence_until'], message: 'End date must be after the due date' })
+    if (v.timed && !v.due_date) ctx.addIssue({ code: 'custom', path: ['due_date'], message: 'Pick a date for the time' })
+    if (v.timed && v.end_time <= v.start_time)
+      ctx.addIssue({ code: 'custom', path: ['end_time'], message: 'End time must be after the start' })
   })
 
 export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
+  const { prefs } = useCalendarPrefs()
+  const length = prefs.default_duration ?? DEFAULT_DURATION
+  const endAfter = (start) => minutesToTime(Math.min(1439, timeToMinutes(start) + length))
   const blank = {
     title: '',
     notes: '',
@@ -35,6 +49,10 @@ export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
     due_date: defaultDate,
     recurrence: 'none',
     recurrence_until: '',
+    timed: false,
+    start_time: '09:00',
+    end_time: endAfter('09:00'),
+    alerts: prefs.default_alert != null ? [prefs.default_alert] : [],
   }
   const fromTask = (t) => ({
     title: t.title,
@@ -44,18 +62,54 @@ export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
     due_date: t.due_date ?? '',
     recurrence: t.recurrence,
     recurrence_until: t.recurrence_until ?? '',
+    timed: !!t.start_time,
+    start_time: t.start_time?.slice(0, 5) ?? '09:00',
+    end_time: t.end_time?.slice(0, 5) ?? endAfter('09:00'),
+    alerts: [...(t.alert_minutes ?? [])],
   })
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
+    getValues,
     formState: { errors },
   } = useDialogForm({ open, schema, recordKey: `${task?.id ?? 'new'}|${defaultDate}`, valuesFor: () => (task ? fromTask(task) : blank) })
   const recurrence = watch('recurrence')
+  const timed = watch('timed')
+  const startTime = watch('start_time')
+  const endTime = watch('end_time')
+  const alerts = watch('alerts') ?? []
+  const startReg = register('start_time')
+  // A time added to today's task starts at the next full hour: a default that has already passed would mark the task late as soon as it is saved.
+  const switchTime = (on) => {
+    setValue('timed', on, { shouldDirty: true, shouldValidate: !!errors.end_time })
+    if (!on || task?.start_time) return
+    const now = localDayMinutes(Date.now(), prefs.timezone)
+    if (getValues('due_date') !== now.date) return
+    const start = minutesToTime(Math.min(23 * 60, (Math.floor(now.minutes / 60) + 1) * 60))
+    setValue('start_time', start)
+    setValue('end_time', endAfter(start))
+  }
+  // Moving the start keeps the length, as it does on the calendar.
+  const moveStart = (e) => {
+    const { start_time, end_time } = getValues()
+    const kept = timeToMinutes(end_time) - timeToMinutes(start_time)
+    startReg.onChange(e)
+    const next = timeToMinutes(e.target.value) + (kept > 0 ? kept : length)
+    setValue('end_time', minutesToTime(Math.min(1439, next)), { shouldDirty: true })
+  }
 
   const [save, pending] = useAction(
-    async (v) => {
-      const data = { ...v, due_date: v.due_date || null, recurrence_until: v.recurrence === 'none' ? null : v.recurrence_until || null }
+    async ({ timed, alerts, ...v }) => {
+      const data = {
+        ...v,
+        due_date: v.due_date || null,
+        recurrence_until: v.recurrence === 'none' ? null : v.recurrence_until || null,
+        start_time: timed ? v.start_time : null,
+        end_time: timed ? v.end_time : null,
+        alert_minutes: [...alerts].sort((a, b) => a - b),
+      }
       if (task) await store.update('tasks', task.id, data)
       else await createTask(data)
       onOpenChange(false)
@@ -105,6 +159,21 @@ export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
           </Select>
         </Field>
       </div>
+      <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+        <span className="text-sm font-medium">Set a time</span>
+        <Switch checked={!!timed} label="Set a time" onChange={switchTime} />
+      </div>
+      {timed && (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="From">
+            <TimeSelect prefs={prefs} current={startTime} {...startReg} onChange={moveStart} />
+          </Field>
+          <Field label="To" error={errors.end_time?.message}>
+            <TimeSelect prefs={prefs} current={endTime} {...register('end_time')} />
+          </Field>
+        </div>
+      )}
+      <AlertsField value={alerts} onChange={(next) => setValue('alerts', next, { shouldDirty: true })} error={errors.alerts?.message} />
       {recurrence !== 'none' && (
         <Field label="Repeat until (optional)" error={errors.recurrence_until?.message}>
           <Input type="date" {...register('recurrence_until')} />

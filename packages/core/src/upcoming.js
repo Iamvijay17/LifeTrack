@@ -1,5 +1,6 @@
 // What is coming up across modules, for the dashboard: one list instead of checking each screen.
-import { addDays, dateStrInTz, timeStrInTz } from '@lifetrack/utils'
+import { addDays, dateStrInTz, minutesToTime, timeStrInTz } from '@lifetrack/utils'
+import { expandEvent } from './calendarRecurrence'
 import { ruleStatus, ruleTitle } from './recurring'
 
 const isOpenTask = (t) => t.status === 'pending' || t.status === 'in_progress'
@@ -7,10 +8,11 @@ const CLOSED_APPLICATION = ['selected', 'offer', 'rejected', 'withdrawn']
 
 /**
  * Deadlines in the next `days` days, soonest first. Today's tasks are left out (the priorities list shows them) and overdue tasks
- * collapse into one row, so a backlog can't push out the interview tomorrow. `kind`: overdue | task | interview | followup | goal | milestone | reminder | recurring.
+ * collapse into one row, so a backlog can't push out the interview tomorrow. `kind`: overdue | event | task | interview | followup | goal | milestone | reminder | recurring.
+ * A calendar event shows from today until it ends, and a repeating one only its next occurrence.
  * A recurring rule shows only its next charge (with `amount_paise` and `txnType`), so a daily rule can't fill the list.
  */
-export function upcomingItems({ tasks = [], interviews = [], applications = [], goals = [], milestones = [], reminders = [], recurring = [] }, { today, tz, nowMs = Date.now(), days = 7, limit = 8 }) {
+export function upcomingItems({ tasks = [], interviews = [], applications = [], goals = [], milestones = [], reminders = [], recurring = [], events = [], exceptions = [] }, { today, tz, nowMs = Date.now(), days = 7, limit = 8 }) {
   const until = addDays(today, days)
   const inWindow = (d) => d && d <= until
   const appOf = (id) => applications.find((a) => a.id === id)
@@ -18,6 +20,15 @@ export function upcomingItems({ tasks = [], interviews = [], applications = [], 
 
   const overdue = tasks.filter((t) => isOpenTask(t) && t.due_date && t.due_date < today)
   if (overdue.length) items.push({ id: 'overdue', kind: 'overdue', title: `${overdue.length} overdue task${overdue.length === 1 ? '' : 's'}`, date: overdue.map((t) => t.due_date).sort()[0], overdue: true })
+
+  for (const e of events) {
+    const next = expandEvent(e, exceptions, today, until)
+      .filter((o) => o.endMs > nowMs)
+      .sort((a, b) => a.startMs - b.startMs)[0]
+    if (!next) continue
+    const running = next.date < today
+    items.push({ id: `event-${next.key}`, kind: 'event', refId: next.eventId, title: next.title, date: running ? today : next.date, time: next.allDay || running ? undefined : minutesToTime(next.startMin) })
+  }
 
   for (const t of tasks)
     if (isOpenTask(t) && t.due_date > today && inWindow(t.due_date)) items.push({ id: t.id, kind: 'task', refId: t.id, title: t.title, date: t.due_date })

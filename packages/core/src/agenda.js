@@ -1,19 +1,21 @@
 // The Today agenda: everything that belongs to one day, across modules, in the order a person would do it.
 // Pure: takes raw table rows. Shared by web and mobile so both show the same list.
-import { dateStrInTz, timeStrInTz, weekday } from '@lifetrack/utils'
+import { dateStrInTz, minutesToTime, timeStrInTz, weekday } from '@lifetrack/utils'
+import { expandEvent } from './calendarRecurrence'
 import { habitStats } from './habits'
 import { byPriority, isOpen } from './tasks'
 import { ruleTitle } from './recurring'
 
 const CLOSED_APPLICATION = ['selected', 'offer', 'rejected', 'withdrawn']
 /** Anytime items are listed in this order; tasks come first because they are the user's own commitments. */
-const KIND_ORDER = ['task', 'habit', 'workout', 'reminder', 'revision', 'followup', 'bill']
+const KIND_ORDER = ['event', 'task', 'habit', 'workout', 'reminder', 'revision', 'followup', 'bill']
 
 /**
- * @param d { tasks, habits, habitLogs, workouts, routines, interviews, applications, reminders, topics, recurringRules }
+ * @param d { tasks, habits, habitLogs, workouts, routines, interviews, applications, reminders, topics, recurringRules, events, exceptions }
  * @returns { timed, anytime, done, total, doneCount } where each item is
  *   { id, kind, title, time?, done, refId, source? } and `source` is the row to hand back to an action (tasks and habits can be completed from the list).
- * Timed items (interviews, reminders) form a rail ordered by time. Everything else sits under "anytime". Finished items sink into `done`.
+ * Calendar events are listed but are not work to finish, so `total` and `doneCount` leave them out.
+ * Timed items (events, tasks with a time, interviews, reminders) form a rail ordered by time. Everything else sits under "anytime". Finished items sink into `done`.
  */
 export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }) {
   const timed = []
@@ -22,7 +24,12 @@ export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }
   const put = (item) => (item.done ? done : item.time ? timed : anytime).push(item)
 
   for (const t of (d.tasks ?? []).filter((t) => t.due_date === today && (isOpen(t) || t.status === 'done')).sort(byPriority))
-    put({ id: t.id, kind: 'task', title: t.title, done: t.status === 'done', refId: t.id, priority: t.priority, source: t })
+    put({ id: t.id, kind: 'task', title: t.title, time: t.start_time?.slice(0, 5), done: t.status === 'done', refId: t.id, priority: t.priority, source: t })
+
+  // An event that began on an earlier day, or lasts all day, has no start time today.
+  for (const e of d.events ?? [])
+    for (const o of expandEvent(e, d.exceptions ?? [], today, today))
+      put({ id: `event-${o.key}`, kind: 'event', title: o.title, time: o.allDay || o.date !== today ? undefined : minutesToTime(o.startMin), done: false, refId: o.eventId })
 
   for (const s of habitStats(d.habits ?? [], d.habitLogs ?? [], today, weekStartsOn)) {
     if (s.habit.archived_at) continue
@@ -70,7 +77,8 @@ export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }
   // Reminders carry a time but not always; one without a time is an anytime item like the rest.
   const withTime = timed.filter((i) => i.time).sort((a, b) => a.time.localeCompare(b.time))
   anytime.sort((a, b) => rank(a) - rank(b)) // stable: tasks keep their priority order
-  return { timed: withTime, anytime, done, total: withTime.length + anytime.length + done.length, doneCount: done.length }
+  const total = [...withTime, ...anytime, ...done].filter((i) => i.kind !== 'event').length
+  return { timed: withTime, anytime, done, total, doneCount: done.length }
 }
 
 /** The first timed item that has not started yet (`nowTime` is 'HH:MM'), or null: where the "now" marker sits on the rail. */

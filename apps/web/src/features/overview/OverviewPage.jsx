@@ -110,6 +110,9 @@ export default function OverviewPage() {
   const { data: loaded, loading, error, refetch } = useTables(...TABLES)
   // Read on its own: until migration 0008 is applied the table is missing, and that must not take the whole dashboard down.
   const { rows: allRecurringRules } = useTable('recurring_rules')
+  // And the calendar's events: they appear in Today and Upcoming.
+  const { rows: allEvents } = useTable('calendar_events')
+  const { rows: allEventExceptions } = useTable('calendar_event_exceptions')
   // Same for the nutrition tables (migration 0009).
   const { rows: allFoodLogs } = useTable('food_logs')
   const { rows: allNutritionSettings } = useTable('nutrition_settings')
@@ -121,6 +124,8 @@ export default function OverviewPage() {
     [loaded, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
   )
   const recurringRules = tableClosed(closed, 'recurring_rules') ? NO_ROWS : allRecurringRules
+  const events = tableClosed(closed, 'calendar_events') ? NO_ROWS : allEvents
+  const eventExceptions = tableClosed(closed, 'calendar_event_exceptions') ? NO_ROWS : allEventExceptions
   const foodLogs = tableClosed(closed, 'food_logs') ? NO_ROWS : allFoodLogs
   const nutritionSettings = tableClosed(closed, 'nutrition_settings') ? NO_ROWS : allNutritionSettings
   const { habits, logs: habitLogs, stats: habitStats, loading: habitsLoading, error: habitsError } = useHabits(today, weekStartsOn)
@@ -271,10 +276,12 @@ export default function OverviewPage() {
           milestones: data.milestones,
           reminders: data.reminders,
           recurring: recurringRules,
+          events,
+          exceptions: eventExceptions,
         },
         { today, tz, days: 7 },
       ),
-    [tasks, interviews, applications, data.goals, data.milestones, data.reminders, recurringRules, today, tz],
+    [tasks, interviews, applications, data.goals, data.milestones, data.reminders, recurringRules, events, eventExceptions, today, tz],
   )
   const agenda = useMemo(
     () =>
@@ -290,6 +297,8 @@ export default function OverviewPage() {
           reminders: data.reminders,
           topics: data.learning_topics,
           recurringRules,
+          events,
+          exceptions: eventExceptions,
         },
         { today, tz, weekStartsOn, workoutPlan: settings.workout_plan },
       ),
@@ -304,6 +313,8 @@ export default function OverviewPage() {
       data.reminders,
       data.learning_topics,
       recurringRules,
+      events,
+      eventExceptions,
       today,
       tz,
       weekStartsOn,
@@ -380,7 +391,7 @@ export default function OverviewPage() {
       percent: progress.percent,
       tasks: taskSummary(tasks, today),
       overdue: taskSummary(tasks, today).overdue,
-      events: upcoming.items.length + upcoming.more - overdueRow,
+      upcoming: upcoming.items.length + upcoming.more - overdueRow,
     }
   }, [weekLife, progress.percent, tasks, today, upcoming])
 
@@ -408,7 +419,7 @@ export default function OverviewPage() {
 
   // A brand-new account sees the guide rather than rows of zeros; everything appears after the first real entry.
   const guideOn = hasWidget('getting_started')
-  const fresh = guideOn && isBrandNew(tasks, habits, data.goals, data.transactions, healthLogs, sessions, workouts, applications)
+  const fresh = guideOn && isBrandNew(tasks, habits, data.goals, data.transactions, healthLogs, sessions, workouts, applications, events)
   const hidden = (key) => (fresh && COMMAND_NEEDING_DATA.includes(key)) || (key === 'getting_started' && guide.complete)
 
   const focusMinutes = useMemo(
@@ -434,7 +445,14 @@ export default function OverviewPage() {
         />
       ),
     today: (cls) => (
-      <TodayCard agenda={agenda} nowTime={timeStrInTz(new Date(), tz).slice(0, 5)} money={money} onToggle={toggleAgenda} className={cls} />
+      <TodayCard
+        agenda={agenda}
+        today={today}
+        nowTime={timeStrInTz(new Date(), tz).slice(0, 5)}
+        money={money}
+        onToggle={toggleAgenda}
+        className={cls}
+      />
     ),
     score: (cls) => <ScoreCard daily={score} week={weekLife} month={monthLife} className={cls} />,
     progress: (cls) => <ProgressCard progress={progress} className={cls} />,
