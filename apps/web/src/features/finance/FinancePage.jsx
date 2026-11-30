@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Download, Plus } from 'lucide-react'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
@@ -8,12 +8,30 @@ import { Button } from '@/components/ui/button'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
-import { monthTransactions, resolveBudget, summarize } from '@/domain/finance'
-import { monthKey, monthStart } from '@/lib/dates'
+import {
+  DEFAULT_PERIOD,
+  activeFilterCount,
+  budgetMonthOf,
+  change,
+  filterTransactions,
+  inPeriod,
+  monthPeriod,
+  resolveBudget,
+  resolvePeriod,
+  summarize,
+  totals,
+  transactionStats,
+  trendWindow,
+} from '@/domain/finance'
+import { fmtDay, monthKey, monthStart } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { download, toCsv, txColumns } from '@/services/csv'
 import { financePageItems, transactionBulkItems, transactionItems } from './contextMenu'
-import { MonthNav } from './MonthNav'
+import { PeriodNav } from './PeriodNav'
+import { FilterBar } from './FilterBar'
+import { FilteredSummary } from './FilteredSummary'
+import { CategoryBudgets } from './CategoryBudgets'
+import { EMPTY_FILTERS, toQuery } from './filterState'
 import { FinanceStats } from './FinanceStats'
 import { BudgetAlert } from './BudgetAlert'
 import { FinanceCharts } from './FinanceCharts'
@@ -28,36 +46,75 @@ export default function FinancePage() {
   const { settings } = useSettings()
   const money = (paise, opts) => formatMoney(paise, settings.currency, opts)
   const { data, loading, error, refetch } = useTables('transactions', 'budgets')
-  const [chosen, setChosen] = useState(null)
+  // The dates and the filters are separate, so moving between months keeps the filters.
+  const [period, setPeriod] = useState(DEFAULT_PERIOD)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [sort, setSort] = useState('newest')
   const [params, setParams] = useSearchParams()
-  // Deep link from global search: /finance?month=yyyy-MM-01
+  // Deep link from global search: /finance?month=yyyy-MM-01. The filters are cleared so the linked transaction is not hidden.
   useEffect(() => {
     const target = params.get('month')
     if (!target) return
-    setChosen(target)
+    setPeriod(monthPeriod(target, today))
+    setFilters(EMPTY_FILTERS)
     setParams({}, { replace: true })
-  }, [params, setParams])
-  const month = chosen ?? monthStart(today)
-  const mk = monthKey(month)
+  }, [params, setParams, today])
   const [txnDialog, setTxnDialog] = useState({ open: false, txn: null, type: 'expense' })
   const [budgetOpen, setBudgetOpen] = useState(false)
 
+  const all = data.transactions
+  const weekStartsOn = Number(settings.week_starts_on ?? 1)
+  const resolved = useMemo(() => resolvePeriod(period, today, { weekStartsOn, transactions: all }), [period, today, weekStartsOn, all])
+  const typed = useDeferredValue(filters) // typing in the search box stays quick on long histories
+  const query = useMemo(() => toQuery(typed), [typed])
+  const filtering = activeFilterCount(query) > 0
+
+  const periodTx = useMemo(() => inPeriod(all, resolved), [all, resolved])
+  const rows = useMemo(() => filterTransactions(periodTx, query, sort), [periodTx, query, sort])
+  const stats = useMemo(() => transactionStats(rows), [rows])
+  const trend = useMemo(() => trendWindow(resolved), [resolved])
+  const trendRows = useMemo(() => filterTransactions(inPeriod(all, trend), query), [all, trend, query])
+  // A running period is compared with the same number of days before it, so only the days up to today count on this side.
+  const changes = useMemo(() => {
+    const prev = resolved.previous
+    if (!prev) return null
+    const now = totals(prev.partial ? rows.filter((t) => t.txn_date <= today) : rows)
+    const before = totals(filterTransactions(inPeriod(all, prev), query))
+    return Object.fromEntries(['income', 'expense', 'savings'].map((k) => [k, change(now[k], before[k])]))
+  }, [resolved, rows, all, query, today])
+
+  // Budgets are monthly and count all of the month's spending, whatever is filtered.
+  const budgetMonth = budgetMonthOf(resolved)
+  const month = budgetMonth ?? monthStart(today)
   const budget = resolveBudget(data.budgets, month, settings.monthly_budget_paise)
-  const sum = useMemo(() => summarize(data.transactions, mk, budget.paise), [data.transactions, mk, budget.paise])
-  const monthTx = useMemo(() => monthTransactions(data.transactions, mk), [data.transactions, mk])
-  const expenseCount = useMemo(() => monthTx.filter((t) => t.type === 'expense').length, [monthTx])
+  const monthSum = useMemo(() => summarize(all, monthKey(month), budget.paise), [all, month, budget.paise])
+  const sum = budgetMonth
+    ? { ...stats, budget: monthSum.budget, remaining: monthSum.remaining, budgetUsed: monthSum.budgetUsed }
+    : { ...stats, budget: 0, remaining: null, budgetUsed: null }
+  const wholeMonth = resolved.unit === 'month' && resolved.from === budgetMonth
+  const budgetNote =
+    filtering || !wholeMonth ? `All spending in ${fmtDay(month, 'MMMM')}${filtering ? ', filters not applied' : ''}` : undefined
+  // Choices offered: what these dates hold, plus anything already ticked.
+  const categories = useMemo(
+    () => [...new Set([...periodTx.map((t) => t.category), ...filters.categories])].sort((a, b) => a.localeCompare(b)),
+    [periodTx, filters.categories],
+  )
+  const clearFilters = () => setFilters(EMPTY_FILTERS)
 
   const addTransaction = (type = 'expense') => setTxnDialog({ open: true, txn: null, copyOf: null, type })
   const editTransaction = (txn) => setTxnDialog({ open: true, txn, type: txn.type })
   const duplicateTransaction = (txn) => setTxnDialog({ open: true, txn: null, copyOf: txn, type: txn.type })
   const exportCsv = () => download('lifetrack-transactions.csv', toCsv(data.transactions, txColumns(settings.currency)))
+  const exportFiltered = () => download('lifetrack-transactions-filtered.csv', toCsv(rows, txColumns(settings.currency)))
   const menu = useContextMenu()
-  const sel = useSelection(useMemo(() => monthTx.map((t) => t.id), [monthTx]))
-  const bulk = (ids) =>
-    transactionBulkItems(ids.map((id) => monthTx.find((t) => t.id === id)).filter(Boolean), {
-      transactions: data.transactions,
-      currency: settings.currency,
-    })
+  const sel = useSelection(useMemo(() => rows.map((t) => t.id), [rows]))
+  const bulk = (ids) => {
+    const chosen = new Set(ids)
+    return transactionBulkItems(
+      rows.filter((t) => chosen.has(t.id)),
+      { transactions: data.transactions, currency: settings.currency },
+    )
+  }
   usePageContextMenu(() => financePageItems({ add: addTransaction, exportCsv, hasTransactions: data.transactions.length > 0 }))
   const rowProps = (t) => ({
     ...sel.itemProps(t.id),
@@ -97,24 +154,46 @@ export default function FinancePage() {
       />
       <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
         <div className="space-y-5">
-          <MonthNav month={month} today={today} onChange={setChosen} />
+          <PeriodNav period={period} resolved={resolved} onChange={setPeriod} />
+          <FilterBar filters={filters} onChange={setFilters} onClear={clearFilters} categories={categories} />
+          {filtering && (
+            <FilteredSummary stats={stats} total={periodTx.length} periodLabel={resolved.label} money={money} onExport={exportFiltered} />
+          )}
           <FinanceStats
             sum={sum}
-            expenseCount={expenseCount}
+            expenseCount={rows.filter((t) => t.type === 'expense').length}
             isOverride={budget.isOverride}
             money={money}
             onEditBudget={() => setBudgetOpen(true)}
+            changes={changes}
+            previous={resolved.previous}
+            budgetNote={budgetNote}
+            noBudgetMonth={!budgetMonth}
           />
-          <BudgetAlert sum={sum} money={money} onEdit={() => setBudgetOpen(true)} />
-          <FinanceCharts transactions={data.transactions} monthTx={monthTx} month={month} today={today} money={money} />
+          {budgetMonth && <BudgetAlert sum={monthSum} money={money} onEdit={() => setBudgetOpen(true)} />}
+          <FinanceCharts
+            stats={stats}
+            rows={rows}
+            period={resolved}
+            trendRows={trendRows}
+            trend={trend}
+            today={today}
+            money={money}
+            weekStartsOn={weekStartsOn}
+          />
+          <CategoryBudgets budgets={data.budgets} transactions={all} month={budgetMonth} overallPaise={budget.paise} money={money} />
           <SavingsGoals money={money} />
           <RecurringRules money={money} transactions={data.transactions} today={today} />
           <TransactionList
-            key={month} // another month starts with no filters: its categories are not this month's
-            monthTx={monthTx}
-            month={month}
+            key={JSON.stringify([period, query, sort])} // a different view starts at its first page
+            rows={rows}
+            total={periodTx.length}
+            sort={sort}
+            onSort={setSort}
+            withYear={resolved.from.slice(0, 4) !== resolved.to.slice(0, 4)}
             money={money}
             onAdd={() => addTransaction()}
+            onClear={clearFilters}
             onEdit={editTransaction}
             onDuplicate={duplicateTransaction}
             rowProps={rowProps}

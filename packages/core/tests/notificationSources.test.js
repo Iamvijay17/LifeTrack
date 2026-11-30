@@ -91,6 +91,14 @@ describe('sourceCandidates', () => {
     expect(Object.keys(c)).toHaveLength(2)
   })
 
+  it('a category budget warns on its own, and never for another month', () => {
+    const budgets = [{ month: '2026-11-01', category: 'Food', amount_paise: 100000 }]
+    const tx = [{ id: 'a', type: 'expense', category: 'Food', amount_paise: 90000, txn_date: D }]
+    const [c] = run({ transactions: tx, budgets })
+    expect(c).toMatchObject({ key: 'src:budget:2026-11:Food:warning', kind: 'bill', title: '90% of the Food budget used', body: '₹100 left this month' })
+    expect(run({ transactions: tx, budgets: [{ ...budgets[0], month: '2026-10-01' }] })).toEqual([])
+  })
+
   it('a budget warning at 80% and an overspend alert, each once per month and level', () => {
     const tx = (paise) => [{ id: 'x', txn_date: '2026-11-03', type: 'expense', category: 'Food', amount_paise: paise }]
     const user = { monthly_budget_paise: 1000000, currency: 'INR' }
@@ -101,7 +109,7 @@ describe('sourceCandidates', () => {
     expect(over[0]).toMatchObject({ key: 'src:budget:2026-11:danger', priority: 'high', title: 'Over budget by ₹2,000' })
     expect(run({ transactions: tx(500000) }, { user })).toEqual([])
     expect(run({ transactions: tx(1200000) })).toEqual([]) // no budget set: nothing to measure against
-    expect(run({ transactions: tx(1200000), budgets: [{ month: '2026-11', category: '', amount_paise: 5000000 }] }, { user })).toEqual([]) // this month has its own, larger budget
+    expect(run({ transactions: tx(1200000), budgets: [{ month: '2026-11-01', category: '', amount_paise: 5000000 }] }, { user })).toEqual([]) // this month has its own, larger budget (stored as the first of the month)
   })
 
   it('topics to revise today', () => {

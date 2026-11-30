@@ -3,9 +3,9 @@
 // unique `dedupe_key`). Reminders and calendar alerts have their own paths and are not repeated here.
 //
 // Each source is one notification per day (a digest) or per event, never one per row, so a long task list is a single "5 tasks due today".
-import { addDays, dateStrInTz, fmtClock, formatMoney, localDayMinutes, monthEnd, monthKey, zonedToMs } from '@lifetrack/utils'
+import { addDays, dateStrInTz, fmtClock, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, zonedToMs } from '@lifetrack/utils'
 import { todayAgenda } from './agenda'
-import { budgetAlert, budgetForMonth, summarize } from './finance'
+import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
 import { categoryEnabled, fromItemPriority, topPriority } from './notifications'
 import { ruleStatus, ruleTitle } from './recurring'
 import { withPauses } from './streaks'
@@ -175,7 +175,7 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
         expiresMs: endOfDay,
       })
     const month = monthKey(today)
-    const alert = budgetAlert(summarize(d.transactions ?? [], month, budgetForMonth(d.budgets ?? [], month, user.monthly_budget_paise ?? 0)))
+    const alert = budgetAlert(summarize(d.transactions ?? [], month, budgetForMonth(d.budgets ?? [], monthStart(today), user.monthly_budget_paise ?? 0)))
     if (alert)
       push({
         key: `src:budget:${month}:${alert.level}`,
@@ -187,6 +187,20 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
         dueMs: 0, // as soon as it is true
         expiresMs: at(addDays(monthEnd(today), 1), '00:00'),
       })
+    for (const b of categoryBudgets(d.budgets ?? [], d.transactions ?? [], monthStart(today))) {
+      if (b.level === 'ok') continue
+      const percent = Math.round(b.used * 100)
+      push({
+        key: `src:budget:${month}:${b.category}:${b.level}`,
+        kind: 'bill',
+        priority: b.level === 'danger' ? 'high' : 'normal',
+        title: b.level === 'danger' ? `${b.category} is over budget by ${money(-b.remaining)}` : `${percent}% of the ${b.category} budget used`,
+        body: b.level === 'danger' ? `You have spent ${percent}% of this month’s ${b.category} budget` : `${money(b.remaining)} left this month`,
+        link: '/finance',
+        dueMs: 0,
+        expiresMs: at(addDays(monthEnd(today), 1), '00:00'),
+      })
+    }
   }
 
   // ---- learning

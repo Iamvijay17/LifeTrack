@@ -3,6 +3,7 @@ import { pickOption } from './pickers'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import {
   monthTransactions,
   resolveBudget,
@@ -34,7 +35,14 @@ vi.mock('@/hooks/store', () => ({
   upsert: mocks.upsert,
   peek: mocks.peek,
   useTable: (t) => ({ rows: mocks.rows[t] ?? [], refetch: () => {}, ...mocks.state[t] }),
+  useTables: (...tables) => ({
+    data: Object.fromEntries(tables.map((t) => [t, mocks.rows[t] ?? []])),
+    loading: false,
+    error: null,
+    refetch: () => {},
+  }),
 }))
+vi.mock('@/hooks/useToday', () => ({ useToday: () => '2026-11-02' }))
 vi.mock('@/services/api', async (orig) => ({ ...(await orig()), addSavingsFunds: mocks.addFunds }))
 vi.mock('@/hooks/useSettings', () => ({ useSettings: () => ({ settings: { currency: 'INR' } }) }))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => mocks.confirm }))
@@ -49,6 +57,9 @@ import { RecurringRules } from '@/features/finance/RecurringRules'
 import { TransactionList } from '@/features/finance/TransactionList'
 import { FinanceStats } from '@/features/finance/FinanceStats'
 import { formatMoney } from '@/lib/money'
+import { CategoryBudgets } from '@/features/finance/CategoryBudgets'
+import FinancePage from '@/features/finance/FinancePage'
+import { ContextMenuProvider } from '@/components/context-menu'
 
 const money = (p, o) => formatMoney(p, 'INR', o)
 const TODAY = '2026-11-02'
@@ -290,26 +301,50 @@ describe('TransactionList', () => {
     T({ id: 'b', note: 'Salary', type: 'income', category: 'Salary', amount_paise: 5000000, payment_method: 'Bank transfer' }),
   ]
   const list = (p = {}) =>
-    render(<TransactionList monthTx={tx} month="2026-11-01" money={money} onAdd={() => {}} onEdit={() => {}} {...p} />)
+    render(
+      <TransactionList
+        rows={tx}
+        total={tx.length}
+        sort="newest"
+        onSort={() => {}}
+        money={money}
+        onAdd={() => {}}
+        onClear={() => {}}
+        onEdit={() => {}}
+        {...p}
+      />,
+    )
   it('signs amounts by type', () => {
     list()
     expect(within(screen.getByText('Lunch').closest('li')).getByText(/^−/)).toBeInTheDocument()
     expect(within(screen.getByText('Salary', { selector: 'p' }).closest('li')).getByText(/^\+/)).toBeInTheDocument()
   })
-  it('search and filters narrow the list, with a "no match" message', async () => {
+  it('says how many match and offers to clear the filters when none do', async () => {
     const user = userEvent.setup()
-    list()
-    await user.type(screen.getByLabelText('Search transactions'), 'lunch')
-    expect(screen.getByText('Lunch')).toBeInTheDocument()
-    expect(screen.queryByText('Salary', { selector: 'p' })).toBeNull()
-    await user.clear(screen.getByLabelText('Search transactions'))
-    await user.type(screen.getByLabelText('Search transactions'), 'zzz')
+    const onClear = vi.fn()
+    list({ rows: [], onClear })
+    expect(screen.getByTestId('transaction-count')).toHaveTextContent('0 of 2 transactions')
     expect(screen.getByText('No transactions match these filters.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(onClear).toHaveBeenCalled()
+  })
+  it('draws a long list a page at a time', async () => {
+    const user = userEvent.setup()
+    const many = Array.from({ length: 130 }, (_, i) => T({ id: `m${i}`, note: `Row ${i}` }))
+    list({ rows: many, total: 130 })
+    expect(screen.getAllByRole('listitem')).toHaveLength(100)
+    await user.click(screen.getByRole('button', { name: /Show 30 more/ }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(130)
+  })
+  it('puts the date on each row when the order is not by date', () => {
+    list({ sort: 'highest' })
+    expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
+    expect(screen.getAllByText('· 2 Nov')).toHaveLength(2)
   })
   it('shows an empty state with an add action when the month has nothing', async () => {
     const user = userEvent.setup()
     const onAdd = vi.fn()
-    list({ monthTx: [], onAdd })
+    list({ rows: [], total: 0, onAdd })
     await user.click(screen.getByRole('button', { name: 'Add a transaction' }))
     expect(onAdd).toHaveBeenCalled()
   })
@@ -355,5 +390,108 @@ describe('FinanceStats', () => {
     expect(screen.getByText('0% of income')).toBeInTheDocument()
     await user.click(screen.getByText('Budget left'))
     expect(onEditBudget).toHaveBeenCalled()
+  })
+})
+
+describe('category budgets', () => {
+  const budgets = [{ id: 'f', month: '2026-11-01', category: 'Food', amount_paise: 100000 }]
+  const show = (p = {}) =>
+    render(
+      <CategoryBudgets
+        budgets={budgets}
+        transactions={[T({ amount_paise: 120000 })]}
+        month="2026-11-01"
+        overallPaise={50000}
+        money={money}
+        {...p}
+      />,
+    )
+  it('shows spending against the limit and warns when categories exceed the overall budget', () => {
+    show()
+    const card = screen.getByTestId('category-budget')
+    expect(card).toHaveTextContent('₹1,200 of ₹1,000 · 1 transaction')
+    expect(card).toHaveTextContent('₹200 over budget')
+    expect(screen.getByRole('status')).toHaveTextContent('₹500 more than the overall budget of ₹500')
+  })
+  it('saves one row per month and category', async () => {
+    const user = userEvent.setup()
+    show({ budgets: [] })
+    await user.click(screen.getByRole('button', { name: 'Add a category budget' }))
+    await user.type(screen.getByLabelText('Monthly budget'), '800')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mocks.upsert).toHaveBeenCalledWith(
+        'budgets',
+        { month: '2026-11-01', category: 'Food', amount_paise: 80000 },
+        { onConflict: 'user_id,month,category' },
+      ),
+    )
+  })
+  it('offers to copy last month’s budgets', async () => {
+    const user = userEvent.setup()
+    show({ month: '2026-12-01', overallPaise: 0 })
+    await user.click(screen.getByRole('button', { name: /Copy last month/ }))
+    await waitFor(() =>
+      expect(mocks.upsert).toHaveBeenCalledWith('budgets', [{ month: '2026-12-01', category: 'Food', amount_paise: 100000 }], {
+        onConflict: 'user_id,month,category',
+      }),
+    )
+  })
+  it('asks for a single month when the dates span several', () => {
+    show({ month: null })
+    expect(screen.getByText('Budgets are monthly. Choose a single month to see them.')).toBeInTheDocument()
+  })
+})
+
+describe('finance page', () => {
+  const rows = [
+    T({ id: 'a', note: 'Flight', category: 'Travel', amount_paise: 900000, payment_method: 'Credit card', txn_date: '2026-11-02' }),
+    T({ id: 'b', note: 'Dinner', amount_paise: 100000, payment_method: 'Credit card', txn_date: '2026-11-01' }),
+    T({ id: 'c', note: 'Tea', amount_paise: 2000, payment_method: 'Cash', txn_date: '2026-11-02' }),
+    T({ id: 'd', note: 'Old card bill', amount_paise: 40000, payment_method: 'Credit card', txn_date: '2026-10-02' }),
+  ]
+  const open = () => {
+    mocks.rows = { transactions: rows, budgets: [], savings_goals: [], recurring_rules: [] }
+    return render(
+      <MemoryRouter>
+        <ContextMenuProvider>
+          <FinancePage />
+        </ContextMenuProvider>
+      </MemoryRouter>,
+    )
+  }
+  const tick = async (user, filter, option) => {
+    await user.click(screen.getByRole('button', { name: new RegExp(`^${filter}:`) }))
+    await user.click(screen.getByRole('checkbox', { name: option }))
+    await user.keyboard('{Escape}')
+  }
+
+  it('totals exactly what the filters leave, keeps them across months, and clears them', async () => {
+    const user = userEvent.setup()
+    open()
+    expect(screen.queryByTestId('filtered-summary')).toBeNull()
+    await tick(user, 'Payment methods', 'Credit card')
+    const summary = await screen.findByTestId('filtered-summary')
+    expect(summary).toHaveTextContent('2 of 3 transactions in November 2026')
+    expect(summary).toHaveTextContent('Expenses₹10,000')
+    expect(summary).toHaveTextContent('Average expense₹5,000')
+    expect(screen.queryByText('Tea')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Previous month' }))
+    await waitFor(() => expect(screen.getByTestId('filtered-summary')).toHaveTextContent('1 of 1 transaction in October 2026'))
+    expect(screen.getByRole('button', { name: 'Payment methods: Credit card' })).toBeInTheDocument()
+    expect(screen.getByText('Old card bill', { selector: 'p.truncate.text-sm' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await waitFor(() => expect(screen.queryByTestId('filtered-summary')).toBeNull())
+  })
+
+  it('covers several months and says budgets do not apply', async () => {
+    const user = userEvent.setup()
+    open()
+    await pickOption(user, screen.getByLabelText('Date range'), 'last_3_months')
+    expect(screen.getByTestId('period-label')).toHaveTextContent('Sep 2026 – Nov 2026')
+    expect(screen.getByTestId('transaction-count')).toHaveTextContent('4 transactions')
+    expect(screen.getByText('Budgets are monthly: pick one month')).toBeInTheDocument()
   })
 })
