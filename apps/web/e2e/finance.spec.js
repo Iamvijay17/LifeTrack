@@ -22,7 +22,11 @@ test.describe('finance', () => {
     await expect(dlg.getByLabel('Category')).toHaveText('Salary')
     await dlg.getByLabel(/Amount/).fill('50000')
     await dlg.getByRole('button', { name: 'Save' }).click()
-    const row = page.getByRole('listitem').filter({ hasText: 'Salary' })
+    // The category charts list "Salary" too: the transaction row is the one with its menu.
+    const row = page
+      .getByRole('listitem')
+      .filter({ hasText: 'Salary' })
+      .filter({ has: page.getByRole('button', { name: 'Transaction actions' }) })
     await expect(row).toContainText('+₹50,000')
   })
 
