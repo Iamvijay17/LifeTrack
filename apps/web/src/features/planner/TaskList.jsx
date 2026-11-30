@@ -1,10 +1,24 @@
-import { CalendarCheck, Clock, Pencil, Play, Repeat, SkipForward, Trash2, XCircle, RotateCcw } from 'lucide-react'
+import {
+  CalendarArrowUp,
+  CalendarCheck,
+  CalendarPlus,
+  Clock,
+  Pencil,
+  Play,
+  Repeat,
+  SkipForward,
+  Trash2,
+  XCircle,
+  RotateCcw,
+} from 'lucide-react'
 import { CheckButton } from '@/components/shared/CheckButton'
 import { m, spring } from '@/components/motion/primitives'
 import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
-import { fmtDay } from '@/lib/dates'
+import { addDays, fmtClock, fmtDay, timeToMinutes } from '@/lib/dates'
+import { useCalendarPrefs } from '@/features/calendar/calendarPrefs'
+import { toast } from 'sonner'
 import { setTaskStatus } from '@/services/api'
 import * as store from '@/hooks/store'
 import { useAction } from '@/hooks/useAction'
@@ -17,7 +31,14 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
   const confirm = useConfirm()
   const [setStatus, pending] = useAction((s) => setTaskStatus(task, s, today))
   const [del] = useAction(() => store.remove('tasks', task.id), { success: 'Task deleted' })
-  const [moveToToday] = useAction(() => store.update('tasks', task.id, { due_date: today }), { success: 'Moved to today' })
+  const { prefs } = useCalendarPrefs()
+  const [undoMove] = useAction((date) => store.update('tasks', task.id, { due_date: date }))
+  // A moved task keeps its time of day; only the date changes.
+  const [moveTo] = useAction(async (date, label) => {
+    const before = task.due_date
+    await store.update('tasks', task.id, { due_date: date })
+    toast.success(`Moved to ${label}`, { action: { label: 'Undo', onClick: () => undoMove(before) } })
+  })
   const done = task.status === 'done'
   const inactive = task.status === 'cancelled' || task.status === 'skipped'
   const overdue = !done && !inactive && task.due_date && task.due_date < today
@@ -60,6 +81,12 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
           {task.title}
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          {task.start_time && (
+            <Badge>
+              <Clock className="h-3 w-3" />
+              {fmtClock(timeToMinutes(task.start_time.slice(0, 5)), prefs.time_format === '12h')}
+            </Badge>
+          )}
           <Badge tone="primary">{task.category}</Badge>
           {task.priority !== 'medium' && <Badge tone={PRIORITY_TONE[task.priority]}>{task.priority}</Badge>}
           {task.status === 'in_progress' && <Badge tone="warning">In progress</Badge>}
@@ -82,7 +109,24 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
       <Menu
         label={`Actions for ${task.title}`}
         items={[
-          { label: 'Move to today', icon: CalendarCheck, hidden: !overdue, onClick: () => moveToToday() },
+          {
+            label: 'Move to today',
+            icon: CalendarCheck,
+            hidden: done || inactive || task.due_date === today,
+            onClick: () => moveTo(today, 'today'),
+          },
+          {
+            label: 'Move to tomorrow',
+            icon: CalendarArrowUp,
+            hidden: done || inactive || task.due_date === addDays(today, 1),
+            onClick: () => moveTo(addDays(today, 1), 'tomorrow'),
+          },
+          {
+            label: 'Move to next week',
+            icon: CalendarPlus,
+            hidden: done || inactive,
+            onClick: () => moveTo(addDays(today, 7), 'next week'),
+          },
           {
             label: 'Start',
             icon: Play,

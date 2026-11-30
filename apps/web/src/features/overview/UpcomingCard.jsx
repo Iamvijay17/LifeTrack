@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Bell, Briefcase, CalendarClock, CheckSquare, Flag, Repeat, Send, Target } from 'lucide-react'
+import { Bell, Briefcase, CalendarClock, CalendarDays, CheckSquare, Flag, Repeat, Send, Target } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
@@ -7,6 +7,7 @@ import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 const ICONS = {
+  event: CalendarDays,
   overdue: CheckSquare,
   task: CheckSquare,
   interview: Briefcase,
@@ -17,6 +18,7 @@ const ICONS = {
   recurring: Repeat,
 }
 const MODULE = {
+  event: 'planner',
   overdue: 'planner',
   task: 'planner',
   interview: 'jobs',
@@ -29,6 +31,7 @@ const MODULE = {
 
 const linkFor = (item) =>
   ({
+    event: `/calendar?view=day&date=${item.date}`,
     overdue: '/planner',
     task: `/planner?date=${item.date}`,
     interview: `/jobs?app=${item.refId}`,
@@ -39,7 +42,7 @@ const linkFor = (item) =>
     recurring: '/finance',
   })[item.kind]
 
-/** Deadlines across every module for the next week, on a timeline rail. `upcoming` is upcomingItems(). */
+/** Events and deadlines across every module for the next week, on a timeline rail. `upcoming` is upcomingItems(). */
 export function UpcomingCard({ upcoming, today, money, className }) {
   return (
     <Card className={className}>
@@ -53,7 +56,7 @@ export function UpcomingCard({ upcoming, today, money, className }) {
       <CardContent className="p-2 pt-3 md:p-3">
         {upcoming.items.length === 0 ? (
           <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-            Nothing due. Interviews, deadlines and reminders will show up here.
+            Nothing due. Events, interviews, deadlines and reminders will show up here.
           </p>
         ) : (
           <ul className="relative before:absolute before:bottom-5 before:left-[1.45rem] before:top-5 before:w-px before:bg-border">

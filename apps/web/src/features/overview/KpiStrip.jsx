@@ -11,7 +11,7 @@ const changeText = (c) =>
       : `${Math.abs(c)} ${c > 0 ? 'up' : 'down'} on the week before`
 
 /**
- * The day in five numbers, under the greeting. `kpis`: { score, change, percent, tasks: { total, done, pending }, overdue, events }.
+ * The day in five numbers, under the greeting. `kpis`: { score, change, percent, tasks: { total, done, pending }, overdue, upcoming }.
  * A figure with nothing behind it shows a dash instead of a zero (no plan yet is not 0% complete).
  */
 export function KpiStrip({ kpis }) {
@@ -51,7 +51,7 @@ export function KpiStrip({ kpis }) {
         to="/planner"
         className={cn(kpis.overdue > 0 && '!border-danger/50')}
       />
-      <StatCard icon={CalendarClock} module="goals" label="Upcoming" value={kpis.events} sub="events · next 7 days" />
+      <StatCard icon={CalendarClock} module="goals" label="Upcoming" value={kpis.upcoming} sub="due or scheduled · 7 days" />
     </section>
   )
 }

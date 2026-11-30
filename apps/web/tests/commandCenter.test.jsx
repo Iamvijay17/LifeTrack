@@ -103,7 +103,7 @@ describe('Life Score trends', () => {
 })
 
 describe('KpiStrip', () => {
-  const base = { score: 72, change: 5, percent: 50, tasks: { total: 4, done: 2, pending: 2 }, overdue: 3, events: 6 }
+  const base = { score: 72, change: 5, percent: 50, tasks: { total: 4, done: 2, pending: 2 }, overdue: 3, upcoming: 6 }
   it('shows the day in five numbers and links tasks to the planner', () => {
     wrap(<KpiStrip kpis={base} />)
     const strip = screen.getByTestId('kpi-strip')
@@ -121,7 +121,9 @@ describe('KpiStrip', () => {
     ).toEqual(['/planner', '/planner'])
   })
   it('uses dashes where nothing is planned, and says all caught up with nothing overdue', () => {
-    wrap(<KpiStrip kpis={{ score: null, change: null, percent: null, tasks: { total: 0, done: 0, pending: 0 }, overdue: 0, events: 0 }} />)
+    wrap(
+      <KpiStrip kpis={{ score: null, change: null, percent: null, tasks: { total: 0, done: 0, pending: 0 }, overdue: 0, upcoming: 0 }} />,
+    )
     expect(screen.getAllByText('—')).toHaveLength(3)
     expect(screen.getByText('nothing recorded yet')).toBeInTheDocument()
     expect(screen.getByText('nothing planned yet')).toBeInTheDocument()

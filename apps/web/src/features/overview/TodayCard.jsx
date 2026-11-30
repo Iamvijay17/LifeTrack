@@ -1,5 +1,17 @@
 import { Link } from 'react-router-dom'
-import { Bell, Briefcase, CalendarCheck, Circle, Dumbbell, GraduationCap, Repeat, Send, Sparkles, Wallet } from 'lucide-react'
+import {
+  Bell,
+  Briefcase,
+  CalendarCheck,
+  CalendarClock,
+  Circle,
+  Dumbbell,
+  GraduationCap,
+  Repeat,
+  Send,
+  Sparkles,
+  Wallet,
+} from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { CheckButton } from '@/components/shared/CheckButton'
 import { LayoutGroup, m, spring } from '@/components/motion/primitives'
@@ -9,6 +21,7 @@ import { signFor } from '@lifetrack/core/finance'
 import { cn } from '@/lib/utils'
 
 const ICONS = {
+  event: CalendarClock,
   task: Circle,
   habit: Repeat,
   workout: Dumbbell,
@@ -19,6 +32,7 @@ const ICONS = {
   bill: Wallet,
 }
 const MODULE = {
+  event: 'planner',
   task: 'planner',
   habit: 'habits',
   workout: 'fitness',
@@ -28,8 +42,9 @@ const MODULE = {
   followup: 'jobs',
   bill: 'finance',
 }
-const LINKS = (i) =>
+const LINKS = (i, today) =>
   ({
+    event: today ? `/calendar?view=day&date=${today}` : '/calendar',
     task: '/planner',
     habit: '/habits',
     workout: '/fitness',
@@ -40,7 +55,7 @@ const LINKS = (i) =>
     bill: '/finance',
   })[i.kind]
 
-function Row({ item, money, onToggle, isNext }) {
+function Row({ item, today, money, onToggle, isNext }) {
   const Icon = ICONS[item.kind]
   const completable = item.kind === 'task' || item.kind === 'habit'
   return (
@@ -65,7 +80,7 @@ function Row({ item, money, onToggle, isNext }) {
           </span>
         </span>
       )}
-      <Link to={LINKS(item)} className="group flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pr-2 text-sm">
+      <Link to={LINKS(item, today)} className="group flex min-w-0 flex-1 items-center gap-2 rounded-md py-1.5 pr-2 text-sm">
         <span
           className={cn(
             'min-w-0 flex-1 truncate transition-colors group-hover:text-mod-text',
@@ -93,7 +108,8 @@ function Row({ item, money, onToggle, isNext }) {
 const Heading = ({ children }) => <p className="lt-eyebrow px-2 pb-1 pt-3 text-[10px]">{children}</p>
 
 /** One ordered list of the whole day. `agenda` is todayAgenda(); finished items glide down into Done. */
-export function TodayCard({ agenda, nowTime, money, onToggle, className }) {
+export function TodayCard({ agenda, today, nowTime, money, onToggle, className }) {
+  const empty = agenda.timed.length + agenda.anytime.length + agenda.done.length === 0
   const next = nextTimed(agenda, nowTime)
   return (
     <Card className={cn('flex flex-col', className)}>
@@ -102,9 +118,11 @@ export function TodayCard({ agenda, nowTime, money, onToggle, className }) {
           <CalendarCheck className="h-4 w-4 text-mod-text" aria-hidden />
           Today
         </CardTitle>
-        <span className="text-xs text-muted-foreground">
-          {agenda.doneCount} of {agenda.total} done
-        </span>
+        {(agenda.total > 0 || empty) && (
+          <span className="text-xs text-muted-foreground">
+            {agenda.doneCount} of {agenda.total} done
+          </span>
+        )}
       </CardHeader>
       {agenda.total > 0 && (
         <div className="px-4 pt-3 md:px-5">
@@ -112,7 +130,7 @@ export function TodayCard({ agenda, nowTime, money, onToggle, className }) {
         </div>
       )}
       <CardContent className="flex-1 p-2 pt-1 md:p-3 md:pt-1">
-        {agenda.total === 0 ? (
+        {empty ? (
           <div className="flex h-full min-h-40 flex-col items-center justify-center gap-2 px-2 py-6 text-center text-sm text-muted-foreground">
             <span className="lt-float lt-icon-soft h-10 w-10">
               <Sparkles className="h-5 w-5" aria-hidden />
@@ -126,7 +144,7 @@ export function TodayCard({ agenda, nowTime, money, onToggle, className }) {
                 <Heading>Scheduled</Heading>
                 <ul aria-label="Scheduled today" className="space-y-0.5">
                   {agenda.timed.map((i) => (
-                    <Row key={i.id} item={i} money={money} onToggle={onToggle} isNext={next?.id === i.id} />
+                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} isNext={next?.id === i.id} />
                   ))}
                 </ul>
               </>
@@ -136,7 +154,7 @@ export function TodayCard({ agenda, nowTime, money, onToggle, className }) {
                 {agenda.timed.length > 0 && <Heading>Anytime</Heading>}
                 <ul aria-label="Anytime today" className="mt-1 space-y-0.5">
                   {agenda.anytime.map((i) => (
-                    <Row key={i.id} item={i} money={money} onToggle={onToggle} />
+                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} />
                   ))}
                 </ul>
               </>
@@ -146,7 +164,7 @@ export function TodayCard({ agenda, nowTime, money, onToggle, className }) {
                 <Heading>Done</Heading>
                 <ul aria-label="Done today" className="space-y-0.5">
                   {agenda.done.map((i) => (
-                    <Row key={i.id} item={i} money={money} onToggle={onToggle} />
+                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} />
                   ))}
                 </ul>
               </>

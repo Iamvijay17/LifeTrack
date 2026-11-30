@@ -30,6 +30,7 @@ import { Journal } from '@/features/notes/Journal'
 import { ConfirmProvider } from '@/components/shared/Confirm'
 import { NoteDialog } from '@/features/notes/NoteDialog'
 import { TaskDialog } from '@/features/planner/TaskDialog'
+import { TaskRow } from '@/features/planner/TaskList'
 
 beforeEach(() => {
   Object.values(mocks).forEach((m) => m.mockReset?.())
@@ -185,6 +186,39 @@ describe('TaskDialog', () => {
     await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1))
     expect(mocks.createTask.mock.calls[0][0]).toMatchObject({ priority: 'urgent', recurrence: 'yearly', due_date: '2026-11-02' })
   })
+  it('saves a time of day, and clears it again when the switch is turned off', async () => {
+    const user = userEvent.setup()
+    open()
+    await user.type(screen.getByLabelText('Title'), 'Call the bank')
+    await user.click(screen.getByRole('switch', { name: 'Set a time' }))
+    await user.click(screen.getByRole('button', { name: 'Add task' }))
+    await waitFor(() => expect(mocks.createTask).toHaveBeenCalledTimes(1))
+    expect(mocks.createTask.mock.calls[0][0]).toMatchObject({ start_time: '09:00', end_time: '10:00', alert_minutes: [] })
+  })
+  it('keeps the time and alerts of a task made on the calendar', async () => {
+    const user = userEvent.setup()
+    open({
+      task: {
+        id: 't2',
+        title: 'Timed',
+        notes: '',
+        category: 'Personal',
+        priority: 'medium',
+        due_date: '2026-11-05',
+        start_time: '14:30:00',
+        end_time: '15:00:00',
+        alert_minutes: [10],
+        recurrence: 'none',
+        recurrence_until: null,
+      },
+    })
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls.at(-1)[2]).toMatchObject({ start_time: '14:30', end_time: '15:00', alert_minutes: [10] })
+    await user.click(screen.getByRole('switch', { name: 'Set a time' }))
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.update.mock.calls.at(-1)[2]).toMatchObject({ start_time: null, end_time: null }))
+  })
   it('does not wipe what you typed when the parent re-renders', async () => {
     const user = userEvent.setup()
     const { rerender } = open()
@@ -327,3 +361,28 @@ function fireLong(el) {
     el.dispatchEvent(new Event('input', { bubbles: true }))
   })
 }
+
+describe('TaskRow reschedule shortcuts', () => {
+  const task = {
+    id: 't9',
+    title: 'Slip',
+    status: 'pending',
+    priority: 'medium',
+    category: 'Personal',
+    due_date: '2026-11-02',
+    start_time: '14:30:00',
+    recurrence: 'none',
+  }
+  it('moves a task to tomorrow, changing only its date', async () => {
+    const user = userEvent.setup()
+    render(
+      <ul>
+        <TaskRow task={task} today="2026-11-02" onEdit={() => {}} />
+      </ul>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Actions for Slip' }))
+    expect(screen.queryByRole('menuitem', { name: 'Move to today' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Move to tomorrow' }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('tasks', 't9', { due_date: '2026-11-03' }))
+  })
+})
