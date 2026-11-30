@@ -1,32 +1,49 @@
 import { useEffect, useState } from 'react'
 import { Droplets } from 'lucide-react'
+import { lastWaterEntry } from '@lifetrack/core/healthTracking'
+import { timeStrInTz } from '@lifetrack/utils'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form'
 import { Progress } from '@/components/ui/misc'
-import { addWater } from '@/services/api'
+import { addWater, logWater, removeWaterLog } from '@/services/api'
 import { useAction } from '@/hooks/useAction'
 import { useTable } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
+import { useModuleLocks } from '@/features/security/useModuleLocks'
 
-/** Adds water to the day's total. "Undo" takes back exactly the last amount added here (the total keeps no list of drinks to undo from). */
+/**
+ * Adds water to the day's total. Each drink is saved as an entry (the same ones Food & Nutrition lists), so "Undo" removes exactly the last one,
+ * even after closing the dialog. Entries are Nutrition data: while Nutrition is locked, or the database has no entries table, only the day's total
+ * changes and "Undo" takes back what was added in this dialog, newest first.
+ */
 export function WaterDialog({ open, onOpenChange, date }) {
   const { rows } = useTable('health_logs')
+  const water = useTable('water_logs')
   const { settings } = useSettings()
+  const locks = useModuleLocks()
+  const keepsEntries = !locks.isLocked('nutrition') && !water.error
   const [custom, setCustom] = useState('')
-  const [last, setLast] = useState(null) // ml added last in this dialog, for Undo
-  useEffect(() => setLast(null), [open, date])
+  const [added, setAdded] = useState([]) // amounts added here without entries, newest last
+  useEffect(() => setAdded([]), [open, date])
   const current = rows.find((h) => h.log_date === date)?.water_ml ?? 0
-  const [log, logging] = useAction((ml) => addWater(date, ml), { success: (_o) => 'Water logged' })
-  const [takeBack, undoing] = useAction((ml) => addWater(date, -ml), { success: (_o) => 'Last drink removed' })
-  const pending = logging || undoing
+  const lastEntry = keepsEntries ? lastWaterEntry(water.rows, date) : null
+  const [log, logging] = useAction(
+    (ml) => (keepsEntries ? logWater(date, ml, timeStrInTz(new Date(), settings.timezone)) : addWater(date, ml)),
+    { success: (_o) => 'Water logged' },
+  )
+  const [takeBack, undoing] = useAction((entry, ml) => (entry ? removeWaterLog(entry) : addWater(date, -ml)), {
+    success: (_o) => 'Last drink removed',
+  })
+  const pending = logging || undoing || water.loading
   const add = async (ml) => {
     const ok = await log(ml)
-    if (ok) setLast(ml)
+    if (ok && !keepsEntries) setAdded((a) => [...a, ml])
     return ok
   }
+  const undoAmount = lastEntry ? lastEntry.amount_ml : !keepsEntries && current > 0 ? added.at(-1) : undefined
   const undo = async () => {
-    if (await takeBack(last)) setLast(null)
+    if ((await takeBack(lastEntry, undoAmount)) && !lastEntry) setAdded((a) => a.slice(0, -1))
   }
   const goal = settings.water_goal_ml
   return (
@@ -65,9 +82,9 @@ export function WaterDialog({ open, onOpenChange, date }) {
             Add
           </Button>
         </form>
-        {last != null && current > 0 && (
+        {undoAmount != null && (
           <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={pending} onClick={undo}>
-            Undo last {last} ml
+            Undo last {undoAmount} ml
           </Button>
         )}
       </div>

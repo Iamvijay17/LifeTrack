@@ -3,17 +3,32 @@ import { Droplets } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
+import { Segmented } from '@/components/ui/misc'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { averageSleep, healthWeek, recentLogs, weightSeries } from '@/domain/health'
+import { bodyPrefsOf } from '@lifetrack/core/healthTracking'
 import { cardioSteps } from '@lifetrack/core/fitness'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
+import { BodyCard } from './BodyCard'
 import { DailyLogForm } from './DailyLogForm'
 import { HealthCharts } from './HealthCharts'
 import { HealthHistory } from './HealthHistory'
 import { HealthStats } from './HealthStats'
 import { WaterDialog } from './WaterDialog'
+import { RemindersTab } from './RemindersTab'
+import { SleepTab } from './SleepTab'
+import { WaterTab } from './WaterTab'
+import { WellnessTab } from './WellnessTab'
+
+const TABS = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'sleep', label: 'Sleep' },
+  { value: 'water', label: 'Water' },
+  { value: 'wellness', label: 'Mood' },
+  { value: 'reminders', label: 'Reminders' },
+]
 
 export default function HealthPage() {
   const today = useToday()
@@ -22,12 +37,12 @@ export default function HealthPage() {
   const [date, setDate] = useState(null)
   const day = date ?? today
   const [waterOpen, setWaterOpen] = useState(false)
+  const [tab, setTab] = useState('overview')
 
   const logs = data.health_logs
   const week = useMemo(() => healthWeek(logs, today), [logs, today])
   const sleep = useMemo(() => averageSleep(week), [week])
   const weight = useMemo(() => weightSeries(logs, 30), [logs])
-  const history = useMemo(() => recentLogs(logs), [logs])
   const todayLog = logs.find((h) => h.log_date === today)
   const cardio = cardioSteps(data.workouts, today)
   const sleepGoal = sleepGoalOf(settings)
@@ -55,28 +70,41 @@ export default function HealthPage() {
       />
       <DataGate loading={loading} error={error} onRetry={refetch}>
         <div className="space-y-5">
-          <HealthStats
-            sleep={sleep}
-            weight={weight}
-            todayLog={todayLog}
-            cardioSteps={cardio}
-            settings={settings}
-            sleepGoal={sleepGoal}
-            week={week}
-            energy={energy}
-          />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-            <DailyLogForm day={day} today={today} log={logs.find((h) => h.log_date === day)} onDayChange={setDate} />
-            <HealthCharts
-              week={week}
-              weightData={weight.data}
-              waterGoal={settings.water_goal_ml}
+          <Segmented aria-label="Health sections" value={tab} onChange={setTab} options={TABS} />
+          {tab === 'sleep' && <SleepTab logs={logs} today={today} goalMinutes={sleepGoal} />}
+          {tab === 'water' && <WaterTab logs={logs} today={today} goalMl={settings.water_goal_ml} />}
+          {tab === 'wellness' && <WellnessTab logs={logs} today={today} settings={settings} />}
+          {tab === 'reminders' && <RemindersTab />}
+          {/* Kept mounted while another tab shows, so a half-typed daily log is not lost. */}
+          <div className={tab === 'overview' ? 'space-y-5' : 'hidden'}>
+            <HealthStats
+              sleep={sleep}
+              weight={weight}
+              todayLog={todayLog}
+              cardioSteps={cardio}
+              settings={settings}
               sleepGoal={sleepGoal}
-              consistency={consistency}
+              week={week}
               energy={energy}
             />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+              <DailyLogForm day={day} today={today} log={logs.find((h) => h.log_date === day)} onDayChange={setDate} />
+              <HealthCharts
+                logs={logs}
+                workouts={data.workouts}
+                today={today}
+                weekStartsOn={settings.week_starts_on}
+                waterGoal={settings.water_goal_ml}
+                stepsGoal={settings.steps_goal}
+                sleepGoal={sleepGoal}
+                targetKg={bodyPrefsOf(settings).targetKg}
+                consistency={consistency}
+                energy={energy}
+              />
+            </div>
+            <BodyCard logs={logs} latestKg={weight.latest?.weight_kg ?? null} today={today} />
+            <HealthHistory logs={logs} onSelect={openDay} goalMinutes={sleepGoal} />
           </div>
-          <HealthHistory logs={history} onSelect={openDay} />
         </div>
       </DataGate>
       <WaterDialog open={waterOpen} onOpenChange={setWaterOpen} date={today} />

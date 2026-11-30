@@ -1,14 +1,33 @@
 import '@testing-library/jest-dom/vitest'
-import { pickTime } from './pickers'
+import { pickOption, pickTime } from './pickers'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { logToForm, formToLog, healthWeek, averageSleep, weightSeries, percentOfGoal, recentLogs } from '@/domain/health'
 import { numberInRange, optionalTime } from '@/lib/validation'
 
-const mocks = vi.hoisted(() => ({ remove: vi.fn(), saveHealth: vi.fn(), addWater: vi.fn(), confirm: vi.fn(), rows: [] }))
-vi.mock('@/hooks/store', () => ({ remove: mocks.remove, useTable: () => ({ rows: mocks.rows }) }))
-vi.mock('@/services/api', () => ({ saveHealth: mocks.saveHealth, addWater: mocks.addWater }))
+const mocks = vi.hoisted(() => ({
+  remove: vi.fn(),
+  saveHealth: vi.fn(),
+  addWater: vi.fn(),
+  logWater: vi.fn(),
+  removeWaterLog: vi.fn(),
+  confirm: vi.fn(),
+  rows: [],
+  water: { rows: [], error: null },
+  locked: false,
+}))
+vi.mock('@/hooks/store', () => ({
+  remove: mocks.remove,
+  useTable: (table) => (table === 'water_logs' ? mocks.water : { rows: mocks.rows }),
+}))
+vi.mock('@/services/api', () => ({
+  saveHealth: mocks.saveHealth,
+  addWater: mocks.addWater,
+  logWater: mocks.logWater,
+  removeWaterLog: mocks.removeWaterLog,
+}))
+vi.mock('@/features/security/useModuleLocks', () => ({ useModuleLocks: () => ({ isLocked: () => mocks.locked }) }))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => mocks.confirm }))
 vi.mock('@/hooks/useSettings', () => ({ useSettings: () => ({ settings: { water_goal_ml: 3000 } }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -19,6 +38,15 @@ import { HealthStats } from '@/features/health/HealthStats'
 import { HealthHistory, logFacts } from '@/features/health/HealthHistory'
 
 const DAY = '2026-11-02'
+const NO_DETAILS = {
+  sleep_quality: '',
+  refreshed: '',
+  sleep_latency_minutes: '',
+  awakenings: '',
+  awake_minutes: '',
+  sleep_disturbances: [],
+  sleep_environment: '',
+}
 const H = (o) => ({
   id: 'h1',
   log_date: DAY,
@@ -40,6 +68,10 @@ beforeEach(() => {
   mocks.addWater.mockReset()
   mocks.confirm.mockReset()
   mocks.rows = []
+  mocks.water = { rows: [], error: null }
+  mocks.locked = false
+  mocks.logWater.mockReset().mockResolvedValue({})
+  mocks.removeWaterLog.mockReset().mockResolvedValue({})
   mocks.remove.mockResolvedValue(undefined)
   mocks.saveHealth.mockResolvedValue({})
   mocks.addWater.mockResolvedValue({})
@@ -55,8 +87,18 @@ describe('health domain', () => {
       energy_level: '3',
       weight_kg: '80.5',
       notes: 'ok',
+      ...NO_DETAILS,
     })
-    expect(logToForm(null)).toEqual({ bedtime: '', wake_time: '', water_ml: '', steps: '', energy_level: '', weight_kg: '', notes: '' })
+    expect(logToForm(null)).toEqual({
+      bedtime: '',
+      wake_time: '',
+      water_ml: '',
+      steps: '',
+      energy_level: '',
+      weight_kg: '',
+      notes: '',
+      ...NO_DETAILS,
+    })
     const out = formToLog({ bedtime: '23:30', wake_time: '06:30', water_ml: '', steps: '', energy_level: '', weight_kg: '', notes: '' })
     expect(out).toEqual({
       bedtime: '23:30',
@@ -179,6 +221,36 @@ describe('DailyLogForm', () => {
       ),
     )
   })
+  it('saves the optional sleep quality and details', async () => {
+    const user = userEvent.setup()
+    form()
+    await user.click(screen.getByRole('button', { name: 'Sleep quality 4 of 5: Good' }))
+    await user.click(screen.getByRole('button', { name: 'Sleep details (optional)' }))
+    await user.type(screen.getByLabelText('Times woken'), '2')
+    await user.click(screen.getByRole('button', { name: 'Noise' }))
+    await user.click(submit())
+    await waitFor(() =>
+      expect(mocks.saveHealth).toHaveBeenCalledWith(
+        DAY,
+        expect.objectContaining({ sleep_quality: 4, awakenings: 2, sleep_disturbances: ['Noise'] }),
+      ),
+    )
+  })
+  it('sends no quality columns when none are used, so a database without them still saves', async () => {
+    const user = userEvent.setup()
+    form({ log: H() })
+    await user.type(screen.getByLabelText('Notes'), '!')
+    await user.click(submit())
+    await waitFor(() => expect(mocks.saveHealth).toHaveBeenCalled())
+    expect(Object.keys(mocks.saveHealth.mock.calls[0][1]).filter((k) => k in NO_DETAILS)).toEqual([])
+  })
+  it('a stored rating can be cleared', async () => {
+    const user = userEvent.setup()
+    form({ log: H({ sleep_quality: 3 }) })
+    await user.click(screen.getByRole('button', { name: 'Sleep quality 3 of 5: Average' }))
+    await user.click(submit())
+    await waitFor(() => expect(mocks.saveHealth).toHaveBeenCalledWith(DAY, expect.objectContaining({ sleep_quality: null })))
+  })
   it('an existing log loads, starts clean (button disabled) and offers Delete with a date in the prompt', async () => {
     const user = userEvent.setup()
     mocks.confirm.mockResolvedValue(true)
@@ -230,11 +302,14 @@ describe('DailyLogForm', () => {
 
 describe('WaterDialog', () => {
   const open = () => render(<WaterDialog open onOpenChange={() => {}} date={DAY} />)
-  it('preset buttons add that amount to the given day', async () => {
+  const entry = (id, amount_ml, created_at) => ({ id, log_date: DAY, amount_ml, created_at })
+
+  it('each drink is saved as an entry for the given day', async () => {
     const user = userEvent.setup()
     open()
     await user.click(screen.getByRole('button', { name: '500' }))
-    await waitFor(() => expect(mocks.addWater).toHaveBeenCalledWith(DAY, 500))
+    await waitFor(() => expect(mocks.logWater).toHaveBeenCalledWith(DAY, 500, expect.stringMatching(/^\d{2}:\d{2}$/)))
+    expect(mocks.addWater).not.toHaveBeenCalled()
   })
   it('custom amounts are limited to 1–5000 ml and the field clears after adding', async () => {
     const user = userEvent.setup()
@@ -246,30 +321,42 @@ describe('WaterDialog', () => {
     await user.clear(screen.getByLabelText('Custom amount in ml'))
     await user.type(screen.getByLabelText('Custom amount in ml'), '330')
     await user.click(add)
-    await waitFor(() => expect(mocks.addWater).toHaveBeenCalledWith(DAY, 330))
+    await waitFor(() => expect(mocks.logWater).toHaveBeenCalledWith(DAY, 330, expect.any(String)))
     await waitFor(() => expect(screen.getByLabelText('Custom amount in ml')).toHaveValue(null))
   })
-  it('shows progress against the goal and offers Undo only for a drink added here', () => {
-    const { unmount } = open()
-    expect(screen.queryByRole('button', { name: /Undo last/ })).toBeNull()
-    expect(screen.getByText(/0 ml of 3000 ml today/)).toBeInTheDocument()
-    unmount()
+  it('Undo removes exactly the most recently added entry of that day, even one added earlier', async () => {
+    const user = userEvent.setup()
+    mocks.rows = [H({ water_ml: 900 })]
+    const last = entry('b', 150, '2026-11-02T09:00:00Z')
+    mocks.water = {
+      rows: [last, entry('a', 750, '2026-11-02T07:00:00Z'), { ...entry('z', 999, '2026-11-02T23:00:00Z'), log_date: '2026-11-01' }],
+      error: null,
+    }
+    open()
+    await user.click(screen.getByRole('button', { name: 'Undo last 150 ml' }))
+    await waitFor(() => expect(mocks.removeWaterLog).toHaveBeenCalledWith(last))
+  })
+  it('shows progress and no Undo when there is nothing to take back', () => {
     mocks.rows = [H({ water_ml: 1500 })]
     open()
     expect(screen.getByText(/1500 ml of 3000 ml today/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Undo last/ })).toBeNull() // nothing added here yet: no amount to take back
+    expect(screen.queryByRole('button', { name: /Undo last/ })).toBeNull()
   })
-  it('Undo takes back exactly the last amount added, and says so', async () => {
-    const { toast } = await import('sonner')
-    const user = userEvent.setup()
+  it.each([
+    ['Nutrition is locked', () => (mocks.locked = true)],
+    ['the entries table is unavailable', () => (mocks.water = { rows: [], error: new Error('missing') })],
+  ])('when %s it changes only the total, and undoes newest first', async (_why, arrange) => {
+    arrange()
     mocks.rows = [H({ water_ml: 1500 })]
+    const user = userEvent.setup()
     open()
+    await user.click(screen.getByRole('button', { name: '250' }))
+    await user.click(await screen.findByRole('button', { name: 'Undo last 250 ml' }))
     await user.click(screen.getByRole('button', { name: '500' }))
-    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith('Water logged'))
     await user.click(await screen.findByRole('button', { name: 'Undo last 500 ml' }))
-    await waitFor(() => expect(mocks.addWater).toHaveBeenLastCalledWith(DAY, -500))
-    await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith('Last drink removed'))
-    expect(screen.queryByRole('button', { name: /Undo last/ })).toBeNull() // one undo per drink
+    await waitFor(() => expect(mocks.addWater.mock.calls.map((c) => c[1])).toEqual([250, -250, 500, -500]))
+    expect(mocks.logWater).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Undo last/ })).toBeNull()
   })
 })
 
@@ -315,6 +402,24 @@ describe('HealthStats and HealthHistory', () => {
     render(<HealthHistory logs={[H()]} onSelect={onSelect} />)
     await user.click(screen.getByRole('button', { name: /Mon, 2 Nov/ }))
     expect(onSelect).toHaveBeenCalledWith(DAY)
+  })
+  it('history pages through every log and filters by date, goal and logged data', async () => {
+    const user = userEvent.setup()
+    const logs = Array.from({ length: 20 }, (_, i) =>
+      H({ id: String(i), log_date: `2026-10-${String(i + 1).padStart(2, '0')}`, sleep_minutes: i < 5 ? 500 : 300, weight_kg: null }),
+    )
+    render(<HealthHistory logs={logs} onSelect={() => {}} goalMinutes={450} />)
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Thu, 1 Oct/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Older' }))
+    expect(screen.getByRole('button', { name: /Thu, 1 Oct/ })).toBeInTheDocument()
+    await pickOption(user, screen.getByLabelText('Sleep goal filter'), 'met')
+    expect(screen.getByText('5 of 20 logs')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'History pages' })).toBeNull()
+    await pickOption(user, screen.getByLabelText('Logged data filter'), 'weight')
+    expect(screen.getByText('No logs match these filters.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
   })
   it('history has an empty state with a next step that opens today', async () => {
     const user = userEvent.setup()

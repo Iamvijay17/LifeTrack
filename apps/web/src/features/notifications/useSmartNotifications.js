@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { dueCandidates, sourceCandidates, SOURCE_KINDS, SOURCE_TABLES, sourceTables } from '@lifetrack/core/notificationSources'
 import * as store from '@/hooks/store'
 import { raiseNotification } from '@/services/api'
+import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { useNotificationSettings } from './useNotificationSettings'
 
 const TICK_MS = 60_000
@@ -36,8 +37,9 @@ function writeRaised(uid, raised, nowMs) {
  */
 export function useSmartNotifications() {
   const { settings, prefs, tz, userId, userSettings } = useNotificationSettings()
+  const healthLocked = useModuleLocks().isLocked('health')
   const latest = useRef({})
-  latest.current = { settings, prefs, tz, userSettings }
+  latest.current = { settings, prefs, tz, userSettings, healthLocked }
   const tables = sourceTables(prefs, settings).join(',')
 
   useEffect(() => {
@@ -49,7 +51,7 @@ export function useSmartNotifications() {
       if (busy || stopped) return
       busy = true
       try {
-        const { settings, prefs, tz, userSettings } = latest.current
+        const { settings, prefs, tz, userSettings, healthLocked } = latest.current
         const wanted = sourceTables(prefs, settings)
         // Habit pauses are optional (migration 0018): a missing table means "never paused", it must not hold back the habit nudge.
         const pausesToo = wanted.includes('habits') ? ['habit_pauses'] : []
@@ -76,6 +78,7 @@ export function useSmartNotifications() {
             milestones: peek('milestones'),
             transactions: peek('transactions'),
             budgets: peek('budgets'),
+            healthLogs: healthLocked ? null : peek('health_logs'),
           },
           { nowMs, tz, settings, prefs: usable, user: userSettings },
         )

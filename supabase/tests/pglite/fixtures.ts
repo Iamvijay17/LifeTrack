@@ -51,6 +51,7 @@ export const FIXTURES: Record<string, Fixture> = {
   exercise_logs: { parents: { workout_id: 'workouts' }, insert: (r, o, f) => one(r, `insert into exercise_logs(user_id, workout_id, exercise_name, exercise_id) values ($1,$2,'Bench',$3)`, [o, f.workout_id, f.exercise_id ?? null]) },
   body_measurements: { insert: (r, o) => one(r, `insert into body_measurements(user_id, measured_on, waist_cm) values ($1,'2026-11-02',82)`, [o]) },
   health_logs: { insert: (r, o) => one(r, `insert into health_logs(user_id, log_date) values ($1,'2026-11-02')`, [o]) },
+  sleep_sessions: { insert: (r, o) => one(r, `insert into sleep_sessions(user_id, log_date, start_time, end_time, duration_minutes) values ($1,'2026-11-02','14:00','14:30',30)`, [o]) },
   foods: { insert: (r, o) => one(r, `insert into foods(user_id, name, kcal) values ($1,'Idli',58)`, [o]) },
   food_logs: { insert: (r, o, f) => one(r, `insert into food_logs(user_id, log_date, meal_type, name, food_id) values ($1,'2026-11-02','breakfast','Idli',$2)`, [o, f.food_id ?? null]) },
   water_logs: { insert: (r, o) => one(r, `insert into water_logs(user_id, log_date, amount_ml) values ($1,'2026-11-02',250)`, [o]) },

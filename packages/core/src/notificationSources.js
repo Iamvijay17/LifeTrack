@@ -6,6 +6,7 @@
 import { addDays, dateStrInTz, fmtClock, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, zonedToMs } from '@lifetrack/utils'
 import { todayAgenda } from './agenda'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
+import { healthCandidates } from './healthWellness'
 import { categoryEnabled, fromItemPriority, topPriority } from './notifications'
 import { ruleStatus, ruleTitle } from './recurring'
 import { withPauses } from './streaks'
@@ -20,6 +21,7 @@ export const SOURCE_TABLES = {
   bill: ['recurring_rules', 'transactions', 'budgets'],
   study: ['learning_topics'],
   goal: ['goals', 'milestones'],
+  health: ['health_logs'],
 }
 /** Categories that smart notifications can come from, in the order the preferences list them. */
 export const SOURCE_KINDS = Object.keys(SOURCE_TABLES)
@@ -240,6 +242,8 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
       })
     }
   }
+  // Health reminders have their own switches (all off by default) and times; the category switch still silences them.
+  if (on('health')) out.push(...healthCandidates(d, { nowMs, tz, user }))
   return out
 }
 

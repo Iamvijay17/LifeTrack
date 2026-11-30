@@ -38,7 +38,7 @@ export const LOCKABLE_MODULES = [
     key: 'health',
     label: 'Health & sleep',
     blurb: 'Sleep, water, steps, weight and body measurements',
-    tables: ['health_logs', 'body_measurements'],
+    tables: ['health_logs', 'body_measurements', 'sleep_sessions'],
     widgets: ['sleep'],
     routes: ['/health'],
     legacy: false,

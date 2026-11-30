@@ -8,6 +8,8 @@ export function SleepFacts({ c, goalMinutes, energy }) {
     ['Usual bedtime', c.avgBedtime],
     ['Usual wake-up', c.avgWake],
     ['Regularity', c.label && `${c.label} (±${c.spreadMinutes} min)`],
+    ['Wake-up varies', c.wakeSpreadMinutes != null ? `±${c.wakeSpreadMinutes} min` : null],
+    ['Consistency score', c.score != null ? `${c.score} / 100` : null],
     ['Avg energy', energy != null ? `${energy} / 5` : null],
   ].filter(([, v]) => v)
   return (

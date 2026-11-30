@@ -60,6 +60,7 @@ export const EXPORTABLE = [
   ['exercise_logs', 'Exercise sets'],
   ['body_measurements', 'Body measurements'],
   ['health_logs', 'Sleep & health'],
+  ['sleep_sessions', 'Naps and other sleep'],
   ['transactions', 'Transactions'],
   ['budgets', 'Budgets'],
   ['recurring_rules', 'Recurring rules'],

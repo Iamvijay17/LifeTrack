@@ -1,5 +1,5 @@
 // Pure health-log logic (no React, no Supabase): the daily form <-> record conversion, the last-7-days series and summaries.
-import { addDays, eachDay, fmtDay } from '@lifetrack/utils'
+import { addDays, eachDay, fmtDay, sleepDetailsToForm, sleepDetailsToPayload } from '@lifetrack/utils'
 import { sleepMinutes } from './sleep'
 
 // -------------------------------------------------------------- form <-> record
@@ -12,10 +12,11 @@ export const logToForm = (h) => ({
   energy_level: h?.energy_level ? String(h.energy_level) : '',
   weight_kg: h?.weight_kg != null ? String(h.weight_kg) : '',
   notes: h?.notes ?? '',
+  ...sleepDetailsToForm(h),
 })
 
-/** The daily-log form values -> the columns to store. Sleep duration is derived here, never typed. */
-export function formToLog(v) {
+/** The daily-log form values -> the columns to store. Sleep duration is derived here, never typed. `stored` is the day's saved log, if any. */
+export function formToLog(v, stored) {
   const n = (s) => (s === '' ? null : Number(s))
   return {
     bedtime: v.bedtime || null,
@@ -26,6 +27,7 @@ export function formToLog(v) {
     energy_level: n(v.energy_level),
     weight_kg: n(v.weight_kg),
     notes: v.notes,
+    ...sleepDetailsToPayload(v, stored),
   }
 }
 

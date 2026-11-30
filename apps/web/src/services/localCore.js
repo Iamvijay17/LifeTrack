@@ -259,6 +259,25 @@ export const createLocalAdapter = ({ read, write, notify, listen, wipe }) => ({
       notify('health_logs')
       return clone(name === 'log_water' ? { entry, health: row } : row)
     }
+    if (name === 'update_water_log') {
+      // Emulates public.update_water_log (0034): the entry changes and the day's total moves by the difference.
+      if (!Number.isInteger(args.p_ml) || args.p_ml < 1 || args.p_ml > 5000) throw new AppError('amount must be between 1 and 5000 ml')
+      const db = read()
+      const logs = (db.water_logs ??= [])
+      const i = logs.findIndex((w) => w.id === args.p_id)
+      if (i < 0) throw new AppError('That record could not be found.', { code: 'P0002' })
+      const delta = args.p_ml - logs[i].amount_ml
+      logs[i] = { ...logs[i], amount_ml: args.p_ml, log_time: args.p_time ?? null, updated_at: monotonicNow() }
+      const health = (db.health_logs ??= [])
+      let h = health.findIndex((r) => r.log_date === logs[i].log_date)
+      if (h < 0) h = health.push(buildRow('health_logs', { log_date: logs[i].log_date, water_ml: logs[i].amount_ml })) - 1
+      else
+        health[h] = { ...health[h], water_ml: Math.max(0, Math.min(20000, (health[h].water_ml ?? 0) + delta)), updated_at: monotonicNow() }
+      write(db)
+      notify('water_logs')
+      notify('health_logs')
+      return clone({ entry: logs[i], health: health[h] })
+    }
     if (name === 'replace_exercise_logs') {
       const db = read()
       if (!(db.workouts ?? []).some((w) => w.id === args.p_workout))

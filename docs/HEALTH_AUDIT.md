@@ -1,0 +1,66 @@
+# Sleep & Health: audit and implementation plan
+
+Audit date: 30 Nov 2026. Scope of this change: **P0 only**.
+
+## Architecture as found
+
+| Area | Where it lives |
+| --- | --- |
+| Daily record | `health_logs`, one row per user and wake-up date, unique `(user_id, log_date)` |
+| Water entries | `water_logs` (0009). `log_water` / `delete_water_log` change the entry and `health_logs.water_ml` in one transaction. `add_water` (0004) changes only the total |
+| Body | `body_measurements`, one row per day; weight itself is in `health_logs.weight_kg` |
+| Access | RLS per user; module lock `health` covers `health_logs`, `body_measurements`; `nutrition` covers `water_logs` |
+| Goals | `user_settings.water_goal_ml`, `steps_goal`, `habit_prefs.sleep_goal_minutes` |
+| Shared logic | `core/sleep.js`, `core/health.js` (mobile), `core/web/health.js` (web), `core/score.js`, `core/progress.js`, `core/snapshots.js`, `core/fitness.js` (cardio steps) |
+| Steps | typed total plus estimate from cardio workouts (`stepsForDay`) |
+| Consumers | daily score and progress, dashboard widget, analytics, insights, PDF report, CSV, backup, developer API, nutrition water card, fitness body tab |
+| Client reads | the store loads each table completely (pages of 1000), so every screen already holds the full history |
+
+## Issues found
+
+1. The Health water dialog used `add_water`, which keeps no entry: web undo only worked inside one dialog session, and mobile always removed 250 ml.
+2. Sleep regularity looked at bedtime only, and averaged wake-up times linearly (23:30 and 00:30 averaged to noon).
+3. Charts were fixed at 7 days and history at 14 records.
+4. Form conversion is written twice (`core/web/health.js` and `schemas/forms.ts`), as are the series helpers (`core/health.js` and `core/web/health.js`). New logic goes into one shared place; the old duplicates are left alone.
+5. The daily log's water field overwrites the day's total, so it can differ from the sum of water entries. `waterDay` already tolerates this.
+
+## P0 plan (this change)
+
+- Longer chart ranges: 7/14/30/90 days, 6 months, 1 year, custom. `core/healthTracking.js`.
+- History: date search, quality / goal / metric filters, pagination. Client side, because the data is already loaded; a second server query path would duplicate it.
+- Exact water undo through `log_water` / `delete_water_log`, falling back to `add_water` when water entries are unavailable.
+- Target weight, target date, height and BMI. Stored in `user_settings.habit_prefs.body`; no new table. **This blob is not covered by the Health module lock on the server**; the screens that show it are.
+- Regularity: circular mean and spread for both times, plus a 0 to 100 score.
+- Sleep quality and optional detail fields: migration `0033_sleep_quality.sql` (additive).
+
+## Later phases (as planned at the audit)
+
+P1 mood, sessions and naps (new `sleep_sessions` table), sleep debt, water reminders, calendar. P2 HealthKit / Health Connect (needs a development build and native modules). P3 vitals, medication, symptoms, more measurements. P4 correlations, nudges, automation, reports.
+
+## P0 status (30 Nov 2026)
+
+Implemented on web and mobile. To use sleep quality on a real project, run `supabase/migrations/0033_sleep_quality.sql` first; until then the daily log still saves as long as the new fields are left empty.
+
+Verified: core 1227, data 289, schemas 143, mobile 237 unit and 126 screen tests, database 583 (PGlite and static), web 1469 of 1471 in the full run (the other two passed when rerun alone), and the health, nutrition, accessibility and responsive browser tests on the local backend.
+
+Not verified: a real Supabase project, and the mobile screens on a device or simulator.
+
+Limits:
+
+- History is filtered and paged on the device; there is no server-side query.
+- The sleep quality fields are not in the developer API, and the PDF report and insights do not summarise them yet.
+- Quality comparisons are tables of averages (shown from 5 rated nights), not correlations.
+- The recorded sleep duration is still bedtime to wake-up; time awake is stored but not subtracted.
+- On mobile, Undo uses water entries; it falls back to the total only when they cannot be read.
+
+## P1 (30 Nov 2026)
+
+Run `supabase/migrations/0034_health_wellness.sql` after 0033.
+
+- Mood, stress, motivation and wellbeing ratings and tags on `health_logs`; weekly and monthly trends, energy consistency, mood and energy by sleep length, health calendar.
+- Naps and other sleep in the new `sleep_sessions` table. The night's main sleep stays on `health_logs`, so existing data and the daily score are unchanged. Overlaps are refused by the apps, not by the database.
+- Sleep debt estimate over 14 days (`core/healthWellness.js`): naps count, extra sleep repays half and at most 60 minutes a day, days without a logged night are skipped.
+- Water: 30-day history, drinks by hour, editing an entry (`update_water_log`).
+- Reminders (all off by default) for water, wind down, bedtime, morning log and weekly weigh-in, as `health` notifications. They are raised while the web or mobile app is open; there is no server push for them.
+
+Not built: beverage types, step and movement reminders.
