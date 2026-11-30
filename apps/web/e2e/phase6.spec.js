@@ -255,7 +255,7 @@ test.describe('finance additions', () => {
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0) // the form animates out; until then the page's filter has a namesake in it
     await page.getByRole('button', { name: 'Payment methods: All methods' }).click()
-    await page.getByRole('checkbox', { name: 'Cash' }).check({ force: true })
+    await page.getByRole('group', { name: 'Payment methods' }).getByText('Cash').click()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('transaction-count')).toHaveText('1 of 2 transactions')
     await expect(page.getByTestId('filtered-summary')).toContainText('₹250')
@@ -268,7 +268,7 @@ test.describe('finance additions', () => {
     await expect(g.getByText('0%')).toBeVisible()
     await g.getByRole('button', { name: 'Actions for Laptop' }).click()
     await page.getByRole('menuitem', { name: 'Add funds' }).click()
-    await page.getByLabel('Amount').fill('10000')
+    await page.getByRole('dialog').getByLabel('Amount').fill('10000')
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(g.getByText('20%')).toBeVisible()
   })

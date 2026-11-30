@@ -265,3 +265,108 @@ describe('data is private to its owner', () => {
     expect(await adapter.list('challenge_templates')).toEqual([])
   })
 })
+
+// The refusals and no-op paths: what a person sees when something is not allowed, and that nothing is written.
+describe('missing records', () => {
+  const NOBODY = '33333333-3333-4333-8333-333333333333'
+  it('says what could not be found', async () => {
+    await expect(api.pauseChallenge(NOBODY, TODAY)).rejects.toThrow('That challenge could not be found.')
+    await expect(api.updateCheckin(NOBODY, { note: 'x' }, TODAY)).rejects.toThrow('That check-in could not be found.')
+    await expect(api.addToCheckin(NOBODY, 1, TODAY)).rejects.toThrow('That check-in could not be found.')
+  })
+  it('removing a check-in that is already gone is not an error', async () => {
+    expect(await api.removeCheckin(NOBODY)).toBeNull()
+  })
+})
+
+describe('repeating or contradicting a state change', () => {
+  const status = () => dump('challenges')[0].status
+  it('resuming a running challenge and cancelling a cancelled one change nothing', async () => {
+    const c = await mk()
+    expect(await api.resumeChallenge(c.id, TODAY)).toMatchObject({ status: 'active' })
+    await api.cancelChallenge(c.id)
+    const at = dump('challenges')[0].cancelled_at
+    expect(await api.cancelChallenge(c.id)).toMatchObject({ status: 'cancelled' })
+    expect(dump('challenges')[0].cancelled_at).toBe(at)
+  })
+  it('a cancelled challenge cannot be resumed or completed', async () => {
+    const c = await mk()
+    await api.cancelChallenge(c.id)
+    await expect(api.resumeChallenge(c.id, TODAY)).rejects.toThrow('Only a paused challenge can be resumed.')
+    await expect(api.completeChallenge(c.id, TODAY)).rejects.toThrow('Only a running challenge can be completed.')
+    expect(status()).toBe('cancelled')
+  })
+  it('resumes a challenge marked paused without a recorded pause', async () => {
+    const c = await mk()
+    await store.update('challenges', c.id, { status: 'paused' })
+    expect(await api.resumeChallenge(c.id, TODAY)).toMatchObject({ status: 'active', pauses: [] })
+  })
+  it('completes a paused challenge, and settling skips finished ones', async () => {
+    const c = await mk()
+    await api.pauseChallenge(c.id, TODAY)
+    expect(await api.completeChallenge(c.id, TODAY)).toMatchObject({ status: 'completed' })
+    expect(await api.settleChallenges('2027-01-01')).toEqual([])
+  })
+})
+
+describe('refused edits', () => {
+  it('re-validates the whole challenge and the habit link', async () => {
+    const c = await mk()
+    await expect(api.updateChallenge(c.id, { title: ' ' })).rejects.toThrow(/name/)
+    await expect(api.updateChallenge(c.id, { habit_id: '22222222-2222-4222-8222-222222222222' })).rejects.toThrow(/not available/)
+    const h = await habit()
+    expect((await api.updateChallenge(c.id, { habit_id: h.id, description: ' d ', notes: ' n ' })).habit_id).toBe(h.id)
+    expect(await api.updateChallenge(c.id, { habit_id: '' })).toMatchObject({ habit_id: null, description: 'd', notes: 'n' })
+  })
+  it('counts the check-ins that new dates would strand', async () => {
+    const c = await mk()
+    await checkin(c.id, '2026-11-02')
+    await checkin(c.id, '2026-11-09')
+    await expect(api.updateChallenge(c.id, { start_date: '2026-11-03' })).rejects.toThrow('1 check-in would fall outside the new dates. Remove it first.')
+    await expect(api.updateChallenge(c.id, { start_date: '2026-11-03', end_date: '2026-11-08' })).rejects.toThrow('2 check-ins would fall outside the new dates. Remove them first.')
+  })
+  it('refuses bad amounts, notes and evidence on a check-in, keeping it as it was', async () => {
+    const c = await mk()
+    const { checkin: k } = await checkin(c.id, '2026-11-03')
+    await expect(api.updateCheckin(k.id, { amount: 1.5 }, TODAY)).rejects.toThrow(/whole amount/)
+    await expect(api.updateCheckin(k.id, { amount: 0 }, TODAY)).rejects.toThrow(/whole amount/)
+    await expect(api.updateCheckin(k.id, { amount: 10000001 }, TODAY)).rejects.toThrow('That amount is too large.')
+    await expect(api.updateCheckin(k.id, { note: 'x'.repeat(501) }, TODAY)).rejects.toThrow(/500/)
+    await expect(api.updateCheckin(k.id, { evidence: [{ url: 'ftp://e.com' }] }, TODAY)).rejects.toThrow(/http/)
+    expect(dump('challenge_checkins')[0]).toMatchObject({ amount: 1, note: '' })
+  })
+  it('does not settle when no day is given', async () => {
+    const c = await mk({ kind: 'total', target: 10, unit: 'km' })
+    const { checkin: k } = await checkin(c.id, '2026-11-03', { amount: 2 })
+    expect((await api.updateCheckin(k.id, { amount: 10 })).completed).toBeNull()
+    expect(dump('challenges')[0].status).toBe('active')
+  })
+  it('locks the check-ins of a finished challenge', async () => {
+    const c = await mk()
+    const { checkin: k } = await checkin(c.id, '2026-11-03')
+    await api.cancelChallenge(c.id)
+    await expect(api.updateCheckin(k.id, { note: 'x' }, TODAY)).rejects.toThrow(/finished/)
+    await expect(api.removeCheckin(k.id)).rejects.toThrow(/finished/)
+    expect(dump('challenge_checkins')).toHaveLength(1)
+  })
+  it('passes on any other failure to save a check-in unchanged', async () => {
+    const c = await mk()
+    const insert = store.insert
+    store.insert = async () => {
+      throw new Error('offline')
+    }
+    await expect(checkin(c.id, '2026-11-03')).rejects.toThrow('offline')
+    store.insert = insert
+  })
+})
+
+describe('template edges', () => {
+  it('fills defaults, needs at least one day, and updates a saved template', async () => {
+    const t = await api.saveChallengeTemplate({ name: ' Walk ', category: 'Fitness' })
+    expect(t.name).toBe('Walk')
+    await expect(api.saveChallengeTemplate({ name: 'Zero', duration_days: 0 })).rejects.toThrow('A template must last at least one day.')
+    await expect(api.saveChallengeTemplate({ name: 'Half', duration_days: 1.5 })).rejects.toThrow('A template must last at least one day.')
+    expect(await api.saveChallengeTemplate({ name: 'Long walk', category: 'Fitness' }, t)).toMatchObject({ id: t.id, name: 'Long walk' })
+    expect(dump('challenge_templates')).toHaveLength(1)
+  })
+})

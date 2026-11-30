@@ -35,7 +35,7 @@ export function MultiSelect({ label, allLabel, options, value, onChange, format 
             checked={value.includes(o)}
             onChange={() => toggle(o)}
             label={format(o)}
-            className="flex w-full rounded-sm px-2.5 py-2 hover:bg-muted md:py-1.5"
+            className="relative flex w-full rounded-sm px-2.5 py-2 hover:bg-muted md:py-1.5"
           />
         ))}
         {value.length > 0 && (
