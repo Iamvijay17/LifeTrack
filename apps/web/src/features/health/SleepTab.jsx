@@ -13,7 +13,7 @@ import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useTables } from '@/hooks/store'
 import { saveRow } from '@/services/api'
-import { fmtDay, fmtDuration } from '@/lib/dates'
+import { fmtDay, fmtDuration, fmtTimeOfDay } from '@/lib/dates'
 import { Facts } from './common'
 
 const blank = (today) => ({ log_date: today, kind: 'nap', start_time: '', end_time: '', notes: '' })
@@ -153,7 +153,7 @@ export function SleepTab({ logs, today, goalMinutes }) {
                           {fmtDay(s.log_date, 'EEE, d MMM')} · {sessionLabel(s.kind)}
                         </p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)} · {fmtDuration(s.duration_minutes)}
+                          {fmtTimeOfDay(s.start_time)}–{fmtTimeOfDay(s.end_time)} · {fmtDuration(s.duration_minutes)}
                           {s.notes ? ` · ${s.notes}` : ''}
                         </p>
                       </div>

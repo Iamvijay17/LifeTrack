@@ -39,7 +39,7 @@ export function TodayTab({ n, day, today, nowTime, setDay, actions, goalsDialog 
           </p>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:items-start">
         <CalorieHero totals={totals} goals={goals} isToday={day === today} onEditGoals={goalsDialog} />
         <WaterCard day={water} goal={waterGoal} date={day} today={today} nowTime={nowTime} />
       </div>
@@ -56,7 +56,7 @@ export function TodayTab({ n, day, today, nowTime, setDay, actions, goalsDialog 
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
           {meals.map((meal) => (
             <MealSection
               key={meal.id}

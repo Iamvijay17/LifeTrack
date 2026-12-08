@@ -16,7 +16,7 @@ import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { useAction } from '@/hooks/useAction'
 import { useTables } from '@/hooks/store'
 import { editWaterLog, removeWaterLog } from '@/services/api'
-import { fmtDay } from '@/lib/dates'
+import { fmtDay, fmtTimeOfDay } from '@/lib/dates'
 import { Facts } from './common'
 
 function EditDrink({ entry, onClose }) {
@@ -81,10 +81,10 @@ function Drinks({ logs, today }) {
             {entries.length === 0 && <p className="px-5 py-4 text-sm text-muted-foreground">No separate drinks on this day.</p>}
             <ul className="divide-y divide-border/70">
               {entries.map((w) => {
-                const name = `${w.amount_ml} ml at ${w.log_time?.slice(0, 5) ?? 'no time'}`
+                const name = `${w.amount_ml} ml at ${fmtTimeOfDay(w.log_time) || 'no time'}`
                 return (
                   <li key={w.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm md:px-5">
-                    <span className="tabular-nums text-muted-foreground">{w.log_time?.slice(0, 5) ?? '—'}</span>
+                    <span className="tabular-nums text-muted-foreground">{fmtTimeOfDay(w.log_time) || '—'}</span>
                     <span className="flex-1 tabular-nums">{w.amount_ml} ml</span>
                     <Button variant="ghost" size="icon-sm" aria-label={`Edit ${name}`} onClick={() => setEditing(w)}>
                       <Pencil className="h-4 w-4" />

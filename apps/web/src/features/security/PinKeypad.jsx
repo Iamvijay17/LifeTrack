@@ -2,12 +2,20 @@ import { useEffect, useRef, useState } from 'react'
 import { Delete } from 'lucide-react'
 import { m, spring } from '@/components/motion/primitives'
 import { haptic } from '@/lib/interaction/haptics'
+import { sound } from '@/lib/interaction/SoundManager'
 import { cn } from '@/lib/utils'
 
-const tick = () => haptic('tick', 8) // a light tap on phones that support it
+const tick = () => haptic('tick', 20) // shorter than about 20 ms is not felt on many phones
+const RESULT_BUZZ = { error: [60, 60, 60], success: [25, 50, 40] }
 
 /** The PIN so far, as dots. `status` colours it: 'error' shakes and turns red, 'success' turns green and pulses. Never shows the digits. */
 export function PinDots({ length, filled, status = 'idle', className }) {
+  // A wrong or right PIN is heard and felt, not only seen. Here so that every PIN screen gets it.
+  useEffect(() => {
+    if (!RESULT_BUZZ[status]) return
+    sound.play(status)
+    haptic(status, RESULT_BUZZ[status])
+  }, [status])
   return (
     <m.div
       role="status"
@@ -91,6 +99,11 @@ export function PinKeypad({ onDigit, onBackspace, onClear, disabled, leftSlot, s
   handlers.current = { onDigit, onBackspace, onClear, disabled }
   useEffect(() => {
     if (!keyboard) return
+    // On-screen keys get their click from the app-wide listener; typed keys press no button, so they ask for it here.
+    const typed = () => {
+      sound.play('click')
+      tick()
+    }
     const onKey = (e) => {
       const h = handlers.current
       if (h.disabled || e.metaKey || e.ctrlKey || e.altKey) return
@@ -98,9 +111,11 @@ export function PinKeypad({ onDigit, onBackspace, onClear, disabled, leftSlot, s
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.isContentEditable) return
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault()
+        typed()
         h.onDigit?.(e.key)
       } else if (e.key === 'Backspace') {
         e.preventDefault()
+        typed()
         h.onBackspace?.()
       } else if (e.key === 'Escape') h.onClear?.()
     }

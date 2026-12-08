@@ -1,0 +1,37 @@
+name: Version bump
+
+# Every merge or push to main is a deploy, so each one raises the last digit of the app version (scripts/bump-version.mjs).
+# The commit made here is pushed with GITHUB_TOKEN, which does not start workflows again, so it cannot loop.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+# One at a time: two quick merges must not both claim the same number.
+concurrency:
+  group: version-bump
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Raise the version and push it
+        env:
+          # Authored by whoever merged, so the host does not see an unknown committer.
+          GIT_AUTHOR_NAME: ${{ github.actor }}
+          GIT_AUTHOR_EMAIL: ${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com
+          GIT_COMMITTER_NAME: ${{ github.actor }}
+          GIT_COMMITTER_EMAIL: ${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com
+        run: |
+          version=$(node scripts/bump-version.mjs)
+          git commit -am "chore: version $version"
+          git pull --rebase origin main
+          git push origin HEAD:main

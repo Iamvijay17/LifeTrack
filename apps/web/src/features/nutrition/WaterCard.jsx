@@ -9,9 +9,9 @@ import { useConfirm } from '@/components/shared/Confirm'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { logWater, removeWaterLog } from '@/services/api'
 import { MAX_WATER_ML, WATER_PRESETS, fmtMl, isValidWaterAmount, percentOfGoal } from '@/domain/nutrition'
-import { fmtDay } from '@/lib/dates'
+import { fmtDay, fmtTimeOfDay } from '@/lib/dates'
 
-const timeLabel = (w) => (w.log_time ? w.log_time.slice(0, 5) : '')
+const timeLabel = (w) => fmtTimeOfDay(w.log_time)
 
 /**
  * The day's water. The glass fills to today's share of the goal; +250 / +500 / custom add an entry, "Undo" takes the last one back.

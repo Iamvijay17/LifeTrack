@@ -1,6 +1,6 @@
 import { Children, Fragment, forwardRef, isValidElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
-import { fmtDay } from '@lifetrack/utils'
+import { fmtDay, fmtTimeOfDay, getDisplayPrefs } from '@lifetrack/utils'
 import { cn } from '@/lib/utils'
 import { useSettings } from '@/hooks/useSettings'
 import { Popup, usePopup } from './popup'
@@ -356,7 +356,9 @@ export const TimePicker = forwardRef(function TimePicker(
   const has = /^\d{2}:\d{2}/.test(current)
   const [h, m] = has ? [current.slice(0, 2), current.slice(3, 5)] : ['09', '00']
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
-  const col = (label, items, now, set) => (
+  // Values stay 24-hour; only the hour's wording follows the person's 12-hour choice.
+  const hourLabel = (v) => (getDisplayPrefs().time === '12h' ? `${v % 12 || 12} ${v < 12 ? 'AM' : 'PM'}` : v)
+  const col = (label, items, now, set, text = (v) => v) => (
     <div role="listbox" aria-label={label} className="max-h-48 flex-1 overflow-y-auto">
       {items.map((v) => (
         <button
@@ -370,7 +372,7 @@ export const TimePicker = forwardRef(function TimePicker(
             has && v === now && 'bg-primary-solid font-semibold text-primary-foreground hover:bg-primary-solid',
           )}
         >
-          {v}
+          {text(v)}
         </button>
       ))}
     </div>
@@ -390,12 +392,12 @@ export const TimePicker = forwardRef(function TimePicker(
         className={cn(trigger, className)}
         {...aria}
       >
-        <span className={cn(!has && 'text-muted-foreground')}>{has ? current.slice(0, 5) : placeholder}</span>
+        <span className={cn(!has && 'text-muted-foreground')}>{has ? fmtTimeOfDay(current) : placeholder}</span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
       </button>
       <Popup open={open} anchorRef={wrap} popupRef={popRef} role="dialog" aria-label="Choose time" className="w-48 p-2">
         <div className="flex gap-1">
-          {col('Hour', HOURS, h, (v) => commit(`${v}:${m}`))}
+          {col('Hour', HOURS, h, (v) => commit(`${v}:${m}`), hourLabel)}
           {col('Minute', minutes, m, (v) => commit(`${h}:${v}`))}
         </div>
         <div className="mt-2 flex justify-between border-t border-border pt-2 text-sm">
