@@ -76,6 +76,15 @@ Then create the schedule in the SQL editor (not a migration, because it contains
 Vercel (configured): Root Directory `apps/web`, install `pnpm install --frozen-lockfile`, build `pnpm build`, output `dist`, set the two `VITE_` variables **before** building. Cloudflare Pages: same build,
 `public/_redirects` and `public/_headers` apply. Other hosts: replicate rewrites and headers from `vercel.json`. After publishing: open `/privacy`, `/terms`, a deep link such as `/finance`, and confirm `sw.js` is fresh.
 
+### Versioning (automatic)
+
+Every deploy shows a new version without editing a file by hand.
+
+- **Web:** each build stamps its UTC time and commit, shown in the sidebar as `LifeTrack v1.0.0 · build 261130.1609` (hover for the commit).
+- **Android:** `scripts/release-android.sh --publish` raises the patch number when the current one is already released (`scripts/bump-version.mjs`
+  updates `apps/mobile/app.config.ts` and both `package.json` files). Commit those files afterwards.
+- **Minor or major:** edit the `version` in `apps/mobile/app.config.ts` by hand.
+
 ## 8. Domain and HTTPS
 
 The repository does not configure a domain. Choose the public web URL first because it is used in four places: Supabase Auth Site URL and redirect URLs, `EXPO_PUBLIC_WEB_URL` (mobile privacy/terms links and

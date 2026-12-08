@@ -29,6 +29,14 @@ done
 
 VERSION="$(cd "$MOBILE" && npx expo config --json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).version))")"
 
+# Rule: every release gets a new version. Bump only when this one is already published, so retrying a failed build does not skip numbers.
+BUMPED=""
+if [ "${1:-}" = "--publish" ] && gh release view "v$VERSION" >/dev/null 2>&1; then
+  VERSION="$(node "$ROOT/scripts/bump-version.mjs")"
+  BUMPED=1
+  echo "Version raised to $VERSION"
+fi
+
 cd "$MOBILE"
 npx expo prebuild --platform android --no-install --clean
 (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a)
@@ -44,3 +52,4 @@ rm -f "$OUT.aligned" "$OUT.idsig"
 if [ "${1:-}" = "--publish" ]; then
   gh release create "v$VERSION" "$OUT" --title "LifeTrack $VERSION" --notes "Android APK. Download, open it, and allow installs from this source if asked."
 fi
+[ -z "$BUMPED" ] || echo "Commit the new version $VERSION (apps/mobile/app.config.ts and both package.json files)."
