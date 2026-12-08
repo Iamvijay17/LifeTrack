@@ -80,6 +80,8 @@ Vercel (configured): Root Directory `apps/web`, install `pnpm install --frozen-l
 
 Every deploy shows a new version without editing a file by hand.
 
+- **Every deploy:** each push or merge to `main` runs `.github/workflows/version-bump.yml`, which raises the last digit and commits it as
+  `chore: version x.y.z`. The host deploys that commit too, so the new number is live a few minutes after the merge. Pull `main` before your next change.
 - **Web:** each build stamps its UTC time and commit, shown in the sidebar as `LifeTrack v1.0.0 · build 261130.1609` (hover for the commit).
 - **Android:** `scripts/release-android.sh --publish` raises the patch number when the current one is already released (`scripts/bump-version.mjs`
   updates `apps/mobile/app.config.ts` and both `package.json` files). Commit those files afterwards.
