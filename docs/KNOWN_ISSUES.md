@@ -53,7 +53,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 
 | # | Item | Sev |
 | --- | --- | --- |
-| U1 | All six GitHub Actions workflows (`ci.yml` … `mobile-build.yml`) | Medium |
+| U1 | The GitHub Actions workflows (`ci.yml`, …) | Medium |
 | U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
 | U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders |
 | U4 | EAS builds, Maestro device flows, native pickers/keyboard/deep links on devices | Medium |
