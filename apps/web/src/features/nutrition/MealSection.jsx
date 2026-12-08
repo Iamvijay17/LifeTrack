@@ -1,4 +1,5 @@
 import { Coffee, Copy, Moon, Pencil, Plus, Sun, Sunset, Trash2 } from 'lucide-react'
+import { fmtTimeOfDay } from '@/lib/dates'
 import { AnimatePresence, ease, m } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -31,7 +32,7 @@ export function EntryRow({ entry, onEdit, onDuplicate, onDelete, ctxProps }) {
         <p className="truncate text-sm font-medium">{entry.name}</p>
         <p className="truncate text-xs text-muted-foreground">
           {qtyText(entry)}
-          {entry.log_time ? ` · ${entry.log_time.slice(0, 5)}` : ''}
+          {entry.log_time ? ` · ${fmtTimeOfDay(entry.log_time)}` : ''}
         </p>
         <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted-foreground/90">
           P {fmtGrams(entry.protein_g)} · C {fmtGrams(entry.carbs_g)} · F {fmtGrams(entry.fat_g)}

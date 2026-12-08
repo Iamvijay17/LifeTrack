@@ -2,12 +2,12 @@ import { ArrowRight, EyeOff, History, Undo2 } from 'lucide-react'
 import { Badge } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { fmtDateTime } from '@/lib/dates'
+import { fmtDateTime, fmtTimeOfDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { slotText, when } from './format'
 
 const SOURCE = { recovery: 'Recovered', rebalance: 'Rebalanced', manual: 'Adjusted' }
-const hh = (t) => (t ? String(t).slice(0, 5) : null)
+const hh = (t) => (t ? fmtTimeOfDay(String(t)) : null)
 
 /** Every move and every "not now", newest first. A move can be undone while the task is still where it was put; a hidden suggestion can be shown again. */
 export function HistoryPanel({ rows, tasks, ctx, onUndo, onRestore, busyId }) {

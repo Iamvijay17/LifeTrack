@@ -655,3 +655,81 @@ describe('Food & Nutrition page', () => {
     expect(screen.getAllByText(/^≈ /).length).toBeGreaterThan(10)
   })
 })
+
+describe('FoodPickerDialog: several dishes at once', () => {
+  const open = (props = {}) =>
+    render(
+      <FoodPickerDialog
+        open
+        onOpenChange={vi.fn()}
+        catalog={buildCatalog([], STARTER_FOODS)}
+        favorites={[]}
+        logs={[]}
+        ctx={{ date: DAY, meal: 'breakfast', time: '08:00' }}
+        onToggleFavorite={vi.fn()}
+        onManual={vi.fn()}
+        onDetails={vi.fn()}
+        {...props}
+      />,
+    )
+  const pickTwo = async (user) => {
+    const search = screen.getByLabelText('Search foods')
+    await user.type(search, 'idli')
+    await user.click(screen.getByRole('button', { name: 'Select Idli' }))
+    await user.clear(search)
+    await user.type(search, 'coconut chutney')
+    await user.click(screen.getAllByRole('button', { name: /^Select Coconut chutney/ })[0])
+  }
+  const savedNames = () => mocks.saveRow.mock.calls.map((c) => c[2].name)
+
+  it('collects dishes with their quantities and logs them all with one button', async () => {
+    const onOpenChange = vi.fn()
+    const user = userEvent.setup()
+    open({ onOpenChange })
+    await pickTwo(user)
+    expect(mocks.saveRow).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'More Idli' }))
+    await user.click(screen.getByRole('button', { name: /^Add 2 foods to Breakfast/ }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(savedNames()).toEqual(['Idli', expect.stringMatching(/chutney/i)])
+    expect(mocks.saveRow.mock.calls[0][2]).toMatchObject({ meal_type: 'breakfast', log_date: DAY, quantity: 1.5, kcal: 87 })
+  })
+
+  it('"Pick more dishes" puts a chosen serving into the list instead of closing', async () => {
+    const onOpenChange = vi.fn()
+    const user = userEvent.setup()
+    open({ onOpenChange })
+    await user.type(screen.getByLabelText('Search foods'), 'idli')
+    await user.click(within(screen.getByRole('list', { name: 'Foods' })).getAllByRole('button')[0])
+    await user.click(screen.getByRole('button', { name: '3 idlis' }))
+    await user.click(screen.getByRole('button', { name: 'Pick more dishes' }))
+    expect(within(screen.getByRole('list', { name: 'Selected foods' })).getByText(/3 idlis/)).toBeInTheDocument()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(mocks.saveRow).not.toHaveBeenCalled()
+  })
+
+  it('keeps only the unsaved dishes when a save fails, so a retry cannot log one twice', async () => {
+    const onOpenChange = vi.fn()
+    mocks.saveRow.mockImplementationOnce(async (_t, _e, v) => ({ id: 'a', ...v })).mockRejectedValueOnce(new Error('offline'))
+    const user = userEvent.setup()
+    open({ onOpenChange })
+    await pickTwo(user)
+    await user.click(screen.getByRole('button', { name: /^Add 2 foods to Breakfast/ }))
+    const retry = await screen.findByRole('button', { name: /^Add 1 food to Breakfast/ })
+    expect(onOpenChange).not.toHaveBeenCalled()
+    await user.click(retry)
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(savedNames().filter((n) => n === 'Idli')).toHaveLength(1)
+  })
+
+  it('asks before throwing away a picked list', async () => {
+    const onOpenChange = vi.fn()
+    mocks.confirm.mockResolvedValue(false)
+    const user = userEvent.setup()
+    open({ onOpenChange })
+    await pickTwo(user)
+    await user.click(screen.getByRole('button', { name: 'Close' }))
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Discard your list?' }))
+    expect(onOpenChange).not.toHaveBeenCalled()
+  })
+})

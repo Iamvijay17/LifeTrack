@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { isReminderOverdue, kindLabel, repeatLabel } from '@/domain/reminders'
-import { fmtDay } from '@/lib/dates'
+import { fmtDay, fmtTimeOfDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { PRIORITY_STYLE } from './notificationTheme'
 
@@ -41,7 +41,7 @@ export function RemindersTab({ reminders, today, nowTime, onCreate, onEdit, onRe
                   {PRIORITY_STYLE[p]?.show && <Badge tone={PRIORITY_STYLE[p].tone}>{priorityLabel(p)}</Badge>}
                   {overdue && <Badge tone="warning">Overdue</Badge>}
                   <span>
-                    {fmtDay(r.remind_date, 'EEE, d MMM yyyy')} · {r.remind_time.slice(0, 5)}
+                    {fmtDay(r.remind_date, 'EEE, d MMM yyyy')} · {fmtTimeOfDay(r.remind_time)}
                     {r.repeat !== 'none' && ` · ${repeatLabel(r.repeat).toLowerCase()}`}
                     {!r.active && ' · done'}
                   </span>

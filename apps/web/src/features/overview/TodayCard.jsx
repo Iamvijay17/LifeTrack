@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { fmtTimeOfDay } from '@/lib/dates'
 import {
   Bell,
   Briefcase,
@@ -97,7 +98,7 @@ function Row({ item, today, money, onToggle, isNext }) {
         )}
         {item.time && (
           <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
-            {item.time}
+            {fmtTimeOfDay(item.time)}
           </span>
         )}
       </Link>
