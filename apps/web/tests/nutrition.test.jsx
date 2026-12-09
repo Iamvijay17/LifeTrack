@@ -695,14 +695,14 @@ describe('FoodPickerDialog: several dishes at once', () => {
     expect(mocks.saveRow.mock.calls[0][2]).toMatchObject({ meal_type: 'breakfast', log_date: DAY, quantity: 1.5, kcal: 87 })
   })
 
-  it('"Pick more dishes" puts a chosen serving into the list instead of closing', async () => {
+  it('"Add another dish" puts a chosen serving into the list instead of closing', async () => {
     const onOpenChange = vi.fn()
     const user = userEvent.setup()
     open({ onOpenChange })
     await user.type(screen.getByLabelText('Search foods'), 'idli')
     await user.click(within(screen.getByRole('list', { name: 'Foods' })).getAllByRole('button')[0])
     await user.click(screen.getByRole('button', { name: '3 idlis' }))
-    await user.click(screen.getByRole('button', { name: 'Pick more dishes' }))
+    await user.click(screen.getByRole('button', { name: 'Add another dish' }))
     expect(within(screen.getByRole('list', { name: 'Selected foods' })).getByText(/3 idlis/)).toBeInTheDocument()
     expect(onOpenChange).not.toHaveBeenCalled()
     expect(mocks.saveRow).not.toHaveBeenCalled()

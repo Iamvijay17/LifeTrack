@@ -207,6 +207,12 @@ export function localDayMinutes(input: Date | string | number, tz: string = DEFA
 /** 'HH:mm' from minutes since midnight (1440 reads as 24:00). */
 export const minutesToTime = (mins: number): string => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
 
+/** A stored "HH:mm" (or "HH:mm:ss") time, shown the way the person chose. Empty when there is none. */
+export const fmtTimeOfDay = (t: string | null | undefined): string => {
+  const mins = timeToMinutes(t)
+  return mins == null ? '' : fmtClock(mins)
+}
+
 /** A clock time for display: "9:30 AM" (12-hour) or "09:30" (24-hour). `mins` is minutes since midnight. */
 export function fmtClock(mins: number, hour12?: boolean): string {
   const use12 = hour12 ?? displayPrefs.time === '12h'
