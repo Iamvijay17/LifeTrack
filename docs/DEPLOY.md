@@ -9,7 +9,6 @@ Nothing deploys automatically. Every release step is a manually started GitHub A
 | variable | `SUPABASE_PROJECT_REF` | db-migrate, deploy-functions |
 | secret | `SUPABASE_ACCESS_TOKEN` (supabase.com/dashboard/account/tokens) | db-migrate, deploy-functions |
 | secret | `SUPABASE_DB_PASSWORD` | db-migrate |
-| variable | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (public values) | deploy-web |
 
 Never store the service-role key in GitHub for these workflows; none of them needs it.
 
@@ -34,20 +33,11 @@ Runs the reminder Deno tests, then deploys every function: `send-reminders`, `ap
 Each function's secrets are listed in its `index.ts` header. Secrets (`CRON_SECRET`, optional `EXPO_ACCESS_TOKEN`)
 are set once by hand (`supabase secrets set`, see NATIVE.md); the workflow never touches them. The pg_cron schedule is also a one-time manual SQL step.
 
-## Web — *Web release build (manual)*
-Builds against the Environment's project, scans the bundle for secrets and uploads it as an artifact. Publishing is a placeholder step:
-pick your host (examples in the workflow). The host must serve `/index.html` for unknown paths and must not cache `sw.js` aggressively.
+## Web
+The host (Vercel) builds and publishes every push to `main`; see DEPLOYMENT.md.
 
 ## Mobile
-See *Building with CI (EAS)* in NATIVE.md.
-
-## Downloads on the GitHub Releases page — *Publish a release*
-Run *Actions > Publish a release > Run workflow* with a version such as `v1.0.0`. It builds the web bundle (zip) and, if you tick **Android**, the
-preview APK through EAS, then creates a GitHub Release with the files attached so they can be downloaded at any time.
-- Needs the repository **variables** `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public values) for the web bundle.
-- The Android option also needs the `EXPO_TOKEN` secret, `eas init`, and a keystore created once (docs/NATIVE.md). Free EAS builds can queue for a while; the job waits up to 90 minutes.
-- Leave **pre-release** ticked until the legal documents are finished (`node scripts/check-legal-ready.mjs`); a full release refuses to publish otherwise.
-- Installing an APK on a phone needs "install unknown apps" allowed; it is not a store release. iOS builds cannot be distributed this way (they need TestFlight/App Store).
+`scripts/release-android.sh` builds the APK on your machine (`--publish` adds it to GitHub Releases). For EAS cloud builds see NATIVE.md.
 
 ## Suggested release order
 migrations (dry run, apply) -> Edge Function -> web -> mobile build. Migrations are additive and the apps tolerate the old schema, so a

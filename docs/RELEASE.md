@@ -37,13 +37,12 @@ Tick the boxes in the release PR/issue as you go.
 - [ ] Create the pg_cron schedule (NATIVE.md); after 5 minutes `select * from cron.job_run_details order by start_time desc limit 5;` shows success
 
 ## 5. Web
-- [ ] **Web release build (manual)** for `production` (builds against the production project, scans the bundle, uploads artifact)
-- [ ] Publish the artifact with your host; confirm `/privacy`, `/terms`, deep links (SPA fallback) and that `sw.js` is not cached long-term
+- [ ] Merge to `main` (the host builds and publishes it); confirm `/privacy`, `/terms`, deep links (SPA fallback) and that `sw.js` is not cached long-term
 - [ ] Sign up, create data, sign out/in, delete a test account on the live site
 
 ## 6. Mobile
 - [ ] **YOU**: `eas init`, EAS env vars (`EAS_PROJECT_ID`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_WEB_URL`), FCM `GOOGLE_SERVICES_JSON`, APNs via `eas credentials`
-- [ ] Run **Mobile build (EAS)** with profile `preview` -> install on devices -> run the device matrix below
+- [ ] Run `eas build --profile preview` -> install on devices -> run the device matrix below
 - [ ] Run profile `production` (needs approval), submit to TestFlight and Play **internal testing** first
 - [ ] **YOU**: Maestro flows on a device (`apps/mobile/.maestro/README.md`)
 

@@ -82,17 +82,15 @@ Regenerate icons/splash from the brand mark: `cd apps/web && node scripts/genera
 - [ ] **Fingerprint / face** (Android with a fingerprint, iPhone with Face ID, and an iPhone with Touch ID if available): Turn on shows the system prompt once; the lock screen offers the sensor by itself and a cancelled prompt leaves the PIN pad; unlocking works; adding a fingerprint in the phone's settings turns it off with a clear message; turning the app lock off and on again requires setting it up again; removing the phone from the web (or another phone) makes the next try say so and fall back to the PIN.
 - [ ] A tapped notification while locked opens the lock screen, then its screen after the unlock (once, not after every unlock).
 
-## Building with CI (EAS)
+## Building with EAS
 
-`.github/workflows/mobile-build.yml` starts EAS builds from GitHub. It needs your Expo account first (without `EXPO_TOKEN` it fails at its first step with a message saying so):
+There is no GitHub workflow for this; run it from `apps/mobile` with your Expo account:
 
-1. Finish `eas init` (step 1 above) and create an Expo access token (expo.dev > Account settings > Access tokens).
-2. In GitHub: *Settings > Secrets and variables > Actions* — add the secret `EXPO_TOKEN`. (The old `EAS_ENABLED` variable is no longer used.)
-3. *Settings > Environments*: create `production` and add **required reviewers**, so a production build needs a human approval.
-4. Put the public values in EAS environment variables for each profile (`development`, `preview`, `production`):
+1. Finish `eas init` (step 1 above).
+2. Put the public values in EAS environment variables for each profile (`development`, `preview`, `production`):
    `EAS_PROJECT_ID`, `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` (never a service-role key), plus the `GOOGLE_SERVICES_JSON` file secret.
-5. Run *Actions > Mobile build (EAS) > Run workflow* (profile `preview` for testers, `production` for the stores), or push a tag `mobile-v1.0.0` for a preview build.
+3. `eas build --profile preview --platform android` for testers, `--profile production` for the stores.
 
-Guards: a **production** build fails fast if `EAS_PROJECT_ID`, the Supabase URL or the anon key is missing, or if a secret-looking key was supplied as the public key (`app.config.ts`, covered by `tests/appConfig.test.ts`). The workflow also repeats typecheck, the secrets scan and the mobile tests first.
+Guards: a **production** build fails fast if `EAS_PROJECT_ID`, the Supabase URL or the anon key is missing, or if a secret-looking key was supplied as the public key (`app.config.ts`, covered by `tests/appConfig.test.ts`).
 
 Not included on purpose: store submission (`eas submit`) and over-the-air updates. `runtimeVersion` uses the `appVersion` policy so OTA can be added later without changing the native fingerprint rules; until `expo-updates` is installed (a native change that needs a new build), every release goes through a store build.

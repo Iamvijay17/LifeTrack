@@ -11,9 +11,8 @@ flowchart LR
   Dev["Developer / PR"] --> CI["ci.yml (PR gate)"]
   CI --> Mig["db-migrate.yml<br/>dry run → apply<br/>(staging, production)"]
   Mig --> Fn["deploy-functions.yml<br/>send-reminders"]
-  Fn --> Web["deploy-web.yml<br/>build + secret scan + artifact"]
-  Web --> Host["Static host of your choice<br/>(Vercel / Cloudflare Pages / Netlify / rsync)"]
-  Fn --> Mob["mobile-build.yml → EAS<br/>preview / production"]
+  Fn --> Host["Web: push to main<br/>Vercel builds and publishes"]
+  Fn --> Mob["eas build<br/>preview / production"]
   Mob --> Stores["TestFlight / Play internal testing"]
 ```
 
@@ -37,7 +36,7 @@ No workflow needs the Supabase service-role key. Put required reviewers on the `
 | App | Command | Output | Guards |
 | --- | --- | --- | --- |
 | Web | `pnpm build` (runs `prebuild` = exercise-image verification, then `vite build`) | `apps/web/dist` (hashed assets, `sw.js`, `manifest.webmanifest`, `/exercises/`) | Refuses to build a usable app without credentials (`__BACKEND__ = 'none'`); `check-no-secrets` and `verify:bundles` in CI; `check-legal-ready.mjs` for production |
-| Mobile (cloud) | `eas build --profile production --platform all` via *Mobile build (EAS)* | Android App Bundle / iOS archive; `autoIncrement` build numbers; `appVersionSource: remote` | `app.config.ts` throws if `EAS_PROJECT_ID`, URL, anon key or `EXPO_PUBLIC_WEB_URL` is missing, or the "public" key looks secret |
+| Mobile (cloud) | `eas build --profile production --platform all` | Android App Bundle / iOS archive; `autoIncrement` build numbers; `appVersionSource: remote` | `app.config.ts` throws if `EAS_PROJECT_ID`, URL, anon key or `EXPO_PUBLIC_WEB_URL` is missing, or the "public" key looks secret |
 | Mobile (local APK) | `scripts/release-android.sh [--publish]` | Signed APK; `--publish` creates a GitHub Release | Needs the signing key and `.env.local` |
 
 Versions: `apps/mobile/app.config.ts` `version` (currently `2.3.0`, tagged `v2.3.0`); `apps/web/package.json` is still `1.0.0` and `CHANGELOG.md` has no per-version
@@ -47,7 +46,6 @@ sections after `1.0.0` ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Over-the-air update
 
 - **Web:** any static host that (1) serves `/index.html` for unknown paths (`vercel.json` rewrite / `public/_redirects` `/* /index.html 200`), (2) serves the security headers (`vercel.json` or `public/_headers`),
   (3) does **not** cache `sw.js` or `manifest.webmanifest` (headers provided), (4) serves `/exercises/` (≈ 99 MB, also used by the mobile app), and (5) uses HTTPS (required for PWA install and the service worker).
-  The workflow `deploy-web.yml` only builds and uploads an artifact; **the publish step is a placeholder** to fill in.
 - **Backend:** a Supabase project (Postgres, Auth, Realtime, Edge Functions, `pg_cron`, `pg_net`, Vault). The free tier suffices for personal use; enable Point-in-time recovery or backups on production.
 - **Mobile:** Apple Developer and Google Play accounts, an Expo account, Firebase project (FCM v1) for Android push, APNs key via `eas credentials` for iOS push.
 
