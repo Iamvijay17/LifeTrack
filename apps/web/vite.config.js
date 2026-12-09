@@ -10,12 +10,17 @@ import { buildStamp, commitId } from './scripts/build-info.js'
 // The one source of the displayed app version: this package's own package.json.
 const { version: APP_VERSION } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
 
+// Tests never talk to a real Supabase project, even when apps/web/.env holds real keys (a bare `vitest run` once made hundreds of real sign-ups).
+const NO_SUPABASE = { VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' }
+
 export default defineConfig(({ command, mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __APP_BUILD__: JSON.stringify(buildStamp()),
     __APP_COMMIT__: JSON.stringify(commitId()),
-    __BACKEND__: JSON.stringify(resolveBackend({ command, mode, env: loadEnv(mode, process.cwd(), 'VITE_') })),
+    __BACKEND__: JSON.stringify(
+      resolveBackend({ command, mode, env: { ...loadEnv(mode, process.cwd(), 'VITE_'), ...(mode === 'test' ? NO_SUPABASE : {}) } }),
+    ),
   },
   plugins: [
     react(),
@@ -93,6 +98,7 @@ export default defineConfig(({ command, mode }) => ({
     environment: 'jsdom',
     testTimeout: 30_000,
     globals: true,
+    env: NO_SUPABASE,
     setupFiles: ['./tests/setup.js'],
     include: ['tests/**/*.test.{js,jsx}'],
     coverage: {

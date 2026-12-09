@@ -7,8 +7,10 @@ import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
 import './index.css'
 import '@/lib/install'
 import { installErrorReporting } from '@/lib/errorReporting'
+import { installChunkReload } from '@/lib/chunkReload'
 
 installErrorReporting()
+installChunkReload()
 
 registerSW({ immediate: true })
 

@@ -2,6 +2,7 @@ import { Component } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { reportError } from '@/lib/errorReporting'
+import { reloadFresh, reloadIfStale } from '@/lib/chunkReload'
 
 /**
  * Catches render-time exceptions so one broken component can't white-screen the app.
@@ -16,6 +17,8 @@ export class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
+    // A deploy removed the files this page needs: load the new version instead of showing an error.
+    if (reloadIfStale(error)) return
     console.error('LifeTrack render error:', error, info?.componentStack)
     reportError('frontend', error)
   }
@@ -42,7 +45,7 @@ export class ErrorBoundary extends Component {
             <Button variant="outline" onClick={() => this.setState({ error: null })}>
               Try again
             </Button>
-            <Button onClick={() => window.location.reload()}>Reload</Button>
+            <Button onClick={() => reloadFresh()}>Reload</Button>
           </div>
         </div>
       </div>
