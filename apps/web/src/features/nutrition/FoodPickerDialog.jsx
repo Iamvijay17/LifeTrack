@@ -259,7 +259,7 @@ function Detail({ food, ctx, meal, onMeal, listing, onList, onBack, onSaved, onD
               Add notes, date or time
             </Button>
             <Button variant="outline" disabled={!valid || pending} onClick={() => onList(draft())}>
-              Pick more dishes
+              Add another dish
             </Button>
             <Button loading={pending} disabled={!valid} onClick={() => add()}>
               <Check className="h-4 w-4" aria-hidden />
