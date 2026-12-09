@@ -17,7 +17,8 @@ beforeAll(async () => {
     ($1,'Reactor safety review','learning notes about react','Job Search','medium','pending','2026-12-05'),
     ($1,'100% done_ish','literal wildcard characters','Personal','low','pending','2026-11-10'),
     ($2,'Secret react plan','not for A','Personal','high','pending','2026-11-02')`, [A, B])
-  await q(`insert into notes(user_id, title, body, category, tags) values ($1,'React hooks','useEffect is tricky','Learning','{react,hooks}')`, [A])
+  // A note counts from the day it was last saved, so fix updated_at (default now()) or the date-range tests would depend on today's date.
+  await q(`insert into notes(user_id, title, body, category, tags, created_at, updated_at) values ($1,'React hooks','useEffect is tricky','Learning','{react,hooks}','2026-11-06 12:00+00','2026-11-06 12:00+00')`, [A])
   await q(`insert into transactions(user_id, type, amount_paise, category, txn_date, note) values ($1,'expense',25000,'Food','2026-11-03','React meetup snacks')`, [A])
   await q(`insert into learning_topics(user_id, group_name, name, created_at) values ($1,'Frontend','React','2026-11-05 09:00+00')`, [A])
   await q(`insert into calendar_events(user_id, title, starts_at, ends_at, category, priority, timezone) values ($1,'React workshop','2026-11-20 10:00+00','2026-11-20 11:00+00','learning','urgent','UTC')`, [A])
