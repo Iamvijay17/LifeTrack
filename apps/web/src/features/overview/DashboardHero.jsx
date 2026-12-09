@@ -2,20 +2,24 @@ import { Flame, SlidersHorizontal } from 'lucide-react'
 import { AnimatedValue, ease, m } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
-import { timeStrInTz } from '@/lib/dates'
+import { getDisplayPrefs, timeStrInTz } from '@/lib/dates'
 import { plural } from '@/lib/utils'
 
 /** The clock ticks here and nowhere else, so a second passing re-renders only these few characters. */
-function LiveClock({ tz }) {
+export function LiveClock({ tz }) {
   const now = useNow(1000)
-  const [h, min] = timeStrInTz(new Date(now), tz).split(':')
+  const [h24, min] = timeStrInTz(new Date(now), tz).split(':')
+  const hour12 = getDisplayPrefs().time === '12h'
+  const h = hour12 ? String(Number(h24) % 12 || 12) : h24
+  const period = hour12 ? (Number(h24) < 12 ? 'AM' : 'PM') : null
   return (
-    <time aria-label={`Current time ${h}:${min}`} className="font-semibold tabular-nums tracking-display">
+    <time aria-label={`Current time ${h}:${min}${period ? ` ${period}` : ''}`} className="font-semibold tabular-nums tracking-display">
       {h}
       <span className="lt-colon" aria-hidden>
         :
       </span>
       {min}
+      {period && <span className="ml-1.5 text-[0.45em] text-muted-foreground">{period}</span>}
     </time>
   )
 }
