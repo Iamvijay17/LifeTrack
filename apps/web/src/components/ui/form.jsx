@@ -16,6 +16,14 @@ export const Textarea = forwardRef(({ className, rows = 3, ...p }, ref) => (
 Textarea.displayName = 'Textarea'
 export { Select } from './pickers'
 
+/** A native label click "presses" a button, which would open a dropdown or picker. Like a text input, it should only take focus. */
+function focusOnly(e) {
+  const el = e.currentTarget.control
+  if (el?.tagName !== 'BUTTON') return
+  e.preventDefault()
+  el.focus()
+}
+
 /** Label + control + error. The control gets the id / aria wiring automatically. */
 export function Field({ label, error, hint, children, className }) {
   const id = useId()
@@ -29,7 +37,7 @@ export function Field({ label, error, hint, children, className }) {
   return (
     <div className={cn('space-y-1.5', className)}>
       {label && (
-        <label htmlFor={id} className="block text-[13px] font-medium text-foreground/90">
+        <label htmlFor={id} onClick={focusOnly} className="block w-fit text-[13px] font-medium text-foreground/90">
           {label}
         </label>
       )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { NotebookPen, Plus, Search } from 'lucide-react'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
@@ -16,15 +16,20 @@ import { noteBulkItems, noteItems, notesPageItems } from '@/features/notes/conte
 import { NoteCard } from '@/features/notes/NoteCard'
 import { NoteViewer } from '@/features/notes/NoteViewer'
 import { filterNotes, noteCategories, noteTags } from '@/domain/notes'
+import { DashboardLoader } from '@/components/shared/ModuleDashboard'
 import { useTables } from '@/hooks/store'
 import * as store from '@/hooks/store'
 import { useShowMore } from '@/hooks/useShowMore'
 import { ShowMore } from '@/components/shared/ShowMore'
+import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { useAction } from '@/hooks/useAction'
 
+const NotesDashboard = lazy(() => import('@/features/notes/NotesDashboard'))
+
 export default function NotesPage() {
   const today = useToday()
+  const { settings } = useSettings()
   const confirm = useConfirm()
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState('notes')
@@ -41,13 +46,17 @@ export default function NotesPage() {
     const id = params.get('note')
     if (!id || loading) return
     const n = data.notes.find((x) => x.id === id)
-    if (n) setView(n)
+    if (n) {
+      setTab('notes')
+      setView(n)
+    }
     setParams({}, { replace: true })
   }, [params, loading, data.notes, setParams])
 
   // The Command Center's "New note" arrives as ?new=1.
   useEffect(() => {
     if (params.get('new') !== '1') return
+    setTab('notes')
     setDlg({ open: true, note: null })
     setParams({}, { replace: true })
   }, [params, setParams])
@@ -82,6 +91,13 @@ export default function NotesPage() {
     ),
   })
   const day = date ?? today
+  // From a bar on the dashboard to the notes behind it.
+  const showNotes = (f) => {
+    setQ('')
+    setCategory(f.category ?? '')
+    setTag(f.tag ?? '')
+    setTab('notes')
+  }
   const goalName = (id) => data.goals.find((g) => g.id === id)?.title
   const taskName = (id) => data.tasks.find((t) => t.id === id)?.title
   const openTasks = data.tasks.filter((t) => t.status !== 'cancelled')
@@ -107,12 +123,25 @@ export default function NotesPage() {
           options={[
             { value: 'notes', label: 'Notes' },
             { value: 'journal', label: 'Daily journal' },
+            { value: 'dashboard', label: 'Dashboard' },
           ]}
         />
         {tab === 'journal' && <DateNav date={day} onChange={setDate} today={today} />}
       </div>
       {tab === 'journal' ? (
         <Journal date={day} />
+      ) : tab === 'dashboard' ? (
+        <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
+          <DashboardLoader>
+            <NotesDashboard
+              notes={data.notes}
+              today={today}
+              settings={settings}
+              onCategory={(c) => showNotes({ category: c })}
+              onTag={(t) => showNotes({ tag: t })}
+            />
+          </DashboardLoader>
+        </DataGate>
       ) : (
         <DataGate loading={loading} error={error} onRetry={refetch} cards={0} skeleton="list">
           <div className="mb-4 flex flex-wrap items-center gap-2">

@@ -129,6 +129,23 @@ describe('Health sections', () => {
   }, 20000)
 })
 
+describe('Module dashboards', () => {
+  it.each([
+    ['Planner', Planner, 'planner', 'Open by priority'],
+    ['Goals', Goals, 'goals', 'Next milestones'],
+    ['Notes', Notes, 'notes', 'Top tags'],
+  ] as [string, React.ComponentType, string, string][])('%s has one, with and without data', async (_name, Screen, segment, heading) => {
+    for (const tables of [{ ...TABLES, user_settings: [{ id: 's', user_id: 'u', ...SETTINGS }] }, {}]) {
+      mockTables = tables
+      await show(Screen, segment)
+      await fireEvent.press(await screen.findByRole('tab', { name: 'Dashboard' }, { timeout: 8000 }))
+      expect(await screen.findByText(heading)).toBeTruthy()
+      await cleanup()
+      queryClient.clear()
+    }
+  }, 30000)
+})
+
 describe('sign-in', () => {
   it('shows the brand and the form', async () => {
     await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><SignIn /></ThemeProvider></SafeAreaProvider>)

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarCheck, Plus } from 'lucide-react'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
@@ -8,7 +8,8 @@ import { DataGate, EmptyState } from '@/components/shared/states'
 import { DateNav } from '@/components/shared/DateNav'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Progress } from '@/components/ui/misc'
+import { Progress, Segmented } from '@/components/ui/misc'
+import { DashboardLoader } from '@/components/shared/ModuleDashboard'
 import { WeekStrip } from '@/components/shared/WeekStrip'
 import { AnimatedValue, LayoutGroup } from '@/components/motion/primitives'
 import { useTables } from '@/hooks/store'
@@ -22,17 +23,26 @@ import { RecoveryBanner } from '@/features/recovery/RecoveryBanner'
 import { groupTasksForDay } from '@/domain/tasks'
 import { taskBulkItems, taskItems, taskPageItems } from './contextMenu'
 
+const PlannerDashboard = lazy(() => import('./PlannerDashboard'))
+
+const VIEWS = [
+  { value: 'day', label: 'Day plan' },
+  { value: 'dashboard', label: 'Dashboard' },
+]
+
 export default function PlannerPage() {
   const today = useToday()
   const { settings } = useSettings()
   const [date, setDate] = useState(null)
   const day = date ?? today
+  const [view, setView] = useState('day')
   const [params, setParams] = useSearchParams()
   // Deep link from global search: /planner?date=yyyy-MM-dd
   useEffect(() => {
     const target = params.get('date')
     if (!target) return
     setDate(target)
+    setView('day')
     setParams({}, { replace: true })
   }, [params, setParams])
   const [dialog, setDialog] = useState({ open: false, task: null })
@@ -86,82 +96,101 @@ export default function PlannerPage() {
           </Button>
         }
       />
-      <section className="lt-hero mb-4 grid grid-cols-1 items-center gap-x-6 gap-y-3 p-3 md:grid-cols-[minmax(0,1fr)_auto] md:p-4">
-        <WeekStrip days={week} selected={day} today={today} onSelect={setDate} label="This week's plan" />
-        <div className="flex flex-col items-stretch gap-2 md:w-64">
-          <DateNav date={day} onChange={setDate} today={today} />
-          {dayPlanned > 0 && (
-            <div className="px-1">
-              <p className="mb-1.5 flex justify-between text-xs text-muted-foreground">
-                <span>Day progress</span>
-                <span className="tabular-nums">
-                  <AnimatedValue value={dayDone} /> of {dayPlanned}
-                </span>
-              </p>
-              <Progress value={(dayDone / dayPlanned) * 100} label="Day progress" />
+      <Segmented aria-label="Planner view" className="mb-4" value={view} onChange={setView} options={VIEWS} />
+      {view === 'dashboard' ? (
+        <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
+          <DashboardLoader>
+            <PlannerDashboard
+              tasks={data.tasks}
+              today={today}
+              settings={settings}
+              onOpenDay={(d) => {
+                setDate(d)
+                setView('day')
+              }}
+            />
+          </DashboardLoader>
+        </DataGate>
+      ) : (
+        <>
+          <section className="lt-hero mb-4 grid grid-cols-1 items-center gap-x-6 gap-y-3 p-3 md:grid-cols-[minmax(0,1fr)_auto] md:p-4">
+            <WeekStrip days={week} selected={day} today={today} onSelect={setDate} label="This week's plan" />
+            <div className="flex flex-col items-stretch gap-2 md:w-64">
+              <DateNav date={day} onChange={setDate} today={today} />
+              {dayPlanned > 0 && (
+                <div className="px-1">
+                  <p className="mb-1.5 flex justify-between text-xs text-muted-foreground">
+                    <span>Day progress</span>
+                    <span className="tabular-nums">
+                      <AnimatedValue value={dayDone} /> of {dayPlanned}
+                    </span>
+                  </p>
+                  <Progress value={(dayDone / dayPlanned) * 100} label="Day progress" />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-      </section>
-      <DataGate loading={loading} error={error} onRetry={refetch} cards={0} skeleton="list">
-        <RecoveryBanner tasks={data.tasks} today={today} tz={settings.timezone} />
-        <LayoutGroup id="planner">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <Card className="order-2 lg:order-none lg:col-span-2">
-              <CardContent className="space-y-5">
-                {g.count === 0 && g.overdue.length === 0 ? (
-                  <EmptyState
-                    icon={CalendarCheck}
-                    title="Nothing planned for this day"
-                    description="Add tasks to build a plan. Daily progress is calculated from what you plan and finish."
-                    action={
-                      <Button size="sm" onClick={() => setDialog({ open: true, task: null })}>
-                        Add a task
-                      </Button>
-                    }
-                  />
-                ) : (
-                  <>
-                    <TaskSection
-                      title="Top priorities"
-                      tasks={g.priorities}
-                      today={today}
-                      onEdit={edit}
-                      rowProps={rowProps}
-                      hint="Your three most important open tasks, ranked by priority."
-                    />
-                    <TaskSection title="Pending" tasks={g.pending} today={today} onEdit={edit} rowProps={rowProps} />
-                    <TaskSection title="Completed" tasks={g.done} today={today} onEdit={edit} rowProps={rowProps} />
-                    <TaskSection title="Skipped / cancelled" tasks={g.off} today={today} onEdit={edit} rowProps={rowProps} />
-                  </>
-                )}
-              </CardContent>
-            </Card>
-            {/* `contents` lets these cards reorder with the main one on a phone, where overdue work comes first; on desktop they form a side column. */}
-            <div className="contents lg:block lg:space-y-4">
-              {g.overdue.length > 0 && (
-                <Card className="order-1">
-                  <CardContent>
-                    <TaskSection title="Overdue" tasks={g.overdue} today={today} onEdit={edit} rowProps={rowProps} showDue />
+          </section>
+          <DataGate loading={loading} error={error} onRetry={refetch} cards={0} skeleton="list">
+            <RecoveryBanner tasks={data.tasks} today={today} tz={settings.timezone} />
+            <LayoutGroup id="planner">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <Card className="order-2 lg:order-none lg:col-span-2">
+                  <CardContent className="space-y-5">
+                    {g.count === 0 && g.overdue.length === 0 ? (
+                      <EmptyState
+                        icon={CalendarCheck}
+                        title="Nothing planned for this day"
+                        description="Add tasks to build a plan. Daily progress is calculated from what you plan and finish."
+                        action={
+                          <Button size="sm" onClick={() => setDialog({ open: true, task: null })}>
+                            Add a task
+                          </Button>
+                        }
+                      />
+                    ) : (
+                      <>
+                        <TaskSection
+                          title="Top priorities"
+                          tasks={g.priorities}
+                          today={today}
+                          onEdit={edit}
+                          rowProps={rowProps}
+                          hint="Your three most important open tasks, ranked by priority."
+                        />
+                        <TaskSection title="Pending" tasks={g.pending} today={today} onEdit={edit} rowProps={rowProps} />
+                        <TaskSection title="Completed" tasks={g.done} today={today} onEdit={edit} rowProps={rowProps} />
+                        <TaskSection title="Skipped / cancelled" tasks={g.off} today={today} onEdit={edit} rowProps={rowProps} />
+                      </>
+                    )}
                   </CardContent>
                 </Card>
-              )}
-              <Card className="order-3">
-                <CardContent>
-                  <TaskSection
-                    title="No due date"
-                    tasks={g.someday}
-                    today={today}
-                    onEdit={edit}
-                    rowProps={rowProps}
-                    empty="Tasks without a date show up here."
-                  />
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </LayoutGroup>
-      </DataGate>
+                {/* `contents` lets these cards reorder with the main one on a phone, where overdue work comes first; on desktop they form a side column. */}
+                <div className="contents lg:block lg:space-y-4">
+                  {g.overdue.length > 0 && (
+                    <Card className="order-1">
+                      <CardContent>
+                        <TaskSection title="Overdue" tasks={g.overdue} today={today} onEdit={edit} rowProps={rowProps} showDue />
+                      </CardContent>
+                    </Card>
+                  )}
+                  <Card className="order-3">
+                    <CardContent>
+                      <TaskSection
+                        title="No due date"
+                        tasks={g.someday}
+                        today={today}
+                        onEdit={edit}
+                        rowProps={rowProps}
+                        empty="Tasks without a date show up here."
+                      />
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+            </LayoutGroup>
+          </DataGate>
+        </>
+      )}
       <SelectionBar selection={sel} noun="task" build={() => bulk([...sel.selected])} />
       <TaskDialog open={dialog.open} task={dialog.task} defaultDate={day} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} />
     </>
