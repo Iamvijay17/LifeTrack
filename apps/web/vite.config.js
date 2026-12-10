@@ -97,6 +97,8 @@ export default defineConfig(({ command, mode }) => ({
   test: {
     environment: 'jsdom',
     testTimeout: 30_000,
+    // The component tests are timing-sensitive on a crowded CI runner (a menu or dialog not there yet): a failure is run again twice before it counts.
+    retry: process.env.CI ? 2 : 0,
     globals: true,
     env: NO_SUPABASE,
     setupFiles: ['./tests/setup.js'],

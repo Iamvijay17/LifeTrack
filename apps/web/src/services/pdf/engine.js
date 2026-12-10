@@ -197,8 +197,16 @@ class Doc {
       while (w(piece) > width) {
         // a single word wider than the column: break it
         if (cur) push()
-        let n = piece.length
-        while (n > 1 && w(piece.slice(0, n)) > width) n--
+        // the longest start of it that fits (at least one character, so this always makes progress): a binary search, because measuring every
+        // length from the full word down costs time quadratic in the word, and a 270-character string took seconds
+        let lo = 1
+        let hi = piece.length - 1
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1
+          if (w(piece.slice(0, mid)) > width) hi = mid - 1
+          else lo = mid
+        }
+        const n = lo
         lines.push(piece.slice(0, n))
         piece = piece.slice(n)
       }

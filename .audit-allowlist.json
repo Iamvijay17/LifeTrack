@@ -10,23 +10,18 @@
     "reviewBy": "2027-02-01"
   },
   {
-    "id": "GHSA-fc5q-39xc-vjpf",
-    "reason": "picomatch ReDoS (no patched release yet) reachable only through jest / @expo/cli file watching on developer-controlled globs; never bundled into the web or mobile app or run on user input.",
+    "id": "GHSA-qxr8-q827-836c",
+    "reason": "glob `ignore` brace-expansion limit, reachable only through @expo/cli build tooling on developer-controlled globs; never bundled into the app or run on user input. The fix is glob 14, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
   },
   {
-    "id": "GHSA-w4xr-hqv8-ch44",
-    "reason": "node-forge 1.4.2 TLS client crash, reachable only through @expo/cli (dev-server certificates); never bundled into the app. Fixed in 1.4.3: drop this entry when expo's CLI picks it up.",
+    "id": "GHSA-c6wh-w8c3-cv3g",
+    "reason": "glob absolute `ignore` pattern bypass when the cwd contains braces, reachable only through @expo/cli and jest build/test tooling; never bundled into the app or run on user input. The fix is glob 14, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
   },
   {
-    "id": "GHSA-6cv4-p8m7-4r25",
-    "reason": "node-forge 1.4.2 header/cookie ReDoS, reachable only through @expo/cli build tooling; never bundled into the app. Fixed in 1.4.3: drop this entry when expo's CLI picks it up.",
-    "reviewBy": "2027-02-01"
-  },
-  {
-    "id": "GHSA-j8rw-jp99-435v",
-    "reason": "node-forge 1.4.2 TLS handshake crash, reachable only through @expo/cli build tooling; never bundled into the app. Fixed in 1.4.3: drop this entry when expo's CLI picks it up.",
+    "id": "GHSA-c859-jr93-m5j4",
+    "reason": "minimatch.escape() output mismatch, reachable only through @expo/cli build tooling; never bundled into the app or run on user input. The fix is minimatch 11, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
   }
 ]

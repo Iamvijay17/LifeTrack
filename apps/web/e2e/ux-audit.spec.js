@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { pickDate, register } from './helpers'
+import { appDay, pickDate, register } from './helpers'
 
 const addApplication = async (page, company) => {
   await page.getByRole('button', { name: /^Application$/ }).click()
@@ -98,7 +98,7 @@ test('new accounts get a guide, ticked off by real data, and upcoming deadlines 
   await page.getByRole('button', { name: 'Followup Co', exact: true }).click()
   await page.getByRole('button', { name: 'Edit' }).click()
   const editForm = page.getByRole('dialog', { name: 'Edit application' })
-  const tomorrow = new Date(Date.now() + 864e5).toLocaleDateString('en-CA')
+  const tomorrow = appDay(1)
   await pickDate(editForm.getByLabel('Follow-up date'), tomorrow)
   await editForm.getByRole('button', { name: 'Save', exact: true }).click()
   await page.goto('/')

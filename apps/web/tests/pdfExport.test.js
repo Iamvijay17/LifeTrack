@@ -265,6 +265,13 @@ describe('PDF engine', { timeout: 90000 }, () => {
     expect((await info(bytes)).pages).toBeGreaterThanOrEqual(1)
   })
 
+  it('breaks a string over a thousand characters long in moments, not minutes', { timeout: 30000 }, async () => {
+    // Splitting a word wider than the column once measured every length from the full word down, which takes time quadratic in the word.
+    const bytes = await renderPdf({ title: 'Long string', blocks: [{ type: 'text', text: 'x'.repeat(1500) }] }, { fontBytes })
+    const doc = await PDFDocument.load(bytes)
+    expect(doc.getPageCount()).toBeGreaterThanOrEqual(1)
+  })
+
   it('draws ₹, accents, CJK fallbacks and emoji without throwing', async () => {
     const bytes = await renderPdf(
       {
