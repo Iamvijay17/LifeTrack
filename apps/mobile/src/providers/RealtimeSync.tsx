@@ -1,23 +1,18 @@
 import { useEffect } from 'react'
 import { AppState } from 'react-native'
 import { db } from '../lib/supabase'
-import { store } from '../data/client'
+import { listTable, store } from '../data/client'
+import { createRealtime, type RealtimeDb } from '../data/realtime'
+import { MOBILE_TABLES } from '../data/realtimeTables'
 
-/** Keeps the cache in step with other devices: Realtime events invalidate tables; reconnect/foreground re-pulls. RLS filters events. */
+/** Keeps the cache in step with other devices: Realtime events invalidate tables; reconnect/foreground re-pulls. RLS filters events. Timing rules: data/realtime.ts. */
 export function RealtimeSync() {
   useEffect(() => {
-    const d = db
-    if (!d) return
-    let off: (() => void) | undefined
-    const start = () => {
-      off?.()
-      off = d.subscribe((table: string) => store.invalidate(table), (status: string) => { if (status === 'SUBSCRIBED') store.refetchLoaded() })
-    }
-    start()
-    const sub = AppState.addEventListener('change', (s) => {
-      if (s === 'active') { start(); store.refetchLoaded() } else { off?.(); off = undefined } // sockets are suspended in background
-    })
-    return () => { sub.remove(); off?.() }
+    if (!db) return
+    const rt = createRealtime({ db: db as unknown as RealtimeDb, store, tables: MOBILE_TABLES, missing: listTable.missing })
+    if (AppState.currentState !== 'background') rt.start()
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') rt.start(); else rt.stop() }) // sockets are suspended in background
+    return () => { sub.remove(); rt.stop() }
   }, [])
   return null
 }

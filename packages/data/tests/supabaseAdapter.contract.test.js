@@ -26,6 +26,18 @@ describe('supabaseAdapter specifics', () => {
     expect(seenByB).toEqual([])
     offA(); offB()
   })
+  it('subscribe({ tables }) listens to those tables only, and to every table when none are given', async () => {
+    const some = [], all = []
+    const offSome = adapter.subscribe((t) => some.push(t), () => {}, { tables: ['tasks'] })
+    const offAll = adapter.subscribe((t) => all.push(t), () => {})
+    await new Promise((r) => setTimeout(r, 5))
+    await adapter.insert('tasks', [{ title: 'a', due_date: '2026-11-02' }])
+    await adapter.insert('notes', [{ title: 'n', body: 'x' }])
+    await new Promise((r) => setTimeout(r, 5))
+    expect(some).toEqual(['tasks'])
+    expect(all).toEqual(expect.arrayContaining(['tasks', 'notes']))
+    offSome(); offAll()
+  })
   it('an unauthenticated client (anon) can read and write nothing', async () => {
     await adapter.insert('tasks', [{ title: 'x', due_date: '2026-11-02' }])
     setUserId(null)
