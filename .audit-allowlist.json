@@ -23,5 +23,20 @@
     "id": "GHSA-c859-jr93-m5j4",
     "reason": "minimatch.escape() output mismatch, reachable only through @expo/cli build tooling; never bundled into the app or run on user input. The fix is minimatch 11, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-4x64-245j-54h4",
+    "reason": "css-what re-emits raw CSS delimiters. Reached only through react-native-svg > css-select, which parse CSS in SVG strings via SvgXml/SvgCss/SvgUri; the app uses none of those (it draws SVG components only), so no untrusted selector reaches it. The fix is css-what 8, a major bump that css-select 5 was not written for: drop this entry when react-native-svg moves to css-select 7.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-2xp8-p559-r942",
+    "reason": "css-what deeply nested selectors overflow the parser stack. Reached only through react-native-svg > css-select, which parse CSS in SVG strings via SvgXml/SvgCss/SvgUri; the app uses none of those (it draws SVG components only), so no untrusted selector reaches it. The fix is css-what 8, a major bump that css-select 5 was not written for: drop this entry when react-native-svg moves to css-select 7.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-9j36-46c5-8qff",
+    "reason": "css-what serializing deeply nested selectors exhausts the stack. Reached only through react-native-svg > css-select, which parse CSS in SVG strings via SvgXml/SvgCss/SvgUri; the app uses none of those (it draws SVG components only), so no untrusted selector reaches it. The fix is css-what 8, a major bump that css-select 5 was not written for: drop this entry when react-native-svg moves to css-select 7.",
+    "reviewBy": "2027-02-01"
   }
 ]
