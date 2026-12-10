@@ -37,9 +37,11 @@ function writeRaised(uid, raised, nowMs) {
  */
 export function useSmartNotifications() {
   const { settings, prefs, tz, userId, userSettings } = useNotificationSettings()
-  const healthLocked = useModuleLocks().isLocked('health')
+  const { isLocked } = useModuleLocks()
+  const locked = { health: isLocked('health'), nutrition: isLocked('nutrition'), finance: isLocked('finance') }
+  const healthLocked = locked.health
   const latest = useRef({})
-  latest.current = { settings, prefs, tz, userSettings, healthLocked }
+  latest.current = { settings, prefs, tz, userSettings, healthLocked, locked }
   const tables = sourceTables(prefs, settings).join(',')
 
   useEffect(() => {
@@ -51,7 +53,7 @@ export function useSmartNotifications() {
       if (busy || stopped) return
       busy = true
       try {
-        const { settings, prefs, tz, userSettings, healthLocked } = latest.current
+        const { settings, prefs, tz, userSettings, healthLocked, locked } = latest.current
         const wanted = sourceTables(prefs, settings)
         // Habit pauses are optional (migration 0018): a missing table means "never paused", it must not hold back the habit nudge.
         const pausesToo = wanted.includes('habits') ? ['habit_pauses'] : []
@@ -59,8 +61,10 @@ export function useSmartNotifications() {
         if (stopped || !store.isReady('notifications')) return
         // Skip any category whose data is not all there.
         const usable = { ...prefs }
-        for (const kind of SOURCE_KINDS) if (!SOURCE_TABLES[kind].every(store.isReady)) usable[kind] = false
+        // The "not logged today" nudge checks each module on its own below, so one locked or slow table does not silence the rest.
+        for (const kind of SOURCE_KINDS) if (kind !== 'log' && !SOURCE_TABLES[kind].every(store.isReady)) usable[kind] = false
         const peek = store.peek
+        const rowsOf = (table, isLockedModule) => (isLockedModule || !store.isReady(table) ? null : peek(table))
         const nowMs = Date.now()
         const candidates = sourceCandidates(
           {
@@ -79,6 +83,11 @@ export function useSmartNotifications() {
             transactions: peek('transactions'),
             budgets: peek('budgets'),
             healthLogs: healthLocked ? null : peek('health_logs'),
+            logData: {
+              transactions: rowsOf('transactions', locked.finance),
+              food: rowsOf('food_logs', locked.nutrition),
+              health: rowsOf('health_logs', locked.health),
+            },
           },
           { nowMs, tz, settings, prefs: usable, user: userSettings },
         )

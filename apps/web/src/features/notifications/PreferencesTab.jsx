@@ -17,7 +17,7 @@ const COVERS = {
   custom: 'Reminders you set with the Custom type',
   task: 'Task reminders, tasks due today and overdue tasks',
   event: 'Alerts you add to events and timed tasks',
-  habit: 'Habit reminders and the evening check-in',
+  habit: 'Habit reminders, the evening check-in and the “not logged today” nudge',
   workout: 'Workout reminders and today’s planned workout',
   bill: 'Bill reminders, bills due and budget warnings',
   study: 'Study reminders and topics to revise',
@@ -171,6 +171,14 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
               </Select>
             </Field>
           </div>
+        )}
+        {draft.smart && (
+          <Row
+            title="Remind me to log my day"
+            desc="In the evening, if you have not logged expenses, food or health today. Only for what you log most days, and never for locked modules."
+          >
+            <Switch checked={draft.log_nudge} onChange={(v) => edit({ log_nudge: v })} label="Remind me to log my day" />
+          </Row>
         )}
       </SettingsSection>
 
