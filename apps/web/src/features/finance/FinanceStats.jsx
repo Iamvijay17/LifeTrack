@@ -135,7 +135,7 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
               </span>
               Budget left
             </span>
-            <span className="lt-stat-value mt-2 block truncate text-[1.5rem] leading-tight md:text-[1.75rem]">
+            <span className="lt-stat-value mt-2 block text-[1.5rem] leading-tight [overflow-wrap:anywhere] md:text-[1.75rem]">
               <AnimatedValue value={noBudgetMonth ? '—' : sum.remaining == null ? 'No budget' : money(sum.remaining)} />
             </span>
             <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -148,7 +148,7 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
             {budgetNote && !noBudgetMonth && <span className="block text-xs text-muted-foreground">{budgetNote}</span>}
           </span>
           <span
-            className="max-sm:hidden"
+            className="shrink-0 max-sm:hidden"
             role={used == null ? undefined : 'progressbar'}
             aria-label={used == null ? undefined : 'Budget used'}
             aria-valuenow={used == null ? undefined : Math.round(Math.min(100, used * 100))}
