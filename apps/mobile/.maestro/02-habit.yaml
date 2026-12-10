@@ -1,5 +1,5 @@
 # Create a habit, check in, undo, delete (with the native confirmation). Starts signed in.
-appId: com.aatralex.lifetrack
+appId: com.iamvijay.lifetrack
 name: Habits - create, check in, undo, delete
 tags: [smoke, habits]
 env:

@@ -1,8 +1,8 @@
 import type { ExpoConfig } from 'expo/config'
 
 // Only PUBLIC values are read here (EXPO_PUBLIC_*). Never put a service-role key in a client app.
-const IOS_BUNDLE_ID = process.env.APP_IOS_BUNDLE_ID ?? 'com.aatralex.lifetrack'
-const ANDROID_PACKAGE = process.env.APP_ANDROID_PACKAGE ?? 'com.aatralex.lifetrack'
+const IOS_BUNDLE_ID = process.env.APP_IOS_BUNDLE_ID ?? 'com.iamvijay.lifetrack'
+const ANDROID_PACKAGE = process.env.APP_ANDROID_PACKAGE ?? 'com.iamvijay.lifetrack'
 const EAS_PROJECT_ID_FALLBACK = '71dc873a-64a1-49a8-bc56-6a0500fe5355'
 const BRAND = '#8B5CF6'
 const DARK = '#09090B'

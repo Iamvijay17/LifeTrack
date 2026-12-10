@@ -17,7 +17,7 @@ reminders table ──(every minute)──▶ send-reminders Edge Function ─�
 
 ## One-time setup (needs your accounts — none of this is in the repo)
 1. **EAS project** — `cd apps/mobile && eas init`, then `eas env:create --name EAS_PROJECT_ID --value <id> --visibility plaintext` (push tokens need it).
-2. **Android push (FCM v1)** — create a Firebase project, add the Android app (`com.aatralex.lifetrack`), upload the FCM service-account key to EAS
+2. **Android push (FCM v1)** — create a Firebase project, add the Android app (`com.iamvijay.lifetrack`), upload the FCM service-account key to EAS
    (`eas credentials`), and provide `google-services.json` as an EAS **file** secret named `GOOGLE_SERVICES_JSON`. Never commit it.
 3. **iOS push (APNs)** — needs an Apple Developer account; EAS creates and stores the key (`eas credentials`). iOS push cannot be tested in the simulator.
 4. **Database** — apply every migration in `supabase/migrations` in numeric order (the mobile app needs at least `0004_hardening.sql` for ownership guards and atomic functions, `0006_push_tokens.sql` for push tokens, `0007_savings_atomic.sql` and `0008_recurring_rules.sql`; the newer ones add the web features and are safe to apply too), or run `supabase/setup-all.sql` on a fresh project. All are additive.

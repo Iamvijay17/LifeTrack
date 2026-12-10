@@ -1,5 +1,5 @@
 # Takes the store screenshots from a demo account. Not part of the smoke suite (config.yaml only runs 0*.yaml).
-appId: com.aatralex.lifetrack
+appId: com.iamvijay.lifetrack
 name: Store screenshots
 ---
 - launchApp

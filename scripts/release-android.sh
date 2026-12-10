@@ -6,6 +6,7 @@
 # CI (.github/workflows/android-release.yml) runs this same script with --upload on every merge that changes the app.
 # Needs apps/mobile/.env.local with EXPO_PUBLIC_SUPABASE_URL, EXPO_PUBLIC_SUPABASE_ANON_KEY, EXPO_PUBLIC_WEB_URL (CI passes them as environment variables).
 # Settings (environment):
+#   GOOGLE_SERVICES_JSON           path to Firebase google-services.json (push). Default ~/.lifetrack-release/google-services.json if it exists.
 #   ANDROID_ABIS                   default arm64-v8a,armeabi-v7a. arm64-v8a alone gives a ~35 MB APK, under the Supabase Free plan's 50 MB file limit.
 #   LIFETRACK_KEYSTORE / LIFETRACK_KEYSTORE_PASSWORD   an existing keystore and its password (CI). Without them the script uses ~/.lifetrack-release.
 # --publish (a public GitHub Release) is refused: the repository is public and the APK contains this project's Supabase URL and anon key.
@@ -34,7 +35,7 @@ if [ ! -f "$KEYSTORE" ]; then
   mkdir -p "$KEY_DIR" && chmod 700 "$KEY_DIR"
   openssl rand -base64 18 | tr -d '/+=' > "$PASS_FILE" && chmod 600 "$PASS_FILE"
   keytool -genkeypair -v -keystore "$KEYSTORE" -alias lifetrack -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$(cat "$PASS_FILE")" -keypass "$(cat "$PASS_FILE")" -dname "CN=LifeTrack, O=Aatralex, C=IN"
+    -storepass "$(cat "$PASS_FILE")" -keypass "$(cat "$PASS_FILE")" -dname "CN=LifeTrack, O=LifeTrack, C=IN"
 fi
 PASS="${LIFETRACK_KEYSTORE_PASSWORD:-$(cat "$PASS_FILE")}"
 
@@ -53,6 +54,10 @@ fi
 VERSION="$(cd "$MOBILE" && npx expo config --json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>console.log(JSON.parse(d).version))")"
 
 # The version is whatever is in the tree: on main the "Version bump" workflow has already raised it for every merge.
+
+# Firebase config for push (never committed). CI passes GOOGLE_SERVICES_JSON; locally it is read from the key folder if present.
+if [ -z "${GOOGLE_SERVICES_JSON:-}" ] && [ -f "$KEY_DIR/google-services.json" ]; then export GOOGLE_SERVICES_JSON="$KEY_DIR/google-services.json"; fi
+[ -n "${GOOGLE_SERVICES_JSON:-}" ] || echo "Note: no google-services.json, so this APK cannot register for push notifications."
 
 cd "$MOBILE"
 npx expo prebuild --platform android --no-install --clean
