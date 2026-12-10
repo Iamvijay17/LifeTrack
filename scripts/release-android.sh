@@ -50,6 +50,15 @@ rm -f "$OUT.aligned" "$OUT.idsig"
 "$BT/apksigner" verify "$OUT" && echo "Signed APK: $OUT"
 
 if [ "${1:-}" = "--publish" ]; then
-  gh release create "v$VERSION" "$OUT" --title "LifeTrack $VERSION" --notes "Android APK. Download, open it, and allow installs from this source if asked."
+  # The app's "Check for update" (More > App updates) reads GitHub's /releases/latest: the tag must be v<version> and the release must carry
+  # exactly this .apk (a draft or pre-release is invisible to it). --latest makes sure an older, re-published tag can never become "latest".
+  gh release create "v$VERSION" "$OUT" --latest --title "LifeTrack $VERSION" \
+    --notes "Android APK. Already have LifeTrack? Open More > App updates > Check for updates. First install: download, open it, and allow installs from this source if asked."
+  # Prove what the app will see: the newest release is this version and has the APK attached.
+  LATEST="$(gh release view --json tagName,assets --jq '.tagName + " " + ([.assets[].name] | join(","))')"
+  case "$LATEST" in
+    "v$VERSION "*"LifeTrack-$VERSION.apk"*) echo "Published: $LATEST" ;;
+    *) echo "WARNING: the newest release is '$LATEST', not v$VERSION with LifeTrack-$VERSION.apk. The in-app update check will not see this release."; exit 1 ;;
+  esac
 fi
 [ -z "$BUMPED" ] || echo "Commit the new version $VERSION (apps/mobile/app.config.ts and both package.json files)."

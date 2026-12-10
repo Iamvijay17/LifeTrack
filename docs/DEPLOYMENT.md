@@ -85,6 +85,20 @@ Every deploy shows a new version without editing a file by hand.
   updates `apps/mobile/app.config.ts` and both `package.json` files). Commit those files afterwards.
 - **Minor or major:** edit the `version` in `apps/mobile/app.config.ts` by hand.
 
+### In-app update for the Android APK
+
+The owner installs the APK from a GitHub Release, so the app updates itself from the same place (**More → App updates**; `apps/mobile/src/features/appUpdate/`).
+It reads `https://api.github.com/repos/Iamvijay17/LifeTrack/releases/latest` (public repository, no token), compares the release tag with the installed `version`, and downloads the release's `.apk`.
+Android always asks the person to confirm the install; a silent install is not possible outside the Play Store.
+
+What a release must have for this to work (`scripts/release-android.sh --publish` does all of it and fails loudly if the result is wrong):
+- the tag is `v<version>` (the same number as `app.config.ts`), and the release is **not** a draft or pre-release;
+- it carries an asset named `*.apk` (the script uploads `LifeTrack-<version>.apk`), signed with the **same key as the installed app** (Android refuses an update signed with another key);
+- it is marked **latest**. Releases made by hand on github.com: tick "Set as the latest release".
+
+Version numbers: the `Version bump` workflow raises the number on every merge to `main`, so `main` is usually ahead of the last published APK. That is fine: the check compares against the last *release*, never against `main`. Merging code does not offer anything to the phone; only a published release does.
+The first APK that contains this feature (and the `REQUEST_INSTALL_PACKAGES` permission it needs) must still be installed by hand once.
+
 ## 8. Domain and HTTPS
 
 The repository does not configure a domain. Choose the public web URL first because it is used in four places: Supabase Auth Site URL and redirect URLs, `EXPO_PUBLIC_WEB_URL` (mobile privacy/terms links and

@@ -44,6 +44,8 @@ const config: ExpoConfig = {
   android: {
     package: ANDROID_PACKAGE,
     softwareKeyboardLayoutMode: 'resize',
+    // The in-app update (More > App updates) hands the downloaded APK to Android's installer, which needs this permission.
+    permissions: ['REQUEST_INSTALL_PACKAGES'],
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', monochromeImage: './assets/adaptive-icon-monochrome.png', backgroundColor: DARK },
     // FCM credentials for Android push. Supplied as an EAS *file* secret (GOOGLE_SERVICES_JSON); never committed.
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),

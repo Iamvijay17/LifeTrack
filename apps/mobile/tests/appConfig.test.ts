@@ -12,6 +12,11 @@ describe('app.config.ts', () => {
     expect(c.runtimeVersion).toEqual({ policy: 'appVersion' })
     expect(c.updates).toBeUndefined()
   })
+  it('lets the Android app open the installer for the in-app update, and keeps iOS out of it', async () => {
+    const c: any = await load()
+    expect(c.android.permissions).toEqual(['REQUEST_INSTALL_PACKAGES'])
+    expect(c.ios.infoPlist).not.toHaveProperty('REQUEST_INSTALL_PACKAGES')
+  })
   it('only ever reads PUBLIC values into the bundle', async () => {
     vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'anon'); vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'SERVICE-SECRET')
     const c: any = await load()

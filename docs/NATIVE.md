@@ -93,4 +93,17 @@ There is no GitHub workflow for this; run it from `apps/mobile` with your Expo a
 
 Guards: a **production** build fails fast if `EAS_PROJECT_ID`, the Supabase URL or the anon key is missing, or if a secret-looking key was supplied as the public key (`app.config.ts`, covered by `tests/appConfig.test.ts`).
 
+### Updating the sideloaded Android app (More → App updates)
+
+Installed from a release APK (`scripts/release-android.sh --publish`), the app checks GitHub Releases for a newer version, downloads the APK into its cache and opens Android's installer. Details and the release requirements are in [DEPLOYMENT.md](DEPLOYMENT.md) (*In-app update*).
+Why not `expo-updates` / EAS Update: it replaces only the JavaScript, so a native change still needs an APK; it needs `expo-updates` in the build, an `updates.url` on Expo's service and a separate `eas update` publish after every change. The release-based check covers every kind of change with the one command the owner already runs. The two can be combined later.
+New native pieces: `expo-file-system` (download with progress), `expo-intent-launcher` (open the installer) and the Android permission `REQUEST_INSTALL_PACKAGES`, so this needs a new build once. iOS is not supported (the row is hidden there).
+
+Device checks (not covered by the automated tests, which fake the download and the installer):
+- [ ] Release N installed; publish N+1 with `--publish`; More → App updates → Check shows N+1, the notes and the size; Download shows progress; Android's install prompt opens; after confirming, the app restarts on N+1 with the data intact.
+- [ ] First install of an app from this source: Android asks to allow installs from LifeTrack; after allowing, going back and tapping Install opens the prompt again.
+- [ ] Airplane mode: Check says "You are offline"; turning it off and Try again works. Switching to airplane mode halfway through a download shows "The download did not finish" and Try again restarts it.
+- [ ] Automatic check: with the switch on, the first start of the day shows the "Update available" tag on More; with the switch off nothing is requested.
+- [ ] An APK signed with a different key: Android refuses with "App not installed"; the app's data is untouched.
+
 Not included on purpose: store submission (`eas submit`) and over-the-air updates. `runtimeVersion` uses the `appVersion` policy so OTA can be added later without changing the native fingerprint rules; until `expo-updates` is installed (a native change that needs a new build), every release goes through a store build.
