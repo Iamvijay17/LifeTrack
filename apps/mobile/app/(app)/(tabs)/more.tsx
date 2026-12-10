@@ -26,7 +26,7 @@ export default function More() {
       ))}
       <Card onPress={() => router.push('/module/settings')}><Txt variant="heading">Settings</Txt><Txt variant="small" muted>Profile, preferences, score weights, account</Txt></Card>
       <Card onPress={() => router.push('/module/security')}><Txt variant="heading">Security &amp; Privacy</Txt><Txt variant="small" muted>App lock, fingerprint and face unlock, where you're signed in</Txt></Card>
-      {update?.supported ? (
+      {update?.supported && !(update.state.phase === 'error' && update.state.kind === 'not_admin') ? (
         <Card onPress={() => router.push('/module/app-update' as never)}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Txt variant="heading">App updates</Txt>

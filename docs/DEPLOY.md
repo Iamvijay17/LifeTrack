@@ -37,7 +37,7 @@ are set once by hand (`supabase secrets set`, see NATIVE.md); the workflow never
 The host (Vercel) builds and publishes every push to `main`; see DEPLOYMENT.md.
 
 ## Mobile
-`scripts/release-android.sh` builds the APK on your machine (`--publish` adds it to GitHub Releases). For EAS cloud builds see NATIVE.md.
+`scripts/release-android.sh` builds the APK on your machine (`--upload` adds it to the private bucket the in-app update reads; CI does the same after every merge that changes the app, see DEPLOYMENT.md). For EAS cloud builds see NATIVE.md.
 
 ## Suggested release order
 migrations (dry run, apply) -> Edge Function -> web -> mobile build. Migrations are additive and the apps tolerate the old schema, so a

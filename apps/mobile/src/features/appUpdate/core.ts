@@ -1,7 +1,8 @@
-// "Check for update" for the sideloaded Android APK. Everything here is pure (no network, no storage, no React Native),
-// so it is unit tested in tests/appUpdate.test.ts. The I/O lives in service.ts, native.ts and AppUpdateProvider.tsx.
+// "Check for update" for the sideloaded Android APK. The APK and a small latest.json live in a PRIVATE Supabase Storage bucket that only the platform
+// administrator can read (migration 0035). Everything here is pure (no network, no storage, no React Native), so it is unit tested in
+// tests/appUpdate.test.ts. The I/O lives in service.ts, backend.ts, native.ts and AppUpdateProvider.tsx.
 
-export type UpdateErrorKind = 'offline' | 'timeout' | 'rate_limited' | 'server' | 'bad_response' | 'no_release' | 'bad_version' | 'download' | 'install'
+export type UpdateErrorKind = 'offline' | 'timeout' | 'rate_limited' | 'server' | 'bad_response' | 'no_release' | 'bad_version' | 'not_signed_in' | 'not_admin' | 'download' | 'checksum' | 'install'
 
 export class UpdateError extends Error {
   constructor(readonly kind: UpdateErrorKind, detail?: string) {
@@ -20,21 +21,24 @@ export function messageFor(kind: UpdateErrorKind): string {
     case 'bad_response': return 'The update information could not be read. Try again later.'
     case 'no_release': return 'No release has been published yet.'
     case 'bad_version': return 'This app has no readable version number.'
+    case 'not_signed_in': return 'Sign in to check for updates.'
+    case 'not_admin': return 'Updates are not available for this account.'
     case 'download': return 'The download did not finish. Try again.'
+    case 'checksum': return 'The downloaded file did not match what was published, so it was deleted. Try again.'
     case 'install': return 'The installer could not be opened. Try again.'
   }
 }
 
+/** What latest.json says about the newest build. The download address is not here: it is a short-lived signed URL asked for at download time. */
 export interface ReleaseInfo {
   version: string
-  tag: string
-  apkUrl: string
+  /** Object name in the bucket, always LifeTrack-<x.y.z>.apk. */
   apkName: string
-  /** Bytes, from the release asset; used to detect a cut-off download. */
-  apkSize: number | null
-  notes: string
-  publishedAt: string | null
-  pageUrl: string
+  /** Bytes, to detect a cut-off download. */
+  apkSize: number
+  /** Lowercase hex SHA-256 of the APK. */
+  sha256: string
+  builtAt: string | null
 }
 
 // ---- versions ----
@@ -58,34 +62,26 @@ export function compareVersions(a: unknown, b: unknown): -1 | 0 | 1 | null {
 /** "2.9.7" in a fixed form, so "v2.9" and "2.9.0" show the same. */
 export const normalizeVersion = (text: unknown): string | null => parseVersion(text)?.join('.') ?? null
 
-// ---- the release feed (GitHub "latest release" JSON) ----
+// ---- latest.json ----
 
-const asString = (v: unknown) => (typeof v === 'string' ? v : '')
-
-/** The download must come from this repository's own releases, whatever the feed says. */
-export const isTrustedApkUrl = (url: string, repo: string) => url.startsWith(`https://github.com/${repo}/releases/download/`)
+export const MANIFEST_NAME = 'latest.json'
+const APK_NAME = /^LifeTrack-\d+\.\d+\.\d+\.apk$/
 
 /**
- * Reads GitHub's `releases/latest` answer. Throws UpdateError('no_release') when the release has no APK
- * and UpdateError('bad_response') when the answer is not a release at all.
+ * Reads latest.json ({ version, apk, sha256, size, builtAt }). Anything else throws UpdateError('bad_response'): a damaged or unexpected file must
+ * never become a download. The APK name is checked to be a plain file name, so it can only ever point inside the bucket.
  */
-export function parseRelease(json: unknown, repo: string): ReleaseInfo {
+export function parseManifest(json: unknown): ReleaseInfo {
   if (!json || typeof json !== 'object') throw new UpdateError('bad_response')
-  const r = json as Record<string, unknown>
-  if (r.draft === true || r.prerelease === true) throw new UpdateError('no_release')
-  const tag = asString(r.tag_name)
-  const version = normalizeVersion(tag)
-  if (!version) throw new UpdateError('bad_response')
-  const assets = Array.isArray(r.assets) ? (r.assets as Record<string, unknown>[]) : []
-  const apk = assets.find((a) => a && /\.apk$/i.test(asString(a.name)) && isTrustedApkUrl(asString(a.browser_download_url), repo))
-  if (!apk) throw new UpdateError('no_release', 'This release has no APK to install.')
-  const size = typeof apk.size === 'number' && Number.isFinite(apk.size) && apk.size > 0 ? apk.size : null
-  return {
-    version, tag,
-    apkUrl: asString(apk.browser_download_url), apkName: asString(apk.name), apkSize: size,
-    notes: asString(r.body).trim(), publishedAt: asString(r.published_at) || null,
-    pageUrl: asString(r.html_url) || `https://github.com/${repo}/releases/tag/${tag}`,
-  }
+  const m = json as Record<string, unknown>
+  const version = normalizeVersion(m.version)
+  const apk = typeof m.apk === 'string' ? m.apk : ''
+  const sha256 = typeof m.sha256 === 'string' ? m.sha256.trim().toLowerCase() : ''
+  const size = m.size
+  if (!version || !APK_NAME.test(apk) || !/^[0-9a-f]{64}$/.test(sha256) || typeof size !== 'number' || !Number.isInteger(size) || size <= 0) throw new UpdateError('bad_response')
+  // The file name carries the version too; the two must agree.
+  if (apk !== `LifeTrack-${version}.apk`) throw new UpdateError('bad_response')
+  return { version, apkName: apk, apkSize: size, sha256, builtAt: typeof m.builtAt === 'string' ? m.builtAt : null }
 }
 
 export type CheckOutcome = { kind: 'available'; release: ReleaseInfo } | { kind: 'upToDate'; latest: string }
@@ -156,11 +152,10 @@ export function updateReducer(state: UpdateState, event: UpdateEvent): UpdateSta
   }
 }
 
-/** What the "try again" button does after a failure. */
+/** What the "try again" button does after a failure: a failure with a release in hand retries the download (or the installer); otherwise the check. */
 export function retryAction(state: UpdateState): 'check' | 'download' | 'install' {
   if (state.phase !== 'error' || !state.release) return 'check'
-  if (state.kind === 'install' && state.fileUri) return 'install'
-  return state.kind === 'download' ? 'download' : 'check'
+  return state.kind === 'install' && state.fileUri ? 'install' : 'download'
 }
 
 /** 0 to 100, or null when the size is not known (an indeterminate bar). */
@@ -169,8 +164,16 @@ export function downloadPercent(received: number, total: number | null): number 
   return Math.max(0, Math.min(100, Math.round((received / total) * 100)))
 }
 
-/** A download that ended short of the size the release promised is cut off, not done. */
+/** A download that ended short of the size latest.json promised is cut off, not done. */
 export const isCompleteDownload = (bytes: number | null, expected: number | null) => bytes !== null && bytes > 0 && (expected === null || bytes === expected)
+
+export const checksumMatches = (actual: string | null | undefined, expected: string) => typeof actual === 'string' && actual.trim().toLowerCase() === expected.toLowerCase() && /^[0-9a-f]{64}$/.test(expected.toLowerCase())
+
+/** The verdict on a finished download. A short file is a failed download; a full-size file with the wrong checksum is a mismatch (wrong or tampered file). */
+export function verifyDownload(input: { bytes: number | null; expectedSize: number; sha256: string | null | undefined; expectedSha256: string }): 'ok' | 'download' | 'checksum' {
+  if (!isCompleteDownload(input.bytes, input.expectedSize)) return 'download'
+  return checksumMatches(input.sha256, input.expectedSha256) ? 'ok' : 'checksum'
+}
 
 // ---- saved preferences and the once-a-day rule ----
 
@@ -237,8 +240,11 @@ export function describeState(state: UpdateState, installed: string): StateView 
     case 'ready':
       return { title: 'Ready to install', detail: 'Android will ask you to confirm. Your data stays on your account.', tone: 'primary', action: { label: 'Install', action: 'install' }, progress: null }
     case 'error': {
+      // Nothing the person can retry: this account may not use updates at all.
+      if (state.kind === 'not_admin') return { title: 'Updates are not available', detail: state.message, tone: 'neutral', action: null, progress: null }
       const label = state.kind === 'install' ? 'Open installer again' : 'Try again'
-      return { title: state.kind === 'offline' ? 'You are offline' : 'Update problem', detail: state.message, tone: 'danger', action: { label, action: 'retry' }, progress: null }
+      const title = state.kind === 'offline' ? 'You are offline' : state.kind === 'not_signed_in' ? 'Sign in first' : state.kind === 'checksum' ? 'The file did not match' : 'Update problem'
+      return { title, detail: state.message, tone: 'danger', action: { label, action: 'retry' }, progress: null }
     }
   }
 }
@@ -262,12 +268,4 @@ export function formatLastChecked(at: number | null, now: number): string {
   if (age < 2 * 86_400_000) return 'Yesterday'
   const d = new Date(at)
   return `${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]} ${d.getFullYear()}`
-}
-
-/** Release notes as a short plain preview: markdown marks and blank runs removed, cut at a word. */
-export function notesPreview(notes: string, max = 400): string {
-  const plain = notes.replace(/\r/g, '').replace(/^#{1,6}\s*/gm, '').replace(/^\s*[-*]\s+/gm, '• ').replace(/[*_`]/g, '').replace(/\n{3,}/g, '\n\n').trim()
-  if (plain.length <= max) return plain
-  const cut = plain.slice(0, max)
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), max - 40))}…`
 }

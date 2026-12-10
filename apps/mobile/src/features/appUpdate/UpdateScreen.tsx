@@ -1,8 +1,8 @@
-import { ActivityIndicator, Linking, Switch, View } from 'react-native'
+import { ActivityIndicator, Switch, View } from 'react-native'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Badge, ProgressBar } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
-import { describeState, formatLastChecked, notesPreview, releaseOf, type UpdateAction } from './core'
+import { describeState, formatLastChecked, releaseOf, type UpdateAction } from './core'
 import { useAppUpdate } from './AppUpdateProvider'
 
 function Row({ label, value }: { label: string; value: string }) {
@@ -27,7 +27,6 @@ export function UpdateScreenBody({ now = Date.now() }: { now?: number }) {
   const latest = state.phase === 'upToDate' ? state.latest : release?.version ?? '—'
   const run: Record<UpdateAction, () => void> = { check: u.checkNow, download: u.download, install: u.install, retry: u.retry }
   const busy = state.phase === 'checking'
-  const notes = state.phase === 'available' && release ? notesPreview(release.notes) : ''
   return (
     <>
       <Card>
@@ -47,9 +46,7 @@ export function UpdateScreenBody({ now = Date.now() }: { now?: number }) {
         </View>
         {view.progress === 'indeterminate' ? <ActivityIndicator accessibilityLabel="Working" color={colors.primary} style={{ alignSelf: 'flex-start', marginTop: 8 }} /> : null}
         {typeof view.progress === 'number' ? <View style={{ marginTop: 8 }}><ProgressBar value={view.progress} label="Download progress" /></View> : null}
-        {notes ? <View style={{ marginTop: 8 }}><Txt variant="small" muted>What's new</Txt><Txt variant="small">{notes}</Txt></View> : null}
         {view.action ? <View style={{ marginTop: 10 }}><Button title={view.action.label} variant={view.action.ghost ? 'ghost' : 'primary'} loading={busy} onPress={run[view.action.action]} /></View> : null}
-        {release && state.phase === 'available' ? <View style={{ marginTop: 6 }}><Button title="See release page" variant="ghost" onPress={() => { Linking.openURL(release.pageUrl).catch(() => {}) }} /></View> : null}
       </Card>
 
       <Card>

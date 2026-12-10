@@ -37,7 +37,8 @@ No workflow needs the Supabase service-role key. Put required reviewers on the `
 | --- | --- | --- | --- |
 | Web | `pnpm build` (runs `prebuild` = exercise-image verification, then `vite build`) | `apps/web/dist` (hashed assets, `sw.js`, `manifest.webmanifest`, `/exercises/`) | Refuses to build a usable app without credentials (`__BACKEND__ = 'none'`); `check-no-secrets` and `verify:bundles` in CI; `check-legal-ready.mjs` for production |
 | Mobile (cloud) | `eas build --profile production --platform all` | Android App Bundle / iOS archive; `autoIncrement` build numbers; `appVersionSource: remote` | `app.config.ts` throws if `EAS_PROJECT_ID`, URL, anon key or `EXPO_PUBLIC_WEB_URL` is missing, or the "public" key looks secret |
-| Mobile (local APK) | `scripts/release-android.sh [--publish]` | Signed APK; `--publish` creates a GitHub Release | Needs the signing key and `.env.local` |
+| Mobile (local APK) | `scripts/release-android.sh [--upload]` | Signed APK; `--upload` puts it in the private Supabase bucket `app-releases` (never a public GitHub Release) | Needs the signing key and `.env.local` |
+| Mobile (APK for the in-app update) | `.github/workflows/android-release.yml` (after `Version bump`, on `main`) | Signed `LifeTrack-<version>.apk` + `latest.json` in the private bucket | The `android-release` environment secrets below |
 
 Versions: `apps/mobile/app.config.ts` `version` (currently `2.3.0`, tagged `v2.3.0`); `apps/web/package.json` is still `1.0.0` and `CHANGELOG.md` has no per-version
 sections after `1.0.0` ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)). Over-the-air updates are **not** enabled (`expo-updates` not installed); every change ships through a store build.
@@ -81,23 +82,41 @@ Every deploy shows a new version without editing a file by hand.
 - **Every deploy:** each push or merge to `main` runs `.github/workflows/version-bump.yml`, which raises the last digit and commits it as
   `chore: version x.y.z`. The host deploys that commit too, so the new number is live a few minutes after the merge. Pull `main` before your next change.
 - **Web:** each build stamps its UTC time and commit, shown in the sidebar as `LifeTrack v1.0.0 · build 261130.1609` (hover for the commit).
-- **Android:** `scripts/release-android.sh --publish` raises the patch number when the current one is already released (`scripts/bump-version.mjs`
-  updates `apps/mobile/app.config.ts` and both `package.json` files). Commit those files afterwards.
+- **Android:** the APK carries the version that is in the tree. On `main` that is the number the workflow above just raised, so `android-release.yml` builds it after the bump.
 - **Minor or major:** edit the `version` in `apps/mobile/app.config.ts` by hand.
 
-### In-app update for the Android APK
+### In-app update for the Android APK (private bucket)
 
-The owner installs the APK from a GitHub Release, so the app updates itself from the same place (**More → App updates**; `apps/mobile/src/features/appUpdate/`).
-It reads `https://api.github.com/repos/Iamvijay17/LifeTrack/releases/latest` (public repository, no token), compares the release tag with the installed `version`, and downloads the release's `.apk`.
-Android always asks the person to confirm the install; a silent install is not possible outside the Play Store.
+The app updates itself from **More → App updates** (`apps/mobile/src/features/appUpdate/`). The APK is **not** published on GitHub: the repository is public and the APK holds this project's Supabase URL and anon key.
+Instead CI uploads it to a **private Supabase Storage bucket** (`app-releases`, migration `0035_app_releases.sql`) and the app downloads it with the signed-in session.
 
-What a release must have for this to work (`scripts/release-android.sh --publish` does all of it and fails loudly if the result is wrong):
-- the tag is `v<version>` (the same number as `app.config.ts`), and the release is **not** a draft or pre-release;
-- it carries an asset named `*.apk` (the script uploads `LifeTrack-<version>.apk`), signed with the **same key as the installed app** (Android refuses an update signed with another key);
-- it is marked **latest**. Releases made by hand on github.com: tick "Set as the latest release".
+How it fits together
+- **Bucket:** private. Only a platform administrator (`public.platform_admins`, the same people as System Health) can read it, through one `select` policy on `storage.objects`. Nobody can write from a client; only the service role (CI) uploads. Who the administrator is lives in the database, never in this repository.
+- **Files:** `LifeTrack-<version>.apk` (the three newest are kept) and `latest.json` = `{ version, apk, sha256, size, builtAt, commit }`, written last.
+- **App:** signed in? → administrator? (`is_platform_admin()`) → a 2-minute signed URL for `latest.json` → compare versions → on "Download and install", a 15-minute signed URL for the APK → download with progress → size and **SHA-256 check** (a mismatch deletes the file and shows an error) → Android's installer. Android always asks the person to confirm; a silent install is not possible outside the Play Store.
+  A signed-out or non-administrator account sees "Updates are not available for this account" (and the More row disappears); offline, "no release yet" and bad files have their own messages.
+- **CI:** `.github/workflows/android-release.yml` runs when `Version bump` finishes on `main` (so it builds the version that is in the tree **after** the bump; the bump commit is pushed with `GITHUB_TOKEN` and starts no workflow, and this workflow pushes nothing to git, so there is no loop). It never runs on `pull_request`. It builds only when `apps/mobile`, `packages/**` or `pnpm-lock.yaml` changed since the commit in `latest.json` (version-only edits, tests and `.md` files do not count), then builds like `scripts/release-android.sh`, signs, and uploads with `scripts/app-release.mjs`. Run it by hand from **Actions → Android release → Run workflow** (tick *force* to rebuild without a change).
+  Version numbers: `main` is usually ahead of the last uploaded APK; the app compares with `latest.json`, never with `main`.
 
-Version numbers: the `Version bump` workflow raises the number on every merge to `main`, so `main` is usually ahead of the last published APK. That is fine: the check compares against the last *release*, never against `main`. Merging code does not offer anything to the phone; only a published release does.
-The first APK that contains this feature (and the `REQUEST_INSTALL_PACKAGES` permission it needs) must still be installed by hand once.
+**One-time steps (the owner does these; nothing here can be done from the repo)**
+1. Run `supabase/migrations/0035_app_releases.sql` on the Supabase project (SQL editor, or the manual `Database migrations` workflow). It is additive and can be run twice. Check: **Storage** shows a bucket `app-releases` marked *Private*.
+2. Make the account an administrator if it is not yet (also needed for System Health): see `docs/SYSTEM_HEALTH.md`.
+3. GitHub → **Settings → Environments → New environment** named `android-release`. Under *Deployment branches and tags* choose *Selected branches* → `main`. Add these **environment secrets**:
+
+   | Secret | Value |
+   |---|---|
+   | `ANDROID_KEYSTORE_BASE64` | the SAME keystore you sign with today (`~/.lifetrack-release/release.keystore`, alias `lifetrack`), base64: `base64 -i ~/.lifetrack-release/release.keystore \| pbcopy`, then paste |
+   | `ANDROID_KEYSTORE_PASSWORD` | the text in `~/.lifetrack-release/password.txt` (the script uses it for both the store and the key) |
+   | `EXPO_PUBLIC_SUPABASE_URL` | the project URL (same as `apps/mobile/.env.local`) |
+   | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | the anon key (same file) |
+   | `EXPO_PUBLIC_WEB_URL` | optional: the public web address (privacy and terms links in the app) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` key. It is only used to upload to the bucket; the build step never sees it |
+
+   A different keystore would make Android refuse every update ("App not installed"). Keep a backup of `~/.lifetrack-release`.
+4. **File size:** the Supabase **Free plan allows 50 MB per file**. A two-architecture APK is about 54 MB, so CI builds `arm64-v8a` only (about 35 MB; every phone from the last several years). If you want 32-bit phones too, raise the limit in Project Settings → Storage (paid plan) and remove `ANDROID_ABIS` from the workflow.
+5. Install the first APK that contains this feature **by hand once** (it adds the installer permission). Local build, without CI: `ANDROID_ABIS=arm64-v8a scripts/release-android.sh`, then copy `LifeTrack-<version>.apk` to the phone.
+
+Uploading from your own Mac instead of CI: put the service key in `~/.lifetrack-release/supabase-service-key` (or export `SUPABASE_SERVICE_ROLE_KEY`) and run `ANDROID_ABIS=arm64-v8a scripts/release-android.sh --upload`. The script refuses to replace a newer `latest.json` with an older build. `--publish` (a public GitHub Release) is disabled on purpose.
 
 ## 8. Domain and HTTPS
 

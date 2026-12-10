@@ -98,15 +98,19 @@ Guards: a **production** build fails fast if `EAS_PROJECT_ID`, the Supabase URL 
 
 ### Updating the sideloaded Android app (More → App updates)
 
-Installed from a release APK (`scripts/release-android.sh --publish`), the app checks GitHub Releases for a newer version, downloads the APK into its cache and opens Android's installer. Details and the release requirements are in [DEPLOYMENT.md](DEPLOYMENT.md) (*In-app update*).
-Why not `expo-updates` / EAS Update: it replaces only the JavaScript, so a native change still needs an APK; it needs `expo-updates` in the build, an `updates.url` on Expo's service and a separate `eas update` publish after every change. The release-based check covers every kind of change with the one command the owner already runs. The two can be combined later.
-New native pieces: `expo-file-system` (download with progress), `expo-intent-launcher` (open the installer) and the Android permission `REQUEST_INSTALL_PACKAGES`, so this needs a new build once. iOS is not supported (the row is hidden there).
+The app checks a **private** Supabase Storage bucket (`app-releases`) for a newer build, downloads the APK with the signed-in session, verifies its SHA-256 and opens Android's installer. CI builds and uploads it after every merge that changes the app. The design, the secrets and the one-time steps are in [DEPLOYMENT.md](DEPLOYMENT.md) (*In-app update*). Only a platform administrator can read the bucket; other accounts see "Updates are not available for this account".
+Why a private bucket and not GitHub Releases: the repository is public and the APK carries the project's Supabase URL and anon key.
+Why not `expo-updates` / EAS Update: it replaces only the JavaScript, so a native change still needs an APK; it needs `expo-updates` in the build, an `updates.url` on Expo's service and a separate `eas update` after every change. The bucket check covers every kind of change. The two can be combined later.
+Native pieces: `expo-file-system` (download with progress, SHA-256 of the file), `expo-intent-launcher` (open the installer) and the Android permission `REQUEST_INSTALL_PACKAGES`, so this needs a new build once. iOS is not supported (the row is hidden there).
 
-Device checks (not covered by the automated tests, which fake the download and the installer):
-- [ ] Release N installed; publish N+1 with `--publish`; More → App updates → Check shows N+1, the notes and the size; Download shows progress; Android's install prompt opens; after confirming, the app restarts on N+1 with the data intact.
-- [ ] First install of an app from this source: Android asks to allow installs from LifeTrack; after allowing, going back and tapping Install opens the prompt again.
-- [ ] Airplane mode: Check says "You are offline"; turning it off and Try again works. Switching to airplane mode halfway through a download shows "The download did not finish" and Try again restarts it.
-- [ ] Automatic check: with the switch on, the first start of the day shows the "Update available" tag on More; with the switch off nothing is requested.
+Device checks (not covered by the automated tests, which fake the download, the checksum and the installer):
+- [ ] Signed in as the administrator: More → App updates → Check shows the version CI uploaded, the size and the last-checked time; Download shows progress; the SHA-256 check passes; Android's install prompt opens; after confirming, the app restarts on the new version with the data intact.
+- [ ] First install from this source: Android asks to allow installs from LifeTrack; after allowing, back in the app, Install opens the prompt again.
+- [ ] A second account that is not an administrator: the row is gone from More; opening the screen says "Updates are not available for this account".
+- [ ] Airplane mode: Check says "You are offline"; turning it off and Try again works. Switching to airplane mode halfway through a download shows "The download did not finish".
+- [ ] Replace the APK in the bucket with a different file of the same size (without changing `latest.json`): the app says the file did not match, deletes it and never opens the installer.
 - [ ] An APK signed with a different key: Android refuses with "App not installed"; the app's data is untouched.
+- [ ] Automatic check: with the switch on, the first start of the day shows "Update available" on the More row; with the switch off nothing is requested.
+- [ ] CI: merge a change under `apps/mobile`; after `Version bump`, `Android release` builds and uploads. Merge a docs-only change: it finishes in about a minute with "no app change".
 
 Not included on purpose: store submission (`eas submit`) and over-the-air updates. `runtimeVersion` uses the `appVersion` policy so OTA can be added later without changing the native fingerprint rules; until `expo-updates` is installed (a native change that needs a new build), every release goes through a store build.

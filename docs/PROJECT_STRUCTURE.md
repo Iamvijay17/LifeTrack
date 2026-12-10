@@ -107,7 +107,8 @@ See [DATABASE.md](DATABASE.md) and [API.md](API.md). `functions/send-reminders/`
 | `audit-gate.mjs` | Dependency-advisory gate with allow-list |
 | `sync-function-core.mjs` | Refresh the Edge Function's shared code |
 | `sync-exercise-db.mjs` | Import/verify the Free Exercise DB |
-| `release-android.sh` | One-command signed Android release |
+| `release-android.sh` | One-command signed Android release (`--upload`: private bucket) |
+| `app-release.mjs` | Uploads the APK and `latest.json` to the private `app-releases` bucket; decides whether CI needs a build |
 
 ## 6. `docs/`
 
