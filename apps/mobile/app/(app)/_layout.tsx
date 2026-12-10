@@ -5,6 +5,7 @@ import { ThemeSync } from '../../src/providers/ThemeSync'
 import { NotificationsBootstrap } from '../../src/features/notifications/Bootstrap'
 import { RecurringRunner } from '../../src/features/finance/RecurringRunner'
 import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
+import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
 import { Accent, moduleForSegment } from '../../src/ui/accent'
 
 // A deep link straight to a module still has the tabs underneath it, so Back always has somewhere to go.
@@ -17,6 +18,7 @@ export default function AppLayout() {
   const leaf = segments.at(-1)
   return (
     <Accent module={moduleForSegment(!leaf || leaf === '(tabs)' ? 'index' : leaf)}>
+    <AppUpdateProvider>
     <QuickActionsProvider>
       <RealtimeSync />
       <ThemeSync />
@@ -27,6 +29,7 @@ export default function AppLayout() {
         {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
       </Stack>
     </QuickActionsProvider>
+    </AppUpdateProvider>
     </Accent>
   )
 }
