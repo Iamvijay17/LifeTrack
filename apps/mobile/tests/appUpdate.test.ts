@@ -1,16 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  AUTO_CHECK_INTERVAL_MS, DEFAULT_PREFS, INITIAL_STATE, UpdateError, compareVersions, decideUpdate, describeState, downloadPercent, formatBytes, formatLastChecked, isCompleteDownload,
-  isTrustedApkUrl, normalizeVersion, notesPreview, parsePrefs, parseRelease, parseVersion, retryAction, shouldAutoCheck, updateReducer,
-  type ReleaseInfo, type UpdateEvent, type UpdateState,
+  AUTO_CHECK_INTERVAL_MS, DEFAULT_PREFS, INITIAL_STATE, UpdateError, checksumMatches, compareVersions, decideUpdate, describeState, downloadPercent, formatBytes, formatLastChecked, isCompleteDownload,
+  normalizeVersion, parseManifest, parsePrefs, parseVersion, retryAction, shouldAutoCheck, updateReducer, verifyDownload,
+  type ReleaseInfo, type UpdateErrorKind, type UpdateEvent, type UpdateState,
 } from '../src/features/appUpdate/core'
-import { PREFS_KEY, checkForUpdate, fetchLatestRelease, loadPrefs, savePrefs, type FetchLike } from '../src/features/appUpdate/service'
+import { PREFS_KEY, apkUrl, checkForUpdate, classifyFailure, fetchJson, loadPrefs, savePrefs, type UpdateBackend } from '../src/features/appUpdate/service'
+import { BUCKET, supabaseBackend, type SupabaseLike } from '../src/features/appUpdate/backend'
 
-const REPO = 'Iamvijay17/LifeTrack'
-const apk = (v: string, over: Record<string, unknown> = {}) => ({ name: `LifeTrack-${v}.apk`, size: 62_000_000, browser_download_url: `https://github.com/${REPO}/releases/download/v${v}/LifeTrack-${v}.apk`, ...over })
-const feed = (v: string, over: Record<string, unknown> = {}) => ({ tag_name: `v${v}`, body: '## Fixes\n* Better **sleep** chart', published_at: '2026-12-01T10:00:00Z', html_url: `https://github.com/${REPO}/releases/tag/v${v}`, assets: [apk(v)], ...over })
-const release = (v = '2.9.8', over: Partial<ReleaseInfo> = {}): ReleaseInfo => ({ ...parseRelease(feed(v), REPO), ...over })
-const reply = (status: number, body: unknown): FetchLike => async () => ({ ok: status >= 200 && status < 300, status, json: async () => body })
+const SHA = 'ab'.repeat(32)
+const manifest = (v: string, over: Record<string, unknown> = {}) => ({ version: v, apk: `LifeTrack-${v}.apk`, sha256: SHA, size: 36_000_000, builtAt: '2026-12-10T10:00:00Z', commit: 'abc1234', ...over })
+const release = (v = '2.9.8', over: Partial<ReleaseInfo> = {}): ReleaseInfo => ({ ...parseManifest(manifest(v)), ...over })
 
 describe('versions', () => {
   it('reads plain, v-prefixed, short and pre-release versions', () => {
@@ -37,35 +36,19 @@ describe('versions', () => {
   })
 })
 
-describe('parseRelease', () => {
-  it('reads the version, APK link, size and notes', () => {
-    const r = parseRelease(feed('2.9.8'), REPO)
-    expect(r).toMatchObject({ version: '2.9.8', tag: 'v2.9.8', apkName: 'LifeTrack-2.9.8.apk', apkSize: 62_000_000, publishedAt: '2026-12-01T10:00:00Z' })
-    expect(r.apkUrl).toBe(`https://github.com/${REPO}/releases/download/v2.9.8/LifeTrack-2.9.8.apk`)
+describe('parseManifest (latest.json)', () => {
+  it('reads the version, APK name, checksum and size', () => {
+    expect(parseManifest(manifest('2.9.8'))).toEqual({ version: '2.9.8', apkName: 'LifeTrack-2.9.8.apk', apkSize: 36_000_000, sha256: SHA, builtAt: '2026-12-10T10:00:00Z' })
   })
-  it('falls back to a release page link and no size', () => {
-    const r = parseRelease(feed('2.9.8', { html_url: undefined, assets: [apk('2.9.8', { size: 0 })], published_at: undefined }), REPO)
-    expect(r.pageUrl).toBe(`https://github.com/${REPO}/releases/tag/v2.9.8`)
-    expect(r.apkSize).toBeNull()
-    expect(r.publishedAt).toBeNull()
+  it('lowercases a checksum and tolerates a missing build time', () => {
+    expect(parseManifest(manifest('2.9.8', { sha256: SHA.toUpperCase(), builtAt: undefined }))).toMatchObject({ sha256: SHA, builtAt: null })
   })
-  it('picks the APK among other assets', () => {
-    const r = parseRelease(feed('2.9.8', { assets: [{ name: 'notes.txt', browser_download_url: `https://github.com/${REPO}/releases/download/v2.9.8/notes.txt` }, apk('2.9.8')] }), REPO)
-    expect(r.apkName).toBe('LifeTrack-2.9.8.apk')
+  it.each([null, 'x', 5, [], {}, manifest('2.9.8', { version: 'nightly' }), manifest('2.9.8', { sha256: 'abc' }), manifest('2.9.8', { sha256: 'zz'.repeat(32) }), manifest('2.9.8', { size: 0 }), manifest('2.9.8', { size: '36' }), manifest('2.9.8', { size: 1.5 }), manifest('2.9.8', { apk: undefined })])('rejects %j', (j) => {
+    expect(() => parseManifest(j)).toThrow(expect.objectContaining({ kind: 'bad_response' }))
   })
-  it.each([null, 'x', 5, {}, { tag_name: 'nightly', assets: [] }])('rejects a non-release answer %j', (j) => {
-    expect(() => parseRelease(j, REPO)).toThrow(expect.objectContaining({ kind: 'bad_response' }))
-  })
-  it('says there is no release when there is no APK, or it is a draft or pre-release', () => {
-    for (const j of [feed('2.9.8', { assets: [] }), feed('2.9.8', { assets: undefined }), feed('2.9.8', { draft: true }), feed('2.9.8', { prerelease: true })]) {
-      expect(() => parseRelease(j, REPO)).toThrow(expect.objectContaining({ kind: 'no_release' }))
-    }
-  })
-  it('never accepts an APK link that is not this repository’s own release download', () => {
-    expect(isTrustedApkUrl(`https://github.com/${REPO}/releases/download/v1/a.apk`, REPO)).toBe(true)
-    for (const url of ['http://github.com/Iamvijay17/LifeTrack/releases/download/v1/a.apk', 'https://evil.example/Iamvijay17/LifeTrack/releases/download/v1/a.apk', 'https://github.com/other/LifeTrack/releases/download/v1/a.apk', '']) {
-      expect(isTrustedApkUrl(url, REPO)).toBe(false)
-      expect(() => parseRelease(feed('2.9.8', { assets: [apk('2.9.8', { browser_download_url: url })] }), REPO)).toThrow(expect.objectContaining({ kind: 'no_release' }))
+  it('only accepts a plain APK file name that matches the version, so it can only point inside the bucket', () => {
+    for (const apk of ['../LifeTrack-2.9.8.apk', 'folder/LifeTrack-2.9.8.apk', 'https://evil.example/LifeTrack-2.9.8.apk', 'evil.apk', 'LifeTrack-2.9.8.apk.json', 'LifeTrack-2.9.7.apk']) {
+      expect(() => parseManifest(manifest('2.9.8', { apk }))).toThrow(expect.objectContaining({ kind: 'bad_response' }))
     }
   })
 })
@@ -83,8 +66,8 @@ describe('state machine', () => {
   const err = (kind: UpdateError['kind']) => new UpdateError(kind)
 
   it('goes check -> available -> download -> ready', () => {
-    const s = run([{ type: 'check_start' }, { type: 'check_done', outcome: { kind: 'available', release: r } }, { type: 'download_start' }, { type: 'download_progress', received: 31_000_000, total: 62_000_000 }])
-    expect(s).toEqual({ phase: 'downloading', release: r, received: 31_000_000, total: 62_000_000 })
+    const s = run([{ type: 'check_start' }, { type: 'check_done', outcome: { kind: 'available', release: r } }, { type: 'download_start' }, { type: 'download_progress', received: 18_000_000, total: 36_000_000 }])
+    expect(s).toEqual({ phase: 'downloading', release: r, received: 18_000_000, total: 36_000_000 })
     expect(updateReducer(s, { type: 'download_done', fileUri: 'file:///c/a.apk' })).toEqual({ phase: 'ready', release: r, fileUri: 'file:///c/a.apk' })
   })
   it('goes check -> up to date', () => {
@@ -104,7 +87,7 @@ describe('state machine', () => {
     const failed = run([{ type: 'download_start' }, { type: 'download_failed', error: err('download') }], { phase: 'available', release: r })
     expect(failed).toMatchObject({ phase: 'error', kind: 'download', release: r, fileUri: null })
     expect(retryAction(failed)).toBe('download')
-    expect(updateReducer(failed, { type: 'download_start' })).toMatchObject({ phase: 'downloading', received: 0, total: 62_000_000 })
+    expect(updateReducer(failed, { type: 'download_start' })).toMatchObject({ phase: 'downloading', received: 0, total: 36_000_000 })
   })
   it('an installer failure keeps the file and retries the install, not the download', () => {
     const failed = run([{ type: 'install_failed', error: err('install') }], { phase: 'ready', release: r, fileUri: 'file:///c/a.apk' })
@@ -123,7 +106,7 @@ describe('state machine', () => {
   })
   it('keeps the size from the release when the server reports none, and never goes below zero', () => {
     const d = run([{ type: 'download_start' }, { type: 'download_progress', received: -5, total: null }], { phase: 'available', release: r })
-    expect(d).toMatchObject({ received: 0, total: 62_000_000 })
+    expect(d).toMatchObject({ received: 0, total: 36_000_000 })
   })
   it('reset returns to idle', () => expect(run([{ type: 'reset' }], { phase: 'upToDate', latest: '1.0.0' })).toEqual(INITIAL_STATE))
 })
@@ -138,11 +121,11 @@ describe('describeState', () => {
     for (const s of states) {
       const v = describeState(s, '2.9.7')
       expect(v.title).toBeTruthy()
-      expect(v.action !== null || v.progress !== null).toBe(true)
+      expect(v.action !== null || v.progress !== null || (s.phase === 'error' && s.kind === 'not_admin')).toBe(true)
     }
   })
   it('shows the sizes and the percentage while downloading', () => {
-    const v = describeState({ phase: 'downloading', release: r, received: 31_000_000, total: 62_000_000 }, '2.9.7')
+    const v = describeState({ phase: 'downloading', release: r, received: 18_000_000, total: 36_000_000 }, '2.9.7')
     expect(v).toMatchObject({ progress: 50, action: null })
     expect(v.detail).toContain('50%')
     expect(describeState({ phase: 'downloading', release: r, received: 0, total: null }, '2.9.7')).toMatchObject({ progress: 'indeterminate', detail: '0 KB' })
@@ -152,7 +135,17 @@ describe('describeState', () => {
     expect(v.title).toBe('Version 2.9.8 is available')
     expect(v.detail).toContain('You have 2.9.7')
     expect(v.action).toEqual({ label: 'Download and install', action: 'download' })
-    expect(describeState({ phase: 'available', release: { ...r, apkSize: null } }, '2.9.7').detail).toBe('You have 2.9.7.')
+    expect(v.detail).toContain('34.3 MB')
+  })
+  it('says an account without update access has nothing to retry, and a signed-out one is asked to sign in', () => {
+    const notAdmin = describeState({ phase: 'error', kind: 'not_admin', message: 'Updates are not available for this account.', release: null, fileUri: null }, '2.9.7')
+    expect(notAdmin).toMatchObject({ title: 'Updates are not available', detail: 'Updates are not available for this account.', action: null, progress: null, tone: 'neutral' })
+    expect(describeState({ phase: 'error', kind: 'not_signed_in', message: 'Sign in to check for updates.', release: null, fileUri: null }, '2.9.7').title).toBe('Sign in first')
+  })
+  it('explains a checksum mismatch and offers a new download', () => {
+    const v = describeState({ phase: 'error', kind: 'checksum', message: 'x', release: r, fileUri: null }, '2.9.7')
+    expect(v).toMatchObject({ title: 'The file did not match', tone: 'danger', action: { label: 'Try again', action: 'retry' } })
+    expect(retryAction({ phase: 'error', kind: 'checksum', message: 'x', release: r, fileUri: null })).toBe('download')
   })
   it('says offline in plain words and offers a retry; an installer problem offers the installer again', () => {
     expect(describeState({ phase: 'error', kind: 'offline', message: 'No internet.', release: null, fileUri: null }, '1.0.0')).toMatchObject({ title: 'You are offline', tone: 'danger', action: { label: 'Try again', action: 'retry' } })
@@ -169,8 +162,8 @@ describe('downloads', () => {
     expect(downloadPercent(1, 0)).toBeNull()
   })
   it('treats a short or empty file as cut off', () => {
-    expect(isCompleteDownload(62_000_000, 62_000_000)).toBe(true)
-    expect(isCompleteDownload(10, 62_000_000)).toBe(false)
+    expect(isCompleteDownload(36_000_000, 36_000_000)).toBe(true)
+    expect(isCompleteDownload(10, 36_000_000)).toBe(false)
     expect(isCompleteDownload(0, null)).toBe(false)
     expect(isCompleteDownload(null, null)).toBe(false)
     expect(isCompleteDownload(123, null)).toBe(true)
@@ -209,7 +202,7 @@ describe('text helpers', () => {
     expect(formatBytes(0)).toBe('0 KB')
     expect(formatBytes(500)).toBe('1 KB')
     expect(formatBytes(2048)).toBe('2 KB')
-    expect(formatBytes(62_000_000)).toBe('59.1 MB')
+    expect(formatBytes(36_000_000)).toBe('34.3 MB')
     expect(formatBytes(200 * 1024 * 1024)).toBe('200 MB')
     expect(formatBytes(null)).toBe('')
     expect(formatBytes(-1)).toBe('')
@@ -224,49 +217,190 @@ describe('text helpers', () => {
     expect(formatLastChecked(NOW - 30 * 3_600_000, NOW)).toBe('Yesterday')
     expect(formatLastChecked(new Date(2026, 10, 1, 9).getTime(), NOW)).toBe('1 Nov 2026')
   })
-  it('shortens release notes without markdown marks', () => {
-    expect(notesPreview('## Fixes\n* Better **sleep** chart')).toBe('Fixes\n• Better sleep chart')
-    const long = `${'word '.repeat(200)}`
-    const out = notesPreview(long, 100)
-    expect(out.length).toBeLessThanOrEqual(101)
-    expect(out.endsWith('…')).toBe(true)
-    expect(notesPreview('')).toBe('')
+})
+
+describe('verifying a download', () => {
+  it('compares checksums without caring about case or spaces, and needs a real one', () => {
+    expect(checksumMatches(SHA, SHA)).toBe(true)
+    expect(checksumMatches(` ${SHA.toUpperCase()}\n`, SHA)).toBe(true)
+    expect(checksumMatches('cd'.repeat(32), SHA)).toBe(false)
+    expect(checksumMatches(null, SHA)).toBe(false)
+    expect(checksumMatches(undefined, SHA)).toBe(false)
+    expect(checksumMatches('', '')).toBe(false)
+    expect(checksumMatches('abc', 'abc')).toBe(false)
+  })
+  const base = { bytes: 36_000_000, expectedSize: 36_000_000, sha256: SHA, expectedSha256: SHA }
+  it('accepts a full-size file with the right checksum', () => expect(verifyDownload(base)).toBe('ok'))
+  it('calls a short, empty or unreadable file a failed download (not a mismatch)', () => {
+    expect(verifyDownload({ ...base, bytes: 10 })).toBe('download')
+    expect(verifyDownload({ ...base, bytes: 0 })).toBe('download')
+    expect(verifyDownload({ ...base, bytes: null })).toBe('download')
+    expect(verifyDownload({ ...base, bytes: 40_000_000 })).toBe('download')
+  })
+  it('calls a full-size file with the wrong or missing checksum a mismatch', () => {
+    expect(verifyDownload({ ...base, sha256: 'cd'.repeat(32) })).toBe('checksum')
+    expect(verifyDownload({ ...base, sha256: null })).toBe('checksum')
   })
 })
 
-describe('fetchLatestRelease and checkForUpdate', () => {
-  it('finds a newer release', async () => {
-    const out = await checkForUpdate('2.9.7', REPO, reply(200, feed('2.9.8')))
-    expect(out).toMatchObject({ kind: 'available', release: { version: '2.9.8' } })
+/** A scripted backend: each method returns what the test gives it, and records its calls. */
+function backend(over: Partial<UpdateBackend> = {}): UpdateBackend & { calls: string[] } {
+  const calls: string[] = []
+  const b: UpdateBackend = {
+    session: async () => { calls.push('session'); return 'user-1' },
+    isAdmin: async () => { calls.push('isAdmin'); return true },
+    signedUrl: async (name) => { calls.push(`sign:${name}`); return `https://x.supabase.co/signed/${name}?token=t` },
+    getJson: async () => { calls.push('getJson'); return manifest('2.9.8') },
+    ...over,
+  }
+  return Object.assign(b, { calls })
+}
+
+describe('checkForUpdate', () => {
+  it('finds a newer version: session, administrator check, a signed URL for latest.json, then the file', async () => {
+    const b = backend()
+    expect(await checkForUpdate('2.9.7', b)).toMatchObject({ kind: 'available', release: { version: '2.9.8', apkName: 'LifeTrack-2.9.8.apk' } })
+    expect(b.calls).toEqual(['session', 'isAdmin', 'sign:latest.json', 'getJson'])
   })
-  it('says up to date on the same version', async () => expect(await checkForUpdate('2.9.8', REPO, reply(200, feed('2.9.8')))).toEqual({ kind: 'upToDate', latest: '2.9.8' }))
-  it('asks the right address with a JSON accept header', async () => {
-    const f = vi.fn(reply(200, feed('2.9.8')))
-    await fetchLatestRelease(REPO, f)
-    expect(f).toHaveBeenCalledWith(`https://api.github.com/repos/${REPO}/releases/latest`, expect.objectContaining({ headers: { Accept: 'application/vnd.github+json' } }))
+  it('says up to date on the same or a newer installed version', async () => {
+    expect(await checkForUpdate('2.9.8', backend())).toEqual({ kind: 'upToDate', latest: '2.9.8' })
+    expect(await checkForUpdate('3.0.0', backend())).toEqual({ kind: 'upToDate', latest: '2.9.8' })
   })
-  it('maps a network failure to offline', async () => {
-    const f: FetchLike = async () => { throw new TypeError('Network request failed') }
-    await expect(fetchLatestRelease(REPO, f)).rejects.toMatchObject({ kind: 'offline' })
+  it('stops at "not signed in" without asking anything else', async () => {
+    const calls: string[] = []
+    const b = backend({ session: async () => { calls.push('session'); return null } })
+    await expect(checkForUpdate('2.9.7', b)).rejects.toMatchObject({ kind: 'not_signed_in' })
+    expect(calls).toEqual(['session'])
+    expect(b.calls).toEqual([])
   })
-  it('maps a request that never answers to a timeout', async () => {
-    const f: FetchLike = (_u, init) => new Promise((_res, rej) => init?.signal?.addEventListener('abort', () => rej(new Error('aborted'))))
-    await expect(fetchLatestRelease(REPO, f, 20)).rejects.toMatchObject({ kind: 'timeout' })
+  it('stops at "not an administrator" without asking for any file', async () => {
+    const b = backend({ isAdmin: async () => false })
+    await expect(checkForUpdate('2.9.7', b)).rejects.toMatchObject({ kind: 'not_admin', message: 'Updates are not available for this account.' })
+    expect(b.calls).toEqual(['session'])
   })
-  it.each([[404, 'no_release'], [403, 'rate_limited'], [429, 'rate_limited'], [500, 'server'], [503, 'server'], [400, 'bad_response']] as const)('maps HTTP %i to %s', async (status, kind) => {
-    await expect(fetchLatestRelease(REPO, reply(status, {}))).rejects.toMatchObject({ kind })
-  })
-  it('maps an unreadable body to bad_response', async () => {
-    const f: FetchLike = async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('Unexpected token <') } })
-    await expect(fetchLatestRelease(REPO, f)).rejects.toMatchObject({ kind: 'bad_response' })
+  it('passes on offline, nothing published, and an unreadable latest.json', async () => {
+    await expect(checkForUpdate('2.9.7', backend({ isAdmin: async () => { throw new UpdateError('offline') } }))).rejects.toMatchObject({ kind: 'offline' })
+    await expect(checkForUpdate('2.9.7', backend({ signedUrl: async () => { throw new UpdateError('no_release') } }))).rejects.toMatchObject({ kind: 'no_release' })
+    await expect(checkForUpdate('2.9.7', backend({ getJson: async () => ({ version: '2.9.8' }) }))).rejects.toMatchObject({ kind: 'bad_response' })
   })
   it('reports a missing local version', async () => {
-    await expect(checkForUpdate('', REPO, reply(200, feed('2.9.8')))).rejects.toMatchObject({ kind: 'bad_version' })
+    await expect(checkForUpdate('', backend())).rejects.toMatchObject({ kind: 'bad_version' })
+  })
+  it('asks for a fresh signed URL for the APK of the release', async () => {
+    const b = backend()
+    expect(await apkUrl(release('2.9.8'), b)).toBe('https://x.supabase.co/signed/LifeTrack-2.9.8.apk?token=t')
+    expect(b.calls).toEqual(['sign:LifeTrack-2.9.8.apk'])
   })
   it('every error kind has a plain message', () => {
-    for (const kind of ['offline', 'timeout', 'rate_limited', 'server', 'bad_response', 'no_release', 'bad_version', 'download', 'install'] as const) {
-      expect(new UpdateError(kind).message.length).toBeGreaterThan(10)
-    }
+    const kinds: UpdateErrorKind[] = ['offline', 'timeout', 'rate_limited', 'server', 'bad_response', 'no_release', 'bad_version', 'not_signed_in', 'not_admin', 'download', 'checksum', 'install']
+    for (const kind of kinds) expect(new UpdateError(kind).message.length).toBeGreaterThan(10)
     expect(new UpdateError('no_release', 'custom').message).toBe('custom')
+  })
+})
+
+describe('classifyFailure', () => {
+  const kind = (e: unknown, status?: number) => classifyFailure(e, status).kind
+  it('treats a failure with no HTTP answer as offline', () => {
+    expect(kind(new TypeError('Network request failed'))).toBe('offline')
+    expect(kind({ message: 'fetch failed' })).toBe('offline')
+    expect(kind(null)).toBe('offline')
+    expect(kind(undefined, 0)).toBe('offline')
+  })
+  it('maps HTTP statuses, from the response or from the error object', () => {
+    expect(kind({}, 401)).toBe('not_signed_in')
+    expect(kind({ message: 'invalid JWT: token is expired' }, 400)).toBe('not_signed_in')
+    expect(kind({}, 403)).toBe('not_admin')
+    expect(kind({}, 404)).toBe('no_release')
+    expect(kind({ status: 400, message: 'Object not found' })).toBe('no_release')
+    expect(kind({ status: 400, statusCode: '404', message: 'x' })).toBe('no_release')
+    expect(kind({}, 429)).toBe('rate_limited')
+    expect(kind({}, 503)).toBe('server')
+    expect(kind({ status: 418 })).toBe('bad_response')
+  })
+  it('keeps an UpdateError as it is', () => {
+    const e = new UpdateError('checksum')
+    expect(classifyFailure(e)).toBe(e)
+  })
+})
+
+describe('fetchJson', () => {
+  const answer = (status: number, body: unknown) => async () => ({ ok: status < 300, status, json: async () => body })
+  it('reads JSON', async () => expect(await fetchJson('u', answer(200, { a: 1 }))).toEqual({ a: 1 }))
+  it('maps a network failure to offline and a stalled request to a timeout', async () => {
+    await expect(fetchJson('u', async () => { throw new TypeError('Network request failed') })).rejects.toMatchObject({ kind: 'offline' })
+    const stalled = (_u: string, init: { signal: AbortSignal }) => new Promise<never>((_res, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))))
+    await expect(fetchJson('u', stalled, 20)).rejects.toMatchObject({ kind: 'timeout' })
+  })
+  it('maps HTTP errors and an unreadable body', async () => {
+    await expect(fetchJson('u', answer(404, {}))).rejects.toMatchObject({ kind: 'no_release' })
+    await expect(fetchJson('u', answer(503, {}))).rejects.toMatchObject({ kind: 'server' })
+    await expect(fetchJson('u', async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError('x') } }))).rejects.toMatchObject({ kind: 'bad_response' })
+  })
+})
+
+describe('supabaseBackend', () => {
+  type Over = { session?: unknown; sessionError?: unknown; rpc?: { data?: unknown; error?: unknown; status?: number } | Error; sign?: { data?: { signedUrl: string } | null; error?: unknown; status?: number } | Error }
+  function client(o: Over = {}) {
+    const buckets: string[] = []
+    const signs: [string, number][] = []
+    const c: SupabaseLike = {
+      auth: { getSession: async () => ({ data: { session: (o.session === undefined ? { user: { id: 'u1' } } : o.session) as never }, error: o.sessionError ?? null }) },
+      rpc: (fn) => {
+        if (fn !== 'is_platform_admin') throw new Error(`unexpected rpc ${fn}`)
+        return o.rpc instanceof Error ? Promise.reject(o.rpc) : Promise.resolve({ data: true, error: null, ...o.rpc })
+      },
+      storage: {
+        from: (bucket) => {
+          buckets.push(bucket)
+          return {
+            createSignedUrl: async (path, secs) => {
+              signs.push([path, secs])
+              if (o.sign instanceof Error) throw o.sign
+              return { data: { signedUrl: 'https://x/s' }, error: null, ...o.sign } as never
+            },
+          }
+        },
+      },
+    }
+    return { c, buckets, signs }
+  }
+  const noFetch = vi.fn()
+
+  it('reads the signed-in person, and says nobody when there is no session, or the store cannot be read', async () => {
+    expect(await supabaseBackend(client().c, noFetch).session()).toBe('u1')
+    expect(await supabaseBackend(client({ session: null }).c, noFetch).session()).toBeNull()
+    expect(await supabaseBackend(client({ sessionError: new Error('keychain') }).c, noFetch).session()).toBeNull()
+  })
+  it('with no Supabase settings at all, nobody can be signed in', async () => {
+    await expect(supabaseBackend(null, noFetch).session()).rejects.toMatchObject({ kind: 'not_signed_in' })
+  })
+  it('asks the database whether this account is a platform administrator', async () => {
+    expect(await supabaseBackend(client().c, noFetch).isAdmin()).toBe(true)
+    expect(await supabaseBackend(client({ rpc: { data: false } }).c, noFetch).isAdmin()).toBe(false)
+    expect(await supabaseBackend(client({ rpc: { data: null } }).c, noFetch).isAdmin()).toBe(false)
+  })
+  it('maps an administrator-check failure: offline, expired session, server', async () => {
+    await expect(supabaseBackend(client({ rpc: new TypeError('Network request failed') }).c, noFetch).isAdmin()).rejects.toMatchObject({ kind: 'offline' })
+    await expect(supabaseBackend(client({ rpc: { data: null, error: { message: 'TypeError: Network request failed' }, status: 0 } }).c, noFetch).isAdmin()).rejects.toMatchObject({ kind: 'offline' })
+    await expect(supabaseBackend(client({ rpc: { data: null, error: { message: 'JWT expired', code: 'PGRST301' }, status: 401 } }).c, noFetch).isAdmin()).rejects.toMatchObject({ kind: 'not_signed_in' })
+    await expect(supabaseBackend(client({ rpc: { data: null, error: { message: 'boom' }, status: 500 } }).c, noFetch).isAdmin()).rejects.toMatchObject({ kind: 'server' })
+  })
+  it('signs a URL for an object in the private bucket only', async () => {
+    const k = client()
+    expect(await supabaseBackend(k.c, noFetch).signedUrl('latest.json', 120)).toBe('https://x/s')
+    expect(k.buckets).toEqual([BUCKET])
+    expect(BUCKET).toBe('app-releases')
+    expect(k.signs).toEqual([['latest.json', 120]])
+  })
+  it('maps signing failures: nothing there, offline, no URL returned', async () => {
+    await expect(supabaseBackend(client({ sign: { data: null, error: { status: 400, message: 'Object not found' } } }).c, noFetch).signedUrl('latest.json', 1)).rejects.toMatchObject({ kind: 'no_release' })
+    await expect(supabaseBackend(client({ sign: { data: null, error: { message: 'fetch failed' } } }).c, noFetch).signedUrl('latest.json', 1)).rejects.toMatchObject({ kind: 'offline' })
+    await expect(supabaseBackend(client({ sign: new TypeError('Network request failed') }).c, noFetch).signedUrl('latest.json', 1)).rejects.toMatchObject({ kind: 'offline' })
+    await expect(supabaseBackend(client({ sign: { data: null } }).c, noFetch).signedUrl('latest.json', 1)).rejects.toMatchObject({ kind: 'no_release' })
+  })
+  it('reads latest.json through the injected fetch', async () => {
+    const f = vi.fn(async () => ({ ok: true, status: 200, json: async () => manifest('2.9.8') }))
+    expect(await supabaseBackend(client().c, f).getJson('https://x/s')).toEqual(manifest('2.9.8'))
+    expect(f).toHaveBeenCalledWith('https://x/s', expect.objectContaining({ signal: expect.anything() }))
   })
 })

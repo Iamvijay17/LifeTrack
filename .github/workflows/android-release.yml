@@ -1,0 +1,114 @@
+name: Android release (private bucket)
+
+# Builds the signed release APK and uploads it, with latest.json, to the PRIVATE Supabase Storage bucket "app-releases" (migration 0035).
+# The app's More > App updates reads it with the signed-in administrator's session. Nothing is published on GitHub.
+#
+# When: after the "Version bump" workflow finishes on main, so the version built is the one in the tree AFTER that bump. (A plain push trigger would build
+# the number before the bump, and the bump's own commit never starts workflows because it is pushed with GITHUB_TOKEN.) This workflow pushes nothing to git,
+# so it cannot start a loop. It only builds when apps/mobile, packages/** or the lockfile changed since the last upload (scripts/app-release.mjs needs-build);
+# a merge that only touches the web app, docs or tests finishes in about a minute.
+# Never on pull_request: forks and branches get no secrets. The secrets live in the GitHub Environment "android-release" (see docs/DEPLOYMENT.md).
+on:
+  workflow_run:
+    workflows: ['Version bump']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build and upload even if the app did not change since the last upload
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# One build at a time. A newer merge waits, and always builds the newest main.
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, sign and upload
+    # workflow_run: only a successful bump that was started by a push to main (not by anything else). workflow_dispatch: only from main.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: android-release   # the secrets live here; restrict its deployment branches to main
+    # Secrets are given to the steps that need them, not to the whole job: the service key reaches only the two steps that talk to Storage,
+    # never the dependency install or the Gradle build.
+    steps:
+      - name: Check the secrets exist
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD EXPO_PUBLIC_SUPABASE_URL EXPO_PUBLIC_SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY; do
+            [ -n "${!name:-}" ] || missing="$missing $name"
+          done
+          [ -z "$missing" ] || { echo "::error::Missing secrets in the android-release environment:$missing (docs/DEPLOYMENT.md, In-app update)"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          ref: main            # the tip, which includes the version bump commit
+          fetch-depth: 0       # needs-build compares with the last built commit
+          persist-credentials: false
+      - uses: pnpm/action-setup@v5
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - name: Did the app change since the last upload?
+        id: need
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then node scripts/app-release.mjs needs-build --force; else node scripts/app-release.mjs needs-build; fi
+      - if: steps.need.outputs.build == 'true'
+        uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - if: steps.need.outputs.build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - if: steps.need.outputs.build == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Build and sign
+        if: steps.need.outputs.build == 'true'
+        env:
+          # The SAME keystore the owner signs with locally (alias lifetrack). A different key would make Android refuse every update.
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          LIFETRACK_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_WEB_URL: ${{ secrets.EXPO_PUBLIC_WEB_URL }}
+          # arm64 only: about 35 MB, under the Supabase Free plan's 50 MB per-file limit.
+          ANDROID_ABIS: arm64-v8a
+        run: |
+          export LIFETRACK_KEYSTORE="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$LIFETRACK_KEYSTORE"
+          chmod 600 "$LIFETRACK_KEYSTORE"
+          bash scripts/release-android.sh
+      - name: Upload to the private bucket
+        if: steps.need.outputs.build == 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          apk=$(ls LifeTrack-*.apk)
+          node scripts/app-release.mjs publish --apk "$apk" --commit "$(git rev-parse HEAD)"
+          echo "Uploaded $apk" >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove the keystore from the runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
