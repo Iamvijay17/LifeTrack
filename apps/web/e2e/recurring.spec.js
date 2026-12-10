@@ -1,14 +1,7 @@
 import { test, expect } from '@playwright/test'
-import { pickDate, pickOption, register } from './helpers'
+import { appDay, pickDate, pickOption, register } from './helpers'
 
-const pad = (n) => String(n).padStart(2, '0')
-const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-/** A date relative to today, on the browser's clock. Used for the near future and for "a few days ago", neither of which depends on the month. */
-const inDays = (n) => {
-  const d = new Date()
-  d.setDate(d.getDate() + n)
-  return ymd(d)
-}
+const inDays = appDay // a date relative to today in the app's timezone (see appDay); the near future and "a few days ago" do not depend on the month
 
 const openNewRule = async (page) => {
   await page.goto('/finance')

@@ -1,5 +1,13 @@
 import { expect } from '@playwright/test'
 
+/**
+ * A date as the app sees it: its day is the person's timezone (Asia/Kolkata by default), not the machine's. On a UTC runner the two are different days
+ * between 18:30 and midnight, so a test that builds "tomorrow" or "two days ago" from the machine clock fails in that window. `offset` is in days.
+ */
+export const appDay = (offset = 0) => {
+  const [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()).split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10)
+}
 export const uniqueEmail = () => `u${Date.now()}${Math.floor(Math.random() * 1e4)}@test.dev`
 
 export async function register(page, { email = uniqueEmail(), password = 'Violet-Harbor-42', name = 'Test User' } = {}) {
