@@ -7,7 +7,7 @@
 //  - A module whose rows are unknown (`null`: locked, switched off or not loaded) is skipped. Unknown is never read as "nothing logged".
 //  - Charges that LifeTrack posts by itself from a recurring bill do not count as the person logging an expense.
 import { addDays, dateStrInTz, zonedToMs } from '@lifetrack/utils'
-import { categoryEnabled } from './notifications'
+import { categoryEnabled } from './notifications.js' // with the extension: the Edge Function runs this same file under Deno, which needs it
 
 /** Tables the nudge reads. The web app loads them for this nudge only when it is switched on. */
 export const LOG_TABLES = ['health_logs', 'food_logs', 'transactions']

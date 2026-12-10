@@ -68,7 +68,7 @@ Deno.serve(async (req) => {
     listSecurity: async (ids: string[]) => {
       const rows: any[] = []
       for (const part of slices(ids)) {
-        let r = await sb.from('user_security').select('user_id,app_lock_enabled,lock_scope,locked_modules').in('user_id', part)
+        let r: any = await sb.from('user_security').select('user_id,app_lock_enabled,lock_scope,locked_modules').in('user_id', part)
         // Before migration 0015 there is no lock_scope: the whole-app lock is the only kind then.
         if (r.error) r = await sb.from('user_security').select('user_id,app_lock_enabled').in('user_id', part)
         rows.push(...(must(r) as any[]))
