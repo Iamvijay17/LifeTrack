@@ -190,7 +190,7 @@ test.describe('finance', () => {
     await add('Expense', '0.20', 'Food')
     await add('Expense', '1,234.56', 'Travel')
     await add('Savings', '5000', 'Investments')
-    await expect(page.getByText('₹1,234.86')).toBeVisible() // 0.10 + 0.20 + 1234.56, no float drift
+    await expect(page.getByText('₹1,234.86').first()).toBeVisible() // 0.10 + 0.20 + 1234.56, no float drift
     await expect(page.getByText('₹50,000').first()).toBeVisible()
     await page.getByText('No budget').click()
     await page.getByLabel('Monthly expense budget').fill('2000')

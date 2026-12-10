@@ -173,64 +173,68 @@ export function DashboardGrid({ workspace, items, editing, menuFor, bindFor, onL
   )
 
   return (
-    <div
-      ref={ref}
-      data-testid="widget-grid"
-      data-editing={editing || undefined}
-      data-bp={bp}
-      className={cn('lt-grid', editing && 'lt-grid-editing', active && 'lt-grid-active')}
-    >
-      <Responsive
-        width={width}
-        layouts={layouts}
-        breakpoints={GRID.breakpoints}
-        cols={GRID.cols}
-        rowHeight={GRID.rowHeight}
-        margin={[GRID.margin, GRID.margin]}
-        containerPadding={[0, 0]}
-        isDraggable={editing && !single}
-        isResizable={editing && !single}
-        draggableHandle=".lt-drag"
-        resizeHandles={['se', 'e', 's']}
-        compactType="vertical"
-        useCSSTransforms
-        onLayoutChange={handleChange}
-        onDragStart={() => setActive(true)}
-        onDragStop={() => setActive(false)}
-        onResizeStart={() => setActive(true)}
-        onResizeStop={() => setActive(false)}
+    // react-resizable turns the edge handles 45 degrees, so their (invisible) boxes reach past the grid's right edge and widened the page on a tablet.
+    // The clip sits a little outside the grid, which keeps the handles' visible parts, and stays within the page margin.
+    <div className="-mx-4 overflow-x-clip px-4">
+      <div
+        ref={ref}
+        data-testid="widget-grid"
+        data-editing={editing || undefined}
+        data-bp={bp}
+        className={cn('lt-grid', editing && 'lt-grid-editing', active && 'lt-grid-active')}
       >
-        {items.map(({ widget, node }) => {
-          const def = widgetDef(widget.type)
-          const name = widget.title || def?.label || widget.type
-          const lg = workspace.layouts.lg.find((it) => it.i === widget.id)
-          const at = order.indexOf(widget.id)
-          return (
-            <div
-              key={widget.id}
-              data-widget={widget.type}
-              data-widget-id={widget.id}
-              data-size={sizeKeyOf(workspace, widget.id) ?? 'custom'}
-              className="min-w-0"
-              {...bindFor?.(widget)}
-            >
-              <Frame
-                widget={widget}
-                name={name}
-                editing={editing}
-                single={single}
-                menu={menuFor(widget)}
-                onMove={(by) => onMove(widget.id, by)}
-                canUp={at > 0}
-                canDown={at >= 0 && at < order.length - 1}
-                sizeText={lg ? `${lg.w}×${lg.h}` : null}
+        <Responsive
+          width={width}
+          layouts={layouts}
+          breakpoints={GRID.breakpoints}
+          cols={GRID.cols}
+          rowHeight={GRID.rowHeight}
+          margin={[GRID.margin, GRID.margin]}
+          containerPadding={[0, 0]}
+          isDraggable={editing && !single}
+          isResizable={editing && !single}
+          draggableHandle=".lt-drag"
+          resizeHandles={['se', 'e', 's']}
+          compactType="vertical"
+          useCSSTransforms
+          onLayoutChange={handleChange}
+          onDragStart={() => setActive(true)}
+          onDragStop={() => setActive(false)}
+          onResizeStart={() => setActive(true)}
+          onResizeStop={() => setActive(false)}
+        >
+          {items.map(({ widget, node }) => {
+            const def = widgetDef(widget.type)
+            const name = widget.title || def?.label || widget.type
+            const lg = workspace.layouts.lg.find((it) => it.i === widget.id)
+            const at = order.indexOf(widget.id)
+            return (
+              <div
+                key={widget.id}
+                data-widget={widget.type}
+                data-widget-id={widget.id}
+                data-size={sizeKeyOf(workspace, widget.id) ?? 'custom'}
+                className="min-w-0"
+                {...bindFor?.(widget)}
               >
-                {node}
-              </Frame>
-            </div>
-          )
-        })}
-      </Responsive>
+                <Frame
+                  widget={widget}
+                  name={name}
+                  editing={editing}
+                  single={single}
+                  menu={menuFor(widget)}
+                  onMove={(by) => onMove(widget.id, by)}
+                  canUp={at > 0}
+                  canDown={at >= 0 && at < order.length - 1}
+                  sizeText={lg ? `${lg.w}×${lg.h}` : null}
+                >
+                  {node}
+                </Frame>
+              </div>
+            )
+          })}
+        </Responsive>
+      </div>
     </div>
   )
 }
