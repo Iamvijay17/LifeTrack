@@ -110,6 +110,7 @@ How it fits together
    | `EXPO_PUBLIC_SUPABASE_URL` | the project URL (same as `apps/mobile/.env.local`) |
    | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | the anon key (same file) |
    | `EXPO_PUBLIC_WEB_URL` | optional: the public web address (privacy and terms links in the app) |
+   | `GOOGLE_SERVICES_JSON_BASE64` | optional but needed for push: the Firebase `google-services.json` for `com.iamvijay.lifetrack`, base64-encoded (`base64 -i google-services.json \| pbcopy`). Locally the script reads `~/.lifetrack-release/google-services.json` |
    | `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API → `service_role` key. It is only used to upload to the bucket; the build step never sees it |
 
    A different keystore would make Android refuse every update ("App not installed"). Keep a backup of `~/.lifetrack-release`.
