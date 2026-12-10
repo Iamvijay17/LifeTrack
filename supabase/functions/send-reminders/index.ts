@@ -1,11 +1,12 @@
-// Supabase Edge Function (Deno). Runs every minute (see docs/NATIVE.md): turns due reminders into notifications and pushes them
-// to the user's devices via Expo. Deploy with:  supabase functions deploy send-reminders --no-verify-jwt
+// Supabase Edge Function (Deno). Runs every minute (see docs/NATIVE.md): turns due reminders into notifications, adds the evening
+// "you have not logged today" nudge, and pushes them to the user's devices via Expo. Deploy with:  supabase functions deploy send-reminders --no-verify-jwt
 // Required secrets (supabase secrets set …): CRON_SECRET. Optional: EXPO_ACCESS_TOKEN (if "enhanced push security" is on).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided to Edge Functions by Supabase itself and never leave the server.
 import { createClient } from '@supabase/supabase-js'
 import { runReminders } from './logic.js'
 import { afterFire, dueReminders, reminderNotification } from '../_shared/reminders.js'
 import { mayInterrupt, notificationSettings } from '../_shared/notifications.js'
+import { loggingCandidates, logNudgeEnabled } from '../_shared/logNudge.js'
 import { timeStrInTz, todayStr } from '../_shared/dates.ts'
 
 const timingSafeEqual = (a: string, b: string) => {
@@ -54,6 +55,50 @@ Deno.serve(async (req) => {
       return rows
     },
     deleteTokens: async (tokens: string[]) => { must(await sb.from('device_push_tokens').delete().in('token', tokens).select('id')) },
+
+    // --- the "not logged today" nudge (see logNudge.js). Only people with a phone registered, only the columns it needs.
+    listPushUserIds: async () => {
+      const ids = new Set<string>()
+      for (let from = 0; ; from += PAGE) {
+        const page = must(await sb.from('device_push_tokens').select('user_id').order('id').range(from, from + PAGE - 1)) as any[]
+        for (const r of page) ids.add(r.user_id)
+        if (page.length < PAGE) return [...ids]
+      }
+    },
+    listSecurity: async (ids: string[]) => {
+      const rows: any[] = []
+      for (const part of slices(ids)) {
+        let r = await sb.from('user_security').select('user_id,app_lock_enabled,lock_scope,locked_modules').in('user_id', part)
+        // Before migration 0015 there is no lock_scope: the whole-app lock is the only kind then.
+        if (r.error) r = await sb.from('user_security').select('user_id,app_lock_enabled').in('user_id', part)
+        rows.push(...(must(r) as any[]))
+      }
+      return new Map(rows.map((r) => [r.user_id, r]))
+    },
+    notifiedKeys: async (ids: string[], keys: string[]) => {
+      const seen = new Set<string>()
+      for (const part of slices(ids)) {
+        for (const r of must(await sb.from('notifications').select('user_id,dedupe_key').in('user_id', part).in('dedupe_key', keys)) as any[]) seen.add(`${r.user_id}|${r.dedupe_key}`)
+      }
+      return seen
+    },
+    listLogRows: async (ids: string[], fromDate: string) => {
+      const pages = async (table: string, columns: string, dateColumn: string, part: string[]) => {
+        const all: any[] = []
+        for (let from = 0; ; from += PAGE) {
+          const page = must(await sb.from(table).select(columns).in('user_id', part).gte(dateColumn, fromDate).order('id').range(from, from + PAGE - 1)) as any[]
+          all.push(...page)
+          if (page.length < PAGE) return all
+        }
+      }
+      const out = { transactions: [] as any[], food: [] as any[], health: [] as any[] }
+      for (const part of slices(ids)) {
+        out.transactions.push(...await pages('transactions', 'id,user_id,txn_date,recurring_rule_id', 'txn_date', part))
+        out.food.push(...await pages('food_logs', 'id,user_id,log_date', 'log_date', part))
+        out.health.push(...await pages('health_logs', 'id,user_id,log_date,sleep_minutes,weight_kg,mood,energy_level,water_ml,steps', 'log_date', part))
+      }
+      return out
+    },
   }
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN')
   const push = {
@@ -74,7 +119,7 @@ Deno.serve(async (req) => {
     try { await sb.rpc('record_job_run', { p_job: 'send-reminders', p_status: status, p_duration_ms: Date.now() - t0, p_detail: detail, p_error: error }) } catch { /* the migration may not be applied yet */ }
   }
   try {
-    const stats = await runReminders({ db, push, core: { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr } })
+    const stats = await runReminders({ db, push, core: { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled } })
     await report('ok', JSON.stringify(stats).slice(0, 280), '')
     return new Response(JSON.stringify(stats), { headers: { 'Content-Type': 'application/json' } })
   } catch (e) {

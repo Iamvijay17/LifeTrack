@@ -7,6 +7,7 @@ const HEADER = (src) => `// GENERATED from ${src} by scripts/sync-function-core.
 const FILES = [
   ['packages/core/src/reminders.js', 'supabase/functions/_shared/reminders.js'],
   ['packages/core/src/notifications.js', 'supabase/functions/_shared/notifications.js'],
+  ['packages/core/src/logNudge.js', 'supabase/functions/_shared/logNudge.js'],
   ['packages/utils/src/dates.ts', 'supabase/functions/_shared/dates.ts'],
   ['packages/core/src/webauthn.js', 'supabase/functions/_shared/webauthn.js'],
   ['packages/core/src/devicekey.js', 'supabase/functions/_shared/devicekey.js'],

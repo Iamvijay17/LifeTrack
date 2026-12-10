@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { afterFire, dueReminders, reminderNotification } from '../src/reminders'
 import { mayInterrupt, notificationSettings } from '../src/notifications'
+import { loggingCandidates, logNudgeEnabled } from '../src/logNudge'
 import { runReminders } from '../../../supabase/functions/send-reminders/logic.js'
 import { expected } from '../../../scripts/sync-function-core.mjs'
 
-const core = { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr }
+const core = { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled }
 const U1 = 'user-1', U2 = 'user-2'
 
 /** In-memory stand-in for the service-role database, enforcing the notification dedupe key like Postgres does. */
@@ -196,5 +197,111 @@ describe('send-reminders pipeline', () => {
 describe('Edge Function shared code stays in sync with the app packages', () => {
   it('supabase/functions/_shared copies equal their sources (run `node scripts/sync-function-core.mjs`)', () => {
     for (const [file, content] of expected()) expect(readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8'), file).toBe(content)
+  })
+})
+
+
+describe('send-reminders: the "not logged today" nudge', () => {
+  const T_2005_IST = Date.parse('2026-11-02T14:35:00Z') // 20:05 in Kolkata, 5 minutes after the default evening time
+  const DAY = '2026-11-02'
+  const txn = (d, o = {}) => ({ user_id: U1, txn_date: d, recurring_rule_id: null, ...o })
+
+  /** fakeDb plus the four methods the nudge needs. `rows` are what the person logged; `lock` is their user_security row. */
+  function nudgeDb({ rows = {}, settings = { [U1]: IST }, tokens = [tok('a')], lock, notified = [] } = {}) {
+    const { state, db } = fakeDb({ reminders: [], settings, tokens })
+    const calls = { rows: 0 }
+    Object.assign(db, {
+      listPushUserIds: async () => [...new Set(state.tokens.map((t) => t.user_id))],
+      listSecurity: async (ids) => new Map(ids.filter((id) => lock?.[id]).map((id) => [id, lock[id]])),
+      notifiedKeys: async (ids, keys) => new Set(notified.filter((n) => ids.includes(n.user_id) && keys.includes(n.key)).map((n) => `${n.user_id}|${n.key}`)),
+      listLogRows: async () => { calls.rows++; return { transactions: rows.transactions ?? [], food: rows.food ?? [], health: rows.health ?? [] } },
+    })
+    return { state, db, calls }
+  }
+  const run = (db, nowMs = T_2005_IST) => { const p = okPush(); return runReminders({ db, push: p.push, core, nowMs }).then((stats) => ({ stats, sent: p.sent })) }
+  const missing = { transactions: [txn('2026-11-01')] } // logged expenses yesterday, nothing today
+
+  it('raises the nudge in the evening window, saves it with its key, and pushes it to the phone', async () => {
+    const { state, db } = nudgeDb({ rows: missing })
+    const { stats, sent } = await run(db)
+    expect(stats.logNudges).toBe(1)
+    expect(state.notifications).toHaveLength(1)
+    expect(state.notifications[0]).toMatchObject({ user_id: U1, kind: 'habit', title: 'Log today’s expenses', link: '/finance', dedupe_key: `src:log:${DAY}` })
+    expect(sent.flat()).toEqual([expect.objectContaining({ to: 'ExpoPushToken[a]', title: 'Log today’s expenses', data: expect.objectContaining({ link: '/finance', kind: 'habit' }) })])
+  })
+
+  it('does nothing before the evening time or after the 15 minute window, and never queries their logs then', async () => {
+    for (const at of ['2026-11-02T14:29:00Z', '2026-11-02T14:45:00Z']) {
+      const { state, db, calls } = nudgeDb({ rows: missing })
+      const { stats } = await run(db, Date.parse(at))
+      expect(stats.logNudges).toBe(0)
+      expect(state.notifications).toEqual([])
+      expect(calls.rows).toBe(0)
+    }
+  })
+
+  it('says nothing when it was logged today, or already raised (by the web app) for the day', async () => {
+    const logged = nudgeDb({ rows: { transactions: [txn('2026-11-01'), txn(DAY)] } })
+    expect((await run(logged.db)).stats.logNudges).toBe(0)
+    const web = nudgeDb({ rows: missing, notified: [{ user_id: U1, key: `src:log:${DAY}` }] })
+    const r = await run(web.db)
+    expect(r.stats.logNudges).toBe(0)
+    expect(web.calls.rows).toBe(0) // the key already exists: no data is read
+    expect(r.sent).toEqual([])
+  })
+
+  it('never reads a locked module, even though the server could', async () => {
+    const lockedFinance = nudgeDb({ rows: missing, lock: { [U1]: { app_lock_enabled: true, lock_scope: 'app', locked_modules: [] } } }) // the whole-app lock closes Finance
+    expect((await run(lockedFinance.db)).stats.logNudges).toBe(0)
+    const modules = nudgeDb({ rows: missing, lock: { [U1]: { app_lock_enabled: true, lock_scope: 'modules', locked_modules: ['finance'] } } })
+    expect((await run(modules.db)).stats.logNudges).toBe(0)
+    const other = nudgeDb({ rows: missing, lock: { [U1]: { app_lock_enabled: true, lock_scope: 'modules', locked_modules: ['health'] } } })
+    expect((await run(other.db)).stats.logNudges).toBe(1) // a different module's lock does not matter
+    const off = nudgeDb({ rows: missing, lock: { [U1]: { app_lock_enabled: false, lock_scope: 'app', locked_modules: [] } } })
+    expect((await run(off.db)).stats.logNudges).toBe(1)
+  })
+
+  it('respects the switch, Smart notifications and the Habits category, and only considers people with a phone', async () => {
+    const off = (s) => nudgeDb({ rows: missing, settings: { [U1]: { ...IST, ...s } } })
+    expect((await run(off({ notification_settings: { log_nudge: false } }).db)).stats.logNudges).toBe(0)
+    expect((await run(off({ notification_settings: { smart: false } }).db)).stats.logNudges).toBe(0)
+    expect((await run(off({ notification_prefs: { habit: false } }).db)).stats.logNudges).toBe(0)
+    expect((await run(nudgeDb({ rows: missing, tokens: [] }).db)).stats.logNudges).toBe(0)
+  })
+
+  it('follows each person’s own time zone and evening time', async () => {
+    // 20:05 in Kolkata is 08:35 in New York: not their evening. A 21:00 evening time is not reached yet in Kolkata either.
+    const ny = nudgeDb({ rows: missing, settings: { [U1]: { timezone: 'America/New_York', notification_prefs: {} } } })
+    expect((await run(ny.db)).stats.logNudges).toBe(0)
+    const late = nudgeDb({ rows: missing, settings: { [U1]: { ...IST, notification_settings: { evening: '21:00' } } } })
+    expect((await run(late.db)).stats.logNudges).toBe(0)
+    expect((await run(late.db, Date.parse('2026-11-02T15:31:00Z'))).stats.logNudges).toBe(1) // 21:01 in Kolkata
+  })
+
+  it('keeps the notification in the inbox but does not push it during quiet hours', async () => {
+    const quiet = { notification_settings: { quiet: { enabled: true, from: '19:00', to: '07:00', allow_urgent: true } } }
+    const { state, db } = nudgeDb({ rows: missing, settings: { [U1]: { ...IST, ...quiet } } })
+    const { stats, sent } = await run(db)
+    expect(state.notifications).toHaveLength(1)
+    expect(stats).toMatchObject({ logNudges: 1, quietHeld: 1, pushed: 0 })
+    expect(sent).toEqual([])
+  })
+
+  it('raises it once: the next minute finds the key and does not repeat', async () => {
+    const { state, db } = nudgeDb({ rows: missing })
+    await run(db)
+    const again = await run(db, T_2005_IST + 60_000)
+    expect(state.notifications).toHaveLength(1)
+    expect(again.stats.logNudges).toBe(0)
+  })
+
+  it('a failure in the nudge never loses the reminders already saved', async () => {
+    const { state, db } = fakeDb({ reminders: [R()], settings: { [U1]: IST }, tokens: [tok('a')] })
+    Object.assign(db, { listPushUserIds: async () => { throw new Error('boom') }, listSecurity: async () => new Map(), notifiedKeys: async () => new Set(), listLogRows: async () => ({}) })
+    const { sent, push } = okPush()
+    const stats = await runReminders({ db, push, core, nowMs: T_0930_IST })
+    expect(stats).toMatchObject({ fired: 1, pushed: 1, failed: 1, logNudges: 0 })
+    expect(state.notifications).toHaveLength(1)
+    expect(sent.flat()).toHaveLength(1)
   })
 })
