@@ -40,7 +40,7 @@ const ROUTES = [
   '/system',
   '/features',
 ]
-const WIDTHS = [360, 390, 768, 1024, 1440, 1920]
+const WIDTHS = [320, 360, 390, 768, 820, 1023, 1024, 1440, 1920]
 
 /** Elements inside main/dialogs whose right edge passes the viewport, unless an ancestor scrolls or clips horizontally. */
 const offenders = (page) =>
