@@ -7,8 +7,10 @@ import { milestoneFormSchema } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
+import { useSettings } from '../../../src/hooks/useSettings'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
+import { GoalsDashboard } from '../../../src/features/dashboards/GoalsDashboard'
 import { GoalForm } from '../../../src/features/goals/GoalForm'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
@@ -59,7 +61,8 @@ export default function Goals() {
   const { colors } = useTheme()
   const today = useToday()
   const { data, loading, refreshing, error, refetch } = useTables('goals', 'milestones', 'study_sessions')
-  const [tab, setTab] = useState<'active' | 'history'>('active')
+  const [tab, setTab] = useState<'active' | 'history' | 'dashboard'>('active')
+  const { settings } = useSettings()
   const [period, setPeriod] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [form, setForm] = useState<{ open: boolean; goal: any | null }>({ open: false, goal: null })
@@ -81,7 +84,8 @@ export default function Goals() {
             <StatTile label="Average progress" value={sum.avgProgress == null ? '—' : `${sum.avgProgress}%`} progress={sum.avgProgress} />
             <StatTile label="Milestones done" value={`${sum.milestonesDone}/${sum.milestonesTotal}`} />
           </View>
-          <Segmented value={tab} onChange={setTab} options={[{ value: 'active', label: 'Active' }, { value: 'history', label: 'History' }]} />
+          <Segmented value={tab} onChange={setTab} options={[{ value: 'active', label: 'Active' }, { value: 'history', label: 'History' }, { value: 'dashboard', label: 'Dashboard' }]} />
+          {tab === 'dashboard' ? <GoalsDashboard goals={data.goals} milestones={data.milestones} sessions={data.study_sessions} today={today} settings={settings} /> : (<>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             <Chip label="All types" selected={period === ''} onPress={() => setPeriod('')} />
             {PERIODS.map((p: any) => <Chip key={p.value} label={p.label} selected={period === p.value} onPress={() => setPeriod(p.value)} />)}
@@ -115,6 +119,7 @@ export default function Goals() {
                 </Card>
               )
             })}
+          </>)}
         </DataGate>
       </ScrollView>
       <ActionSheet visible={!!g} title={g?.title ?? ''} onClose={() => setMenu(null)} actions={g ? [

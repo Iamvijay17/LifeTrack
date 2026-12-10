@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pressable, SectionList, Text, View } from 'react-native'
+import { Pressable, ScrollView, SectionList, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
@@ -7,12 +7,14 @@ import { api, store } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
+import { useSettings } from '../../../src/hooks/useSettings'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
+import { PlannerDashboard } from '../../../src/features/dashboards/PlannerDashboard'
 import { TaskForm } from '../../../src/features/planner/TaskForm'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, DataGate, DateNav, EmptyState, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { CheckCircle } from '../../../src/ui/motion'
 import { Button, Txt } from '../../../src/ui'
 
@@ -56,6 +58,8 @@ export default function Planner() {
   const today = useToday()
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
+  const { settings } = useSettings()
+  const [view, setView] = useState<'day' | 'dashboard'>('day')
   const { data, loading, refreshing, error, refetch } = useTables('tasks')
   const [form, setForm] = useState<{ open: boolean; task: any | null }>({ open: false, task: null })
   const [menuTask, setMenuTask] = useState<any | null>(null)
@@ -86,10 +90,15 @@ export default function Planner() {
           <Txt variant="title">Planner</Txt>
           <Button title="＋ New" onPress={() => setForm({ open: true, task: null })} />
         </View>
-        <DateNav date={day} today={today} onChange={setDate} />
+        <Segmented value={view} onChange={setView} options={[{ value: 'day', label: 'Day plan' }, { value: 'dashboard', label: 'Dashboard' }]} />
+        {view === 'day' ? <DateNav date={day} today={today} onChange={setDate} /> : null}
       </View>
       <DataGate loading={loading} error={error} onRetry={refetch}>
-        <SectionList
+        {view === 'dashboard' ? (
+          <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
+            <PlannerDashboard tasks={data.tasks} today={today} settings={settings} onOpenDay={(d) => { setDate(d); setView('day') }} />
+          </ScrollView>
+        ) : <SectionList
           sections={sections.list as any}
           keyExtractor={(t: any) => t.id}
           refreshControl={pullToRefresh(refreshing, refetch)}
@@ -100,7 +109,7 @@ export default function Planner() {
           )}
           renderItem={({ item, section }: any) => <TaskRow task={item} today={today} showDue={section.showDue} onMenu={setMenuTask} />}
           ListEmptyComponent={<EmptyState title="Nothing planned for this day" description="Add tasks to build a plan. Daily progress is calculated from what you plan and finish." action={{ label: 'Add a task', onPress: () => setForm({ open: true, task: null }) }} />}
-        />
+        />}
       </DataGate>
       <ActionSheet visible={!!t} title={t?.title ?? ''} onClose={() => setMenuTask(null)} actions={t ? [
         { label: 'Start', hidden: !open || t.status === 'in_progress', onPress: () => setStatus(t, 'in_progress') },

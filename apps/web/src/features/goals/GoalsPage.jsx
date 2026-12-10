@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, useMemo, useState } from 'react'
 import { Plus, Target } from 'lucide-react'
 import { useContextMenu, usePageContextMenu } from '@/components/context-menu'
 import { usePrompt } from '@/components/shared/Prompt'
@@ -7,7 +7,9 @@ import { DataGate, EmptyState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
+import { DashboardLoader } from '@/components/shared/ModuleDashboard'
 import { useTables } from '@/hooks/store'
+import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { goalRows, goalSummary, PERIODS, visibleGoals } from '@/domain/goals'
 import { GoalCard } from './GoalCard'
@@ -15,13 +17,17 @@ import { goalItems } from './contextMenu'
 import { GoalDialog } from './GoalDialog'
 import { GoalStats } from './GoalStats'
 
+const GoalsDashboard = lazy(() => import('./GoalsDashboard'))
+
 const TABS = [
   { value: 'active', label: 'Active' },
   { value: 'history', label: 'History' },
+  { value: 'dashboard', label: 'Dashboard' },
 ]
 
 export default function GoalsPage() {
   const today = useToday()
+  const { settings } = useSettings()
   const { data, loading, error, refetch } = useTables('goals', 'milestones', 'study_sessions')
   const [tab, setTab] = useState('active')
   const [period, setPeriod] = useState('')
@@ -62,16 +68,28 @@ export default function GoalsPage() {
           <GoalStats summary={summary} />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Segmented value={tab} onChange={setTab} options={TABS} />
-            <Select aria-label="Filter by type" className="w-36" value={period} onChange={(e) => setPeriod(e.target.value)}>
-              <option value="">All types</option>
-              {PERIODS.map((p) => (
-                <option key={p.value} value={p.value}>
-                  {p.label}
-                </option>
-              ))}
-            </Select>
+            {tab !== 'dashboard' && (
+              <Select aria-label="Filter by type" className="w-36" value={period} onChange={(e) => setPeriod(e.target.value)}>
+                <option value="">All types</option>
+                {PERIODS.map((p) => (
+                  <option key={p.value} value={p.value}>
+                    {p.label}
+                  </option>
+                ))}
+              </Select>
+            )}
           </div>
-          {shown.length === 0 ? (
+          {tab === 'dashboard' ? (
+            <DashboardLoader>
+              <GoalsDashboard
+                goals={data.goals}
+                milestones={data.milestones}
+                sessions={data.study_sessions}
+                today={today}
+                settings={settings}
+              />
+            </DashboardLoader>
+          ) : shown.length === 0 ? (
             <EmptyState
               icon={Target}
               title={tab === 'active' ? 'No active goals' : 'No completed or archived goals yet'}

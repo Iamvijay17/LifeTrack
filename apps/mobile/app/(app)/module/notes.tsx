@@ -6,8 +6,10 @@ import { filterNotes, noteCategories, notePreview, noteTags } from '@lifetrack/c
 import { store } from '../../../src/data/client'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
+import { useSettings } from '../../../src/hooks/useSettings'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
+import { NotesDashboard } from '../../../src/features/dashboards/NotesDashboard'
 import { Journal } from '../../../src/features/notes/Journal'
 import { NoteForm } from '../../../src/features/notes/NoteForm'
 import { Markdown } from '../../../src/ui/Markdown'
@@ -20,7 +22,8 @@ import { Button, Card, Field, Txt } from '../../../src/ui'
 export default function Notes() {
   const { colors } = useTheme()
   const today = useToday()
-  const [tab, setTab] = useState<'notes' | 'journal'>('notes')
+  const [tab, setTab] = useState<'notes' | 'journal' | 'dashboard'>('notes')
+  const { settings } = useSettings()
   const [date, setDate] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
@@ -36,6 +39,8 @@ export default function Notes() {
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('notes', id, p))
   const [del] = useAction((id: string) => store.remove('notes', id))
   const day = date ?? today
+  // From a bar on the dashboard to the notes behind it.
+  const showNotes = (f: { category?: string; tag?: string }) => { setQ(''); setCategory(f.category ?? ''); setTag(f.tag ?? ''); setTab('notes') }
   const goalName = (id: string | null) => data.goals.find((g: any) => g.id === id)?.title
   const taskName = (id: string | null) => data.tasks.find((t: any) => t.id === id)?.title
   const cur = view ? (data.notes.find((x: any) => x.id === view.id) ?? view) : null
@@ -44,11 +49,15 @@ export default function Notes() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <ModuleHeader title="Notes & Journal" action={tab === 'notes' ? <Button title="＋ New" onPress={() => setForm({ open: true, note: null })} /> : undefined} />
-        <Segmented value={tab} onChange={setTab} options={[{ value: 'notes', label: 'Notes' }, { value: 'journal', label: 'Daily journal' }]} />
+        <Segmented value={tab} onChange={setTab} options={[{ value: 'notes', label: 'Notes' }, { value: 'journal', label: 'Journal' }, { value: 'dashboard', label: 'Dashboard' }]} />
         {tab === 'journal' ? (<>
           <DateNav date={day} today={today} onChange={setDate} />
           <Journal date={day} />
-        </>) : (
+        </>) : tab === 'dashboard' ? (
+          <DataGate loading={loading} error={error} onRetry={refetch}>
+            <NotesDashboard notes={data.notes} today={today} settings={settings} onCategory={(category) => showNotes({ category })} onTag={(tag) => showNotes({ tag })} />
+          </DataGate>
+        ) : (
           <DataGate loading={loading} error={error} onRetry={refetch}>
             <Field label="Search notes" value={q} onChangeText={setQ} placeholder="Search…" autoCapitalize="none" returnKeyType="search" />
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
