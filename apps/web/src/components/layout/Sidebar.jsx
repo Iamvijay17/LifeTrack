@@ -66,7 +66,8 @@ function Item({ item, collapsed }) {
   )
 }
 
-export function Sidebar({ collapsed, onToggle }) {
+/** `locked`: the screen is too narrow for the full sidebar, so it stays the icon rail and there is nothing to toggle. */
+export function Sidebar({ collapsed, locked = false, onToggle }) {
   const { displayName, user } = useAuth()
   const { sidebar } = useAppearance()
   const admin = useIsAdmin()
@@ -122,16 +123,18 @@ export function Sidebar({ collapsed, onToggle }) {
             <LogOut className="h-4 w-4" aria-hidden />
           </button>
         </Tooltip>
-        <Tooltip label="Expand sidebar" disabled={!collapsed}>
-          <button
-            onClick={onToggle}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? undefined : 'Collapse sidebar'}
-            className="lt-press grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-          >
-            {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
-          </button>
-        </Tooltip>
+        {!locked && (
+          <Tooltip label="Expand sidebar" disabled={!collapsed}>
+            <button
+              onClick={onToggle}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? undefined : 'Collapse sidebar'}
+              className="lt-press grid h-8 w-8 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
+            >
+              {collapsed ? <PanelLeftOpen className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
+            </button>
+          </Tooltip>
+        )}
       </div>
       <AppVersion collapsed={collapsed} />
     </aside>
