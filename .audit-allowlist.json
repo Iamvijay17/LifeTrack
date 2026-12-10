@@ -23,5 +23,20 @@
     "id": "GHSA-c859-jr93-m5j4",
     "reason": "minimatch.escape() output mismatch, reachable only through @expo/cli build tooling; never bundled into the app or run on user input. The fix is minimatch 11, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-4x64-245j-54h4",
+    "reason": "css-what is only used by react-native-svg's SvgXml/SvgCss/SvgUri parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); the code is in the bundle but no input ever reaches it. The fix is css-what 8, two majors past what css-select needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-2xp8-p559-r942",
+    "reason": "css-what is only used by react-native-svg's SvgXml/SvgCss/SvgUri parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); the code is in the bundle but no input ever reaches it. The fix is css-what 8, two majors past what css-select needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-9j36-46c5-8qff",
+    "reason": "css-what is only used by react-native-svg's SvgXml/SvgCss/SvgUri parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); the code is in the bundle but no input ever reaches it. The fix is css-what 8, two majors past what css-select needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
   }
 ]
