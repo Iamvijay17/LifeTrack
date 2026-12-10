@@ -7,6 +7,7 @@ import { addDays, dateStrInTz, fmtClock, formatMoney, localDayMinutes, monthEnd,
 import { todayAgenda } from './agenda'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
 import { healthCandidates } from './healthWellness'
+import { LOG_TABLES, loggingCandidates, logNudgeEnabled } from './logNudge'
 import { categoryEnabled, fromItemPriority, topPriority } from './notifications'
 import { ruleStatus, ruleTitle } from './recurring'
 import { withPauses } from './streaks'
@@ -22,10 +23,13 @@ export const SOURCE_TABLES = {
   study: ['learning_topics'],
   goal: ['goals', 'milestones'],
   health: ['health_logs'],
+  // Not a notification category: the "you have not logged today" nudge (see logNudge.js). It is raised under Habits and has its own switch.
+  log: LOG_TABLES,
 }
 /** Categories that smart notifications can come from, in the order the preferences list them. */
 export const SOURCE_KINDS = Object.keys(SOURCE_TABLES)
-export const sourceTables = (prefs, settings) => (settings.smart ? [...new Set(SOURCE_KINDS.filter((k) => categoryEnabled(prefs, k)).flatMap((k) => SOURCE_TABLES[k]))] : [])
+const kindOn = (prefs, settings, k) => (k === 'log' ? logNudgeEnabled(settings, prefs) : categoryEnabled(prefs, k))
+export const sourceTables = (prefs, settings) => (settings.smart ? [...new Set(SOURCE_KINDS.filter((k) => kindOn(prefs, settings, k)).flatMap((k) => SOURCE_TABLES[k]))] : [])
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 /** "A, B, C +2 more" */
@@ -34,6 +38,7 @@ const names = (list, max = 3) => list.slice(0, max).join(' · ') + (list.length 
 /**
  * @param d    raw rows, named as todayAgenda names them: { tasks, habits, habitLogs, habitPauses, workouts, routines, interviews, applications, topics,
  *             recurringRules, goals, milestones, transactions, budgets }. Anything missing counts as empty (no pauses: habits count as never paused).
+ *             `logData` ({ transactions, food, health }, each rows or null) feeds the "not logged today" nudge; null means locked or not loaded.
  * @param ctx  { nowMs, tz, settings: notificationSettings(), prefs: notification_prefs, user: { week_starts_on, workout_plan, monthly_budget_paise, currency } }
  * @returns candidates: { key, kind, priority, title, body, link, dueMs, expiresMs }. One is due when dueMs <= now < expiresMs (see dueCandidates).
  */
@@ -244,6 +249,7 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
   }
   // Health reminders have their own switches (all off by default) and times; the category switch still silences them.
   if (on('health')) out.push(...healthCandidates(d, { nowMs, tz, user }))
+  out.push(...loggingCandidates(d.logData, { nowMs, tz, settings, prefs }))
   return out
 }
 

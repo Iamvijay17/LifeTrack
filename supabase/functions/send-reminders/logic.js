@@ -3,12 +3,21 @@
 
 export const CHUNK = 100 // Expo accepts up to 100 messages per request
 export const DEFAULT_TZ = 'Asia/Kolkata'
+/** The "not logged today" nudge is only worked out in this long after the person's evening time. The job runs every minute, so a short window is
+ *  enough, and it keeps the extra queries to a handful of minutes a day. If the job was down for longer, the web app (when open) still raises it. */
+export const LOG_NUDGE_WINDOW_MIN = 15
+const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+/** The modules a person has behind a lock, as the database enforces it: the whole-app lock has always closed Finance and Journal & notes. */
+const LEGACY_LOCKED = ['finance', 'notes']
+export const lockedModuleKeys = (sec) => (!sec?.app_lock_enabled ? [] : sec.lock_scope === 'modules' ? sec.locked_modules ?? [] : LEGACY_LOCKED)
 
 /**
  * @param deps.db   { listActiveReminders(maxDate), listSettings(userIds), insertNotification(row), updateReminder(id, patch), listTokens(userIds), deleteTokens(tokens) }
  *                  insertNotification returns the inserted row, or null when the dedupe key already exists.
+ *                  Optional, for the "not logged today" nudge (it only runs when all four exist): listPushUserIds(), listSecurity(userIds),
+ *                  notifiedKeys(userIds, keys) → Set of `${userId}|${key}`, listLogRows(userIds, fromDate) → { transactions, food, health } rows with user_id.
  * @param deps.push { send(messages) → Promise<Array<{status:'ok'|'error', details?:{error?:string}}>> } (same order as messages)
- * @param deps.core { dueReminders, afterFire, reminderNotification, notificationSettings, mayInterrupt, todayStr, timeStrInTz }
+ * @param deps.core { dueReminders, afterFire, reminderNotification, notificationSettings, mayInterrupt, todayStr, timeStrInTz, loggingCandidates, logNudgeEnabled }
  */
 export async function runReminders({ db, push, core, nowMs = Date.now() }) {
   const now = new Date(nowMs)
@@ -53,6 +62,17 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     }
   }
 
+  // "You have not logged today": the same rule the web app uses (see packages/core/src/logNudge.js), worked out here too so it reaches the phone
+  // when the app is closed. Both use the key `src:log:<day>`, so whichever comes first wins and nobody is told twice.
+  if (db.listPushUserIds && db.listSecurity && db.notifiedKeys && db.listLogRows) {
+    stats.logNudges = 0
+    try {
+      await logNudges({ db, core, settings, zoneOf, now, nowMs, stats, created })
+    } catch {
+      stats.failed++ // best effort: reminders above are already saved, and the next minute tries again
+    }
+  }
+
   // Quiet hours: the notification is in the inbox either way, but only an urgent one (if the person allows it) is pushed to their phone.
   const toPush = created.filter((n) => {
     const s = settings.get(n.user_id)
@@ -82,4 +102,57 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     if (dead.size) { await db.deleteTokens([...dead]); stats.tokensRemoved = dead.size }
   }
   return stats
+}
+
+/** Raises the "not logged today" notification for people with a phone registered, in the first minutes after their evening time. */
+async function logNudges({ db, core, settings, zoneOf, now, nowMs, stats, created }) {
+  const ids = await db.listPushUserIds()
+  if (!ids.length) return
+  for (const [id, row] of await db.listSettings(ids)) settings.set(id, row) // quiet hours below need these too
+  const prefsOf = (id) => settings.get(id)?.notification_prefs ?? {}
+  const settingsOf = (id) => core.notificationSettings(settings.get(id)?.notification_settings)
+
+  // Who is inside the window right now, and under which key.
+  const due = []
+  for (const id of ids) {
+    const st = settingsOf(id)
+    if (!core.logNudgeEnabled(st, prefsOf(id))) continue
+    const tz = zoneOf(settings.get(id))
+    const start = toMin(st.evening)
+    const minute = toMin(core.timeStrInTz(now, tz))
+    if (minute < start || minute >= Math.min(start + LOG_NUDGE_WINDOW_MIN, 1440)) continue
+    due.push({ id, tz, st, key: `src:log:${core.todayStr(tz, now)}` })
+  }
+  if (!due.length) return
+
+  const done = await db.notifiedKeys(due.map((d) => d.id), [...new Set(due.map((d) => d.key))])
+  const todo = due.filter((d) => !done.has(`${d.id}|${d.key}`))
+  if (!todo.length) return
+
+  // Nine days back covers the 7-day habit window in every time zone; the rule itself counts the days exactly.
+  const from = new Date(nowMs - 9 * 86_400_000).toISOString().slice(0, 10)
+  const rows = await db.listLogRows(todo.map((d) => d.id), from)
+  const mine = (list, id) => (list ?? []).filter((r) => r.user_id === id)
+  const security = await db.listSecurity(todo.map((d) => d.id))
+  for (const d of todo) {
+    try {
+      // A locked module is not read at all (null = unknown), whether or not this session is unlocked: the lock is the person's wish for privacy.
+      const locked = lockedModuleKeys(security.get(d.id))
+      const data = {
+        transactions: locked.includes('finance') ? null : mine(rows.transactions, d.id),
+        food: locked.includes('nutrition') ? null : mine(rows.food, d.id),
+        health: locked.includes('health') ? null : mine(rows.health, d.id),
+      }
+      for (const c of core.loggingCandidates(data, { nowMs, tz: d.tz, settings: d.st, prefs: prefsOf(d.id) })) {
+        if (!(c.dueMs <= nowMs && nowMs < c.expiresMs)) continue
+        const row = await db.insertNotification({
+          user_id: d.id, kind: c.kind, title: c.title.slice(0, 200), body: c.body, link: c.link, priority: c.priority,
+          due_at: new Date(c.dueMs).toISOString(), dedupe_key: c.key,
+        })
+        if (row) { created.push(row); stats.logNudges++ } else stats.duplicates++
+      }
+    } catch {
+      stats.failed++
+    }
+  }
 }

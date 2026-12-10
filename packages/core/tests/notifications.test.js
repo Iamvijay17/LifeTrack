@@ -85,6 +85,7 @@ describe('settings', () => {
       morning: '08:00',
       evening: '20:00',
       lead_minutes: 60,
+      log_nudge: true,
     })
     const s = notificationSettings({
       quiet: { enabled: true, from: '25:00', to: '06:30' },

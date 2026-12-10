@@ -379,6 +379,49 @@ describe('useSmartNotifications', () => {
     expect(mocks.raise).toHaveBeenCalledWith(expect.objectContaining({ key: `src:habits:${D}`, title: '1 habit left today' }))
   })
 
+  describe('the "not logged today" nudge', () => {
+    const logged = { id: 'x1', type: 'expense', amount_paise: 100, txn_date: '2026-11-10', recurring_rule_id: null }
+    beforeEach(() => {
+      mocks.ready.add('food_logs').add('health_logs')
+      mocks.tables = { tasks: [], transactions: [logged], food_logs: [], health_logs: [], notifications: [] }
+    })
+
+    it('names what you usually log and have not logged yet, in the evening', async () => {
+      vi.setSystemTime(at(D, '19:00'))
+      await run()
+      expect(mocks.raise).not.toHaveBeenCalled()
+      vi.setSystemTime(at(D, '20:01'))
+      await tick(60_000)
+      expect(mocks.raise).toHaveBeenCalledTimes(1)
+      expect(mocks.raise).toHaveBeenCalledWith(
+        expect.objectContaining({ key: `src:log:${D}`, kind: 'habit', title: 'Log today’s expenses', link: '/finance' }),
+      )
+    })
+
+    it('says nothing once you have logged it today', async () => {
+      mocks.tables.transactions = [logged, { ...logged, id: 'x2', txn_date: D }]
+      vi.setSystemTime(at(D, '21:00'))
+      await run()
+      expect(mocks.raise).not.toHaveBeenCalled()
+    })
+
+    it('skips a module whose table has not loaded instead of reading it as empty, and still nudges for the others', async () => {
+      mocks.tables.food_logs = [{ id: 'f1', log_date: '2026-11-10', name: 'Idli' }]
+      mocks.ready.delete('food_logs')
+      vi.setSystemTime(at(D, '21:00'))
+      await run()
+      expect(mocks.raise).toHaveBeenCalledWith(expect.objectContaining({ key: `src:log:${D}`, title: 'Log today’s expenses' }))
+    })
+
+    it('is off with its own switch, and then loads none of its tables', async () => {
+      mocks.settings = settingsFor({ settings: { log_nudge: false }, prefs: { task: false, habit: true } })
+      vi.setSystemTime(at(D, '21:00'))
+      await run()
+      expect(mocks.raise).not.toHaveBeenCalled()
+      expect(mocks.load).not.toHaveBeenCalledWith('food_logs')
+    })
+  })
+
   it('waits until the notifications themselves have loaded, so it cannot repeat one it has not seen yet', async () => {
     mocks.ready.delete('notifications')
     await run()
