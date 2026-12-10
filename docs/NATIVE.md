@@ -10,6 +10,9 @@ reminders table ──(every minute)──▶ send-reminders Edge Function ─�
 * It writes the notification with the dedupe key `reminder:<id>:<date>` and pushes **only when that row is new**.
 * The apps are a **fallback**: their background runners wait 2 minutes after the due time, so the server always goes first.
   If the server job is not running, reminders still appear in the inbox (without a push) while an app is open.
+* The same job raises the evening **"not logged today"** nudge (`src:log:<date>`, rules in `packages/core/src/logNudge.js`) for people with a phone
+  registered, in the 15 minutes after their evening time. It reads only the last 9 days of transactions, food and health rows, and never a module that is
+  behind a lock. Redeploy `send-reminders` after changing it.
 * Local notifications are used only for the focus-timer end (device-local, works offline).
 
 ## One-time setup (needs your accounts — none of this is in the repo)

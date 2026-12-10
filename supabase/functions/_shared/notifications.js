@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   morning: '08:00', // when the "today" nudges (tasks, workout, bills, follow-ups, revision, goals) arrive
   evening: '20:00', // when the "still to do" nudges (habits left, bills due tomorrow) arrive
   lead_minutes: 60, // how long before an interview to tell you
+  log_nudge: true, // in the evening, say what you have not logged today (expenses, food, health), for the things you log most days
 })
 export const LEAD_CHOICES = [15, 30, 60, 120, 1440]
 const isTime = (t) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t)
@@ -69,6 +70,7 @@ export function notificationSettings(raw) {
     morning: isTime(r.morning) ? r.morning : D.morning,
     evening: isTime(r.evening) ? r.evening : D.evening,
     lead_minutes: Number.isInteger(r.lead_minutes) && r.lead_minutes >= 5 && r.lead_minutes <= 2880 ? r.lead_minutes : D.lead_minutes,
+    log_nudge: r.log_nudge !== false,
   }
 }
 

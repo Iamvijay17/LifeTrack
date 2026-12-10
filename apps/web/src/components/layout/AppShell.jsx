@@ -25,6 +25,7 @@ import { ContextMenuProvider, useContextMenu } from '@/components/context-menu'
 import { QuickAddMenu, QuickFab, QuickActionsProvider } from '@/features/quick/QuickActions'
 import { CommandCenterProvider } from '@/features/command/CommandCenter'
 import { useSettings } from '@/hooks/useSettings'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useThemeSync } from '@/hooks/useTheme'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { DemoChip } from '@/features/demo/Demo'
@@ -107,7 +108,9 @@ function Runners() {
 function Shell() {
   const menu = useContextMenu()
   const { sidebar } = useAppearance()
-  const collapsed = sidebar.collapsed
+  // Between a phone and a laptop (768-1023px) the sidebar is always the icon rail: the full one would leave a tablet barely 500px for the page.
+  const compact = useMediaQuery('(min-width: 768px) and (max-width: 1023px)')
+  const collapsed = sidebar.collapsed || compact
   const toggle = () => setAppearance({ sidebar: { collapsed: !collapsed } })
   const { pathname } = useLocation()
   const outlet = useOutlet()
@@ -170,7 +173,7 @@ function Shell() {
               transition={{ duration: 0.8 }}
             />
           </AnimatePresence>
-          <Sidebar collapsed={collapsed} onToggle={toggle} />
+          <Sidebar collapsed={collapsed} locked={compact} onToggle={toggle} />
           {/* Right-clicking the page's empty space opens the menu the page registered (usePageContextMenu); the header keeps the browser's own. */}
           <div
             className={cn('min-h-dvh transition-[padding] duration-200 ease-out', collapsed ? 'md:pl-[68px]' : 'md:pl-60')}
