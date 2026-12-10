@@ -37,6 +37,8 @@ export interface AppUpdateProviderProps {
   storage?: KeyValueStore
   native?: UpdateNative
   now?: () => number
+  /** How long after the app opens the once-a-day automatic check waits, so it does not share the phone's network with the first screen's data. */
+  autoCheckDelayMs?: number
 }
 
 const realNative = (): UpdateNative => {
@@ -44,6 +46,9 @@ const realNative = (): UpdateNative => {
   const n = require('./native') as typeof import('./native')
   return { download: n.downloadApk, install: n.openInstaller }
 }
+
+/** The first screen's tables are about twenty requests; the update check is not needed for the app to be usable. */
+export const AUTO_CHECK_DELAY_MS = 10_000
 
 let shared: UpdateBackend | null = null
 /** One backend for the app, so the provider's callbacks keep their identity between renders. */
@@ -55,7 +60,7 @@ const asUpdateError = (e: unknown, fallback: 'download' | 'install'): UpdateErro
  * One update state for the whole signed-in app, so the More card, the screen and the once-a-day check on start agree.
  * The automatic check is silent: a failure (offline, rate limit) shows nothing and does not count as a check.
  */
-export function AppUpdateProvider({ children, platform = Platform.OS, installedVersion = appVersion(), backend = defaultBackend(), storage = AsyncStorage, native, now = Date.now }: AppUpdateProviderProps) {
+export function AppUpdateProvider({ children, platform = Platform.OS, installedVersion = appVersion(), backend = defaultBackend(), storage = AsyncStorage, native, now = Date.now, autoCheckDelayMs = AUTO_CHECK_DELAY_MS }: AppUpdateProviderProps) {
   const supported = platform === 'android'
   const [state, dispatch] = useReducer(updateReducer, INITIAL_STATE)
   const [prefs, setPrefs] = useState<UpdatePrefs>(DEFAULT_PREFS)
@@ -121,13 +126,14 @@ export function AppUpdateProvider({ children, platform = Platform.OS, installedV
   useEffect(() => {
     if (!supported) return
     let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
     void loadPrefs(storage).then((saved) => {
       if (cancelled) return
       prefsRef.current = saved
       setPrefs(saved)
-      if (shouldAutoCheck(saved, now())) void runCheck(true)
+      if (shouldAutoCheck(saved, now())) timer = setTimeout(() => { if (!cancelled) void runCheck(true) }, autoCheckDelayMs)
     })
-    return () => { cancelled = true }
+    return () => { cancelled = true; if (timer) clearTimeout(timer) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once per app start
 
   const value = useMemo<AppUpdateValue>(() => ({

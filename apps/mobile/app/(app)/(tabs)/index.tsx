@@ -99,6 +99,8 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
   )
 }
 
+const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], transactions: [], applications: [], history: [], interviews: [], goals: [], milestones: [], habits: [], habitLogs: [], budgets: [], reminders: [], recurringRules: [], routines: [], topics: [], foodLogs: [], nutritionSettings: null }
+
 export default function Dashboard() {
   const { colors } = useTheme()
   const router = useRouter()
@@ -123,7 +125,9 @@ export default function Dashboard() {
   const cur = settings.currency
   const money = (p: number) => formatMoney(p, cur)
 
-  const d: any = useMemo(() => dashboardData({ tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs: data.health_logs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null }, { settings, today }), [data, recurringRules, foodLogs, nutritionSettings, settings, today])
+  // While the tables are still arriving the page shows its skeleton, so the score, streaks and agenda (a pass over every row of ~20 tables) are not worked
+  // out on every partial arrival: that was one full recompute per table landing, on the phone's slow CPU. They run once, when everything is here.
+  const d: any = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs: data.health_logs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null }, { settings, today }), [loading, data, recurringRules, foodLogs, nutritionSettings, settings, today])
   // A brand-new account sees the guide rather than rows of zeros; everything appears after the first real entry.
   const fresh = isWidgetOn(settings.dashboard_widgets, 'getting_started') && isBrandNew(data.tasks, data.habits, data.goals, data.transactions, data.health_logs, data.study_sessions, data.workouts, data.job_applications)
   const on = (k: string) => isWidgetOn(settings.dashboard_widgets, k) && !(fresh && WIDGETS_NEEDING_DATA.includes(k))
