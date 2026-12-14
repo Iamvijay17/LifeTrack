@@ -18,9 +18,9 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.2",
+    "@electric-sql/pglite": "^0.6.3",
     "@lifetrack/constants": "workspace:*",
-    "@types/node": "^22.20.7",
+    "@types/node": "^22.20.8",
     "typescript": "^5.9.0",
     "vitest": "^5.1.2"
   }
