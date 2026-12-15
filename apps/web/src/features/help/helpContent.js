@@ -285,6 +285,19 @@ export const GUIDES = [
     ],
   },
   {
+    module: 'thennow',
+    summary: 'Compare this period with the one before across study, fitness, money, sleep, habits and time, from your own records.',
+    steps: [
+      'Pick Day, Week, Month, 3 months, 6 months, Year or Custom. The exact dates of both periods are shown at the top.',
+      'Read each section: the current figure, the earlier one, and whether it got better, worse or simply changed.',
+      'Use Look closer to chart one figure, line up its days, or see the last six months. Export a PDF or CSV from the top.',
+    ],
+    tips: [
+      'A period that is still running is compared with the same number of days of the one before it.',
+      'A change from zero is shown as new, never as a percentage. A dash means nothing was recorded.',
+    ],
+  },
+  {
     module: 'analytics',
     summary: 'Trends across everything you track.',
     steps: [

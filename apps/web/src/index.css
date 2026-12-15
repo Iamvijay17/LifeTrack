@@ -196,6 +196,11 @@ html[data-motion='reduced'] .lt-ambient {
   --mod-2: 139 92 246;
   --mod-text: 3 105 161;
 }
+[data-module='thennow'] {
+  --mod: 168 85 247;
+  --mod-2: 56 189 248;
+  --mod-text: 126 34 206;
+}
 [data-module='reports'] {
   --mod: 100 116 139;
   --mod-2: 99 102 241;
@@ -337,6 +342,10 @@ html[data-motion='reduced'] .lt-ambient {
 .dark[data-module='insights'],
 .dark [data-module='insights'] {
   --mod-text: 125 211 252;
+}
+.dark[data-module='thennow'],
+.dark [data-module='thennow'] {
+  --mod-text: 216 180 254;
 }
 .dark[data-module='reports'],
 .dark [data-module='reports'] {

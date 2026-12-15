@@ -15,6 +15,7 @@ export const MODULES: { slug: string; title: string; icon: IconName; href: strin
   { slug: 'focus', title: 'Focus Timer', icon: 'timer-outline', href: '/module/focus' },
   { slug: 'notes', title: 'Notes & Journal', icon: 'create-outline', href: '/module/notes' },
   { slug: 'goals', title: 'Goals & Milestones', icon: 'flag-outline', href: '/module/goals' },
+  { slug: 'then-now', title: 'Then vs Now', icon: 'git-compare-outline', href: '/module/then-now' },
   { slug: 'analytics', title: 'Analytics', icon: 'stats-chart-outline', href: '/module/analytics' },
   { slug: 'notifications', title: 'Notifications & Reminders', icon: 'notifications-outline', href: '/module/notifications' },
 ]

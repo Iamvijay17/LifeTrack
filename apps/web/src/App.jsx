@@ -44,6 +44,7 @@ const Finance = page(() => import('@/features/finance/FinancePage'))
 const Habits = page(() => import('@/features/habits/HabitsPage'))
 const Challenges = page(() => import('@/features/challenges/ChallengesPage'))
 const Insights = page(() => import('@/features/insights/InsightsPage'))
+const ThenNow = page(() => import('@/features/thennow/ThenNowPage'))
 const Analytics = page(() => import('@/features/analytics/AnalyticsPage'))
 const Focus = page(() => import('@/features/focus/FocusPage'))
 const Notes = page(() => import('@/features/notes/NotesPage'))
@@ -189,6 +190,14 @@ export default function App() {
                         element={
                           <FlagGate flag="module.insights">
                             <Insights />
+                          </FlagGate>
+                        }
+                      />
+                      <Route
+                        path="then-now"
+                        element={
+                          <FlagGate flag="module.then_now">
+                            <ThenNow />
                           </FlagGate>
                         }
                       />

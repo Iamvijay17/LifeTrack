@@ -31,6 +31,7 @@ import {
   Braces,
   Activity,
   ToggleRight,
+  GitCompareArrows,
 } from 'lucide-react'
 
 export const NAV_GROUPS = [
@@ -76,6 +77,7 @@ export const NAV_GROUPS = [
     title: 'Insights',
     items: [
       { to: '/insights', module: 'insights', label: 'Insights', icon: TrendingUp },
+      { to: '/then-now', module: 'thennow', label: 'Then vs Now', short: 'Then/Now', icon: GitCompareArrows },
       { to: '/analytics', module: 'analytics', label: 'Analytics', icon: BarChart3 },
       { to: '/reports', module: 'reports', label: 'Reports', icon: FileText },
     ],
