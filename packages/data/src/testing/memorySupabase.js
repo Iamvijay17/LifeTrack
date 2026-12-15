@@ -3,6 +3,7 @@
 // atomic multi-row writes, the application-status history trigger, cascades and RLS-filtered realtime events.
 // TEST DOUBLE ONLY. The real thing is exercised by the SQL/RLS suites and (in CI) a local Supabase stack.
 import { DEFAULTS, UNIQUES } from '@lifetrack/constants/schema'
+import { findOverlaps } from '@lifetrack/core/timeAudit'
 import { getUserId } from '../session'
 
 export const MAX_ROWS = 1000
@@ -18,6 +19,10 @@ const SET_NULL = {
   job_applications: [['calendar_events', 'application_id']],
   routines: [['calendar_events', 'routine_id']],
 }
+// ON DELETE RESTRICT: [child table, column] that block deleting a parent row. Time entries may not lose their custom category.
+const RESTRICT = { time_categories: [['time_entries', 'custom_category_id']] }
+// The time_entries_no_overlap trigger: two blocks of one person may not share time (23P01).
+const overlaps = (t, all, row) => t === 'time_entries' && findOverlaps(all.filter((o) => o.user_id === row.user_id), row, Date.now()).length > 0
 const NOW_COLUMNS = { application_history: ['changed_at'], study_sessions: ['started_at'], focus_sessions: ['started_at'] }
 const owner = (table, row) => (table === 'profiles' ? row.id : row.user_id)
 
@@ -84,6 +89,7 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
           if (input.user_id && input.user_id !== uid) return { data: null, error: err('42501', 'new row violates row-level security policy for table "' + t + '"') }
           const row = build(t, input, uid)
           if (rows(t).some((r) => r.id === row.id) || staged.some((r) => r.id === row.id)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint "' + t + '_pkey"') } // primary key
+          if (overlaps(t, [...rows(t), ...staged], row)) return { data: null, error: err('23P01', 'time_entry_overlap') }
           if (violatesUnique(t, row, null) || staged.some((s) => (UNIQUES[t] ?? []).some((u) => (!u.when || (u.when(s) && u.when(row))) && u.cols.every((c) => s[c] === row[c])))) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
           staged.push(row)
         }
@@ -95,6 +101,7 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
         const targets = mine()
         const staged = targets.map((r) => ({ ...r, ...clone(this.patch), updated_at: nowIso() }))
         for (const s of staged) if (violatesUnique(t, s, s.id)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
+        for (const s of staged) if (overlaps(t, rows(t), s)) return { data: null, error: err('23P01', 'time_entry_overlap') }
         staged.forEach((s, i) => { const idx = rows(t).findIndex((r) => r.id === s.id); if (t === 'job_applications') history(s, rows(t)[idx], uid); rows(t)[idx] = s })
         out = staged
         staged.forEach((row) => emit(t, uid, 'UPDATE', row)); if (staged.length && t === 'job_applications') emit('application_history', uid, 'INSERT', {})
@@ -120,6 +127,7 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
       } else if (this.op === 'delete') {
         const targets = mine()
         const ids = new Set(targets.map((r) => r.id))
+        for (const [child, col] of RESTRICT[t] ?? []) if (rows(child).some((r) => ids.has(r[col]))) return { data: null, error: err('23503', 'update or delete on table "' + t + '" violates foreign key constraint') }
         tables[t] = rows(t).filter((r) => !ids.has(r.id))
         for (const [child, col] of CASCADE[t] ?? []) tables[child] = rows(child).filter((r) => !ids.has(r[col]))
         for (const [child, col] of SET_NULL[t] ?? []) tables[child] = rows(child).map((r) => (ids.has(r[col]) ? { ...r, [col]: null } : r))

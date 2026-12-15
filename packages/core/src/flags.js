@@ -74,6 +74,15 @@ export const FLAG_REGISTRY = [
     default: true,
   },
   {
+    key: 'module.time_audit',
+    name: 'Time Audit',
+    description: 'The Time Audit pages and menu entry.',
+    kind: 'release',
+    module: 'time',
+    protected: false,
+    default: true,
+  },
+  {
     key: 'module.then_now',
     name: 'Then vs Now',
     description: 'The Then vs Now progress comparison page and menu entry.',

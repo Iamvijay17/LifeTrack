@@ -26,6 +26,15 @@ const PRIORITIES = ['low', 'medium', 'high', 'urgent']
 const TASK_CATEGORIES = ['Learning', 'Job Search', 'Gym', 'Health', 'Personal', 'Finance', 'Routine', 'Custom']
 const opt = (list) => list.map((v) => ({ value: v, label: typeof v === 'string' ? v[0].toUpperCase() + v.slice(1) : v }))
 
+/** The summaries the "Write a summary report" action can produce (built by automationReports.js). `scope` is the calendar period it covers. */
+export const REPORTS = [
+  { value: 'weekly_progress', label: 'Weekly progress summary', scope: 'week' },
+  { value: 'monthly_finance', label: 'Monthly finance report', scope: 'month' },
+  { value: 'monthly_productivity', label: 'Monthly productivity summary', scope: 'month' },
+  { value: 'monthly_body', label: 'Monthly weight and fitness comparison', scope: 'month' },
+]
+export const reportDef = (v) => REPORTS.find((r) => r.value === v)
+
 // ---------------------------------------------------------------------------------------------------- triggers
 // `subject` is what the trigger hands to conditions and actions ("the task", "the habit"…). `tables` are what the engine must have loaded.
 // field.type: time | date | weekday | weekdays | number | text | select | habit | goal | reminder | textarea
@@ -40,6 +49,7 @@ export const TRIGGERS = [
   { kind: 'schedule_weekdays', group: 'Time', label: 'On certain weekdays', subject: 'schedule', fields: [{ key: 'days', label: 'Days', type: 'weekdays', required: true }, TIME], defaults: { days: [1, 2, 3, 4, 5], time: '09:00' } },
   { kind: 'schedule_weekly', group: 'Time', label: 'Every week', subject: 'schedule', fields: [DAY_OF_WEEK, TIME], defaults: { day: 0, time: '18:00' } },
   { kind: 'schedule_monthly', group: 'Time', label: 'Every month', subject: 'schedule', fields: [{ key: 'day', label: 'Day of the month', type: 'number', min: 1, max: 31, required: true, hint: 'A short month uses its last day.' }, TIME], defaults: { day: 1, time: '09:00' } },
+  { kind: 'schedule_month_end', group: 'Time', label: 'On the last day of every month', subject: 'schedule', fields: [TIME], defaults: { time: '20:00' }, hint: 'The 28th, 29th, 30th or 31st, whichever ends that month.' },
   { kind: 'schedule_interval', group: 'Time', label: 'Every few days', subject: 'schedule', fields: [{ key: 'every', label: 'Every … days', type: 'number', min: 2, max: 365, required: true }, { key: 'start', label: 'Starting on', type: 'date', required: true }, TIME], defaults: { every: 3, time: '09:00' } },
   { kind: 'daily_review', group: 'Time', label: 'Daily review time', subject: 'schedule', fields: [TIME], defaults: { time: '21:00' } },
   { kind: 'weekly_review', group: 'Time', label: 'Weekly review time', subject: 'schedule', fields: [DAY_OF_WEEK, TIME], defaults: { day: 0, time: '18:00' } },
@@ -90,6 +100,10 @@ export const CONDITION_FIELDS = [
   { key: 'goal.title', subject: 'goal', label: 'Goal title', type: 'text', ops: ['contains', 'eq', 'neq'] },
   { key: 'day.is_weekday', subject: 'any', label: 'Today is a weekday (Mon to Fri)', type: 'select', ops: ['eq'], options: BOOL },
   { key: 'day.weekday', subject: 'any', label: 'Day of the week', type: 'select', ops: ENUM_OPS, options: WEEKDAYS.map((w, i) => ({ value: String(i), label: w })) },
+  { key: 'period.is_month_end', subject: 'any', label: 'Today is the last day of the month', type: 'select', ops: ['eq'], options: BOOL },
+  { key: 'week.has_goals', subject: 'any', label: 'Goals for this week already exist', type: 'select', ops: ['eq'], options: BOOL },
+  { key: 'month.has_goals', subject: 'any', label: 'Goals for this month already exist', type: 'select', ops: ['eq'], options: BOOL },
+  { key: 'day.open_tasks', subject: 'any', label: 'Unfinished tasks due today or earlier', type: 'number', ops: NUM_OPS },
   { key: 'day.hour', subject: 'any', label: 'Hour of the day (0 to 23)', type: 'number', ops: NUM_OPS },
 ]
 export const conditionField = (key) => CONDITION_FIELDS.find((f) => f.key === key)
@@ -110,6 +124,11 @@ export const ACTIONS = [
   { kind: 'update_goal_progress', label: 'Update goal progress', icon: 'goal', modifies: true, fields: [{ key: 'goal_id', label: 'Goal', type: 'goal', hint: 'Leave empty to use the goal that started the run.' }, { key: 'mode', label: 'Change', type: 'select', options: [{ value: 'add', label: 'Add to the percentage' }, { value: 'set', label: 'Set the percentage' }] }, { key: 'value', label: 'Percent', type: 'number', min: 0, max: 100, required: true }], defaults: { mode: 'add', value: 10 }, hint: 'Only goals tracked by a percentage can be changed: goals measured by milestones or study time are calculated and are left alone.' },
   { kind: 'create_review_task', label: 'Create a review task', icon: 'review', fields: [{ key: 'period', label: 'Review', type: 'select', options: [{ value: 'daily', label: 'Daily review' }, { value: 'weekly', label: 'Weekly review' }] }, { key: 'priority', label: 'Priority', type: 'select', options: opt(PRIORITIES) }], defaults: { period: 'daily', priority: 'medium' } },
   { kind: 'add_checklist_item', label: 'Add a checklist item to a goal', icon: 'check', fields: [{ key: 'goal_id', label: 'Goal', type: 'goal', hint: 'Leave empty to use the goal that started the run. A goal\'s checklist is its milestones.' }, { key: 'title', label: 'Item', type: 'text', required: true, max: 160 }] },
+  { kind: 'create_goals', label: 'Create the goals for a week or month', icon: 'goal', fields: [{ key: 'period', label: 'For the', type: 'select', options: [{ value: 'weekly', label: 'Week' }, { value: 'monthly', label: 'Month' }] }, { key: 'titles', label: 'Goals (one per line)', type: 'textarea', required: true, max: 1200, hint: 'Each line becomes a goal. {{week.start}}, {{week.end}} and {{month.name}} work here. A goal that already exists for the period is not created twice.' }, { key: 'category', label: 'Category', type: 'select', options: opt(['Learning', 'Career', 'Fitness', 'Health', 'Finance', 'Personal']) }], defaults: { period: 'weekly', category: 'Personal', titles: 'Study for 5 hours\nWorkout 3 times\nPlan next week' } },
+  { kind: 'generate_report', label: 'Write a summary report', icon: 'review', fields: [{ key: 'report', label: 'Report', type: 'select', required: true, options: REPORTS.map((r) => ({ value: r.value, label: r.label })) }, { key: 'which', label: 'Period', type: 'select', options: [{ value: 'previous', label: 'The last finished week or month' }, { value: 'current', label: 'The week or month so far' }] }, { key: 'notify', label: 'Also notify me', type: 'select', options: [{ value: 'yes', label: 'Yes' }, { value: 'no', label: 'No, only save the note' }] }], defaults: { report: 'weekly_progress', which: 'previous', notify: 'yes' }, hint: 'Saved as a note in Notes & Journal (category Reports). Only what was recorded is reported; a period with no data says so.' },
+  { kind: 'notify_open_tasks', label: 'List unfinished tasks', icon: 'bell', fields: [{ key: 'scope', label: 'Which tasks', type: 'select', options: [{ value: 'today', label: 'Due today' }, { value: 'overdue', label: 'Due today or overdue' }] }], defaults: { scope: 'overdue' }, hint: 'Sends nothing when every task is done.' },
+  { kind: 'create_daily_checklist', label: 'Create the daily routine checklist', icon: 'check', fields: [{ key: 'priority', label: 'Priority', type: 'select', options: opt(PRIORITIES) }], defaults: { priority: 'medium' }, hint: 'One task for today listing the habits scheduled today and the tasks due today.' },
+  { kind: 'archive_completed_goals', label: 'Archive completed goals', icon: 'done', modifies: true, fields: [{ key: 'period', label: 'Goals of the', type: 'select', options: [{ value: 'any', label: 'Any period' }, { value: 'weekly', label: 'Week' }, { value: 'monthly', label: 'Month' }] }, { key: 'older_days', label: 'Completed at least this many days ago', type: 'number', min: 0, max: 365 }], defaults: { period: 'monthly', older_days: 0 }, hint: 'Moves finished goals out of the active list. Nothing is deleted, and archived goals still count in your history.' },
   { kind: 'complete', label: 'Mark the run as completed', icon: 'done', fields: [], hint: 'Ends this branch successfully.' },
 ]
 export const actionDef = (kind) => ACTIONS.find((a) => a.kind === kind)
@@ -122,10 +141,20 @@ export const VARIABLES = {
   reminder: ['reminder.title'],
   event: ['event.title', 'event.time'],
   schedule: [],
-  all: ['date', 'weekday'],
+  all: ['date', 'weekday', 'week.start', 'week.end', 'month.name'],
 }
 
 // ------------------------------------------------------------------------------------------------------- config
+/** Whether the browser/runtime knows this IANA time zone name ("Asia/Kolkata"). */
+export function isValidTimeZone(tz) {
+  if (!tz || typeof tz !== 'string') return false
+  try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return true } catch { return false }
+}
+/** The non-empty lines of a "one goal per line" field. */
+export const goalLines = (text) => String(text ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+export const MAX_GOALS_AT_ONCE = 10
+/** When a routine tells the person about its runs. */
+export const NOTIFY_ON = [{ value: 'failure', label: 'Only when it fails' }, { value: 'always', label: 'Every time it runs' }, { value: 'never', label: 'Never' }]
 const hasValue = (v) => v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && !v.length)
 
 /** Problems with one node's configuration, as plain sentences. */
@@ -215,6 +244,8 @@ export function validateWorkflow(workflow) {
   const err = (message, id) => errors.push({ message, ...(id ? { nodeId: id } : {}) })
   const warn = (message, id) => warnings.push({ message, ...(id ? { nodeId: id } : {}) })
   if (!String(workflow?.name ?? '').trim()) err('Give the workflow a name.')
+  if (workflow?.timezone && !isValidTimeZone(workflow.timezone)) err('That time zone is not recognised.')
+  if (workflow?.notify_on && !NOTIFY_ON.some((o) => o.value === workflow.notify_on)) err('Choose when to be notified.')
   if (g.nodes.length > LIMITS.maxNodes) err(`A workflow can have at most ${LIMITS.maxNodes} steps.`)
   const triggers = g.nodes.filter((n) => n.type === 'trigger')
   if (triggers.length === 0) err('Add a trigger: it says when the workflow starts.')
@@ -248,6 +279,11 @@ export function validateWorkflow(workflow) {
       if (def.needs && def.needs !== subject) err(`"${def.label}" needs a ${def.needs} trigger, because it acts on the ${def.needs} that started the run.`, n.id)
       if (n.kind === 'update_goal_progress' && subject !== 'goal' && !hasValue(n.config?.goal_id)) err('Choose which goal to update.', n.id)
       if (n.kind === 'add_checklist_item' && subject !== 'goal' && !hasValue(n.config?.goal_id)) err('Choose which goal gets the item.', n.id)
+      if (n.kind === 'create_goals') {
+        const lines = goalLines(n.config?.titles)
+        if (lines.length > MAX_GOALS_AT_ONCE) err(`Create at most ${MAX_GOALS_AT_ONCE} goals at a time.`, n.id)
+        if (lines.some((l) => l.length > 120)) err('A goal title can be at most 120 characters.', n.id)
+      }
       if (n.kind === 'update_task' && !hasValue(n.config?.priority) && !hasValue(n.config?.status) && !hasValue(n.config?.move_days) && !hasValue(n.config?.note)) err('Choose what to change on the task.', n.id)
     }
     if (n.type !== 'action' && !outgoing(g, n.id).length) err(n.type === 'trigger' ? 'Connect the trigger to a step.' : 'Connect this condition to an action.', n.id)
@@ -273,6 +309,7 @@ export function triggerSummary(kind, c = {}) {
     case 'schedule_weekdays': return `Every ${(c.days ?? []).slice().sort().map((d) => WEEKDAYS_SHORT[d]).join(', ') || '…'}${t}`
     case 'schedule_weekly': return `Every ${WEEKDAYS[c.day] ?? '…'}${t}`
     case 'schedule_monthly': return `Monthly on day ${c.day ?? '…'}${t}`
+    case 'schedule_month_end': return `Last day of every month${t}`
     case 'schedule_interval': return `Every ${c.every ?? '…'} days${t}`
     case 'daily_review': return `Daily review${t}`
     case 'weekly_review': return `Weekly review, ${WEEKDAYS[c.day] ?? '…'}${t}`
@@ -308,6 +345,11 @@ export function actionSummary(kind, c = {}) {
     case 'update_goal_progress': return `${c.mode === 'set' ? 'Set' : 'Add'} ${c.value ?? '…'}% ${c.mode === 'set' ? 'progress' : 'to the goal'}`
     case 'create_review_task': return `Create the ${c.period === 'weekly' ? 'weekly' : 'daily'} review task`
     case 'add_checklist_item': return `Add checklist item: ${c.title || '…'}`
+    case 'create_goals': return `Create ${c.period === 'monthly' ? 'monthly' : 'weekly'} goals (${String(c.titles ?? '').split('\n').filter((l) => l.trim()).length})`
+    case 'generate_report': return `Write: ${reportDef(c.report)?.label ?? '…'}`
+    case 'notify_open_tasks': return 'List unfinished tasks'
+    case 'create_daily_checklist': return 'Create the daily routine checklist'
+    case 'archive_completed_goals': return 'Archive completed goals'
     case 'complete': return 'Mark the run as completed'
     default: return actionDef(kind)?.label ?? kind
   }
@@ -470,20 +512,74 @@ export const TEMPLATES = [
     actions: [{ kind: 'create_task', config: { title: 'Make-up workout', notes: 'You missed yesterday\'s session.', category: 'Gym', priority: 'medium', due: 'today' } }],
   }),
 ]
-export const TEMPLATE_GROUPS = ['Daily Productivity', 'Habit Management', 'Career & Learning', 'Fitness']
+// ---- routines: the weekly, monthly and daily ones that run on their own (and, with the server job set up, with the app closed)
+TEMPLATES.push(
+  T('routine-weekly-goals', 'Routines', 'Weekly goals template', 'Every Monday morning: creates this week\'s goals, unless they already exist.', {
+    trigger: { kind: 'schedule_weekly', config: { day: 1, time: '08:00' } },
+    conditions: [{ mode: 'all', rules: [{ field: 'week.has_goals', op: 'eq', value: 'false' }] }],
+    actions: [{ kind: 'create_goals', config: { period: 'weekly', category: 'Personal', titles: 'Study for 5 hours\nWorkout 3 times\nReview the budget' } }],
+  }),
+  T('routine-weekly-summary', 'Routines', 'Weekly progress summary', 'Every Monday morning: a summary of the week that just ended.', {
+    trigger: { kind: 'schedule_weekly', config: { day: 1, time: '08:00' } },
+    actions: [{ kind: 'generate_report', config: { report: 'weekly_progress', which: 'previous', notify: 'yes' } }],
+  }),
+  T('routine-month-finance', 'Routines', 'Month-end finance report', 'On the last day of every month: income, spending, savings and budget use.', {
+    trigger: { kind: 'schedule_month_end', config: { time: '20:00' } },
+    actions: [{ kind: 'generate_report', config: { report: 'monthly_finance', which: 'current', notify: 'yes' } }],
+  }),
+  T('routine-month-productivity', 'Routines', 'Month-end productivity summary', 'On the last day of every month: study, focus, habits, tasks and time tracked.', {
+    trigger: { kind: 'schedule_month_end', config: { time: '20:15' } },
+    actions: [{ kind: 'generate_report', config: { report: 'monthly_productivity', which: 'current', notify: 'yes' } }],
+  }),
+  T('routine-month-body', 'Routines', 'Month-end weight and fitness comparison', 'On the last day of every month: this month against the one before.', {
+    trigger: { kind: 'schedule_month_end', config: { time: '20:30' } },
+    actions: [{ kind: 'generate_report', config: { report: 'monthly_body', which: 'current', notify: 'yes' } }],
+  }),
+  T('routine-month-archive', 'Routines', 'Archive completed goals each month', 'On the last day of the month, late: moves finished monthly goals out of the active list.', {
+    trigger: { kind: 'schedule_month_end', config: { time: '23:00' } },
+    actions: [{ kind: 'archive_completed_goals', config: { period: 'monthly', older_days: 0 } }],
+  }),
+  T('routine-daily-checklist', 'Routines', 'Daily routine checklist', 'Every morning: one task listing today\'s habits and tasks.', {
+    trigger: { kind: 'schedule_daily', config: { time: '06:30' } },
+    actions: [{ kind: 'create_daily_checklist', config: { priority: 'medium' } }],
+  }),
+  T('routine-unfinished', 'Routines', 'Evening: unfinished tasks', 'Every evening: lists what is still open for today (and overdue), if anything.', {
+    trigger: { kind: 'schedule_daily', config: { time: '20:30' } },
+    actions: [{ kind: 'notify_open_tasks', config: { scope: 'overdue' } }],
+  }),
+)
+export const TEMPLATE_GROUPS = ['Routines', 'Daily Productivity', 'Habit Management', 'Career & Learning', 'Fitness']
 export const templateByKey = (key) => TEMPLATES.find((t) => t.key === key)
 
 /** A fresh, editable, switched-off workflow from a template. */
 export function fromTemplate(key) {
   const t = templateByKey(key)
   if (!t) return null
-  return { name: t.name, description: t.description, enabled: false, template_key: t.key, graph: chain(t.spec) }
+  // The routines that run on a schedule start by telling the person when one fails; the older templates keep the previous behaviour (no extra notifications).
+  return { name: t.name, description: t.description, enabled: false, template_key: t.key, graph: chain(t.spec), ...(t.group === 'Routines' ? { notify_on: 'failure' } : {}) }
+}
+
+/** What a summary report reads (Insights' tables, plus the notes it writes to). Time entries and budgets are optional: see optionalTablesFor. */
+export const REPORT_TABLES = ['habits', 'habit_logs', 'study_sessions', 'focus_sessions', 'learning_topics', 'goals', 'milestones', 'job_applications', 'application_history', 'interview_events', 'workouts', 'exercise_logs', 'health_logs', 'transactions', 'tasks', 'notes']
+const CONDITION_TABLES = { 'week.has_goals': ['goals'], 'month.has_goals': ['goals'], 'day.open_tasks': ['tasks'] }
+/** Tables a workflow reads when they exist but can do without (a person who never logged time has no time_entries): loaded best-effort, never a reason to skip a run. */
+export function optionalTablesFor(workflow) {
+  const reports = (workflow?.graph?.nodes ?? []).some((n) => n.type === 'action' && n.kind === 'generate_report')
+  const checklist = (workflow?.graph?.nodes ?? []).some((n) => n.type === 'action' && n.kind === 'create_daily_checklist')
+  return [...(reports ? ['budgets', 'time_entries', 'time_categories', 'habit_pauses'] : []), ...(checklist ? ['habit_pauses'] : [])]
 }
 
 /** Tables a workflow needs loaded to be evaluated and run. */
 export function tablesFor(workflow) {
   const out = new Set()
   for (const n of workflow?.graph?.nodes ?? []) {
+    if (n.type === 'condition') for (const r of n.config?.rules ?? []) for (const t of CONDITION_TABLES[r.field] ?? []) out.add(t)
+    if (n.type === 'action') {
+      if (n.kind === 'create_goals' || n.kind === 'archive_completed_goals') out.add('goals')
+      if (n.kind === 'generate_report') for (const t of REPORT_TABLES) out.add(t)
+      if (n.kind === 'notify_open_tasks') out.add('tasks')
+      if (n.kind === 'create_daily_checklist') { out.add('tasks'); out.add('habits'); out.add('habit_logs') }
+    }
     if (n.type === 'trigger') for (const t of triggerDef(n.kind)?.tables ?? []) out.add(t)
     if (n.type === 'action') {
       if (n.kind === 'create_task' || n.kind === 'update_task' || n.kind === 'create_review_task') out.add('tasks')

@@ -9,7 +9,8 @@
 //   4. FINISH: completed, failed or skipped. A temporary failure (network, a busy database) is retried by itself, with a growing pause, from
 //      the step that failed; a permanent one (the record is gone, a rule refused it) is not retried unless the person asks.
 // It never deletes anything: actions insert rows, or change a task/goal the workflow was pointed at.
-import { LIMITS, tablesFor, triggerNode, validateWorkflow } from '@lifetrack/core/automation'
+import { LIMITS, REPORT_TABLES, optionalTablesFor, tablesFor, triggerNode, validateWorkflow } from '@lifetrack/core/automation'
+import { dateStrInTz } from '@lifetrack/utils'
 import { createdIds, findOccurrences, planRun, runAllowance } from '@lifetrack/core/automationEngine'
 import { AppError, toAppError } from './errors'
 
@@ -26,8 +27,10 @@ export const backoffMs = (attempt) => 60_000 * 2 ** Math.max(0, attempt - 1)
 /**
  * @param store the app's cache/mutation layer (insert, update, upsert, remove, load, peek)
  * @param deps  { raiseNotification, setTaskStatus } from createApi, so a status change goes through the same path as the Planner's checkbox
+ * @param opts  { source: 'app' | 'server' }  who is running the check. A server run is stamped on the run's row (`source`), so the history can say
+ *              "ran with the app closed". An app run leaves the column to its default, so an older database without it keeps working.
  */
-export function createAutomationApi(store, { raiseNotification, setTaskStatus }) {
+export function createAutomationApi(store, { raiseNotification, setTaskStatus }, { source = 'app' } = {}) {
   /** An ISO timestamp for `ms` (the check's own clock, so retries and tests agree on time); the real time when not given. */
   const nowIso = (ms) => new Date(ms ?? Date.now()).toISOString()
 
@@ -72,10 +75,28 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
   async function applyEffect(effect, today) {
     switch (effect.op) {
       case 'notify': {
-        const n = await raiseNotification({ key: effect.key, kind: 'system', title: effect.title, body: effect.body, link: '/automation/history', priority: effect.priority })
+        const n = await raiseNotification({ key: effect.key, kind: 'system', title: effect.title, body: effect.body, link: effect.link ?? '/automation/history', priority: effect.priority })
         return n?.id ?? null // null: this notification was already raised (a retry)
       }
       case 'insert': return (await store.insert(effect.table, effect.row)).id
+      case 'insert_many': {
+        // One row per entry, each skipped when the same thing is already there, so a retry after a crash half way through adds only what is missing.
+        const refs = []
+        for (const row of effect.rows) {
+          const have = store.peek(effect.table).some((r) => effect.match.every((k) => String(r[k] ?? '').trim().toLowerCase() === String(row[k] ?? '').trim().toLowerCase()))
+          if (!have) refs.push((await store.insert(effect.table, row)).id)
+        }
+        return { refs }
+      }
+      case 'update_many': {
+        for (const id of effect.ids) if (store.peek(effect.table).some((r) => r.id === id)) await store.update(effect.table, id, effect.patch)
+        return null
+      }
+      case 'report': {
+        const note = await store.insert('notes', effect.note)
+        if (effect.notify) await raiseNotification({ key: effect.notify.key, kind: 'system', title: effect.notify.title, body: effect.notify.body, link: effect.notify.link, priority: 'normal' })
+        return note.id
+      }
       case 'update': await store.update(effect.table, effect.id, effect.patch); return null
       case 'update_task': {
         const task = store.peek('tasks').find((t) => t.id === effect.id)
@@ -90,8 +111,34 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
 
   const persist = (exec, patch) => store.update('automation_executions', exec.id, patch)
 
+  /**
+   * Tells the person how a run ended, as the routine's own preference says ('always', 'failure' (the default) or 'never'). The key is per run and
+   * outcome, so a retry or a second device cannot announce it twice. Never throws: a notification must not turn a good run into a failed one.
+   */
+  async function announce(exec, finished) {
+    try {
+      const status = finished?.status ?? exec.status
+      const w = store.peek('automation_workflows').find((x) => x.id === exec.workflow_id)
+      const pref = w?.notify_on ?? 'never'
+      if (pref === 'never' || (status !== 'failed' && !(pref === 'always' && status === 'completed'))) return
+      const name = exec.workflow_name || w?.name || 'A routine'
+      const ok = status === 'completed'
+      await raiseNotification({
+        key: `autorun:${exec.id}:${status}`, kind: 'system', link: '/automation/history', priority: ok ? 'low' : 'high',
+        title: ok ? `Routine ran: ${name}` : `Routine failed: ${name}`,
+        body: ok ? 'It finished without problems.' : String(finished?.error || exec.error || 'Open the history to retry it.').slice(0, 300),
+      })
+    } catch { /* see above */ }
+  }
+
+  async function execute(exec, steps, opts) {
+    const done = await executeSteps(exec, steps, opts)
+    await announce(exec, done)
+    return done
+  }
+
   /** Runs the steps of `exec` that still need doing. Saves each step as it finishes. */
-  async function execute(exec, steps, { today, attempt, nowMs }) {
+  async function executeSteps(exec, steps, { today, attempt, nowMs }) {
     const deadline = Date.now() + LIMITS.timeoutMs
     const list = steps.map((s) => ({ ...s }))
     await persist(exec, { status: 'running', attempt, steps: list, started_at: exec.started_at ?? nowIso(nowMs), error: '', retryable: false })
@@ -104,7 +151,7 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
       }
       try {
         const ref = await applyEffect(s.effect, today)
-        list[i] = { ...s, status: 'ok', ...(ref ? { ref } : {}), error: undefined }
+        list[i] = { ...s, status: 'ok', ...(typeof ref === 'string' ? { ref } : ref?.refs ? { refs: ref.refs } : {}), error: undefined }
         await persist(exec, { steps: list })
       } catch (e) {
         const err = toAppError(e)
@@ -130,7 +177,7 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
     }
     let exec
     try {
-      exec = await store.insert('automation_executions', { ...base, status: 'pending', attempt: 1, dedupe_key: occ.key })
+      exec = await store.insert('automation_executions', { ...base, status: 'pending', attempt: 1, dedupe_key: occ.key, ...(source === 'server' ? { source } : {}) })
     } catch (e) {
       if (e?.code === '23505') return 'duplicate' // another device or tab already started this one
       throw e
@@ -145,7 +192,8 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
       return done?.status ?? 'completed'
     } catch (e) {
       // The bookkeeping itself failed (e.g. offline between the claim and the plan): leave a retryable failure rather than a run stuck "pending".
-      await persist(exec, { status: 'failed', error: toAppError(e).message.slice(0, 1000), retryable: isTemporary(e), finished_at: nowIso(ctx.nowMs) }).catch(() => {})
+      const failed = await persist(exec, { status: 'failed', error: toAppError(e).message.slice(0, 1000), retryable: isTemporary(e), finished_at: nowIso(ctx.nowMs) }).catch(() => null)
+      await announce(exec, failed ?? { status: 'failed', error: toAppError(e).message })
       return 'failed'
     }
   }
@@ -191,9 +239,10 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
   /**
    * One check: for every switched-on workflow, start a run for each occurrence that has not run yet. Safe to call as often as you like and from
    * any number of devices. A workflow whose data could not be loaded is skipped (never treated as "nothing happened").
-   * @param {{ today: string, tz: string, nowMs?: number, weekStartsOn?: 0 | 1 }} opts
+   * A routine with its own time zone is judged in that zone (its "today", its 08:00); the others use the account's.
+   * @param {{ today: string, tz: string, nowMs?: number, weekStartsOn?: 0 | 1, currency?: string }} opts
    */
-  async function runAutomations({ today, tz, nowMs = Date.now(), weekStartsOn = 1 }) {
+  async function runAutomations({ today, tz, nowMs = Date.now(), weekStartsOn = 1, currency = 'INR' }) {
     await Promise.all([store.load('automation_workflows'), store.load('automation_executions'), store.load('user_settings')])
     if (store.peek('user_settings')[0]?.automation_prefs?.paused) return { ran: 0, paused: true }
     const workflows = store.peek('automation_workflows').filter((w) => w.enabled && w.activated_at && validateWorkflow(w).ok)
@@ -202,7 +251,11 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
     const failedTables = new Set()
     const need = new Set(workflows.flatMap((w) => tablesFor(w)))
     await Promise.all([...need].map((t) => store.load(t).then(() => { if (!store.isReady?.(t) && store.isReady) failedTables.add(t) }).catch(() => failedTables.add(t))))
+    // Tables a routine reads when they exist but can do without (time entries, budgets): a missing one is simply empty, never a reason to skip.
+    await Promise.all([...new Set(workflows.flatMap((w) => optionalTablesFor(w)))].map((t) => store.load(t).catch(() => {})))
     const src = () => ({
+      // Every table a summary report reads, by name (built only when something asks for it).
+      get raw() { return Object.fromEntries([...REPORT_TABLES, 'budgets', 'time_entries', 'time_categories', 'habit_pauses'].map((t) => [t, store.peek(t)])) },
       tasks: store.peek('tasks'), habits: store.peek('habits'), habitLogs: store.peek('habit_logs'), habitPauses: store.peek('habit_pauses'),
       goals: store.peek('goals'), milestones: store.peek('milestones'), sessions: store.peek('study_sessions'), reminders: store.peek('reminders'),
       events: store.peek('calendar_events'), exceptions: store.peek('calendar_event_exceptions'),
@@ -213,7 +266,8 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus })
       if (tablesFor(w).some((t) => failedTables.has(t))) continue
       const executions = store.peek('automation_executions')
       const taken = new Set(executions.filter((e) => e.workflow_id === w.id).map((e) => e.dedupe_key))
-      const ctx = { today, tz, nowMs, weekStartsOn, automationIds: createdIds(executions) }
+      const wtz = w.timezone || tz
+      const ctx = { today: wtz === tz ? today : dateStrInTz(nowMs, wtz), tz: wtz, nowMs, weekStartsOn, currency, automationIds: createdIds(executions) }
       const fresh = findOccurrences(w, src(), ctx).filter((o) => !taken.has(o.key)).slice(0, LIMITS.maxPerTick)
       for (const occ of fresh) {
         if (started >= LIMITS.maxPerTick) break

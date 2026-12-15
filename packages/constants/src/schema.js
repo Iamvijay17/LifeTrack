@@ -45,6 +45,8 @@ export const TABLES = [
   'life_map_positions',
   'automation_workflows',
   'automation_executions',
+  'time_categories',
+  'time_entries',
 ]
 export const ALL_TABLES = ['user_settings', ...TABLES]
 
@@ -58,6 +60,7 @@ export const CONFLICT_KEYS = {
   budgets: 'user_id,month,category',
   body_measurements: 'user_id,measured_on',
   learning_topics: 'user_id,group_name,name',
+  time_categories: 'user_id,name',
   exercises: 'user_id,name',
   nutrition_settings: 'user_id',
   calendar_event_exceptions: 'event_id,occurrence_date',
@@ -265,8 +268,10 @@ export const DEFAULTS = {
     ends_at: null,
     alert_minutes: null,
   },
-  automation_workflows: { description: s, enabled: false, trigger_kind: s, graph: { nodes: [], edges: [] }, template_key: null, max_runs_per_day: 50, activated_at: null },
-  automation_executions: { workflow_id: null, workflow_name: s, trigger_kind: s, trigger_info: {}, status: 'pending', attempt: 1, steps: [], reason: s, error: s, retryable: false, dedupe_key: null, started_at: null, finished_at: null },
+  automation_workflows: { description: s, enabled: false, trigger_kind: s, graph: { nodes: [], edges: [] }, template_key: null, max_runs_per_day: 50, activated_at: null, timezone: null, notify_on: 'never' },
+  automation_executions: { workflow_id: null, workflow_name: s, trigger_kind: s, trigger_info: {}, status: 'pending', attempt: 1, steps: [], reason: s, error: s, retryable: false, dedupe_key: null, started_at: null, finished_at: null, source: 'app' },
+  time_categories: { color: '#7c5cff', productive: false, archived: false },
+  time_entries: { category: 'other', custom_category_id: null, end_at: null, note: s, source: 'manual' },
   task_reschedules: { title: s, source: 'recovery', from_start: null, from_end: null, to_date: null, to_start: null, to_end: null, reason: s, batch_id: null, dedupe_key: null, hide_until: null, undone_at: null },
 }
 
@@ -293,5 +298,6 @@ export const UNIQUES = {
   notifications: [{ cols: ['user_id', 'dedupe_key'], when: (r) => r.dedupe_key != null }],
   calendar_event_exceptions: [{ cols: ['event_id', 'occurrence_date'] }],
   task_reschedules: [{ cols: ['user_id', 'dedupe_key'], when: (r) => r.dedupe_key != null && r.undone_at == null }],
+  time_entries: [{ cols: ['user_id'], when: (r) => r.end_at == null }],
   automation_executions: [{ cols: ['user_id', 'workflow_id', 'dedupe_key'], when: (r) => r.dedupe_key != null && r.workflow_id != null }],
 }

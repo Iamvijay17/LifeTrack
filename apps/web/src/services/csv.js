@@ -86,6 +86,8 @@ export const EXPORTABLE = [
   ['challenge_templates', 'Challenge templates'],
   ['automation_workflows', 'Automation workflows'],
   ['automation_executions', 'Automation run history'],
+  ['time_categories', 'Time categories'],
+  ['time_entries', 'Time log'],
 ]
 const cell = (v) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v)
 /** CSV of an entire table read straight from the database (owner id omitted). Returns '' when the table is empty. */

@@ -47,6 +47,7 @@ const Insights = page(() => import('@/features/insights/InsightsPage'))
 const ThenNow = page(() => import('@/features/thennow/ThenNowPage'))
 const Analytics = page(() => import('@/features/analytics/AnalyticsPage'))
 const Focus = page(() => import('@/features/focus/FocusPage'))
+const TimeAudit = page(() => import('@/features/time/TimeAuditPage'))
 const Notes = page(() => import('@/features/notes/NotesPage'))
 const Goals = page(() => import('@/features/goals/GoalsPage'))
 const Reports = page(() => import('@/features/reports/ReportsPage'))
@@ -203,6 +204,14 @@ export default function App() {
                       />
                       <Route path="analytics" element={<Analytics />} />
                       <Route path="focus" element={<Focus />} />
+                      <Route
+                        path="time"
+                        element={
+                          <FlagGate flag="module.time_audit">
+                            <TimeAudit />
+                          </FlagGate>
+                        }
+                      />
                       <Route
                         path="notes"
                         element={

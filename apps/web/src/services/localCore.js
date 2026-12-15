@@ -4,6 +4,7 @@
 // emulates the pieces of the database the app relies on (defaults, unique constraints, status-history trigger,
 // cross-tab "realtime"). Production = Supabase.
 import { normalizePageRequest, pageOfRows } from '@lifetrack/core/pagination'
+import { findOverlaps } from '@lifetrack/core/timeAudit'
 import { getUserId } from './session'
 import { DEFAULTS, UNIQUES } from '@lifetrack/constants/schema'
 import { AppError } from './errors'
@@ -17,6 +18,11 @@ const uuid = () =>
 const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)))
 
 const dup = () => new AppError('That record already exists.', { code: '23505' })
+// Emulates the time_entries_no_overlap trigger: two blocks of one person may not share time.
+const clash = (table, rows, row) => {
+  if (table === 'time_entries' && findOverlaps(rows, row, Date.now()).length)
+    throw new AppError('That time is already logged. Shorten the entry or pick a free time.', { code: '23P01' })
+}
 
 function violatesUnique(table, rows, row, selfId) {
   for (const u of UNIQUES[table] ?? []) {
@@ -84,6 +90,7 @@ export const createLocalAdapter = ({ read, write, notify, listen, wipe }) => ({
     const out = inputs.map((i) => {
       const row = buildRow(table, i)
       if (violatesUnique(table, rows, row, null)) throw dup()
+      clash(table, rows, row)
       rows.push(row)
       afterWrite(db, table, row, null)
       return row
@@ -112,6 +119,7 @@ export const createLocalAdapter = ({ read, write, notify, listen, wipe }) => ({
     const { user_id, id: _id, created_at, ...clean } = patch
     const next = { ...rows[i], ...clone(clean), updated_at: monotonicNow() }
     if (violatesUnique(table, rows, next, id)) throw dup()
+    clash(table, rows, next)
     afterWrite(db, table, next, rows[i])
     rows[i] = next
     write(db)
@@ -159,6 +167,9 @@ export const createLocalAdapter = ({ read, write, notify, listen, wipe }) => ({
   async removeMany(table, ids) {
     const db = read()
     const set = new Set(ids)
+    // ON DELETE RESTRICT: a custom time category that entries still use cannot be deleted (archive it instead).
+    if (table === 'time_categories' && (db.time_entries ?? []).some((r) => set.has(r.custom_category_id)))
+      throw new AppError('This item is linked to something that no longer exists.', { code: '23503' })
     db[table] = (db[table] ?? []).filter((r) => !set.has(r.id))
     // emulate ON DELETE CASCADE / SET NULL
     const cascade = {

@@ -87,6 +87,7 @@ const NATURAL = [
   'notifications',
   'task_reschedules',
   'automation_executions',
+  'time_categories', // the same category name is one category: a restore reuses the existing one
 ]
 // Every foreign key that can point at a NATURAL table whose ids get remapped (see 0001, 0003, 0009 and 0011).
 const FK_REMAP = {
@@ -96,6 +97,7 @@ const FK_REMAP = {
   calendar_events: { topic_id: 'learning_topics' },
   exercise_logs: { exercise_id: 'exercises' },
   food_logs: { food_id: 'foods' },
+  time_entries: { custom_category_id: 'time_categories' },
 }
 const DEDUPE_KEYED = {
   notifications: ['dedupe_key'],
@@ -126,7 +128,7 @@ export async function importBackup(backup, onProgress) {
   const order = [...TABLES.filter((t) => backup.tables[t]?.length), ...(backup.tables.user_settings?.length ? ['user_settings'] : [])]
   let done = 0
   const total = order.reduce((a, t) => a + backup.tables[t].length, 0)
-  const remap = { learning_topics: new Map(), exercises: new Map(), foods: new Map() }
+  const remap = { learning_topics: new Map(), exercises: new Map(), foods: new Map(), time_categories: new Map() }
   for (const table of order) {
     let rows = backup.tables[table].map(strip)
     try {

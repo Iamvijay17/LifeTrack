@@ -38,7 +38,7 @@ export default function AutomationPage() {
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'templates' ? 'templates' : 'workflows'
-  const { workflows, executions, lastRun, paused, stats, loading, error, refetch } = useAutomationData()
+  const { workflows, executions, lastRun, lastServerRun, paused, stats, loading, error, refetch } = useAutomationData()
   const { settings } = useSettings()
   const act = useWorkflowActions()
   const recent = useMemo(() => executions.filter((e) => e.status !== 'pending').slice(0, 5), [executions])
@@ -61,8 +61,8 @@ export default function AutomationPage() {
         }
       />
       <FirstUseHint id="automation" title="Automate the routine parts">
-        A workflow runs when its trigger happens, but only while LifeTrack is open. Start from a template, then test it before turning it
-        on.
+        A workflow runs when its trigger happens. Routines on a schedule can also run with the app closed once the server job is set up.
+        Start from a template, then test it before turning it on.
       </FirstUseHint>
       <DataGate loading={loading} error={error} onRetry={refetch} cards={4}>
         <div className="space-y-5">
@@ -85,7 +85,11 @@ export default function AutomationPage() {
               <p className="text-xs text-muted-foreground">
                 {paused
                   ? 'Nothing new starts until you resume. Runs already started finish.'
-                  : 'They run while LifeTrack is open on any of your devices, in your timezone (' + settings.timezone + ').'}
+                  : lastServerRun
+                    ? `Routines run on schedule even when the app is closed (last server run ${ago(lastServerRun)}), in your timezone (${settings.timezone}).`
+                    : 'They run while LifeTrack is open on any of your devices, in your timezone (' +
+                      settings.timezone +
+                      '). To run them with the app closed, schedule the run-automations function (see docs/ROUTINE_AUTOMATION.md).'}
               </p>
             </div>
             <label className="flex items-center gap-2 text-sm">
@@ -159,7 +163,7 @@ export default function AutomationPage() {
                   </ul>
                 )}
                 <Badge tone="neutral" className="mt-1">
-                  Runs only while the app is open
+                  {lastServerRun ? 'Also runs on the server' : 'Runs while the app is open'}
                 </Badge>
               </aside>
             </div>

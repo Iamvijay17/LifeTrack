@@ -261,6 +261,11 @@ html[data-motion='reduced'] .lt-ambient {
   --mod-2: 244 63 94;
   --mod-text: 180 83 9;
 }
+[data-module='time'] {
+  --mod: 6 182 212;
+  --mod-2: 99 102 241;
+  --mod-text: 14 116 144;
+}
 [data-module='lifemap'] {
   --mod: 20 184 166;
   --mod-2: 99 102 241;
@@ -302,6 +307,10 @@ html[data-motion='reduced'] .lt-ambient {
 .dark[data-module='challenges'],
 .dark [data-module='challenges'] {
   --mod-text: 252 211 77;
+}
+.dark[data-module='time'],
+.dark [data-module='time'] {
+  --mod-text: 103 232 249;
 }
 .dark[data-module='lifemap'],
 .dark [data-module='lifemap'] {
@@ -1074,4 +1083,9 @@ html[data-motion='reduced'] .lt-ambient {
 }
 html[data-motion='reduced'] .lt-edge-flow {
   animation: none;
+}
+
+/* Time Audit: time that was not logged is hatched, so it can never be mistaken for a logged block. */
+.lt-time-gap {
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgb(var(--muted-foreground) / 0.22) 5px 6px);
 }

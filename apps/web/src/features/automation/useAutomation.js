@@ -34,6 +34,8 @@ export function useAutomationData() {
       executions,
       lastRun,
       paused: !!settings.automation_prefs?.paused,
+      // The last time the server job did anything for this person: tells the page whether routines really run with the app closed.
+      lastServerRun: executions.find((e) => e.source === 'server')?.created_at ?? null,
       stats: {
         total: workflows.length,
         active: workflows.filter((w) => w.enabled).length,
@@ -52,7 +54,8 @@ export function useAutomationData() {
 /**
  * While LifeTrack is open: every 30 seconds (and on focus) start the runs that have come due. Idempotent across devices and tabs: each run is claimed
  * in the database first. Failures are swallowed on purpose, the next tick tries again, and the history shows what failed.
- * Automations run only while the app is open on a device: there is no server job.
+ * This is the in-app half. When the `run-automations` Edge Function is scheduled (docs/ROUTINE_AUTOMATION.md) the same routines also run with
+ * the app closed; a run is claimed in the database first, so the two never run the same occurrence twice.
  */
 export function useAutomationRunner() {
   const { settings, row } = useSettings()
@@ -64,7 +67,13 @@ export function useAutomationRunner() {
       if (busy.current) return
       busy.current = true
       try {
-        await runAutomations({ today: todayStr(tz), tz, nowMs: Date.now(), weekStartsOn: settings.week_starts_on })
+        await runAutomations({
+          today: todayStr(tz),
+          tz,
+          nowMs: Date.now(),
+          weekStartsOn: settings.week_starts_on,
+          currency: settings.currency,
+        })
       } catch {
         /* retried on the next tick; nothing is lost */
       } finally {
@@ -79,5 +88,5 @@ export function useAutomationRunner() {
       clearInterval(id)
       window.removeEventListener('focus', run)
     }
-  }, [row, settings.timezone, settings.week_starts_on])
+  }, [row, settings.timezone, settings.week_starts_on, settings.currency])
 }
