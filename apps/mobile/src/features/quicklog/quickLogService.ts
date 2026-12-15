@@ -1,0 +1,213 @@
+// Quick-log reminders on the phone: schedules the notifications (each with answer buttons) and logs the answer when a button is tapped, even with the
+// app closed. Every device dependency is injected (no Expo imports here), so the rules are unit-tested without a phone. The device wiring is in ./index.ts.
+// What the reminders are (types, questions, buttons, times) and the rules for them are in @lifetrack/core/quickLog, shared with the web editor.
+import { addDays, dateStrInTz, timeStrInTz } from '@lifetrack/utils'
+import {
+  buttonValues, categoryIdFor, goalReached, loggedText, logOp, notificationContent, parseQuickAction, planAll, quickActions, quickLogsOf,
+} from '@lifetrack/core/quickLog'
+
+export interface ActionDef { identifier: string; buttonTitle: string; options: { opensAppToForeground: boolean } }
+export interface QuickContent { title: string; body: string; data?: Record<string, unknown>; categoryIdentifier?: string }
+export interface DbResult { data: any; error: { message: string; code?: string } | null }
+
+export interface QuickLogDeps {
+  /** Schedule one reminder for a moment in time, under the given id (the same id again replaces it). */
+  schedule: (content: QuickContent, atMs: number, id: string) => Promise<void>
+  cancel: (ids: string[]) => Promise<void>
+  /** Show a notification now. The same id as an earlier one replaces it (that is how "Logged 250 ml" takes the reminder's place). */
+  present: (content: QuickContent, id: string) => Promise<void>
+  dismiss: (id: string) => Promise<void>
+  defineCategory: (id: string, actions: ActionDef[]) => Promise<void>
+  storage: { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void>; removeItem(k: string): Promise<void> }
+  /** true when somebody is signed in on this phone (the saved session is read; nothing is prompted) */
+  hasSession: () => Promise<boolean>
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<DbResult>
+  upsert: (table: string, row: Record<string, unknown>, onConflict: string) => Promise<DbResult>
+  /** true when the OS lets us show notifications; never prompts */
+  canNotify: () => Promise<boolean>
+  now?: () => number
+  /** waits; the "Logged" message is taken away after a few seconds. Replaced in tests. */
+  sleep?: (ms: number) => Promise<void>
+}
+
+export interface SyncInput {
+  /** the user_settings row merged over defaults: timezone, water_goal_ml, habit_prefs.quick_logs, notification_prefs, notification_settings */
+  user: any
+  /** today's state, so a question already answered today is not asked again */
+  context: { waterMl: number; healthLog: any | null }
+  /** the water_logs rows, used for "your usual amounts" */
+  waterLogs: any[]
+}
+interface Slot { id: string; atMs: number; type: string }
+interface State { tz: string; goalMl: number; sig: string; slots: Slot[] }
+interface Pending { type: string; value: number; date: string; time: string }
+export type ResponseResult = 'ignored' | 'duplicate' | 'skipped' | 'logged' | 'queued' | 'failed' | 'signed-out'
+
+const STATE_KEY = 'lifetrack:quick-log'
+const PENDING_KEY = 'lifetrack:quick-log-pending'
+const HANDLED_KEY = 'lifetrack:quick-log-handled'
+const DEFAULT_TZ = 'Asia/Kolkata'
+const MAX_PENDING = 20 // answers kept for a later try; more than this is not a real queue
+export const slotId = (itemId: string, atMs: number) => `ql-${itemId}-${atMs}`
+
+const missingFunction = (e: { message: string; code?: string }) => e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message)
+/** Failures worth trying again later: no network, or a lock (the app lock or a Nutrition / Health module lock) that opening the app clears. */
+const retryable = (e: { message: string; code?: string }) => /network|fetch|timeout|timed out|offline|failed to connect/i.test(e.message) || e.code === '42501' || /row-level security|permission denied|locked/i.test(e.message)
+const thrown = (e: any) => ({ ok: false as const, error: { message: String(e?.message ?? e) } })
+
+export function createQuickLogs(d: QuickLogDeps) {
+  const now = d.now ?? Date.now
+  const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)))
+  const read = async <T>(key: string, fallback: T): Promise<T> => { try { return JSON.parse((await d.storage.getItem(key)) ?? 'null') ?? fallback } catch { return fallback } }
+  const write = (key: string, v: unknown) => d.storage.setItem(key, JSON.stringify(v))
+
+  // One thing at a time: the screen can ask for a re-plan while a button tap is still being handled.
+  let chain: Promise<unknown> = Promise.resolve()
+  const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run }
+  const handledHere = new Set<string>()
+
+  const cancelAll = async () => {
+    const s = await read<State | null>(STATE_KEY, null)
+    if (s?.slots?.length) await d.cancel(s.slots.map((x) => x.id)).catch(() => {})
+    await d.storage.removeItem(STATE_KEY)
+  }
+
+  /** The reminder content for one item, with the buttons it shows now. */
+  const prepare = (item: any, input: SyncInput, nowMs: number) => {
+    const tz = input.user?.timezone || DEFAULT_TZ
+    const goalMl = Number(input.user?.water_goal_ml) || 0
+    const values: number[] = buttonValues(item, { waterLogs: input.waterLogs, today: dateStrInTz(nowMs, tz), goalMl, totalMl: input.context.waterMl })
+    const skip = item.skip !== false
+    return { content: notificationContent(item, { values, goalMl }) as QuickContent, category: categoryIdFor(item.type, values, skip) as string, actions: quickActions(item.type, values, skip) as ActionDef[] }
+  }
+
+  /** Makes the scheduled reminders match the list in the account, today's state and the history. Does nothing when nothing changed. */
+  const sync = (input: SyncInput) => serial(async () => {
+    const nowMs = now()
+    const tz = input.user?.timezone || DEFAULT_TZ
+    const goalMl = Number(input.user?.water_goal_ml) || 0
+    const items: any[] = quickLogsOf(input.user)
+    const plan: { itemId: string; type: string; atMs: number }[] = planAll({ nowMs, tz, user: input.user, items, context: { goalMl, ...input.context } })
+    if (!plan.length || !(await d.canNotify())) { await cancelAll(); return 0 }
+    const byId = new Map(items.map((i) => [i.id as string, prepare(i, input, nowMs)]))
+    const sig = JSON.stringify([plan.map((p) => [p.itemId, p.atMs]), [...byId].map(([id, p]) => [id, p.content.title, p.category]), goalMl, tz])
+    const old = await read<State | null>(STATE_KEY, null)
+    if (old?.sig === sig) return plan.length
+    const keep = new Set(plan.map((p) => slotId(p.itemId, p.atMs)))
+    const stale = (old?.slots ?? []).filter((x) => !keep.has(x.id)).map((x) => x.id)
+    if (stale.length) await d.cancel(stale).catch(() => {})
+    const defined = new Set<string>()
+    for (const p of byId.values()) if (!defined.has(p.category)) { defined.add(p.category); await d.defineCategory(p.category, p.actions) }
+    for (const p of plan) await d.schedule(byId.get(p.itemId)!.content, p.atMs, slotId(p.itemId, p.atMs))
+    await write(STATE_KEY, { tz, goalMl, sig, slots: plan.map((p) => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })) } satisfies State)
+    return plan.length
+  })
+
+  /** Writes one answer. Water goes through `log_water` (falling back to the day's total on a database without it); the rest set a column of the day's health log. */
+  const log = async (type: string, value: number, date: string, time: string): Promise<{ ok: true; totalMl: number | null } | { ok: false; error: { message: string; code?: string } }> => {
+    const op: any = logOp(type, value, { date, time })
+    if (op.kind === 'upsert') {
+      const r = await d.upsert(op.table, op.row, op.onConflict)
+      return r.error ? { ok: false, error: r.error } : { ok: true, totalMl: null }
+    }
+    let r = await d.rpc(op.fn, op.args)
+    if (r.error && missingFunction(r.error) && op.fallback) {
+      // A database without the nutrition migration (0009) has only the day's total: add to that, so the drink still counts.
+      r = await d.rpc(op.fallback.fn, op.fallback.args)
+      return r.error ? { ok: false, error: r.error } : { ok: true, totalMl: Number(r.data?.water_ml ?? NaN) || null }
+    }
+    return r.error ? { ok: false, error: r.error } : { ok: true, totalMl: Number(r.data?.health?.water_ml ?? NaN) || null }
+  }
+
+  /** Answers that could not be logged at the time (no network, a lock) are tried again here. */
+  const flushPending = () => serial(async () => {
+    const list = await read<Pending[]>(PENDING_KEY, [])
+    if (!list.length || !(await d.hasSession())) return 0
+    const left: Pending[] = []
+    let done = 0
+    for (const p of list) {
+      const r = await log(p.type, p.value, p.date, p.time).catch(thrown)
+      if (r.ok) done += 1
+      else if (retryable(r.error)) left.push(p)
+    }
+    if (left.length) await write(PENDING_KEY, left)
+    else await d.storage.removeItem(PENDING_KEY)
+    return done
+  })
+
+  /** Today's reminders of this type are no longer wanted once its answer is in. Later days stay. */
+  const dropTodaysSlots = async (type: string) => {
+    const s = await read<State | null>(STATE_KEY, null)
+    if (!s) return
+    const tomorrow = addDays(dateStrInTz(now(), s.tz || DEFAULT_TZ), 1)
+    const gone = s.slots.filter((x) => x.type === type && dateStrInTz(x.atMs, s.tz || DEFAULT_TZ) < tomorrow)
+    if (!gone.length) return
+    await d.cancel(gone.map((x) => x.id)).catch(() => {})
+    await write(STATE_KEY, { ...s, slots: s.slots.filter((x) => !gone.includes(x)), sig: `${s.sig}:answered` })
+  }
+
+  type Resp = { actionIdentifier: string; notification: { request: { identifier: string } } }
+  const handle = async (resp: Resp): Promise<{ result: ResponseResult; clear?: string }> => {
+    const out = (result: ResponseResult, clear?: string) => ({ result, clear })
+    const action = parseQuickAction(resp?.actionIdentifier)
+    if (!action) return out('ignored')
+    const nid = resp.notification.request.identifier
+    // The same tap can arrive twice (the background task and the app's own listener when the app is alive but in the background): log once.
+    const claim = `${nid}|${resp.actionIdentifier}`
+    const seen = await read<string[]>(HANDLED_KEY, [])
+    if (handledHere.has(claim) || seen.includes(claim)) return out('duplicate')
+    handledHere.add(claim)
+    await write(HANDLED_KEY, [...seen, claim].slice(-30))
+
+    if (action.kind === 'skip') { await d.dismiss(nid).catch(() => {}); return out('skipped') }
+
+    const { type, value } = action as { type: string; value: number }
+    const state = await read<State | null>(STATE_KEY, null)
+    const tz = state?.tz || DEFAULT_TZ
+    const date = dateStrInTz(now(), tz)
+    const time = timeStrInTz(now(), tz)
+    const link = type === 'water' ? '/nutrition' : '/health'
+    if (!(await d.hasSession())) {
+      await d.present({ title: 'Sign in to log this', body: 'Open LifeTrack and sign in, then try again.', data: { kind: 'quicklog-logged', link: '/' } }, nid)
+      return out('signed-out')
+    }
+    const r = await log(type, value, date, time).catch(thrown)
+    if (r.ok) {
+      const goalMl = state?.goalMl ?? 0
+      await d.present({ ...loggedText(type, value, { totalMl: r.totalMl, goalMl }), data: { kind: 'quicklog-logged', link } }, nid)
+      if (type !== 'water' || (r.totalMl != null && goalReached(goalMl, r.totalMl))) await dropTodaysSlots(type)
+      return out('logged', nid)
+    }
+    if (retryable(r.error)) {
+      const list = await read<Pending[]>(PENDING_KEY, [])
+      await write(PENDING_KEY, [...list, { type, value, date, time }].slice(-MAX_PENDING))
+      await d.present({ title: 'Saved for later', body: 'It could not be logged just now. LifeTrack will add it the next time you open it.', data: { kind: 'quicklog-logged', link } }, nid)
+      return out('queued')
+    }
+    await d.present({ title: 'Could not log that', body: 'Open LifeTrack and add it there.', data: { kind: 'quicklog-logged', link } }, nid)
+    return out('failed')
+  }
+
+  /** A button was tapped (from the background task with the app closed, or from the screen with the app open). */
+  const handleResponse = async (resp: Resp): Promise<ResponseResult> => {
+    const { result, clear } = await serial(() => handle(resp))
+    if (clear) { await sleep(5000); await d.dismiss(clear).catch(() => {}) } // the confirmation was only to say it worked
+    return result
+  }
+
+  return {
+    sync,
+    handleResponse,
+    flushPending,
+    /** Remove every scheduled reminder (sign-out, or everything was switched off). */
+    cancelAll: () => serial(cancelAll),
+    /** A test reminder in a few seconds with the item's own question and buttons, so you can see them work. It is not one of the kept slots. */
+    async sendTest(item: any, input: SyncInput) {
+      const p = prepare(item, input, now())
+      await d.defineCategory(p.category, p.actions)
+      const at = now() + 4000
+      await d.schedule(p.content, at, `ql-test-${at}`)
+    },
+  }
+}
+export type QuickLogs = ReturnType<typeof createQuickLogs>

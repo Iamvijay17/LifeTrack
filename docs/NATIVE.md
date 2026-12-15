@@ -13,7 +13,7 @@ reminders table ──(every minute)──▶ send-reminders Edge Function ─�
 * The same job raises the evening **"not logged today"** nudge (`src:log:<date>`, rules in `packages/core/src/logNudge.js`) for people with a phone
   registered, in the 15 minutes after their evening time. It reads only the last 9 days of transactions, food and health rows, and never a module that is
   behind a lock. Redeploy `send-reminders` after changing it.
-* Local notifications are used only for the focus-timer end (device-local, works offline).
+* Local notifications are used for the focus-timer end and for the **quick-log reminders** (questions with answer buttons that log in the background, see [QUICK_LOG.md](QUICK_LOG.md)); both are device-local and work offline.
 
 ## One-time setup (needs your accounts — none of this is in the repo)
 1. **EAS project** — `cd apps/mobile && eas init`, then `eas env:create --name EAS_PROJECT_ID --value <id> --visibility plaintext` (push tokens need it).

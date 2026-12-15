@@ -12,6 +12,7 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { PushDeviceCard } from '../../../src/features/notifications/PushDeviceCard'
+import { QuickLogCard } from '../../../src/features/quicklog/QuickLogCard'
 import { routeFromNotificationData } from '../../../src/features/notifications/payload'
 import { webLinkToRoute } from '../../../src/lib/deepLinks'
 import { ReminderForm } from '../../../src/features/reminders/ReminderForm'
@@ -94,6 +95,7 @@ export default function Notifications() {
                 </View>
               ))}
             </Card>
+            <QuickLogCard />
           </>) : null}
         </DataGate>
       </ScrollView>
