@@ -53,7 +53,9 @@ export function createApi(store) {
       let next = nextOccurrence(task, anchorDay)
       // Skip occurrences already in the past so a late completion doesn't spawn a pile of overdue copies.
       while (next && today && next < today) next = nextDueDate(next, task.recurrence, anchorDay)
-      if (next && (!task.recurrence_until || next <= task.recurrence_until)) {
+      // Reopened and completed again: the next occurrence is already there. Do not even try (the database would refuse it, and the screen would show a copy until it did).
+      const known = next && task.series_id && store.peek('tasks').some((t) => t.series_id === task.series_id && t.due_date === next)
+      if (next && !known && (!task.recurrence_until || next <= task.recurrence_until)) {
         const { id, created_at, updated_at, ...rest } = task
         try {
           await store.insert('tasks', { ...rest, due_date: next, status: 'pending', started_at: null, completed_at: null })
