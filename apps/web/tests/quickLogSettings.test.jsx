@@ -12,9 +12,15 @@ import { QuickLogSettings } from '@/features/notifications/QuickLogSettings'
 import { defaultQuickLog } from '@lifetrack/core/quickLog'
 
 const saved = () => mocks.save.mock.calls.at(-1)[0].habit_prefs.quick_logs
-const withItems = (items) => { mocks.settings = { habit_prefs: { theme_note: 'keep', quick_logs: items } } }
+const withItems = (items) => {
+  mocks.settings = { habit_prefs: { theme_note: 'keep', quick_logs: items } }
+}
 
-beforeEach(() => { mocks.save.mockReset().mockResolvedValue(undefined); mocks.toastError.mockReset(); mocks.settings = { habit_prefs: { theme_note: 'keep' } } })
+beforeEach(() => {
+  mocks.save.mockReset().mockResolvedValue(undefined)
+  mocks.toastError.mockReset()
+  mocks.settings = { habit_prefs: { theme_note: 'keep' } }
+})
 afterEach(cleanup)
 
 describe('quick-log settings on the web', () => {
@@ -90,7 +96,10 @@ describe('quick-log settings on the web', () => {
     expect(screen.getByLabelText('Add a time')).toBeInTheDocument()
   })
   it('lists what is saved, turns one on, edits and deletes it', async () => {
-    withItems([{ ...defaultQuickLog('water', 'wtr001'), question: 'Water?' }, { ...defaultQuickLog('sleep', 'slp001'), on: true }])
+    withItems([
+      { ...defaultQuickLog('water', 'wtr001'), question: 'Water?' },
+      { ...defaultQuickLog('sleep', 'slp001'), on: true },
+    ])
     const user = userEvent.setup()
     render(<QuickLogSettings />)
     expect(screen.getByText('Water?')).toBeInTheDocument()

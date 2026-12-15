@@ -2,8 +2,28 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { ArrowDown, ArrowUp, Droplets, Plus, X } from 'lucide-react'
 import {
-  MAX_ITEMS, QUICK_INTERVALS, QUICK_TYPES, WEEKDAY_LABELS, addTime, addValue, changeType, defaultQuickLog, moveValue, newQuickLogId, quickLogsOf, quickType, removeItem,
-  removeTime, removeValue, setSkip, summary, toggleDay, upsertItem, validateQuickLog, valueLabel, valueSlots,
+  MAX_ITEMS,
+  QUICK_INTERVALS,
+  QUICK_TYPES,
+  WEEKDAY_LABELS,
+  addTime,
+  addValue,
+  changeType,
+  defaultQuickLog,
+  moveValue,
+  newQuickLogId,
+  quickLogsOf,
+  quickType,
+  removeItem,
+  removeTime,
+  removeValue,
+  setSkip,
+  summary,
+  toggleDay,
+  upsertItem,
+  validateQuickLog,
+  valueLabel,
+  valueSlots,
 } from '@lifetrack/core/quickLog'
 import { SettingsSection } from '@/components/shared/SettingsSection'
 import { Button } from '@/components/ui/button'
@@ -16,7 +36,10 @@ const Chip = ({ on, children, ...p }) => (
   <button
     type="button"
     aria-pressed={on}
-    className={cn('h-9 rounded-full border px-3 text-[13px]', on ? 'border-primary-solid bg-primary-solid/15 font-medium' : 'border-border text-muted-foreground hover:bg-muted/50')}
+    className={cn(
+      'h-9 rounded-full border px-3 text-[13px]',
+      on ? 'border-primary-solid bg-primary-solid/15 font-medium' : 'border-border text-muted-foreground hover:bg-muted/50',
+    )}
     {...p}
   >
     {children}
@@ -54,13 +77,19 @@ export function QuickLogSettings() {
       desc="A notification that asks a question with answer buttons. Tap a button and it is logged without opening LifeTrack."
     >
       <p className="text-xs text-muted-foreground">
-        You choose the question, the buttons and their values, and when it asks. The notifications arrive in the LifeTrack Android app; this list is the same one you see there.
+        You choose the question, the buttons and their values, and when it asks. The notifications arrive in the LifeTrack Android app; this
+        list is the same one you see there.
       </p>
       {items.length === 0 && !editing && <p className="text-sm text-muted-foreground">Nothing yet. Add one below.</p>}
       <ul className="space-y-1">
         {items.map((it) => (
           <li key={it.id} className="flex items-center justify-between gap-3 rounded-md px-2 py-2 hover:bg-muted/40">
-            <button type="button" className="min-w-0 flex-1 text-left" aria-label={`Edit ${it.question}`} onClick={() => setEditing({ item: it, isNew: false })}>
+            <button
+              type="button"
+              className="min-w-0 flex-1 text-left"
+              aria-label={`Edit ${it.question}`}
+              onClick={() => setEditing({ item: it, isNew: false })}
+            >
               <p className="truncate text-sm font-medium">{it.question}</p>
               <p className="truncate text-xs text-muted-foreground">
                 {quickType(it.type)?.label} · {summary(it)}
@@ -86,8 +115,12 @@ export function QuickLogSettings() {
           isNew={editing.isNew}
           saving={saving}
           onCancel={() => setEditing(null)}
-          onSave={async (item) => { if (await persist(upsertItem(items, item))) setEditing(null) }}
-          onDelete={async () => { if (await persist(removeItem(items, editing.item.id))) setEditing(null) }}
+          onSave={async (item) => {
+            if (await persist(upsertItem(items, item))) setEditing(null)
+          }}
+          onDelete={async () => {
+            if (await persist(removeItem(items, editing.item.id))) setEditing(null)
+          }}
         />
       )}
     </SettingsSection>
@@ -108,7 +141,11 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
   const room = item.values.length < valueSlots(item)
 
   return (
-    <div className="space-y-4 rounded-lg border border-border p-4" role="group" aria-label={isNew ? 'New quick-log reminder' : 'Edit quick-log reminder'}>
+    <div
+      className="space-y-4 rounded-lg border border-border p-4"
+      role="group"
+      aria-label={isNew ? 'New quick-log reminder' : 'Edit quick-log reminder'}
+    >
       {isNew && (
         <Field label="What it logs">
           <Select value={item.type} onChange={(e) => setItem(changeType(item, e.target.value))}>
@@ -138,13 +175,30 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
               {item.values.map((v, i) => (
                 <li key={v} className="flex items-center gap-1">
                   <span className="flex-1 text-sm">{valueLabel(item.type, v)}</span>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Move ${valueLabel(item.type, v)} earlier`} disabled={i === 0} onClick={() => setItem(moveValue(item, i, -1))}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Move ${valueLabel(item.type, v)} earlier`}
+                    disabled={i === 0}
+                    onClick={() => setItem(moveValue(item, i, -1))}
+                  >
                     <ArrowUp className="h-4 w-4" aria-hidden />
                   </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Move ${valueLabel(item.type, v)} later`} disabled={i === item.values.length - 1} onClick={() => setItem(moveValue(item, i, 1))}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Move ${valueLabel(item.type, v)} later`}
+                    disabled={i === item.values.length - 1}
+                    onClick={() => setItem(moveValue(item, i, 1))}
+                  >
                     <ArrowDown className="h-4 w-4" aria-hidden />
                   </Button>
-                  <Button variant="ghost" size="icon-sm" aria-label={`Remove ${valueLabel(item.type, v)}`} onClick={() => setItem(removeValue(item, i))}>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${valueLabel(item.type, v)}`}
+                    onClick={() => setItem(removeValue(item, i))}
+                  >
                     <X className="h-4 w-4" aria-hidden />
                   </Button>
                 </li>
@@ -169,8 +223,13 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
                   disabled={!custom}
                   onClick={() => {
                     const next = addValue(item, custom.replace(',', '.'))
-                    if (next !== item) { setItem(next); setCustom('') }
-                    else toast.error(`Use ${t.min} to ${t.max}${t.unit ? ' ' + t.unit : ''}${t.step !== 1 ? ` in steps of ${t.step}` : ''}, and not one that is already there.`)
+                    if (next !== item) {
+                      setItem(next)
+                      setCustom('')
+                    } else
+                      toast.error(
+                        `Use ${t.min} to ${t.max}${t.unit ? ' ' + t.unit : ''}${t.step !== 1 ? ` in steps of ${t.step}` : ''}, and not one that is already there.`,
+                      )
                   }}
                 >
                   Add
@@ -179,7 +238,11 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
             )}
           </>
         )}
-        {errors.values && <p role="alert" className="text-xs text-danger">{errors.values}</p>}
+        {errors.values && (
+          <p role="alert" className="text-xs text-danger">
+            {errors.values}
+          </p>
+        )}
         <div className="flex items-center justify-between gap-3">
           <p className="text-xs text-muted-foreground">Show a Skip button (without it a third button fits)</p>
           <Switch checked={item.skip} label="Show a Skip button" onChange={(skip) => setItem(setSkip(item, skip))} />
@@ -223,7 +286,14 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
             <Field label="Add a time" error={errors.times} className="max-w-[10rem] flex-1">
               <Input type="time" value={newTime} onChange={(e) => setNewTime(e.target.value)} />
             </Field>
-            <Button variant="outline" disabled={!newTime} onClick={() => { setItem(addTime(item, newTime)); setNewTime('') }}>
+            <Button
+              variant="outline"
+              disabled={!newTime}
+              onClick={() => {
+                setItem(addTime(item, newTime))
+                setNewTime('')
+              }}
+            >
               Add time
             </Button>
           </div>
@@ -239,7 +309,9 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
           ))}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">It stays quiet in your quiet hours, and once today’s answer is in (water: when the daily goal is reached).</p>
+      <p className="text-xs text-muted-foreground">
+        It stays quiet in your quiet hours, and once today’s answer is in (water: when the daily goal is reached).
+      </p>
       <div className="flex flex-wrap gap-2">
         <Button loading={saving} disabled={!valid} onClick={() => onSave(item)}>
           Save
