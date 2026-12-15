@@ -28,6 +28,8 @@ jest.mock('../src/lib/supabase', () => ({
   db: { list: async () => [], rpc: async () => null, insert: async () => [], update: async () => [], upsert: async () => [], remove: async () => {}, removeMany: async () => {} },
 }))
 jest.mock('../src/lib/security', () => ({ security: null }))
+// The quick-log background task needs the native notification and task modules; it is imported by the layout only for its side effect.
+jest.mock('../src/features/quicklog/task', () => ({}))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
 jest.mock('../src/providers/AuthProvider', () => ({

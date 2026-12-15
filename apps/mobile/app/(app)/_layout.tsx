@@ -3,6 +3,7 @@ import { useTheme } from '../../src/providers/ThemeProvider'
 import { RealtimeSync } from '../../src/providers/RealtimeSync'
 import { ThemeSync } from '../../src/providers/ThemeSync'
 import { NotificationsBootstrap } from '../../src/features/notifications/Bootstrap'
+import { QuickLogSync } from '../../src/features/quicklog/QuickLogSync'
 import { RecurringRunner } from '../../src/features/finance/RecurringRunner'
 import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
 import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
@@ -23,6 +24,7 @@ export default function AppLayout() {
       <RealtimeSync />
       <ThemeSync />
       <NotificationsBootstrap />
+      <QuickLogSync />
       <RecurringRunner />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" />
