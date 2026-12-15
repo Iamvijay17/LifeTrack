@@ -1,5 +1,5 @@
 # Signs in if the sign-in screen is showing; does nothing when a session already exists.
-appId: com.aatralex.lifetrack
+appId: com.iamvijay.lifetrack
 ---
 - runFlow:
     when:

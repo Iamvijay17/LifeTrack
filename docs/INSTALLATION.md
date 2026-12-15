@@ -39,7 +39,7 @@ Only **public** values are ever configured. Never put a service-role key anywher
 | `VITE_LOCAL_MODE=true` (alias `VITE_ALLOW_DEV_MODE=1`) | Only for the hermetic E2E build | Forces the in-browser backend in a production build. **Never ship** |
 | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY` | `apps/mobile/.env.local` (copy `.env.example`) / EAS env | Mobile → Supabase |
 | `EXPO_PUBLIC_WEB_URL` | `apps/mobile/.env.local` / EAS env | Where the mobile app loads the exercise catalog/photos and legal pages from. Required for production builds |
-| `EAS_PROJECT_ID`, `GOOGLE_SERVICES_JSON` (file secret), `APP_IOS_BUNDLE_ID`, `APP_ANDROID_PACKAGE` | EAS / CI | Push tokens, FCM, bundle ids (defaults `com.aatralex.lifetrack`) |
+| `EAS_PROJECT_ID`, `GOOGLE_SERVICES_JSON` (file secret), `APP_IOS_BUNDLE_ID`, `APP_ANDROID_PACKAGE` | EAS / CI | Push tokens, FCM, bundle ids (defaults `com.iamvijay.lifetrack`) |
 | `CRON_SECRET`, `EXPO_ACCESS_TOKEN` | `supabase secrets set …` | Edge Function only |
 | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `SUPABASE_PROJECT_REF` | GitHub Environment secrets/variables | Manual deploy workflows |
 | `E2E_CLOUD`, `E2E_EMAIL`, `E2E_PASSWORD`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `REQUIRE_BACKEND`, `REQUIRE_POSTGRES`, `PW_CHROMIUM_PATH` | Test tooling | See [TESTING.md](TESTING.md) |

@@ -12,5 +12,12 @@ export const AUTH_STUB = `
   grant usage on schema public, auth, extensions to anon, authenticated, service_role;
   grant execute on function auth.uid(), auth.jwt() to anon, authenticated, service_role;
   create publication supabase_realtime;
+  -- Supabase Storage, reduced to what the policies need: buckets, and objects with row level security on (as in a real project).
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid, metadata jsonb);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 `

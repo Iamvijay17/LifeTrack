@@ -6,8 +6,8 @@ afterEach(() => vi.unstubAllEnvs())
 describe('app.config.ts', () => {
   it('uses the agreed identifiers and a runtime version policy, with no OTA update URL', async () => {
     const c: any = await load()
-    expect(c.ios.bundleIdentifier).toBe('com.aatralex.lifetrack')
-    expect(c.android.package).toBe('com.aatralex.lifetrack')
+    expect(c.ios.bundleIdentifier).toBe('com.iamvijay.lifetrack')
+    expect(c.android.package).toBe('com.iamvijay.lifetrack')
     expect(c.scheme).toBe('lifetrack')
     expect(c.runtimeVersion).toEqual({ policy: 'appVersion' })
     expect(c.updates).toBeUndefined()

@@ -1,5 +1,5 @@
 # Add a task, complete it, reopen it. Starts signed in.
-appId: com.aatralex.lifetrack
+appId: com.iamvijay.lifetrack
 name: Planner - add and complete a task
 tags: [smoke, planner]
 env:

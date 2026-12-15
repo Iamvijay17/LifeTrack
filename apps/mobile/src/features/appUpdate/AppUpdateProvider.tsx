@@ -3,11 +3,13 @@ import { Platform } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
 import { DEFAULT_PREFS, INITIAL_STATE, UpdateError, normalizeVersion, releaseOf, retryAction, shouldAutoCheck, updateReducer, type ReleaseInfo, type UpdatePrefs, type UpdateState } from './core'
-import { DEFAULT_REPO, checkForUpdate, loadPrefs, savePrefs, type FetchLike, type KeyValueStore } from './service'
+import { apkUrl, checkForUpdate, loadPrefs, savePrefs, type KeyValueStore, type UpdateBackend } from './service'
+import { supabaseBackend, type SupabaseLike } from './backend'
+import { supabase } from '../../lib/supabase'
 
 /** The device-only steps, replaceable in tests. */
 export interface UpdateNative {
-  download(release: ReleaseInfo, onProgress: (received: number, total: number | null) => void): Promise<string>
+  download(release: ReleaseInfo, signedUrl: string, onProgress: (received: number, total: number | null) => void): Promise<string>
   install(fileUri: string): Promise<void>
 }
 
@@ -31,8 +33,7 @@ export interface AppUpdateProviderProps {
   /** Everything below is for tests; the app uses the real thing. */
   platform?: string
   installedVersion?: string
-  repo?: string
-  fetchImpl?: FetchLike
+  backend?: UpdateBackend
   storage?: KeyValueStore
   native?: UpdateNative
   now?: () => number
@@ -44,6 +45,9 @@ const realNative = (): UpdateNative => {
   return { download: n.downloadApk, install: n.openInstaller }
 }
 
+let shared: UpdateBackend | null = null
+/** One backend for the app, so the provider's callbacks keep their identity between renders. */
+const defaultBackend = () => (shared ??= supabaseBackend(supabase as unknown as SupabaseLike))
 const appVersion = () => normalizeVersion(Constants.expoConfig?.version) ?? ''
 const asUpdateError = (e: unknown, fallback: 'download' | 'install'): UpdateError => (e instanceof UpdateError ? e : new UpdateError(fallback))
 
@@ -51,7 +55,7 @@ const asUpdateError = (e: unknown, fallback: 'download' | 'install'): UpdateErro
  * One update state for the whole signed-in app, so the More card, the screen and the once-a-day check on start agree.
  * The automatic check is silent: a failure (offline, rate limit) shows nothing and does not count as a check.
  */
-export function AppUpdateProvider({ children, platform = Platform.OS, installedVersion = appVersion(), repo = DEFAULT_REPO, fetchImpl = fetch as unknown as FetchLike, storage = AsyncStorage, native, now = Date.now }: AppUpdateProviderProps) {
+export function AppUpdateProvider({ children, platform = Platform.OS, installedVersion = appVersion(), backend = defaultBackend(), storage = AsyncStorage, native, now = Date.now }: AppUpdateProviderProps) {
   const supported = platform === 'android'
   const [state, dispatch] = useReducer(updateReducer, INITIAL_STATE)
   const [prefs, setPrefs] = useState<UpdatePrefs>(DEFAULT_PREFS)
@@ -71,16 +75,18 @@ export function AppUpdateProvider({ children, platform = Platform.OS, installedV
     if (!supported || phase === 'checking' || phase === 'downloading') return
     dispatch({ type: 'check_start' })
     try {
-      const outcome = await checkForUpdate(installedVersion, repo, fetchImpl)
+      const outcome = await checkForUpdate(installedVersion, backend)
       if (!mounted.current) return
       writePrefs({ ...prefsRef.current, lastCheckedAt: now() })
       dispatch({ type: 'check_done', outcome })
     } catch (e) {
       if (!mounted.current) return
+      const error = e instanceof UpdateError ? e : new UpdateError('bad_response')
       // A silent check that failed goes back to where it was: no error banner for something the person did not ask for.
-      dispatch(silent ? { type: 'reset' } : { type: 'check_failed', error: e instanceof UpdateError ? e : new UpdateError('bad_response') })
+      // The exception is an account that may not use updates at all: remembering that lets the More row step aside.
+      dispatch(silent && error.kind !== 'not_admin' ? { type: 'reset' } : { type: 'check_failed', error })
     }
-  }, [supported, installedVersion, repo, fetchImpl, now, writePrefs])
+  }, [supported, installedVersion, backend, now, writePrefs])
 
   const install = useCallback(async () => {
     const s = stateRef.current
@@ -100,14 +106,16 @@ export function AppUpdateProvider({ children, platform = Platform.OS, installedV
     if (!release || s.phase === 'downloading' || s.phase === 'checking') return
     dispatch({ type: 'download_start' })
     try {
-      const fileUri = await getNative().download(release, (received, total) => { if (mounted.current) dispatch({ type: 'download_progress', received, total }) })
+      const url = await apkUrl(release, backend)
+      if (!mounted.current) return
+      const fileUri = await getNative().download(release, url, (received, total) => { if (mounted.current) dispatch({ type: 'download_progress', received, total }) })
       if (!mounted.current) return
       dispatch({ type: 'download_done', fileUri })
       try { await getNative().install(fileUri) } catch (e) { if (mounted.current) dispatch({ type: 'install_failed', error: asUpdateError(e, 'install') }) }
     } catch (e) {
       if (mounted.current) dispatch({ type: 'download_failed', error: asUpdateError(e, 'download') })
     }
-  }, [])
+  }, [backend])
 
   // Settings first, then at most one automatic check per day.
   useEffect(() => {

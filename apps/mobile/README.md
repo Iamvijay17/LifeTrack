@@ -23,7 +23,7 @@ eas build --profile development-simulator --platform ios      # iOS simulator bu
 eas build --profile development --platform ios                # real iPhone (needs Apple Developer account)
 ```
 Profiles: `development` (dev client, internal), `preview` (internal APK / ad-hoc iOS), `production` (store builds, auto-increment).
-Override ids with `APP_IOS_BUNDLE_ID` / `APP_ANDROID_PACKAGE` (default `com.aatralex.lifetrack`).
+Override ids with `APP_IOS_BUNDLE_ID` / `APP_ANDROID_PACKAGE` (default `com.iamvijay.lifetrack`).
 
 ## Supabase dashboard (one-time)
 Authentication → URL Configuration → Redirect URLs: add `lifetrack://**` (and `exp+lifetrack://**` for dev-client builds).

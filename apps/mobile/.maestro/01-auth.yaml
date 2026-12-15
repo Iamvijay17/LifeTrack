@@ -1,5 +1,5 @@
 # Sign in: client-side validation, a wrong password, then a valid sign-in. Needs a confirmed test account (see README.md).
-appId: com.aatralex.lifetrack
+appId: com.iamvijay.lifetrack
 name: Auth - validation, wrong password, sign in, sign out
 tags: [smoke, auth]
 ---
