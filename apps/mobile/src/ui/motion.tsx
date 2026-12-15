@@ -102,11 +102,20 @@ export function ProgressRing({ value, size = 112, stroke = 10, colors: tint, lab
 
 /** A gradient that fills its parent. */
 export function Gradient({ from, to, style }: { from: string; to: string; style?: StyleProp<ViewStyle> }) {
+  // Measure and draw in real pixels. Percentage-sized SVG gradients on Android paint a box that stops short of the parent's edges, so a button
+  // showed its solid background in one colour and the gradient in another. userSpaceOnUse + pixel sizes fills the parent exactly.
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  const { w, h } = size
   return (
-    <Svg pointerEvents="none" style={[StyleSheet.absoluteFill, style]} width="100%" height="100%">
-      <Defs><LinearGradient id="fill" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor={from} /><Stop offset="1" stopColor={to} /></LinearGradient></Defs>
-      <Rect width="100%" height="100%" fill="url(#fill)" />
-    </Svg>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}
+      onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize((p) => (Math.abs(p.w - width) < 0.5 && Math.abs(p.h - height) < 0.5 ? p : { w: width, h: height })) }}>
+      {w > 0 && h > 0 ? (
+        <Svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
+          <Defs><LinearGradient id="fill" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={w} y2={h}><Stop offset="0" stopColor={from} /><Stop offset="1" stopColor={to} /></LinearGradient></Defs>
+          <Rect x={0} y={0} width={w} height={h} fill="url(#fill)" />
+        </Svg>
+      ) : null}
+    </View>
   )
 }
 
