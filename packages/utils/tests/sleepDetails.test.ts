@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sleepDetailsToForm, sleepDetailsToPayload, sleepQualityLabel } from '../src'
+import { sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch, sleepQualityLabel } from '../src'
 
 describe('sleep details', () => {
   it('labels a rating, and nothing for a missing or unknown one', () => {
@@ -37,5 +37,21 @@ describe('sleep details', () => {
       sleep_disturbances: [],
       sleep_environment: '',
     })
+  })
+})
+
+describe('sleepMinutesPatch', () => {
+  const stored = { bedtime: '23:00:00', wake_time: '07:00:00', sleep_minutes: 450 }
+
+  it('leaves a stored duration alone while the two times are unchanged', () => {
+    expect(sleepMinutesPatch({ bedtime: '23:00', wake_time: '07:00' }, stored, 480)).toEqual({})
+    expect(sleepMinutesPatch({ bedtime: '', wake_time: '' }, { sleep_minutes: 450 }, null)).toEqual({})
+  })
+
+  it('sends the new duration when a time changes or is cleared, or nothing was stored', () => {
+    expect(sleepMinutesPatch({ bedtime: '22:00', wake_time: '07:00' }, stored, 540)).toEqual({ sleep_minutes: 540 })
+    expect(sleepMinutesPatch({ bedtime: '23:00', wake_time: '06:00' }, stored, 420)).toEqual({ sleep_minutes: 420 })
+    expect(sleepMinutesPatch({ bedtime: '', wake_time: '' }, stored, null)).toEqual({ sleep_minutes: null })
+    expect(sleepMinutesPatch({ bedtime: '23:00', wake_time: '07:00' }, null, 480)).toEqual({ sleep_minutes: 480 })
   })
 })

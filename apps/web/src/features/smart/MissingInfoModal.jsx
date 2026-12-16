@@ -72,7 +72,7 @@ function MissingInfoForm({ sectionKey }) {
 
   const [save, saving] = useAction(async () => {
     const keys = fields.map((f) => f.key)
-    const { ok, errors: found, clean } = validateSection(section.key, values, keys)
+    const { ok, errors: found, clean } = validateSection(section.key, values, keys, setup.snapshot.settings?.habit_prefs?.routine)
     if (!ok) return setErrors(found)
     setErrors({})
     const ops = planSave(section.key, clean, { settings: setup.snapshot.settings, today })

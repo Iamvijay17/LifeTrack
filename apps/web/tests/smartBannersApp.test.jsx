@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { todayStr } from '@/lib/dates'
-import { clearLocalBanners } from '@/features/smart/state'
+import { bannerStore, clearLocalBanners } from '@/features/smart/state'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
 
 // The smart banners through the real app and the in-browser backend: a missing detail raises a banner, the banner opens exactly that form, saving
@@ -180,5 +180,56 @@ describe('announcements', () => {
     renderApp('/notifications?tab=prefs')
     await userEvent.click(await screen.findByRole('switch', { name: 'Product news and offers' }, slot))
     await waitFor(() => expect(screen.queryByText('A big sale')).toBeNull())
+  })
+})
+
+describe('regressions', () => {
+  const inDays = (n) => new Date(Date.now() + n * DAY).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+
+  it('does not judge a goal while its milestones cannot be read', async () => {
+    await setup()
+    await db.insert('goals', [{ title: 'Ship it', status: 'active', due_date: inDays(3) }])
+    // A task due today is chosen in the same pass as the goals, so once it shows the goal has had its chance.
+    await db.insert('tasks', [{ title: 'File tax', status: 'pending', priority: 'high', due_date: inDays(0) }])
+    const list = db.list.bind(db)
+    const spy = vi.spyOn(db, 'list').mockImplementation((t) => (t === 'milestones' ? Promise.reject(new Error('no')) : list(t)))
+    try {
+      renderApp('/')
+      // Every banner in the slot is counted as shown a moment after it appears.
+      const shown = () => [...bannerStore.session().shown]
+      await waitFor(() => expect(shown().some((k) => k.startsWith('deadline:tasks:'))).toBe(true), slot)
+      expect(shown().filter((k) => k.startsWith('deadline:goal:') || k.startsWith('goalwarn:'))).toEqual([])
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('…and does warn about the same goal once they can', async () => {
+    await setup()
+    await db.insert('goals', [{ title: 'Ship it', status: 'active', due_date: inDays(3) }])
+    renderApp('/')
+    expect(await banner()).toHaveTextContent('Ship it')
+  })
+
+  it('waits for the account’s saved state, so what was dismissed elsewhere does not flash up', async () => {
+    await setup()
+    await db.upsert('user_settings', [{ banner_state: { v: 1, whatsnew: '99.0.0', dismissed: { 'ann:live': { at: 5, until: null } } } }], {
+      onConflict: 'user_id',
+    })
+    localStorage.removeItem(`lifetrack:banners:${(await db.list('user_settings'))[0].user_id}`) // as after signing out
+    const news = (key, title) => ({ key, kind: 'feature', title, enabled: true, audience: {} })
+    ann.rows = [news('live', 'Live news'), news('z-fresh', 'Fresh news')] // "live" sorts first: it would lead if its dismissal were not known yet
+    const list = db.list.bind(db)
+    const spy = vi.spyOn(db, 'list').mockImplementation(async (t) => {
+      if (t === 'user_settings') await new Promise((r) => setTimeout(r, 4000))
+      return list(t)
+    })
+    try {
+      renderApp('/')
+      expect(await banner()).toHaveTextContent('Fresh news') // the very first banner drawn already knows about the dismissal
+      expect(screen.queryByRole('button', { name: /Show announcement/ })).toBeNull()
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { dismissBanner, markTip, markWhatsNewSeen, recordImpression, resetDismissals, setBannerPrefs, setSkipped } from '@lifetrack/core/banners'
 import { createBannerStore } from '@lifetrack/core/bannerStore'
 import { createOverlayCoordinator } from '@lifetrack/core/overlays'
-import { store } from '../../data/client'
+import { listTable, store } from '../../data/client'
 import { useAuth } from '../../providers/AuthProvider'
 import { useSettings } from '../../hooks/useSettings'
 
@@ -14,10 +15,16 @@ const KEY = (uid: string) => `lifetrack:banners:${uid}`
 let uid: string | null = null
 let remoteOk = false // the account's settings row has the banner_state column
 
+const needColumn = () => { if (!remoteOk) throw new Error('banner_state is not available on this account yet') }
+
 const bannerStore = createBannerStore({
   saveLocal: (state: unknown) => { if (uid) AsyncStorage.setItem(KEY(uid), JSON.stringify(state)).catch(() => {}) },
+  readRemote: async () => {
+    needColumn()
+    return ((await listTable('user_settings')) as any[])[0]?.banner_state
+  },
   saveRemote: async (state: unknown) => {
-    if (!remoteOk) throw new Error('banner_state is not available on this account yet')
+    needColumn()
     await store.upsert('user_settings', { banner_state: state }, { onConflict: 'user_id' })
   },
 })
@@ -39,22 +46,40 @@ export function stopBannerStore() {
 }
 export const forgetBannerState = (id: string) => AsyncStorage.removeItem(KEY(id)).catch(() => {})
 
-/** Mount once in the signed-in layout: loads this account's banner state and folds in the account copy and changes made on other devices. */
+/** The longest the banners wait for the account's copy before going ahead with what this phone knows. */
+export const ACCOUNT_WAIT_MS = 8000
+const RETRY_MS = 60_000
+
+/**
+ * Mount once in the signed-in layout: loads this account's banner state and folds in the account copy and changes made on other devices. Returns true
+ * once the account copy has arrived, its read has failed, or `ACCOUNT_WAIT_MS` has passed. Choosing banners before that would bring back ones already
+ * dismissed (signing out removes this phone's copy).
+ */
 export function useBannerSync() {
   const { session } = useAuth()
   const { row, loading, settings } = useSettings()
   const id = session?.user?.id ?? null
+  const [started, setStarted] = useState<string | null>(null) // whose copy on this phone has been read
+  const [settled, setSettled] = useState<string | null>(null) // the account that no longer needs waiting for
   useEffect(() => {
     if (!id) return
     let alive = true
-    void startBannerStore(id).then(() => { if (!alive) stopBannerStore() })
-    return () => { alive = false; stopBannerStore() }
+    void startBannerStore(id).then(() => { if (alive) setStarted(id); else stopBannerStore() })
+    const timer = setTimeout(() => setSettled(id), ACCOUNT_WAIT_MS)
+    // A write that failed (no signal) is sent again when the app is in front, and every minute it stays there.
+    const retry = () => void bannerStore.retry()
+    const again = setInterval(retry, RETRY_MS)
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry() })
+    return () => { alive = false; clearTimeout(timer); clearInterval(again); sub.remove(); setStarted(null); stopBannerStore() }
   }, [id])
   const remote = (settings as any).banner_state
   useEffect(() => {
     remoteOk = !!row && 'banner_state' in row
-    if (id && !loading && remoteOk) bannerStore.receiveRemote(remote)
-  }, [id, loading, row, remote])
+    if (!id || started !== id || loading) return // the store drops what arrives before it has started
+    if (remoteOk) bannerStore.receiveRemote(remote)
+    setSettled(id)
+  }, [id, started, loading, row, remote])
+  return !!id && settled === id
 }
 
 const subscribe = (f: () => void) => bannerStore.subscribe(f)

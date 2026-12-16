@@ -5,6 +5,7 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { logToForm, formToLog, healthWeek, averageSleep, weightSeries, percentOfGoal, recentLogs } from '@/domain/health'
 import { numberInRange, optionalTime } from '@/lib/validation'
+import { toast } from 'sonner'
 
 const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
@@ -36,6 +37,7 @@ import { DailyLogForm } from '@/features/health/DailyLogForm'
 import { WaterDialog } from '@/features/health/WaterDialog'
 import { HealthStats } from '@/features/health/HealthStats'
 import { HealthHistory, logFacts } from '@/features/health/HealthHistory'
+import { WellnessTab } from '@/features/health/WellnessTab'
 
 const DAY = '2026-11-02'
 const NO_DETAILS = {
@@ -429,5 +431,28 @@ describe('HealthStats and HealthHistory', () => {
     expect(screen.getByText(/For example: 7h 30m sleep/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Log today' }))
     expect(onSelect).toHaveBeenCalledWith(expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/))
+  })
+})
+
+describe('regressions', () => {
+  it('the daily log refuses a night that overlaps a sleep already logged', async () => {
+    const user = userEvent.setup()
+    const sessions = [{ id: 's1', log_date: DAY, kind: 'custom', start_time: '23:00:00', end_time: '06:00:00' }]
+    render(<DailyLogForm day={DAY} today={DAY} log={undefined} sessions={sessions} onDayChange={() => {}} />)
+    await pickTime(user, screen.getByLabelText('Bedtime'), '23:00')
+    await pickTime(user, screen.getByLabelText('Wake-up'), '06:00')
+    await user.click(screen.getByRole('button', { name: 'Save log' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/overlaps another sleep/)))
+    expect(mocks.saveHealth).not.toHaveBeenCalled()
+  })
+  it('the check-in keeps an unsaved pick when the day changes elsewhere', async () => {
+    const user = userEvent.setup()
+    const tab = (log) => <WellnessTab logs={[log]} today={DAY} settings={{ water_goal_ml: 3000, week_starts_on: 1 }} />
+    const { rerender } = render(tab(H()))
+    await user.click(screen.getByRole('button', { name: 'Calm' }))
+    rerender(tab(H({ water_ml: 1750, notes: 'from the phone', updated_at: '2026-11-02T09:00:00Z' })))
+    expect(screen.getByRole('button', { name: 'Calm' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Notes')).toHaveValue('from the phone')
+    expect(screen.getByRole('button', { name: 'Save check-in' })).toBeEnabled()
   })
 })

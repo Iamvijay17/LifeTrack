@@ -377,7 +377,7 @@ export const update = (table, id, patch) =>
       afterWrite(table)
       return row
     } catch (e) {
-      if (my === epoch && sync.shouldQueue(table, e)) {
+      if (my === epoch && sync.shouldQueue(table, e, 'update')) {
         sync.queueUpdate(table, id, patch, before)
         return get(table).rows.find((r) => r.id === id) ?? { ...before, ...patch, id }
       }

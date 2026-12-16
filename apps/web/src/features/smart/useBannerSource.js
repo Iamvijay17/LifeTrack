@@ -44,6 +44,7 @@ export function useBannerSource() {
     if (!user || isDemo()) return { visible: [], hidden: [] }
     const open = (table, t) => (tableClosed(closed, table) || t.loading || t.error ? [] : t.rows)
     const signalsReady = !tasks.loading && !goals.loading && !notifications.loading
+    const progress = (t) => (t.loading || t.error ? null : t.rows) // null = not known, so goals are not judged on it
     const candidates = [
       ...(ready ? setupBanners(completion, { onboardingStatus: onboarding.status, accountAgeMs: age }) : []),
       ...announcementBanners(announcements, {
@@ -58,8 +59,8 @@ export function useBannerSource() {
             {
               tasks: open('tasks', tasks),
               goals: open('goals', goals),
-              milestones: open('milestones', milestones),
-              sessions: open('study_sessions', sessions),
+              milestones: progress(milestones),
+              sessions: progress(sessions),
               notifications: open('notifications', notifications),
             },
             { today, nowMs },

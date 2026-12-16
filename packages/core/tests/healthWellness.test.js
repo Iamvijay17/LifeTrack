@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { energyConsistency, healthCalendar, healthCandidates, healthReminders, moodBySleep, sleepDebt, sleepTotals, validateSession, waterByHour, waterHistory, wellnessPayload, wellnessSeries, wellnessToForm } from '../src/healthWellness'
+import { energyConsistency, healthCalendar, healthCandidates, healthReminders, healthRemindersProblem, keepTouched, moodBySleep, sleepDebt, sleepTotals, validateMainSleep, validateSession, waterByHour, waterHistory, wellnessPayload, wellnessSeries, wellnessToForm } from '../src/healthWellness'
 import { dueCandidates, sourceCandidates, sourceTables } from '../src/notificationSources'
 import { notificationSettings } from '../src/notifications'
 import { zonedToMs } from '@lifetrack/utils'
@@ -110,5 +110,28 @@ describe('health reminders', () => {
     expect(all({})).toHaveLength(3)
     expect(all({ health: false })).toEqual([])
     expect(sourceTables({}, settings)).toContain('health_logs')
+  })
+})
+
+describe('regressions', () => {
+  it('a night cannot be saved over a sleep already logged, so it is not counted twice', () => {
+    const sessions = [{ id: 'a', ...nap({ kind: 'custom', start_time: '23:00:00', end_time: '06:00:00' }) }]
+    const night_ = { log_date: TODAY, bedtime: '23:00', wake_time: '06:00' }
+    expect(() => validateMainSleep(night_, sessions)).toThrow(/overlaps another sleep/)
+    expect(() => validateMainSleep({ ...night_, bedtime: '06:00', wake_time: '09:00' }, sessions)).not.toThrow() // touching is fine
+    expect(() => validateMainSleep({ ...night_, bedtime: '', wake_time: '' }, sessions)).not.toThrow()
+    // a day that already overlaps can still have its other fields saved
+    expect(() => validateMainSleep(night_, sessions, { bedtime: '23:00:00', wake_time: '06:00:00' })).not.toThrow()
+  })
+  it('a refreshed form keeps what was typed and updates the rest', () => {
+    const before = { bedtime: '', water_ml: '0', tags: [] }
+    expect(keepTouched({ bedtime: '23:00', water_ml: '0', tags: ['Calm'] }, before, { bedtime: '', water_ml: '250', tags: [] })).toEqual({ bedtime: '23:00', water_ml: '250', tags: ['Calm'] })
+  })
+  it('water hours that end before they start are refused', () => {
+    const r = (water) => healthReminders({ habit_prefs: { health_reminders: { water } } })
+    expect(healthRemindersProblem(r({ on: true, from: '14:00', to: '02:00' }))).toMatch(/Until/)
+    expect(healthRemindersProblem(r({ on: true, from: '14:00', to: '14:00' }))).toMatch(/Until/)
+    expect(healthRemindersProblem(r({ on: false, from: '14:00', to: '02:00' }))).toBeNull()
+    expect(healthRemindersProblem(r({ on: true, from: '09:00', to: '21:00' }))).toBeNull()
   })
 })

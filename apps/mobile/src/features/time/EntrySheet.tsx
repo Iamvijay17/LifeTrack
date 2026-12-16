@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
-import { entryFromLocal, localParts } from '@lifetrack/core/timeAudit'
+import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
 import { api } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -35,17 +35,20 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
     } else {
       const end = Math.floor(Date.now() / 300_000) * 300_000
       const todayHere = localParts({ start_at: new Date(end).toISOString() }, tz).date === date
-      setForm(todayHere ? { date, startTime: clock(end - 3_600_000, tz), endTime: clock(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
+      setForm(todayHere ? { date: localParts({ start_at: new Date(end - 3_600_000).toISOString() }, tz).date, startTime: clock(end - 3_600_000, tz), endTime: clock(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
     }
   }, [visible, entry?.id, range?.start_at, date]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
-  const crosses = !running && form.endTime && form.endTime <= form.startTime
+  // Asked of the times that would be saved: an untouched block under a minute long shows the same start and end but does not cross midnight.
+  const shown = running ? null : timesFromForm(entry ?? range, form, tz)
+  const span = shown ? localParts(shown, tz) : null
+  const crosses = !!span && span.endDate !== span.date
 
   const [save, pending] = useAction(async (f: Form, fit: boolean = false) => {
-    const times = entryFromLocal({ date: f.date, startTime: f.startTime, endTime: running ? f.startTime : f.endTime }, tz)
+    const times = timesFromForm(entry ?? range, f, tz)
     if (!times) { setProblem('Check the date and the times.'); return }
     const row: { start_at: string; end_at?: string; category: string; custom_category_id: string | null; note: string } = { ...columnsOf(f.category), note: f.note, start_at: times.start_at }
-    if (!running) row.end_at = times.end_at
+    if (!running) row.end_at = times.end_at!
     try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now() }) }
     catch (e: any) {
       if (e?.code === '23P01' && e.overlaps) { setClash({ message: e.message, fit: e.fit, form: f }); return }

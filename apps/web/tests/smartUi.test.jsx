@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Toaster } from 'sonner'
@@ -8,10 +8,11 @@ import { MotionGlobalConfig } from 'motion/react'
 import { normalizeBanner } from '@lifetrack/core/banners'
 import { overlays } from '@/features/smart/overlay'
 
-vi.mock('@/services/db', () => ({ db: { upsert: vi.fn(async () => []) } }))
+vi.mock('@/services/db', () => ({ db: { upsert: vi.fn(async () => []), list: vi.fn(async () => []) } }))
 vi.mock('@/hooks/store', () => ({ patch: vi.fn() }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u-ui', created_at: '2020-01-01T00:00:00Z' } }) }))
-vi.mock('@/hooks/useSettings', () => ({ useSettings: () => ({ settings: {}, row: { banner_state: {} }, loading: false }) }))
+const account = vi.hoisted(() => ({ read: null })) // what useSettings answers; null = the usual loaded row
+vi.mock('@/hooks/useSettings', () => ({ useSettings: () => account.read ?? { settings: {}, row: { banner_state: {} }, loading: false } }))
 vi.mock('@/features/notifications/drawerState', () => ({
   openNotificationDrawer: vi.fn(),
   closeNotificationDrawer: vi.fn(),
@@ -21,7 +22,9 @@ vi.mock('@/features/notifications/drawerState', () => ({
 const { GlobalBanner, BannerCarousel, BannerCard } = await import('@/features/smart/GlobalBanner')
 const { ContextualTooltip } = await import('@/features/smart/ContextualTooltip')
 const { SmartToast, showSmartToast, resetSmartToasts } = await import('@/features/smart/SmartToast')
-const { bannerStore, publishFeed, bannerActions, startBannerStore, stopBannerStore } = await import('@/features/smart/state')
+const { bannerStore, publishFeed, bannerActions, startBannerStore, stopBannerStore, useBannerSync, ACCOUNT_WAIT_MS } =
+  await import('@/features/smart/state')
+const { db } = await import('@/services/db')
 const { openNotificationDrawer } = await import('@/features/notifications/drawerState')
 
 const b = (over = {}) => normalizeBanner({ key: 'k1', kind: 'promo', title: 'Hello there', body: 'A line of detail', ...over })
@@ -228,5 +231,39 @@ describe('ContextualTooltip', () => {
     )
     await new Promise((r) => setTimeout(r, 30))
     expect(screen.queryByRole('note')).toBeNull()
+  })
+})
+
+describe('account sync', () => {
+  afterEach(() => {
+    account.read = null
+    vi.useRealTimers()
+  })
+
+  it('holds the banners back while the account is loading, but not for ever', async () => {
+    vi.useFakeTimers()
+    account.read = { settings: {}, row: null, loading: true }
+    const { result } = renderHook(() => useBannerSync())
+    expect(result.current).toBe(false)
+    await act(() => vi.advanceTimersByTimeAsync(ACCOUNT_WAIT_MS))
+    expect(result.current).toBe(true)
+  })
+
+  it('stops waiting at once when reading the account failed', () => {
+    account.read = { settings: {}, row: null, loading: false, error: 'no' }
+    const { result } = renderHook(() => useBannerSync())
+    expect(result.current).toBe(true)
+  })
+
+  it('sends a write that failed once the connection is back', async () => {
+    db.upsert.mockClear()
+    db.upsert.mockRejectedValueOnce(new Error('offline'))
+    renderHook(() => useBannerSync())
+    act(() => bannerActions.tip('tip:retry'))
+    await act(() => bannerStore.flush())
+    expect(db.upsert).toHaveBeenCalledTimes(1)
+    act(() => void window.dispatchEvent(new Event('online')))
+    await waitFor(() => expect(db.upsert).toHaveBeenCalledTimes(2))
+    expect(db.upsert.mock.calls[1][1][0].banner_state.tips['tip:retry']).toBeTruthy()
   })
 })

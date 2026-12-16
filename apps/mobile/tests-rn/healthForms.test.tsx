@@ -1,0 +1,48 @@
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { queryClient } from '../src/data/client'
+import { tableKey } from '../src/data/queryStore'
+import { ThemeProvider } from '../src/providers/ThemeProvider'
+import Health from '../app/(app)/module/health'
+
+// A change to the day's saved log (water added, another device) must not wipe what is being typed.
+jest.mock('../src/lib/supabase', () => ({
+  db: { list: async () => [], rpc: async () => null, insert: async () => [], update: async () => [], upsert: async () => [], remove: async () => {}, removeMany: async () => {} },
+  supabase: null,
+  authService: null,
+}))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {} }))
+jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
+
+const { todayStr } = require('@lifetrack/utils')
+const row = (over: object) => ({ id: 'h1', log_date: todayStr('Asia/Kolkata'), bedtime: null, wake_time: null, sleep_minutes: null, water_ml: 250, steps: 100, energy_level: null, weight_kg: null, notes: '', updated_at: '1', ...over })
+const change = async (over: object) => { await act(async () => { queryClient.setQueryData(tableKey('health_logs'), [row(over)]) }) }
+// react-query tells the screen on a later tick, so wait for the new value rather than reading straight away
+const shows = (label: string, value: string) => waitFor(() => expect(screen.getByLabelText(label).props.value).toBe(value))
+const metrics = { frame: { x: 0, y: 0, width: 390, height: 800 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }
+const show = () => render(<SafeAreaProvider initialMetrics={metrics}><QueryClientProvider client={queryClient}><ThemeProvider><Health /></ThemeProvider></QueryClientProvider></SafeAreaProvider>)
+afterEach(() => queryClient.clear())
+
+it('the daily log keeps typed text and updates the untouched fields', async () => {
+  await show()
+  await screen.findByLabelText('Steps', {}, { timeout: 8000 })
+  await change({})
+  await shows('Water (ml)', '250')
+  await fireEvent.changeText(screen.getByLabelText('Steps'), '4000')
+  await change({ water_ml: 500, updated_at: '2' })
+  await shows('Water (ml)', '500')
+  expect(screen.getByLabelText('Steps').props.value).toBe('4000')
+}, 30000)
+
+it('the check-in keeps an unsaved rating', async () => {
+  await show()
+  await fireEvent.press(await screen.findByRole('button', { name: 'Mood' }, { timeout: 8000 }))
+  await change({ notes: 'first' })
+  await shows('Notes', 'first')
+  await fireEvent.press(screen.getByRole('button', { name: 'Calm' }))
+  await change({ notes: 'from the web', updated_at: '2' })
+  await shows('Notes', 'from the web')
+  expect(screen.getByRole('button', { name: 'Calm' })).toBeSelected()
+}, 30000)

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Switch, Text, View } from 'react-native'
-import { WATER_INTERVALS, healthReminders } from '@lifetrack/core/healthWellness'
+import { WATER_INTERVALS, healthReminders, healthRemindersProblem } from '@lifetrack/core/healthWellness'
 import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -24,6 +24,8 @@ export function RemindersTab() {
   const r: any = draft ?? healthReminders(settings)
   const set = (name: string, patch: object) => setDraft({ ...r, [name]: { ...r[name], ...patch } })
   const [submit, saving] = useAction(async () => {
+    const problem = healthRemindersProblem(r)
+    if (problem) throw new Error(problem)
     await save({ habit_prefs: { ...settings.habit_prefs, health_reminders: r } })
     setDraft(null)
   })

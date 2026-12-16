@@ -34,9 +34,16 @@ const endOfDay = (d) => (d ? new Date(`${d}T23:59:59`).toISOString() : null)
 const dayOf = (iso) => (iso ? new Date(iso).toLocaleDateString('en-CA') : '') // YYYY-MM-DD in the viewer's zone
 const intOrNull = (v) => (String(v).trim() === '' ? null : Number(v))
 
-/** The form as an `announcements` row, or the problems (one message per field). Nothing is sent until there are none. */
+/**
+ * The form as an `announcements` row, or the problems (one message per field). Nothing is sent until there are none.
+ * When editing, `f.source` is the stored row (see `rowToForm`): what the form does not show, or shows only roughly (a time as a day), is kept as it
+ * was unless the person changed that field, so fixing a typo never widens who sees it or when.
+ */
 export function formToRow(f) {
   const errors = {}
+  const src = f.source ?? null
+  const before = src ? rowToForm(src) : null
+  const unchanged = (...fields) => !!before && fields.every((k) => String(f[k]).trim() === String(before[k]).trim())
   const key = f.key.trim()
   if (!/^[a-z0-9][a-z0-9_.-]{0,59}$/.test(key)) errors.key = 'Use lowercase letters, numbers, dots, dashes or underscores (up to 60)'
   if (!ANNOUNCEMENT_KINDS.includes(f.kind)) errors.kind = 'Pick a kind'
@@ -47,16 +54,17 @@ export function formToRow(f) {
 
   let cta = null
   const link = f.link.trim()
-  if (link || f.cta_label.trim()) {
+  if (unchanged('link', 'cta_label')) cta = src.cta_primary ?? null
+  else if (link || f.cta_label.trim()) {
     const label = f.cta_label.trim()
     const action = normalizeAction(link.startsWith('/') ? { type: 'route', to: link } : { type: 'url', href: link })
     if (!label || label.length > MAX_LABEL) errors.cta_label = `Add button text (up to ${MAX_LABEL} characters)`
     if (!action) errors.link = 'Use an app path such as /finance, or a full https:// link'
     if (label && action && !errors.cta_label) cta = { label, action }
   }
-  const starts = startOfDay(f.starts)
-  const ends = endOfDay(f.ends)
-  if (starts && ends && ends <= starts) errors.ends = 'The end must be after the start'
+  const starts = unchanged('starts') ? (src.starts_at ?? null) : startOfDay(f.starts)
+  const ends = unchanged('ends') ? (src.ends_at ?? null) : endOfDay(f.ends)
+  if (starts && ends && Date.parse(ends) <= Date.parse(starts)) errors.ends = 'The end must be after the start'
   const priority = Number(f.priority)
   if (!Number.isInteger(priority) || priority < 0 || priority > 100) errors.priority = 'A whole number from 0 to 100'
   const min = intOrNull(f.min_age)
@@ -65,7 +73,7 @@ export function formToRow(f) {
   if (rollout != null && (!Number.isInteger(rollout) || rollout < 1 || rollout > 100)) errors.rollout = 'A percentage from 1 to 100'
   if (!f.web && !f.mobile) errors.web = 'Choose at least one app'
 
-  const audience = {}
+  const { platforms: _p, min_account_age_days: _a, rollout_percent: _r, ...audience } = src?.audience ?? {} // the rest is not on the form
   if (f.web !== f.mobile) audience.platforms = [f.web ? 'web' : 'mobile']
   if (min != null && !errors.min_age) audience.min_account_age_days = min
   if (rollout != null && rollout < 100 && !errors.rollout) audience.rollout_percent = rollout
@@ -76,7 +84,7 @@ export function formToRow(f) {
     title,
     body: f.body.trim(),
     cta_primary: cta,
-    cta_secondary: null,
+    cta_secondary: src?.cta_secondary ?? null,
     dismissible: f.dismissible,
     priority,
     starts_at: starts,
@@ -93,6 +101,7 @@ export function rowToForm(r) {
   const platforms = Array.isArray(a.platforms) && a.platforms.length ? a.platforms : ['web', 'mobile']
   const act = r.cta_primary?.action
   return {
+    source: r,
     key: r.key,
     kind: r.kind,
     title: r.title,
@@ -111,5 +120,4 @@ export function rowToForm(r) {
 }
 
 /** What the announcement would look like in the banner slot (the same validation the apps apply), or null when it is not valid yet. */
-export const previewBanner = (row) =>
-  normalizeBanner(announcementBanner({ ...row, enabled: true }, { platform: row.audience?.platforms?.[0] ?? 'web' }))
+export const previewBanner = (row) => normalizeBanner(announcementBanner({ ...row, enabled: true, audience: {} }, { platform: 'web' })) // whoever it is for

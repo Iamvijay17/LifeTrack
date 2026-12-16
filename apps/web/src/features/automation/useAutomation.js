@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
+import { tablesOf } from '@lifetrack/core/moduleLocks'
+import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { todayStr } from '@/lib/dates'
@@ -60,11 +62,14 @@ export function useAutomationData() {
 export function useAutomationRunner() {
   const { settings, row } = useSettings()
   const busy = useRef(false)
+  // What a module lock is hiding right now. A locked table reads as empty, so routines that need one wait (or run on the server).
+  const closed = useModuleLocks().closed.join()
   useEffect(() => {
     if (!row) return undefined
     const tz = settings.timezone
     const run = async () => {
-      if (busy.current) return
+      // Offline, nothing can be claimed: another device or the server job may be running the same routine right now.
+      if (busy.current || navigator.onLine === false) return
       busy.current = true
       try {
         await runAutomations({
@@ -73,6 +78,7 @@ export function useAutomationRunner() {
           nowMs: Date.now(),
           weekStartsOn: settings.week_starts_on,
           currency: settings.currency,
+          closedTables: tablesOf(closed.split(',')),
         })
       } catch {
         /* retried on the next tick; nothing is lost */
@@ -88,5 +94,5 @@ export function useAutomationRunner() {
       clearInterval(id)
       window.removeEventListener('focus', run)
     }
-  }, [row, settings.timezone, settings.week_starts_on, settings.currency])
+  }, [row, settings.timezone, settings.week_starts_on, settings.currency, closed])
 }

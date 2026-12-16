@@ -245,14 +245,21 @@ function goalsOf(src, period, from, to, tz) {
   return (src.goals ?? []).filter((g) => g.period === period && (g.start_date ? g.start_date >= from && g.start_date <= to : (g.created_at ? dateStrInTz(g.created_at, tz) >= from && dateStrInTz(g.created_at, tz) <= to : false)))
 }
 
+/**
+ * The calendar day a run is FOR. A schedule slot caught up after midnight still belongs to the slot's day: last month's report is about last
+ * month, and yesterday evening's review is about yesterday. Everything else is about today.
+ */
+export const runDay = (subject, ctx) => (subject?.type === 'schedule' && subject.date) || ctx.today
+
 /** The values conditions compare against, for one occurrence. */
 export function factsFor(subject, src, ctx) {
   const { today, tz, nowMs } = ctx
-  const f = { 'day.is_weekday': String(![0, 6].includes(weekday(today))), 'day.weekday': String(weekday(today)), 'day.hour': Math.floor(localDayMinutes(nowMs, tz).minutes / 60) }
-  const w0 = startOfWeek(today, wso(ctx))
-  f['period.is_month_end'] = String(monthEnd(today) === today)
+  const day = runDay(subject, ctx)
+  const f = { 'day.is_weekday': String(![0, 6].includes(weekday(day))), 'day.weekday': String(weekday(day)), 'day.hour': Math.floor(localDayMinutes(nowMs, tz).minutes / 60) }
+  const w0 = startOfWeek(day, wso(ctx))
+  f['period.is_month_end'] = String(monthEnd(day) === day)
   f['week.has_goals'] = String(goalsOf(src, 'weekly', w0, addDays(w0, 6), tz).length > 0)
-  f['month.has_goals'] = String(goalsOf(src, 'monthly', monthStart(today), monthEnd(today), tz).length > 0)
+  f['month.has_goals'] = String(goalsOf(src, 'monthly', monthStart(day), monthEnd(day), tz).length > 0)
   f['day.open_tasks'] = (src.tasks ?? []).filter((t) => isOpen(t) && t.due_date && t.due_date <= today).length
   const r = subject?.row
   if (subject?.type === 'task' && r) {
@@ -313,8 +320,9 @@ export function evaluateCondition(config, facts) {
 // --------------------------------------------------------------------------------------------- templating
 export function variablesFor(subject, src, ctx) {
   const r = subject?.row
-  const w0 = startOfWeek(ctx.today, wso(ctx))
-  const v = { date: ctx.today, weekday: WEEKDAYS[weekday(ctx.today)], week: { start: w0, end: addDays(w0, 6) }, month: { name: fmtDay(ctx.today, 'MMMM yyyy') } }
+  const day = runDay(subject, ctx)
+  const w0 = startOfWeek(day, wso(ctx))
+  const v = { date: day, weekday: WEEKDAYS[weekday(day)], week: { start: w0, end: addDays(w0, 6) }, month: { name: fmtDay(day, 'MMMM yyyy') } }
   if (subject?.type === 'task' && r) v.task = { title: r.title, priority: r.priority, category: r.category, due_date: r.due_date ?? 'no date' }
   if (subject?.type === 'habit' && r) v.habit = { name: r.name, streak: subject.streak ?? factsFor(subject, src, ctx)['habit.streak'] }
   if (subject?.type === 'goal' && r) v.goal = { title: r.title, progress: subject.progress }
@@ -346,6 +354,7 @@ function planAction(node, subject, src, ctx, runKey) {
   const vars = variablesFor(subject, src, ctx)
   const text = (s, n) => cut(render(s, vars), n).trim()
   const { today } = ctx
+  const day = runDay(subject, ctx) // the period a summary, a review or a set of goals is about
   switch (node.kind) {
     case 'notify': {
       const title = text(c.title, 200) || 'Automation'
@@ -387,12 +396,13 @@ function planAction(node, subject, src, ctx, runKey) {
     }
     case 'create_review_task': {
       const weekly = c.period === 'weekly'
-      const from = startOfWeek(today, wso(ctx))
+      const from = startOfWeek(day, wso(ctx))
       const tasks = src.tasks ?? []
-      const open = tasks.filter((t) => isOpen(t) && (weekly ? true : t.due_date === today)).length
-      const done = tasks.filter((t) => t.status === 'done' && t.completed_at && (weekly ? dateStrInTz(t.completed_at, ctx.tz) >= from : dateStrInTz(t.completed_at, ctx.tz) === today)).length
-      const title = weekly ? `Weekly review: week of ${from}` : `Daily review: ${today}`
-      const notes = `${weekly ? 'This week' : 'Today'}: ${done} task${done === 1 ? '' : 's'} done, ${open} still open.\n\nWhat went well?\nWhat got in the way?\n${weekly ? 'What are the three priorities for next week?' : 'What matters most tomorrow?'}`
+      const open = tasks.filter((t) => isOpen(t) && (weekly ? true : t.due_date === day)).length
+      const doneOn = (t) => dateStrInTz(t.completed_at, ctx.tz)
+      const done = tasks.filter((t) => t.status === 'done' && t.completed_at && (weekly ? doneOn(t) >= from && doneOn(t) <= addDays(from, 6) : doneOn(t) === day)).length
+      const title = weekly ? `Weekly review: week of ${from}` : `Daily review: ${day}`
+      const notes = `${weekly ? 'This week' : day === today ? 'Today' : day}: ${done} task${done === 1 ? '' : 's'} done, ${open} still open.\n\nWhat went well?\nWhat got in the way?\n${weekly ? 'What are the three priorities for next week?' : 'What matters most tomorrow?'}`
       return { status: 'planned', detail: `Create task "${title}"`, effect: { op: 'insert', table: 'tasks', row: { title, notes, category: 'Routine', priority: c.priority || 'medium', due_date: today, status: 'pending' } } }
     }
     case 'add_checklist_item': {
@@ -406,8 +416,8 @@ function planAction(node, subject, src, ctx, runKey) {
     }
     case 'create_goals': {
       const weekly = c.period !== 'monthly'
-      const from = weekly ? startOfWeek(today, wso(ctx)) : monthStart(today)
-      const to = weekly ? addDays(from, 6) : monthEnd(today)
+      const from = weekly ? startOfWeek(day, wso(ctx)) : monthStart(day)
+      const to = weekly ? addDays(from, 6) : monthEnd(day)
       const period = weekly ? 'weekly' : 'monthly'
       const have = goalsOf(src, period, from, to, ctx.tz).map((g) => g.title.trim().toLowerCase())
       const titles = [...new Set(goalLines(c.titles).slice(0, MAX_GOALS_AT_ONCE).map((l) => text(l, 120)).filter(Boolean))]
@@ -420,7 +430,7 @@ function planAction(node, subject, src, ctx, runKey) {
     case 'generate_report': {
       const def = reportDef(c.report)
       if (!def) return { status: 'skipped', detail: 'Choose which report to write.' }
-      const r = buildReport(c.report, c.which === 'current' ? 'current' : 'previous', src, ctx)
+      const r = buildReport(c.report, c.which === 'current' ? 'current' : 'previous', src, { ...ctx, today: day })
       if (!r.hasData) return { status: 'skipped', detail: `${def.label}: nothing was recorded for ${r.periodLabel}, so no report was written.` }
       if ((src.raw?.notes ?? []).some((n) => n.title === r.title)) return { status: 'skipped', detail: `"${r.title}" already exists.` }
       const notify = c.notify === 'no' ? null : { key: `auto:${runKey}:${node.id}`, title: r.title, body: r.headline, link: '/notes' }

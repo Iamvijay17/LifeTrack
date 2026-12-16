@@ -284,3 +284,98 @@ describe('edges', () => {
     await expect(createServerDb(odd({ data: null, error: {} })).insert('t', {})).rejects.toThrow('Database error')
   })
 })
+
+describe('report routines on the server', () => {
+  // A client that, like Postgres, refuses to order by a column the table does not have (application_history has changed_at only).
+  const strictClient = (tables) => ({
+    from(t) {
+      let rows = [...(tables[t] ??= [])]
+      let error = null
+      let single = false
+      let patch = null
+      const q = {
+        select: () => q,
+        eq: (c, v) => ((rows = rows.filter((r) => r[c] === v)), q),
+        in: (c, v) => ((rows = rows.filter((r) => v.includes(r[c]))), q),
+        gte: () => q,
+        order: (c) => { if (t === 'application_history' && c === 'created_at') error = { code: '42703', message: 'column does not exist' }; return q },
+        range: () => q,
+        insert: (row) => { const r = { id: crypto.randomUUID(), created_at: new Date(NOW).toISOString(), ...row }; tables[t].push(r); rows = [r]; return q },
+        update: (p) => ((patch = p), q),
+        single: () => ((single = true), q),
+        then: (ok) => { if (patch) rows.forEach((r) => Object.assign(r, patch)); return ok({ data: error ? null : single ? rows[0] : rows, error }) },
+      }
+      return q
+    },
+  })
+  it('loads every table a report reads and writes the note', async () => {
+    const report = { trigger: { kind: 'schedule_daily', config: { time: '08:00' } }, actions: [{ kind: 'generate_report', config: { report: 'monthly_finance', which: 'current', notify: 'no' } }] }
+    const tables = { automation_workflows: [wfRow(A, report)], user_settings: [settings(A)], transactions: [{ id: 'x', user_id: A, type: 'expense', amount_paise: 100, txn_date: '2026-12-10', category: 'Food' }] }
+    const r = await runAll({ db: createServerDb(strictClient(tables)), nowMs: NOW })
+    expect(r).toMatchObject({ ran: 1, failed: [] })
+    expect(tables.notes.map((n) => n.title)).toEqual(['Monthly finance report: 2026-12-01 to 2026-12-31'])
+  })
+})
+
+describe('retrying on the server, where nothing is loaded yet', () => {
+  const daily = (action) => ({ trigger: { kind: 'schedule_daily', config: { time: '08:00' } }, actions: [action] })
+  /** One run that fails on the first write `failOn` picks, then the check that retries it. */
+  async function failThenRetry(spec, seed, failOn, checks = 1) {
+    const db = fakeDb({ automation_workflows: [wfRow(A, spec)], ...seed })
+    const { insert, update } = db
+    let armed = true
+    const boom = (op, t, row) => { if (armed && failOn(op, t, row)) throw Object.assign(new Error('timeout'), { code: '57014' }) }
+    db.insert = async (t, row) => { boom('insert', t, row); return insert(t, row) }
+    db.update = async (t, id, uid, patch) => { boom('update', t, patch); return update(t, id, uid, patch) }
+    await runUser({ db, userId: A, settings: settings(A), nowMs: NOW })
+    armed = false
+    await Promise.all(Array.from({ length: checks }, () => runUser({ db, userId: A, settings: settings(A), nowMs: NOW + 70_000 })))
+    return db
+  }
+  it('really archives the goals before calling the run completed', async () => {
+    const db = await failThenRetry(daily({ kind: 'archive_completed_goals', config: { period: 'any' } }), { goals: [{ id: 'g', user_id: A, title: 'Done', status: 'completed', period: 'monthly' }] }, (op, t) => op === 'update' && t === 'goals')
+    expect(db.tables.automation_executions[0]).toMatchObject({ status: 'completed', attempt: 2 })
+    expect(db.tables.goals[0].status).toBe('archived')
+  })
+  it('adds only the goal that is missing', async () => {
+    const db = await failThenRetry(daily({ kind: 'create_goals', config: { period: 'weekly', titles: 'One\nTwo' } }), {}, (op, t, row) => t === 'goals' && row.title === 'Two')
+    expect(db.tables.goals.map((g) => g.title)).toEqual(['One', 'Two'])
+  })
+  it('finds the task it has to update', async () => {
+    const db = await failThenRetry(
+      { trigger: { kind: 'task_completed', config: {} }, actions: [{ kind: 'update_task', config: { priority: 'urgent' } }] },
+      { tasks: [{ id: 't', user_id: A, title: 'T', status: 'done', priority: 'low', completed_at: new Date(NOW - 60_000).toISOString() }] },
+      (op, t) => op === 'update' && t === 'tasks',
+    )
+    expect(db.tables.automation_executions[0]).toMatchObject({ status: 'completed', attempt: 2 })
+    expect(db.tables.tasks[0].priority).toBe('urgent')
+  })
+  it('keeps the run retryable when the tables cannot be loaded', async () => {
+    const db = fakeDb({ automation_workflows: [wfRow(A, daily({ kind: 'archive_completed_goals', config: { period: 'any' } }))], goals: [{ id: 'g', user_id: A, title: 'Done', status: 'completed', period: 'monthly' }] })
+    const { update, list } = db
+    db.update = async (t, ...a) => { if (t === 'goals') throw Object.assign(new Error('timeout'), { code: '57014' }); return update(t, ...a) }
+    await runUser({ db, userId: A, settings: settings(A), nowMs: NOW })
+    db.list = async (t, uid) => { if (t === 'goals') throw Object.assign(new Error('gone away'), { code: 'XX000' }); return list(t, uid) }
+    await runUser({ db, userId: A, settings: settings(A), nowMs: NOW + 70_000 })
+    expect(db.tables.automation_executions[0]).toMatchObject({ status: 'failed', attempt: 1, retryable: true })
+  })
+  it('two overlapping checks retry a failed run once', async () => {
+    const spec = daily({ kind: 'create_task', config: { title: 'Once only', due: 'today' } })
+    const db = fakeDb({ automation_workflows: [wfRow(A, spec)] })
+    db.updateIf = async (t, id, uid, patch, updatedAt) => (db.tables[t].find((r) => r.id === id)?.updated_at === updatedAt ? db.update(t, id, uid, patch) : null)
+    const { insert } = db
+    let armed = true
+    db.insert = async (t, row) => { if (armed && t === 'tasks') throw Object.assign(new Error('timeout'), { code: '57014' }); return insert(t, row) }
+    await runUser({ db, userId: A, settings: settings(A), nowMs: NOW })
+    armed = false
+    await Promise.all([1, 2].map(() => runUser({ db, userId: A, settings: settings(A), nowMs: NOW + 70_000 })))
+    expect(db.tables.tasks.map((t) => t.title)).toEqual(['Once only'])
+    expect(db.tables.automation_executions[0]).toMatchObject({ status: 'completed', attempt: 2 })
+  })
+  it('claims a retry with a write that only succeeds on the row as it was read', async () => {
+    const log = []
+    const q = new Proxy({}, { get: (_, k) => (k === 'then' ? (ok) => ok({ data: [], error: null }) : (...a) => (log.push([k, ...a]), q)) })
+    expect(await createServerDb({ from: () => q }).updateIf('automation_executions', 'e', A, { status: 'running' }, 'T1')).toBeNull()
+    expect(log).toEqual(expect.arrayContaining([['eq', 'id', 'e'], ['eq', 'user_id', A], ['eq', 'updated_at', 'T1']]))
+  })
+})

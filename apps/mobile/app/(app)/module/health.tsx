@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
 import { cardioSteps } from '@lifetrack/core/fitness'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
+import { keepTouched, validateMainSleep } from '@lifetrack/core/healthWellness'
 import { healthFormSchema, healthFormToPayload, healthToForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
+import { useTable } from '../../../src/data/useTable'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -64,13 +66,24 @@ export default function Health() {
   const [tab, setTab] = useState<string>('overview')
   const log = data.health_logs.find((h: any) => h.log_date === day)
   const { values, errors, set, reset, validate } = useZodForm(healthFormSchema, healthToForm(null))
-  useEffect(() => { reset(healthToForm(log)) }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { rows: sessions } = useTable<any>('sleep_sessions')
+  const baseline = useRef(healthToForm(null))
+  const shownDay = useRef(day)
+  // A different day replaces the form; a change to this one (water added, another device) keeps what has been typed and not saved.
+  useEffect(() => {
+    const next = healthToForm(log)
+    reset(shownDay.current !== day ? next : (keepTouched(values, baseline.current, next) as typeof next))
+    baseline.current = next
+    shownDay.current = day
+  }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
   const liveSleep = sleepMinutes(values.bedtime, values.wake_time)
 
   const [save, saving] = useAction(async () => {
     const v = validate()
     if (!v) return
+    validateMainSleep({ log_date: day, bedtime: v.bedtime, wake_time: v.wake_time }, sessions, log)
     await api.saveHealth(day, healthFormToPayload(v, log))
+    if (shownDay.current === day) baseline.current = values
   })
   const [del] = useAction((id: string) => store.remove('health_logs', id))
   const h: any = useMemo(() => healthSummary(data.health_logs, today), [data.health_logs, today])

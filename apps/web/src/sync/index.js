@@ -12,6 +12,9 @@ import { available } from './idb'
 
 // Tables that are never queued: the app writes them for itself, and a replay after the fact would announce things twice or out of date.
 const NEVER_QUEUE = new Set(['notifications'])
+// A new row here is the lock that says who runs a routine: a claim kept on this device is not a claim, and the routine would run a second
+// time. Progress on a run that was already claimed may wait like any other change, or a dropped connection would repeat finished steps.
+const UPDATE_ONLY = new Set(['automation_executions'])
 
 let uid = null
 let enabled = false
@@ -78,7 +81,8 @@ export const isEnabled = () => enabled
 
 // ------------------------------------------------------------------ queueing
 /** Should a failed write be kept for later instead of reported as failed? */
-export const shouldQueue = (table, error) => enabled && !NEVER_QUEUE.has(table) && (error ? !!error.isNetwork : !online())
+export const shouldQueue = (table, error, kind) =>
+  enabled && !NEVER_QUEUE.has(table) && (kind === 'update' || !UPDATE_ONLY.has(table)) && (error ? !!error.isNetwork : !online())
 /** Offline right now: skip the request instead of waiting for it to time out. */
 export const knownOffline = () => enabled && !online()
 

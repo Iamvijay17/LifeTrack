@@ -36,7 +36,7 @@ function BannerSource() {
  * page has settled, and owns the dialogs a banner can open. While the guided setup is open it steps aside entirely (same questions, one at a time).
  */
 export function SmartUiHost({ delayMs = 2000 }) {
-  useBannerSync()
+  const accountKnown = useBannerSync()
   const onboarding = useOnboarding()
   const guided = onboarding.status === 'in_progress'
   const [ready, setReady] = useState(delayMs === 0)
@@ -53,10 +53,10 @@ export function SmartUiHost({ delayMs = 2000 }) {
   }, [guided, modal])
   return (
     <>
-      {ready && <BannerSource />}
+      {ready && accountKnown && <BannerSource />}
       <MissingInfoModal />
       <SetupChecklistDialog />
-      {ready && <WhatsNewModal />}
+      {ready && accountKnown && <WhatsNewModal />}
     </>
   )
 }

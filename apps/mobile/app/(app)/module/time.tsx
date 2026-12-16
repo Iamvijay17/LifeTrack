@@ -3,7 +3,7 @@ import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
 import { periodFor } from '@lifetrack/core/insights'
-import { BUILTIN_CATEGORIES, categoryIndex, dayWindow, daySummary, entryKey, rangeSummary, runningEntry } from '@lifetrack/core/timeAudit'
+import { BUILTIN_CATEGORIES, categoryIndex, daySummary, entryKey, rangeSummary, runningEntry } from '@lifetrack/core/timeAudit'
 import { api, store } from '../../../src/data/client'
 import { useAction } from '../../../src/hooks/useAction'
 import { useNow } from '../../../src/hooks/useNow'
@@ -103,8 +103,7 @@ export default function TimeAudit() {
                         const from = clockAt(day.date, s.startMin, tz)
                         const to = s.kind === 'entry' && s.running ? 'now' : clockAt(day.date, s.endMin, tz)
                         if (s.kind === 'untracked') {
-                          const w = dayWindow(day.date, tz).from
-                          const range = { start_at: new Date(w + s.startMin * 60_000).toISOString(), end_at: new Date(w + s.endMin * 60_000).toISOString() }
+                          const range = { start_at: new Date(s.fromMs).toISOString(), end_at: new Date(s.toMs).toISOString() }
                           return (
                             <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
                               <View style={{ flex: 1 }}><Txt variant="small" muted>{from} – {to} · Not logged · {mins(s.minutes)}</Txt></View>

@@ -232,6 +232,67 @@ describe('the entry form', () => {
   })
 })
 
+describe('regressions: what the form saves', () => {
+  const options = [{ value: 'work', label: 'Work' }]
+  const form = (props) =>
+    render(
+      <EntryDialog
+        open
+        onOpenChange={() => {}}
+        entry={null}
+        range={null}
+        date={TODAY}
+        options={options}
+        tz={TZ}
+        nowMs={NOW.getTime()}
+        {...props}
+      />,
+    )
+  const saved = () => mocks.saveTimeEntry.mock.calls[0][1]
+
+  it("editing only the note keeps a timer entry's seconds, and a 35 second block does not read as crossing midnight", async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} })
+    mocks.saveTimeEntry.mockResolvedValueOnce({ id: 'e1' })
+    const entry = {
+      id: 'e1',
+      category: 'work',
+      custom_category_id: null,
+      start_at: '2026-12-14T04:30:05.000Z',
+      end_at: '2026-12-14T04:30:40.000Z',
+      note: '',
+    }
+    form({ entry, date: '2026-12-14' })
+    expect(screen.queryByText(/crosses midnight/)).not.toBeInTheDocument()
+    await user.type(screen.getByRole('textbox'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.saveTimeEntry).toHaveBeenCalled())
+    expect(saved()).toMatchObject({ note: 'x', start_at: entry.start_at, end_at: entry.end_at })
+  })
+  it('"Log this time" saves exactly the gap between timer entries', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} })
+    mocks.saveTimeEntry.mockResolvedValueOnce({ id: 'new' })
+    mocks.tables.time_entries = [
+      E('2026-12-15', '09:00', '10:00', 'work', { end_at: '2026-12-15T04:30:20.000Z' }),
+      E('2026-12-15', '11:00', '11:30', 'work', { start_at: '2026-12-15T05:30:40.000Z' }),
+    ]
+    page()
+    const gap = screen.getAllByText(/Not logged ·/)[1].closest('li')
+    await user.click(within(gap).getByRole('button', { name: /Log this time/ }))
+    await user.click(await screen.findByRole('button', { name: 'Log time' }))
+    await waitFor(() => expect(mocks.saveTimeEntry).toHaveBeenCalled())
+    expect(saved()).toMatchObject({ start_at: '2026-12-15T04:30:20.000Z', end_at: '2026-12-15T05:30:40.000Z' })
+  })
+  it('"Add time" just after midnight offers the hour that has passed, starting yesterday', async () => {
+    const user = userEvent.setup({ advanceTimers: () => {} })
+    mocks.saveTimeEntry.mockResolvedValueOnce({ id: 'new' })
+    const now = Date.parse('2026-12-15T18:50:00Z') // 16 December 00:20 in Kolkata
+    form({ date: '2026-12-16', nowMs: now })
+    await user.click(screen.getByRole('button', { name: 'Log time' }))
+    await waitFor(() => expect(mocks.saveTimeEntry).toHaveBeenCalled())
+    expect(saved()).toMatchObject({ start_at: '2026-12-15T17:50:00.000Z', end_at: '2026-12-15T18:50:00.000Z' })
+  })
+})
+
 describe('Week, Month and Compare', () => {
   it('draws the week with a day that has no entries left out, not shown as zero', async () => {
     seed()

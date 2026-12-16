@@ -562,6 +562,18 @@ export function fromTemplate(key) {
 
 /** What a summary report reads (Insights' tables, plus the notes it writes to). Time entries and budgets are optional: see optionalTablesFor. */
 export const REPORT_TABLES = ['habits', 'habit_logs', 'study_sessions', 'focus_sessions', 'learning_topics', 'goals', 'milestones', 'job_applications', 'application_history', 'interview_events', 'workouts', 'exercise_logs', 'health_logs', 'transactions', 'tasks', 'notes']
+// The parts of each report a module lock can hide (finance, health, fitness), by the sections automationReports.js writes.
+const REPORT_PRIVATE_TABLES = {
+  weekly_progress: ['transactions', 'budgets', 'workouts', 'exercise_logs', 'health_logs'],
+  monthly_finance: ['transactions', 'budgets'],
+  monthly_productivity: [],
+  monthly_body: ['workouts', 'exercise_logs', 'health_logs'],
+}
+/** The lockable tables a workflow reads or writes. Only reports touch any: the note they write is lockable too. */
+export function privateTablesFor(workflow) {
+  const reports = (workflow?.graph?.nodes ?? []).filter((n) => n.type === 'action' && n.kind === 'generate_report')
+  return [...new Set(reports.flatMap((n) => ['notes', ...(REPORT_PRIVATE_TABLES[n.config?.report] ?? [])]))]
+}
 const CONDITION_TABLES = { 'week.has_goals': ['goals'], 'month.has_goals': ['goals'], 'day.open_tasks': ['tasks'] }
 /** Tables a workflow reads when they exist but can do without (a person who never logged time has no time_entries): loaded best-effort, never a reason to skip a run. */
 export function optionalTablesFor(workflow) {

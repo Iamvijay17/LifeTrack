@@ -232,7 +232,7 @@ describe('archived habits (completion stops at the archive date)', () => {
     const { completion } = await import('@/domain/streaks')
     const weekly = { ...base, frequency: 'weekly', start_date: '2026-10-05' }
     const archived = completion({ ...weekly, archived_at: '2026-10-12T09:00:00Z' }, [], '2026-10-05', '2026-11-01', TODAY)
-    expect(archived.expected).toBe(6) // two weeks (Oct 5, Oct 12) x 3 per week; later weeks are not expected
+    expect(archived.expected).toBe(3) // only the finished week of 5 October; the one it was archived in (on its Monday) never ran out
   })
 })
 

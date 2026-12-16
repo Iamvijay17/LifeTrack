@@ -7,6 +7,7 @@ import { Field, Input, Textarea } from '@/components/ui/form'
 import { SLEEP_NUMBER_FIELDS, SLEEP_QUALITY_LABELS } from '@lifetrack/utils'
 import { RatingButtons } from './RatingButtons'
 import { SleepDetailsFields } from './SleepDetailsFields'
+import { validateMainSleep } from '@lifetrack/core/healthWellness'
 import { formToLog, logToForm } from '@/domain/health'
 import { sleepMinutes } from '@/domain/sleep'
 import { numberInRange, optionalTime } from '@/lib/validation'
@@ -42,7 +43,7 @@ const schema = z
  * One day's health log. Keeps your unsaved text when the log changes elsewhere (another device, or the water dialog):
  * only fields you have not touched are refreshed.
  */
-export function DailyLogForm({ day, today, log, onDayChange }) {
+export function DailyLogForm({ day, today, log, sessions = [], onDayChange }) {
   const {
     register,
     handleSubmit,
@@ -57,6 +58,7 @@ export function DailyLogForm({ day, today, log, onDayChange }) {
 
   const [save, saving] = useAction(
     async (v) => {
+      validateMainSleep({ log_date: day, ...v }, sessions, log)
       await saveHealth(day, formToLog(v, log))
       reset(v) // what was just saved is the new baseline
     },

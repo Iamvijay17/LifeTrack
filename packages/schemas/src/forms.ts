@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { dateStrInTz, isValidDay, lpaToPaise, paiseToInput, paiseToLpa, parseMoney, parseTags, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutes, SLEEP_NUMBER_FIELDS, timeStrInTz, zonedToIso } from '@lifetrack/utils'
+import { dateStrInTz, isValidDay, lpaToPaise, paiseToInput, paiseToLpa, parseMoney, parseTags, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch, sleepMinutes, SLEEP_NUMBER_FIELDS, timeStrInTz, zonedToIso } from '@lifetrack/utils'
 import { MEAL_TYPES, NOTIFICATION_PRIORITIES, PRIORITY_VALUES, RECURRING_FREQUENCIES, REMINDER_REPEATS, TASK_CATEGORIES, TASK_RECURRENCES } from './tables'
 
 // Form-level validation + payload mapping shared by web and mobile. Forms hold strings ('' = empty);
@@ -146,7 +146,7 @@ export const healthToForm = (h?: { bedtime?: string | null; wake_time?: string |
 export const healthFormToPayload = (v: HealthForm, stored?: Record<string, unknown> | null) => {
   const n = (s: string) => (s === '' ? null : Number(s))
   return {
-    bedtime: v.bedtime || null, wake_time: v.wake_time || null, sleep_minutes: v.bedtime ? sleepMinutes(v.bedtime, v.wake_time) : null,
+    bedtime: v.bedtime || null, wake_time: v.wake_time || null, ...sleepMinutesPatch(v, stored, v.bedtime ? sleepMinutes(v.bedtime, v.wake_time) : null),
     water_ml: n(v.water_ml) ?? 0, steps: n(v.steps) ?? 0, energy_level: n(v.energy_level), weight_kg: n(v.weight_kg), notes: v.notes,
     ...sleepDetailsToPayload(v, stored),
   }

@@ -139,3 +139,10 @@ describe('water undo', () => {
     expect(lastWaterEntry([], TODAY)).toBeNull()
   })
 })
+
+describe('regressions', () => {
+  it('the range average of sleep converts back to the right minutes', () => {
+    const { sleep } = rangeSummary([{ log_date: '2026-11-02', sleep_minutes: 440 }], { from: '2026-11-01', to: '2026-11-02', goalMinutes: 450 })
+    expect(Math.round(sleep.average * 60)).toBe(440)
+  })
+})

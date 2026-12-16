@@ -160,9 +160,11 @@ export function normalizeBannerState(raw) {
     seen[k] = { n: Math.min(v.n, 10_000), last: stamp(v.last) }
   }
   const skipped = {}
+  const resetAt = stamp(r.resetAt)
   for (const [k, v] of Object.entries(isObj(r.skipped) ? r.skipped : {})) {
     if (!/^[a-z_]{1,40}$/.test(k) || !isObj(v) || !stamp(v.at)) continue
-    skipped[k] = { at: stamp(v.at), on: v.on !== false }
+    // A skip made before "show everything again" is over, including one that only arrives from another device afterwards.
+    skipped[k] = { at: stamp(v.at), on: v.on !== false && stamp(v.at) >= resetAt }
   }
   const tips = {}
   for (const [k, v] of Object.entries(isObj(r.tips) ? r.tips : {})) if (keyOk(k) && stamp(v)) tips[k] = stamp(v)
@@ -176,7 +178,7 @@ export function normalizeBannerState(raw) {
     whatsnew: typeof r.whatsnew === 'string' && /^\d+(\.\d+){0,3}$/.test(r.whatsnew) ? r.whatsnew : '',
     prefs: { promotions: p.promotions !== false, tips: p.tips !== false },
     prefsAt: stamp(r.prefsAt),
-    resetAt: stamp(r.resetAt),
+    resetAt,
     at: stamp(r.at),
   })
 }
@@ -215,7 +217,8 @@ export function mergeBannerState(a, b) {
   const tips = {}
   for (const k of new Set([...Object.keys(x.tips), ...Object.keys(y.tips)])) tips[k] = Math.max(x.tips[k] ?? 0, y.tips[k] ?? 0)
   const prefsFrom = y.prefsAt > x.prefsAt ? y : x
-  return prune({
+  // Normalized once more, so that the newer side's "show everything again" also ends the older side's skips.
+  return normalizeBannerState({
     v: 1,
     dismissed,
     seen,

@@ -10,7 +10,7 @@
 //   4. FINISH: completed, failed or skipped. A temporary failure (network, a busy database) is retried by itself, with a growing pause, from
 //      the step that failed; a permanent one (the record is gone, a rule refused it) is not retried unless the person asks.
 // It never deletes anything: actions insert rows, or change a task/goal the workflow was pointed at.
-import { LIMITS, REPORT_TABLES, optionalTablesFor, tablesFor, triggerNode, validateWorkflow } from './automation.js'
+import { LIMITS, REPORT_TABLES, optionalTablesFor, privateTablesFor, tablesFor, triggerNode, validateWorkflow } from './automation.js'
 import { dateStrInTz } from '@lifetrack/utils'
 import { createdIds, findOccurrences, planRun, runAllowance } from './automationEngine.js'
 import { AppError, toAppError } from './errors.js'
@@ -24,6 +24,20 @@ export function isTemporary(e) {
 }
 /** How long to wait before attempt n+1 (1 min, 2 min, 4 min). */
 export const backoffMs = (attempt) => 60_000 * 2 ** Math.max(0, attempt - 1)
+/** Extra wait before the OTHER kind of runner (app or server) retries a run, so the two do not pick it up in the same minute. */
+export const HANDOVER_MS = 120_000
+
+/** The tables applying these steps READS (to find a row, or to see that it is already there). A retry must have them loaded. */
+function tablesReadBy(steps) {
+  const out = new Set()
+  for (const { status, effect: e } of steps) {
+    if (status !== 'planned' || !e) continue
+    if (e.op === 'update_task') out.add('tasks')
+    else if (e.op === 'report') out.add('notes')
+    else if (e.op === 'insert_many' || e.op === 'update_many') out.add(e.table)
+  }
+  return [...out]
+}
 
 /**
  * @param store the app's cache/mutation layer (insert, update, upsert, remove, load, peek)
@@ -94,7 +108,8 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus },
         return null
       }
       case 'report': {
-        const note = await store.insert('notes', effect.note)
+        // The note may already be there: a retry after the notification below failed must not write it twice.
+        const note = store.peek('notes').find((n) => n.title === effect.note.title) ?? (await store.insert('notes', effect.note))
         if (effect.notify) await raiseNotification({ key: effect.notify.key, kind: 'system', title: effect.notify.title, body: effect.notify.body, link: effect.notify.link, priority: 'normal' })
         return note.id
       }
@@ -199,30 +214,54 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus },
     }
   }
 
+  /** Fetches these tables afresh. Throws 'not_loaded' when one cannot be: an unloaded table reads as empty, not as unknown. */
+  async function loadFresh(tables) {
+    for (const t of tables) {
+      let cause
+      try { await store.refetch(t) } catch (e) { cause = e }
+      if (cause || (store.isReady && !store.isReady(t))) throw new AppError("The data for this run couldn't be loaded. Try again in a moment.", { code: 'not_loaded', cause })
+    }
+  }
+  const taken = () => new AppError('This run is already being retried.', { code: 'taken' })
+
   /**
    * Picks the run up again from the step that failed. Steps that already worked are NOT repeated.
    * Safe for any failed run: a notification has a fixed key, and a created row is recorded the moment it exists.
    */
   async function retryExecution(id, { today, nowMs }) {
-    await store.refetch('automation_executions')
-    const exec = store.peek('automation_executions').find((e) => e.id === id)
-    if (!exec) throw new AppError('That run no longer exists.')
-    if (exec.status !== 'failed') throw new AppError('Only a failed run can be retried.')
-    if (exec.attempt >= 10) throw new AppError('This run has been retried too many times.')
-    const attempt = exec.attempt + 1
-    const steps = (exec.steps ?? []).map((s) => (s.status === 'failed' ? { ...s, status: 'planned' } : s))
+    const read = async () => {
+      await store.refetch('automation_executions')
+      const exec = store.peek('automation_executions').find((e) => e.id === id)
+      if (!exec) throw new AppError('That run no longer exists.')
+      if (exec.status !== 'failed') throw new AppError('Only a failed run can be retried.')
+      return exec
+    }
+    const first = await read()
+    if (first.attempt >= 10) throw new AppError('This run has been retried too many times.')
+    const attempt = first.attempt + 1
+    const steps = (first.steps ?? []).map((s) => (s.status === 'failed' ? { ...s, status: 'planned' } : s))
     if (!steps.some((s) => s.status === 'planned')) {
       // The failure came before any step was planned (the bookkeeping failed). Nothing was done, so there is nothing to resume: say so.
       throw new AppError('This run failed before it did anything. It will start again by itself when the trigger comes round.')
+    }
+    await loadFresh([...tablesReadBy(steps), 'automation_workflows'])
+    // Loading took a moment: look again, and take the run only if nobody else has. Where the store can write conditionally, that is atomic.
+    let exec = await read()
+    if (exec.attempt !== first.attempt) throw taken()
+    if (store.updateIf) {
+      exec = await store.updateIf('automation_executions', id, { status: 'running', attempt, retryable: false }, exec.updated_at)
+      if (!exec) throw taken()
     }
     return execute(exec, steps, { today, attempt, nowMs })
   }
 
   /** Fails runs left "running" by a closed tab, and lets temporary failures try again after their pause. */
-  async function sweep({ today, nowMs }) {
+  async function sweep({ today, nowMs, blocked }) {
     const rows = store.peek('automation_executions')
     for (const e of rows) {
-      if ((e.status === 'running' || e.status === 'pending') && nowMs - Date.parse(e.created_at) > LIMITS.timeoutMs * 2) {
+      // A retried run is old by its creation time while it is running: judge it by when it was last written.
+      const since = e.attempt > 1 ? (e.updated_at ?? e.created_at) : e.created_at
+      if ((e.status === 'running' || e.status === 'pending') && nowMs - Date.parse(since) > LIMITS.timeoutMs * 2) {
         await persist(e, { status: 'failed', error: 'The app was closed before this run finished.', retryable: (e.steps ?? []).some((s) => s.status === 'planned' || s.status === 'failed'), finished_at: nowIso(nowMs) }).catch(() => {})
       }
     }
@@ -230,9 +269,17 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus },
     let retried = 0
     for (const e of store.peek('automation_executions')) {
       if (e.status !== 'failed' || !e.retryable || e.attempt >= LIMITS.maxAttempts) continue
-      if (nowMs - Date.parse(e.finished_at ?? e.updated_at) < backoffMs(e.attempt)) continue
-      if (!workflows.get(e.workflow_id)?.enabled) continue
-      try { await retryExecution(e.id, { today, nowMs }); retried++ } catch { await persist(e, { retryable: false }).catch(() => {}) }
+      const wait = backoffMs(e.attempt) + ((e.source ?? 'app') === source ? 0 : HANDOVER_MS)
+      if (nowMs - Date.parse(e.finished_at ?? e.updated_at) < wait) continue
+      const w = workflows.get(e.workflow_id)
+      if (!w?.enabled || blocked(w)) continue
+      try {
+        await retryExecution(e.id, { today, nowMs })
+        retried++
+      } catch (err) {
+        // Not loaded, taken by another runner, or the network: leave it for later. Anything else will not get better by itself.
+        if (err?.code !== 'not_loaded' && err?.code !== 'taken' && !isTemporary(err)) await persist(e, { retryable: false }).catch(() => {})
+      }
     }
     return retried
   }
@@ -241,14 +288,18 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus },
    * One check: for every switched-on workflow, start a run for each occurrence that has not run yet. Safe to call as often as you like and from
    * any number of devices. A workflow whose data could not be loaded is skipped (never treated as "nothing happened").
    * A routine with its own time zone is judged in that zone (its "today", its 08:00); the others use the account's.
-   * @param {{ today: string, tz: string, nowMs?: number, weekStartsOn?: 0 | 1, currency?: string }} opts
+   * `closedTables` are those a module lock is hiding from this session. They read as empty, so a workflow that needs one is left unclaimed, for
+   * after the unlock or for the server job.
+   * @param {{ today: string, tz: string, nowMs?: number, weekStartsOn?: 0 | 1, currency?: string, closedTables?: string[] }} opts
    */
-  async function runAutomations({ today, tz, nowMs = Date.now(), weekStartsOn = 1, currency = 'INR' }) {
+  async function runAutomations({ today, tz, nowMs = Date.now(), weekStartsOn = 1, currency = 'INR', closedTables = [] }) {
     await Promise.all([store.load('automation_workflows'), store.load('automation_executions'), store.load('user_settings')])
     if (store.peek('user_settings')[0]?.automation_prefs?.paused) return { ran: 0, paused: true }
     const workflows = store.peek('automation_workflows').filter((w) => w.enabled && w.activated_at && validateWorkflow(w).ok)
     if (!workflows.length) return { ran: 0 }
-    const retried = await sweep({ today, nowMs })
+    const closed = new Set(closedTables)
+    const blocked = (w) => privateTablesFor(w).some((t) => closed.has(t))
+    const retried = await sweep({ today, nowMs, blocked })
     const failedTables = new Set()
     const need = new Set(workflows.flatMap((w) => tablesFor(w)))
     await Promise.all([...need].map((t) => store.load(t).then(() => { if (!store.isReady?.(t) && store.isReady) failedTables.add(t) }).catch(() => failedTables.add(t))))
@@ -264,7 +315,7 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus },
     let ran = 0
     let started = 0
     for (const w of workflows) {
-      if (tablesFor(w).some((t) => failedTables.has(t))) continue
+      if (blocked(w) || tablesFor(w).some((t) => failedTables.has(t))) continue
       const executions = store.peek('automation_executions')
       const taken = new Set(executions.filter((e) => e.workflow_id === w.id).map((e) => e.dedupe_key))
       const wtz = w.timezone || tz

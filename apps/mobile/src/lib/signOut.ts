@@ -7,7 +7,7 @@ import { authService } from './supabase'
 export async function signOutCleanly() {
   // Best effort and bounded: an offline phone must still be able to sign out.
   await Promise.race([pushService.unregister().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
-  await quickLogs.cancelAll().catch(() => {}) // the next person on a shared phone must not get this person's reminders (or log water into their account)
+  await quickLogs.signOut().catch(() => {}) // the next person on a shared phone must not get this person's reminders (or log water into their account)
   // This phone keeps nothing about what the person dismissed or skipped (it stays on their account for next time).
   const id = (await authService!.getSession().catch(() => null))?.user?.id
   stopBannerStore()

@@ -9,16 +9,22 @@ import { SmartUiHost } from '../src/features/smart/SmartUiHost'
 import { SetupChecklist } from '../src/features/smart/SetupChecklist'
 import { BannerPreferencesCard } from '../src/features/smart/BannerPreferencesCard'
 import { SmartToastHost, resetSmartToasts, showSmartToast } from '../src/features/smart/SmartToast'
-import { bannerStore, clearLocalBanners, openSmartModal, publishFeed, startBannerStore, stopBannerStore, closeSmartModal, bannerActions } from '../src/features/smart/state'
+import { bannerStore, clearLocalBanners, openSmartModal, publishFeed, startBannerStore, stopBannerStore, closeSmartModal, bannerActions, ACCOUNT_WAIT_MS } from '../src/features/smart/state'
 
 // The smart banners on the phone: the banner and carousel, the slot that shows what the engine chose, and the whole missing-information flow through the
 // real data path (banner -> sheet with only the missing fields -> validation -> save -> banner gone).
 let mockTables: Record<string, any[]> = {}
+let mockSlow: Record<string, Promise<unknown>> = {} // a table whose read is held back
+let mockBroken: string[] = [] // tables whose read fails
 const mockRouter = { push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }
 
 jest.mock('../src/lib/supabase', () => ({
   db: {
-    list: async (t: string) => mockTables[t] ?? [],
+    list: async (t: string) => {
+      await mockSlow[t]
+      if (mockBroken.includes(t)) throw Object.assign(new Error('no'), { code: '42501' })
+      return mockTables[t] ?? []
+    },
     rpc: async () => null,
     insert: async (t: string, rows: any[]) => { const out = rows.map((r, i) => ({ id: `${t}-${Date.now()}-${i}`, ...r })); mockTables[t] = [...(mockTables[t] ?? []), ...out]; return out },
     update: async () => [],
@@ -53,6 +59,8 @@ const b = (o: Record<string, unknown> = {}) => ({ key: 'k1', kind: 'promo', seve
 
 beforeEach(async () => {
   mockTables = {}
+  mockSlow = {}
+  mockBroken = []
   await AsyncStorage.clear() // the phone's own copy of the banner state would otherwise carry over between tests
   mockRouter.push.mockClear()
   clearLocalBanners()
@@ -202,6 +210,44 @@ describe('missing information, end to end', () => {
     await host()
     await new Promise((r) => setTimeout(r, 600))
     expect(screen.queryByTestId('banner')).toBeNull()
+  })
+})
+
+describe('the account’s saved state and unknown data', () => {
+  const dismissedOnAccount = () => {
+    account({ budget: false })
+    mockTables.tasks = [{ id: 't', title: 'File tax', status: 'pending', priority: 'high', due_date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date()) }]
+    mockTables.user_settings[0].banner_state = { v: 1, whatsnew: '2.9.18', at: 1, prefs: { promotions: true, tips: true } }
+  }
+
+  it('chooses nothing before the account’s copy has arrived', async () => {
+    dismissedOnAccount()
+    let arrive = () => {}
+    mockSlow.user_settings = new Promise<void>((r) => { arrive = r })
+    await host()
+    await new Promise((r) => setTimeout(r, 600))
+    expect(screen.queryByTestId('banner')).toBeNull()
+    await act(async () => arrive())
+    expect(await screen.findByTestId('banner', {}, slot)).toBeTruthy()
+  })
+
+  it('still shows banners when the account’s copy never arrives', async () => {
+    dismissedOnAccount()
+    mockSlow.user_settings = new Promise(() => {})
+    await host()
+    expect(await screen.findByTestId('banner', {}, { timeout: ACCOUNT_WAIT_MS + 4000 })).toBeTruthy()
+  }, 30_000)
+
+  it('does not judge a goal while its milestones cannot be read', async () => {
+    account()
+    const day = (offset: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(Date.now() + offset * 86_400_000))
+    mockTables.goals.push({ id: 'g2', title: 'Ship it', category: 'Work', status: 'active', due_date: day(2) })
+    // A task due today is chosen in the same pass as the goals, so once it shows the goal has had its chance.
+    mockTables.tasks = [{ id: 't', title: 'File tax', status: 'pending', priority: 'high', due_date: day(0) }]
+    mockBroken = ['milestones']
+    await host()
+    expect(await screen.findByText(/high-priority task/, {}, slot)).toBeTruthy()
+    expect(screen.queryByLabelText(/Show announcement/)).toBeNull() // it is the only banner
   })
 })
 

@@ -61,7 +61,7 @@ export function announcementBanner(row, ctx) {
     primary: row.cta_primary ?? null,
     secondary: row.cta_secondary ?? null,
     dismissible: row.dismissible,
-    dismiss_days: row.dismiss_days ?? undefined,
+    dismiss_days: row.dismiss_days, // passed as it is: null in the database means "dismissed for good", not "use the kind's usual"
     priority: row.priority ?? undefined,
     starts_at: row.starts_at ?? null,
     ends_at: row.ends_at ?? null,
@@ -78,7 +78,8 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /**
  * Banners made from the person's own data.
- *   data  { tasks, goals, milestones, sessions, notifications }   (any may be missing)
+ *   data  { tasks, goals, milestones, sessions, notifications }   (any may be missing). Pass `milestones` or `sessions` as null while they are not
+ *         known (loading, or the read failed): a goal's progress is worked out from them, so nothing is said about goals until then.
  *   ctx   { today: 'YYYY-MM-DD', nowMs }
  * At most one banner per rule, so an enormous backlog is still one line. Each key names the thing and the day it is about, so a dismissal
  * hides today's banner but a new deadline (a different key) is shown.
@@ -111,7 +112,7 @@ export function signalBanners({ tasks = [], goals = [], milestones = [], session
     const first = dueToday.length ? dueToday : due
     const when = dueToday.length ? 'today' : 'tomorrow'
     out.push({
-      key: `deadline:tasks:${first[0].due_date}`,
+      key: `deadline:tasks:${first[0].due_date}:${when}`, // "tomorrow" and "today" are dismissed apart
       source: 'signal',
       kind: 'deadline',
       title: `${plural(first.length, 'high-priority task')} due ${when}`,
@@ -122,7 +123,7 @@ export function signalBanners({ tasks = [], goals = [], milestones = [], session
   }
 
   // The goal whose due date is closest (within a week) and that is not nearly done.
-  const live = goals.filter((g) => g.status === 'active')
+  const live = milestones && sessions ? goals.filter((g) => g.status === 'active') : []
   const pct = (g) => goalPercent(g, milestones, sessions).percent
   const soon = live
     .filter((g) => g.due_date && g.due_date >= today && diffDays(g.due_date, today) <= 7 && pct(g) < 100)

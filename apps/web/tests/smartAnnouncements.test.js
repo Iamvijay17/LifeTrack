@@ -131,6 +131,42 @@ describe('the announcement form', () => {
       priority: '20',
     })
   })
+  it('editing keeps what the form does not show: targeting, the second button and exact times', () => {
+    const stored = {
+      key: 'x',
+      kind: 'update',
+      title: 'Upd',
+      body: '',
+      priority: 20,
+      cta_primary: { label: 'What changed', action: { type: 'modal', modal: 'whats-new' } },
+      cta_secondary: { label: 'Later', action: { type: 'dismiss' } },
+      audience: { max_version: '2.9.20', onboarding_done: true, max_account_age_days: 30, platforms: ['web'] },
+      starts_at: '2026-12-20T02:00:00+00:00',
+      ends_at: '2026-12-20T04:00:00+00:00',
+    }
+    const { row, valid, errors } = formToRow({ ...rowToForm(stored), title: 'Upd, typo fixed' })
+    expect(errors).toEqual({})
+    expect(valid).toBe(true)
+    expect(row).toMatchObject({
+      title: 'Upd, typo fixed',
+      cta_primary: stored.cta_primary,
+      cta_secondary: stored.cta_secondary,
+      audience: stored.audience,
+      starts_at: stored.starts_at,
+      ends_at: stored.ends_at,
+    })
+    // What the person did change on the form is written.
+    const moved = formToRow({ ...rowToForm(stored), ends: '2026-12-25', mobile: true, link: '/goals', cta_label: 'Go' }).row
+    expect(moved.starts_at).toBe(stored.starts_at)
+    expect(moved.ends_at).not.toBe(stored.ends_at)
+    expect(moved.cta_primary).toEqual({ label: 'Go', action: { type: 'route', to: '/goals' } })
+    expect(moved.audience).toEqual({ max_version: '2.9.20', onboarding_done: true, max_account_age_days: 30 })
+  })
+
+  it('previews an announcement limited to part of the people', () => {
+    expect(previewBanner(formToRow({ ...good, rollout: '50' }).row)).toMatchObject({ title: 'Spring sale' })
+  })
+
   it('previews what the apps would show, or nothing for an invalid row', () => {
     expect(previewBanner(formToRow(good).row)).toMatchObject({ title: 'Spring sale', kind: 'promo' })
     expect(previewBanner({ ...formToRow(good).row, title: '' })).toBeNull()

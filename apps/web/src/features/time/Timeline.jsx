@@ -85,7 +85,7 @@ export function DayList({ day, tz, byId, onEdit, onDelete, onLog }) {
               <span aria-hidden className="lt-time-gap h-3 w-3 shrink-0 rounded-sm border border-dashed border-border" />
               <span className="tabular-nums">{range}</span>
               <span>Not logged · {mins(s.minutes)}</span>
-              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onLog(segmentRange(day.date, s, tz))}>
+              <Button variant="ghost" size="sm" className="ml-auto" onClick={() => onLog(segmentRange(s))}>
                 <Plus className="h-3.5 w-3.5" /> Log this time
               </Button>
             </li>

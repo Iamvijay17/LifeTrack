@@ -44,7 +44,14 @@ export const SETUP_SECTIONS = Object.freeze([
     title: 'Set your daily routine',
     blurb: 'Your wake-up and bedtime shape your sleep goal and reminders.',
     fields: [
-      { key: 'wake', label: 'Wake-up time', kind: 'time', done: (s) => isTime(s.settings?.habit_prefs?.routine?.wake), check: (v) => (isTime(v) ? '' : 'Pick a time') },
+      {
+        key: 'wake',
+        label: 'Wake-up time',
+        kind: 'time',
+        done: (s) => isTime(s.settings?.habit_prefs?.routine?.wake),
+        // Compared with a bedtime saved earlier; when both are being typed, the bedtime field reports the clash.
+        check: (v, all, asked) => (!isTime(v) ? 'Pick a time' : !asked.includes('bedtime') && v === all?.bedtime ? 'Bedtime and wake-up time can’t be the same' : ''),
+      },
       {
         key: 'bedtime',
         label: 'Bedtime',
@@ -177,9 +184,10 @@ export function formFields(snapshot, sectionKey, { includeSkipped = true, state 
 
 /**
  * Checks what was typed for the given fields. `values` is { fieldKey: string }. Only the shown fields are checked, so a field that is already done
- * can never block the form. Returns `{ ok, errors, clean }`: `clean` holds trimmed/normalized values for `planSave`.
+ * can never block the form. `saved` holds the answers the account already has ({ fieldKey: value }), for rules that compare two fields.
+ * Returns `{ ok, errors, clean }`: `clean` holds trimmed/normalized values for `planSave`.
  */
-export function validateSection(sectionKey, values, fieldKeys) {
+export function validateSection(sectionKey, values, fieldKeys, saved) {
   const sec = sectionOf(sectionKey)
   const errors = {}
   const clean = {}
@@ -188,7 +196,7 @@ export function validateSection(sectionKey, values, fieldKeys) {
   for (const f of sec.fields) {
     if (!fieldKeys.includes(f.key)) continue
     const raw = typeof v[f.key] === 'string' ? v[f.key] : v[f.key] == null ? '' : String(v[f.key])
-    const msg = f.check(raw.trim(), { ...v })
+    const msg = f.check(raw.trim(), { ...(saved ?? {}), ...v }, fieldKeys)
     if (msg) errors[f.key] = msg
     else clean[f.key] = raw.trim()
   }

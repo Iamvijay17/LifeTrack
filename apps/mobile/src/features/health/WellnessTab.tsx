@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
-import { CALENDAR_MEASURES, MOOD_TAGS, WELLNESS_FIELDS, energyConsistency, healthCalendar, moodBySleep, wellnessPayload, wellnessSeries, wellnessToForm } from '@lifetrack/core/healthWellness'
+import { CALENDAR_MEASURES, MOOD_TAGS, WELLNESS_FIELDS, energyConsistency, healthCalendar, keepTouched, moodBySleep, wellnessPayload, wellnessSeries, wellnessToForm } from '@lifetrack/core/healthWellness'
 import { fmtDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
@@ -20,11 +20,24 @@ export function WellnessTab({ logs, today, settings }: { logs: any[]; today: str
   const day = date ?? today
   const log = logs.find((h) => h.log_date === day)
   const [form, setForm] = useState<any>(() => wellnessToForm(log))
-  useEffect(() => { setForm(wellnessToForm(log)) }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const baseline = useRef(form)
+  const shownDay = useRef(day)
+  // A different day replaces the form; a change to this one (water added, another device) keeps what has been picked and not saved.
+  useEffect(() => {
+    const next: any = wellnessToForm(log)
+    const before = baseline.current
+    const switched = shownDay.current !== day
+    baseline.current = next
+    shownDay.current = day
+    setForm((f: any) => (switched ? next : keepTouched(f, before, next)))
+  }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
   const [by, setBy] = useState<'week' | 'month'>('week')
   const [measure, setMeasure] = useState('mood')
   const { rows: sessions } = useTable<any>('sleep_sessions')
-  const [save, saving] = useAction(() => api.saveHealth(day, wellnessPayload(form, log)))
+  const [save, saving] = useAction(async () => {
+    await api.saveHealth(day, wellnessPayload(form, log))
+    if (shownDay.current === day) baseline.current = form
+  })
   const series: any[] = wellnessSeries(logs, { today, by, periods: 12, weekStartsOn: settings.week_starts_on })
   const consistency: any = energyConsistency(logs, { today })
   const bySleep: any = moodBySleep(logs)

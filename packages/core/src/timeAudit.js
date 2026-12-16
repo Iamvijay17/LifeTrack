@@ -61,8 +61,8 @@ export function categoryProblems(values, existing = [], selfId = null) {
 
 // -------------------------------------------------------------------------------------------------------------- instants
 export const startMs = (e) => Date.parse(e.start_at)
-/** Where an entry ends: its end, or "now" while its timer runs (never before it started). */
-export const endMs = (e, nowMs) => (e.end_at ? Date.parse(e.end_at) : Math.max(Date.parse(e.start_at), nowMs))
+/** Where an entry ends: its end, or "now" while its timer runs (never before it started, and a forgotten timer counts at most 24 hours, as stopping it would). */
+export const endMs = (e, nowMs) => (e.end_at ? Date.parse(e.end_at) : Math.min(Math.max(Date.parse(e.start_at), nowMs), Date.parse(e.start_at) + MAX_ENTRY_MINUTES * MIN))
 export const isRunning = (e) => !e.end_at
 export const entryMinutes = (e, nowMs) => (endMs(e, nowMs) - startMs(e)) / MIN
 export const runningEntry = (entries) => (entries ?? []).find(isRunning) ?? null
@@ -81,6 +81,28 @@ export function entryFromLocal({ date, startTime, endTime, endDate }, tz) {
   let e = zonedToMs(endDate || date, endTime, tz)
   if (!endDate && e <= s) e = zonedToMs(addDays(date, 1), endTime, tz) // past midnight
   return { start_at: new Date(s).toISOString(), end_at: new Date(e).toISOString() }
+}
+
+/**
+ * The times to save from a form that was prefilled from `original` (the entry being edited, or the gap being filled). The form only has
+ * minutes, so a side that was not changed keeps its exact instant: editing a note must not move a timer's seconds into the entry beside it.
+ * @param {{ start_at: string, end_at?: string | null }|null} original
+ * @param {{ date: string, startTime: string, endTime: string }} form  `endTime` is ignored while the original is still running
+ */
+export function timesFromForm(original, form, tz) {
+  if (!original) return entryFromLocal(form, tz)
+  const was = localParts(original, tz)
+  const running = !original.end_at
+  const sameStart = form.date === was.date && form.startTime === was.startTime
+  const sameEnd = !running && form.date === was.date && form.endTime === was.endTime
+  if (sameStart && (sameEnd || running)) return { start_at: original.start_at, end_at: original.end_at ?? null }
+  const next = entryFromLocal(running ? { ...form, endTime: form.startTime } : form, tz)
+  if (!next) return null
+  const start_at = sameStart ? original.start_at : next.start_at
+  if (running) return { start_at, end_at: null }
+  // The old end stands only while the form still means that very minute: moving the start can put the same clock time on another day.
+  const keepEnd = sameEnd && Math.floor(Date.parse(original.end_at) / MIN) === Math.floor(Date.parse(next.end_at) / MIN) && Date.parse(original.end_at) > Date.parse(start_at)
+  return { start_at, end_at: keepEnd ? original.end_at : next.end_at }
 }
 
 /** Splits an entry back into the local date and times a form shows. */
@@ -162,7 +184,8 @@ export function findOverlaps(entries, cand, nowMs) {
 export function fitToFreeTime(entries, cand, nowMs) {
   const cs = Date.parse(cand.start_at)
   const ce = cand.end_at ? Date.parse(cand.end_at) : Math.max(cs, nowMs)
-  const busy = findOverlaps(entries, { ...cand, end_at: new Date(ce).toISOString() }, nowMs).map((o) => [Math.max(startMs(o), cs), Math.min(endMs(o, nowMs), ce)])
+  // A running entry blocks up to now here (not the 24 hour counting cap): the database treats it as still open.
+  const busy = findOverlaps(entries, { ...cand, end_at: new Date(ce).toISOString() }, nowMs).map((o) => [Math.max(startMs(o), cs), Math.min(o.end_at ? Date.parse(o.end_at) : Math.max(startMs(o), nowMs), ce)])
   let best = null
   let cursor = cs
   for (const [bs, be] of [...busy, [ce, ce]]) {
@@ -235,7 +258,7 @@ export function daySummary(entries, date, tz, categories, { nowMs }) {
   // Timeline: logged blocks, the gaps between them (untracked) up to now, and what is still to come today.
   const segments = []
   let cursor = w.from
-  const gap = (a, b, kind) => { if (b - a >= MIN / 2) segments.push({ kind, startMin: round2((a - w.from) / MIN), endMin: round2((b - w.from) / MIN), minutes: round2((b - a) / MIN) }) }
+  const gap = (a, b, kind) => { if (b - a >= MIN / 2) segments.push({ kind, fromMs: a, toMs: b, startMin: round2((a - w.from) / MIN), endMin: round2((b - w.from) / MIN), minutes: round2((b - a) / MIN) }) }
   for (const b of blocks) {
     const from = Math.max(b.from, cursor)
     if (b.to <= cursor) continue
