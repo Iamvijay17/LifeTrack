@@ -234,3 +234,40 @@ describe('a button tap', () => {
     expect(scheduled.size).toBe(0)
   })
 })
+
+describe('regressions', () => {
+  it('mood and sleep answered the next morning belong to the day that was asked, and leave today’s reminders', async () => {
+    let now = NOW
+    const { svc, upserts, scheduled } = make({ now: () => now })
+    await svc.sync(input([mood(), sleep()]))
+    const asked = slotId('mood01', zonedToMs('2026-12-10', '20:00', tz))
+    const next = slotId('mood01', zonedToMs('2026-12-11', '20:00', tz))
+    expect(scheduled.has(next)).toBe(true)
+    now = zonedToMs('2026-12-11', '08:30', tz)
+    await svc.handleResponse(tap('ql:mood:5', asked))
+    await svc.handleResponse(tap('ql:sleep:7.5', slotId('slp001', zonedToMs('2026-12-10', '08:00', tz))))
+    expect(upserts.map((u) => u.row.log_date)).toEqual(['2026-12-10', '2026-12-10'])
+    expect(scheduled.has(next)).toBe(true)
+  })
+  it('water counts on the day it is tapped', async () => {
+    const { svc, rpcCalls } = make({ now: () => zonedToMs('2026-12-11', '00:10', tz) })
+    await svc.handleResponse(tap('ql:water:250', slotId('wtr001', zonedToMs('2026-12-10', '21:00', tz))))
+    expect(rpcCalls[0].args.p_date).toBe('2026-12-11')
+  })
+  it('signing out forgets queued answers; switching reminders off keeps them', async () => {
+    let offline = true
+    const rpc = async (): Promise<DbResult> => (offline ? { data: null, error: { message: 'Network request failed' } } : ok())
+    const { svc, rpcCalls, m, scheduled } = make({ rpc })
+    await svc.sync(input([water()]))
+    await svc.handleResponse(tap('ql:water:500'))
+    await svc.cancelAll()
+    expect(m.has('lifetrack:quick-log-pending')).toBe(true)
+    await svc.sync(input([water()]))
+    await svc.signOut()
+    expect(scheduled.size).toBe(0)
+    offline = false
+    rpcCalls.length = 0
+    expect(await svc.flushPending()).toBe(0) // the next account
+    expect(rpcCalls).toEqual([])
+  })
+})

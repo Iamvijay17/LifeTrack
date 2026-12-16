@@ -10,7 +10,7 @@
 //   * "Better" and "worse" belong to the metric: lower spending and fewer missed habits are better, lower savings is worse, and a metric
 //     where neither direction is right (weight, tracked hours) is only ever "changed".
 //   * A period still in progress is compared with the same number of days of the one before it, and says so (`partial`).
-import { addDays, addMonths, diffDays, eachDay, fmtDuration, monthEnd, monthStart } from '@lifetrack/utils'
+import { addDays, addMonths, dateStrInTz, DEFAULT_TZ, diffDays, eachDay, fmtDuration, monthEnd, monthStart } from '@lifetrack/utils'
 import { cleanInsightsData, compareValue, comparisonRanges, firstDates, periodFor, periodMetrics, normalizeRange } from './insights.js'
 import { categoryIndex, rangeSummary } from './timeAudit.js'
 
@@ -108,7 +108,7 @@ export const THEN_NOW_METRICS = [
   { key: 'sleep', group: 'health', label: 'Average sleep', kind: 'minutes', good: 'up', get: (m) => m.health?.sleepAvgMinutes },
   { key: 'sleepConsistency', group: 'health', label: 'Sleep irregularity', kind: 'minutes', good: 'down', get: (m, x) => x.sleep?.spread, hint: 'How much the nights differ from the average (standard deviation). Lower is steadier. Needs 4 nights.' },
   { key: 'water', group: 'health', label: 'Water intake', kind: 'ml', good: 'up', get: (m) => m.health?.waterAvgMl, hint: 'Average on days with water logged.' },
-  { key: 'stepsHealth', group: 'health', label: 'Daily steps', kind: 'steps', good: 'up', get: (m) => m.health?.stepsAvg },
+  { key: 'stepsHealth', group: 'health', label: 'Daily steps', kind: 'steps', good: 'up', duplicateOf: 'steps', get: (m) => m.health?.stepsAvg },
   { key: 'energy', group: 'health', label: 'Energy level', kind: 'score', good: 'up', get: (m, x) => x.health?.energy, hint: 'Average of the 1 to 5 energy ratings.' },
   // ---- Routine & habits
   { key: 'habitsDone', group: 'habits', label: 'Habits completed', kind: 'count', good: 'up', get: (m) => m.habits?.done },
@@ -160,7 +160,10 @@ export function periodExtras(data, extra, range, m, ctx) {
   const nights = health.filter((h) => h.sleep_minutes != null).map((h) => h.sleep_minutes)
   const energy = health.filter((h) => h.energy_level != null).map((h) => h.energy_level)
   const topics = new Set(data.study_sessions.filter((s) => inR(s.session_date) && s.topic_id).map((s) => s.topic_id))
-  const dayOf = (iso) => (iso ? new Date(iso).toISOString().slice(0, 10) : null)
+  const dayOf = (iso) => (iso ? dateStrInTz(iso, ctx.tz || DEFAULT_TZ) : null)
+  // Goals that were all made after this period did not exist in it: "not available", not "none completed".
+  const tracked = [...data.goals, ...(extra.milestonesAll ?? [])]
+  const goalsExisted = !tracked.length || tracked.some((g) => !g.created_at || dayOf(g.created_at) <= to || (g.completed_at && dayOf(g.completed_at) <= to))
   const milestones = (extra.milestonesAll ?? []).filter((x) => x.done && x.completed_at && inR(dayOf(x.completed_at)))
   // Archived goals count too: archiving a finished goal (by hand, or by a routine) keeps its completion date and must not erase it from history.
   const goalsDone = data.goals.filter((g) => (g.status === 'completed' || g.status === 'archived') && g.completed_at && inR(dayOf(g.completed_at)))
@@ -170,7 +173,7 @@ export function periodExtras(data, extra, range, m, ctx) {
   const hAvail = m.available.health
   return {
     learning: m.available.learning ? { topicsStudied: topics.size } : null,
-    goals: m.available.learning || data.goals.length ? { milestonesDone: milestones.length, goalsDone: goalsDone.length } : null,
+    goals: goalsExisted && (m.available.learning || data.goals.length) ? { milestonesDone: milestones.length, goalsDone: goalsDone.length } : null,
     weight: hAvail ? { avg: weights.length ? round(avg(weights), 1) : null, change: weights.length > 1 ? round(weights.at(-1) - weights[0], 1) : null } : null,
     sleep: hAvail ? { spread: stdev(nights) == null ? null : Math.round(stdev(nights)) } : null,
     health: hAvail ? { energy: energy.length ? round(avg(energy), 1) : null } : null,
@@ -209,13 +212,14 @@ function compareOne(def, cur, prev, ranges, first) {
 
 const rowsByKey = (list, keyOf) => new Map(list.map((x) => [keyOf(x), x]))
 
-/** Per-category comparison of two lists ({label, value}); a category present on one side only has a true zero on the other. */
+/** Per-category comparison of two lists ({label, value}). A category present on one side only has a true zero on the other, except a rate: a habit that did not exist has no completion, not 0%. */
 function compareBreakdown(curList, prevList, good, kind, haveBoth) {
   const a = rowsByKey(curList, (x) => x.label)
   const b = rowsByKey(prevList, (x) => x.label)
   return [...new Set([...a.keys(), ...b.keys()])]
     .map((label) => {
-      const c = haveBoth ? compareValue(a.get(label)?.value ?? 0, b.get(label)?.value ?? 0, good, kind) : compareValue(null, null, good, kind)
+      const none = kind === 'rate' ? null : 0
+      const c = haveBoth ? compareValue(a.get(label)?.value ?? none, b.get(label)?.value ?? none, good, kind) : compareValue(null, null, good, kind)
       return { label, ...c, fromZero: c.prev === 0 && c.cur > 0 }
     })
     .sort((x, y) => (y.cur ?? 0) + (y.prev ?? 0) - ((x.cur ?? 0) + (x.prev ?? 0)))
@@ -231,7 +235,7 @@ export function buildThenNow(raw, opts) {
   const ranges = presetRanges(preset, today, { weekStartsOn, custom })
   const { data, notes } = cleanInsightsData(raw, today)
   const first = firstDates(data, tz)
-  const timeFirst = (raw?.time_entries ?? []).reduce((m, e) => { const d = String(e.start_at).slice(0, 10); return m == null || d < m ? d : m }, null)
+  const timeFirst = (raw?.time_entries ?? []).reduce((m, e) => { const d = dateStrInTz(e.start_at, tz || DEFAULT_TZ); return m == null || d < m ? d : m }, null)
   first.time = timeFirst
   const ctx = { today, weekStartsOn, plan, tz, first, nowMs }
   const cache = { timeCats: categoryIndex(raw?.time_categories ?? []) }
@@ -280,14 +284,15 @@ export function buildThenNow(raw, opts) {
 
 /** Headline counts for the top of the page: how many comparable metrics got better, worse or stayed. */
 export function summarise(metrics) {
-  const known = metrics.filter((m) => m.verdict !== 'unavailable')
+  const own = metrics.filter((m) => !m.duplicateOf)
+  const known = own.filter((m) => m.verdict !== 'unavailable')
   return {
     comparable: known.length,
     better: known.filter((m) => m.verdict === 'better').length,
     worse: known.filter((m) => m.verdict === 'worse').length,
     same: known.filter((m) => m.verdict === 'same').length,
     changed: known.filter((m) => m.verdict === 'changed').length,
-    unavailable: metrics.length - known.length,
+    unavailable: own.length - known.length,
   }
 }
 

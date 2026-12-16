@@ -8,11 +8,8 @@ export const clock = (ms, tz) =>
 /** The wall-clock time `minutes` after the start of a local day (right on a daylight-saving day too). */
 export const clockAt = (date, minutes, tz) => clock(dayWindow(date, tz).from + minutes * 60_000, tz)
 
-/** Instants of a day segment, for prefilling the entry form. */
-export const segmentRange = (date, seg, tz) => {
-  const from = dayWindow(date, tz).from
-  return { start_at: new Date(from + seg.startMin * 60_000).toISOString(), end_at: new Date(from + seg.endMin * 60_000).toISOString() }
-}
+/** The exact instants of an unlogged gap, for prefilling the entry form. (Rounded minutes would land a moment inside the entry beside it.) */
+export const segmentRange = (seg) => ({ start_at: new Date(seg.fromMs).toISOString(), end_at: new Date(seg.toMs).toISOString() })
 
 /** A figure in minutes for people. `null` (no data) is a dash, never "0m". */
 export const mins = (v) => (v == null ? '—' : fmtDuration(Math.round(v)))

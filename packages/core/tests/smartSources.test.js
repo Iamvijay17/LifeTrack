@@ -5,7 +5,7 @@ import { SETUP_SECTIONS, completionOf, formFields, planSave, setupBanners, skipK
 import { baselineVersion, pendingRelease, releaseNotes } from '../src/whatsNew'
 import { createOverlayCoordinator } from '../src/overlays'
 import { createBannerStore, sameState } from '../src/bannerStore'
-import { dismissBanner, normalizeBannerState } from '../src/banners'
+import { dismissBanner, isDismissed, normalizeBannerState, resetDismissals } from '../src/banners'
 
 const NOW = Date.parse('2026-12-15T10:00:00Z')
 const TODAY = '2026-12-15'
@@ -250,7 +250,7 @@ describe('signals from the person’s own data', () => {
   it('high-priority tasks due today: one banner counting them; tomorrow only when none is due today', () => {
     const [b] = run({ tasks: [task(), task({ id: 't2', title: 'Book flights' }), task({ id: 't3', priority: 'low' }), task({ id: 't4', status: 'done' })] })
     expect(b).toMatchObject({ kind: 'deadline', title: '2 high-priority tasks due today' })
-    expect(b.key).toBe(`deadline:tasks:${TODAY}`)
+    expect(b.key).toBe(`deadline:tasks:${TODAY}:today`)
     expect(run({ tasks: [task({ due_date: '2026-12-16' })] })[0].title).toBe('1 high-priority task due tomorrow')
     expect(run({ tasks: [task({ due_date: '2026-12-17' })] })).toEqual([])
     expect(run({ tasks: [task({ due_date: '2026-12-14' })] })).toEqual([])
@@ -450,5 +450,145 @@ describe('the banner state store', () => {
     store.update(dismiss('a'))
     await store.flush()
     expect(saved.remote).toHaveLength(1)
+  })
+})
+
+describe('regressions: dismissals, goal progress, syncing and the routine form', () => {
+  const later = (hours) => NOW + hours * 3_600_000
+
+  it('an update or reminder announcement with no dismiss_days stays dismissed for good', () => {
+    for (const kind of ['update', 'reminder']) {
+      const [c] = announcementBanners([{ key: 'x', kind, title: 'News', dismiss_days: null, audience: {} }], { platform: 'web' })
+      const state = dismissBanner(EMPTY_STATE, normalizeBanner(c), NOW)
+      expect(selectBanners([c], { nowMs: later(24 * 30), state }).visible).toEqual([])
+    }
+  })
+
+  it('dismissing "due tomorrow" does not hide "due today"', () => {
+    const tasks = [{ id: 't', title: 'File tax', status: 'pending', priority: 'high', due_date: '2026-12-16' }]
+    const [eve] = signalBanners({ tasks }, { today: TODAY, nowMs: later(10) })
+    const state = dismissBanner(EMPTY_STATE, normalizeBanner(eve), later(10))
+    const morning = signalBanners({ tasks }, { today: '2026-12-16', nowMs: later(22) })
+    expect(selectBanners(morning, { nowMs: later(22), state }).visible.map((b) => b.title)).toEqual(['1 high-priority task due today'])
+  })
+
+  it('says nothing about goals while milestones or study sessions are unknown', () => {
+    const goals = [{ id: 'g', title: 'Ship', status: 'active', start_date: '2026-10-01', due_date: '2026-12-20' }]
+    const run = (data) => signalBanners(data, { today: TODAY, nowMs: NOW })
+    expect(run({ goals, milestones: [], sessions: [] }).length).toBeGreaterThan(0)
+    expect(run({ goals, milestones: null, sessions: [] })).toEqual([])
+    expect(run({ goals, milestones: [], sessions: null })).toEqual([])
+  })
+
+  it('a time of day saved earlier cannot be typed again for the other one', () => {
+    expect(validateSection('routine', { bedtime: '07:00' }, ['bedtime'], { wake: '07:00' }).errors.bedtime).toMatch(/can’t be the same/)
+    expect(validateSection('routine', { wake: '23:00' }, ['wake'], { bedtime: '23:00' }).errors.wake).toMatch(/can’t be the same/)
+    expect(validateSection('routine', { wake: '06:30' }, ['wake'], { bedtime: '23:00' }).ok).toBe(true)
+  })
+
+  /** An account row two devices read and write. */
+  const shared = () => {
+    const account = { state: {}, down: false }
+    const device = () => {
+      const io = {
+        readRemote: vi.fn(async () => {
+          if (account.down) throw new Error('offline')
+          return account.state
+        }),
+        saveRemote: vi.fn(async (s) => {
+          if (account.down) throw new Error('offline')
+          account.state = s
+        }),
+      }
+      const store = createBannerStore({ ...io, debounceMs: 60_000, now: () => NOW })
+      store.start({})
+      store.receiveRemote(account.state)
+      return { store, ...io }
+    }
+    return { account, device }
+  }
+  const dismiss = (store, key) => store.update((s, now) => dismissBanner(s, { key, dismissDays: null }, now))
+  const debounced = async (fn) => {
+    vi.useFakeTimers()
+    try {
+      fn()
+      await vi.advanceTimersByTimeAsync(60_000)
+    } finally {
+      vi.useRealTimers()
+    }
+  }
+
+  it('a device with an old copy adds to the account instead of replacing it', async () => {
+    const { account, device } = shared()
+    const web = device()
+    const phone = device()
+    await debounced(() => dismiss(web.store, 'ann:sale'))
+    await debounced(() => dismiss(phone.store, 'deadline:x')) // the phone has not heard of the web's dismissal yet
+    expect(Object.keys(account.state.dismissed).sort()).toEqual(['ann:sale', 'deadline:x'])
+    expect(phone.store.get().dismissed['ann:sale']).toBeTruthy()
+  })
+
+  it('merging before a write does not undo "show everything again"', async () => {
+    const { account, device } = shared()
+    const phone = device()
+    const web = device()
+    vi.useFakeTimers()
+    try {
+      phone.store.update((s) => setSkipped(s, ['finance_monthly_budget'], true, NOW - 1000))
+      dismiss(phone.store, 'ann:sale')
+      await vi.advanceTimersByTimeAsync(60_000)
+    } finally {
+      vi.useRealTimers()
+    }
+    // The web never received either, then the person chose to see everything again there.
+    await debounced(() => web.store.update((s) => resetDismissals(s, NOW + 1000)))
+    expect(account.state.skipped.finance_monthly_budget.on).toBe(false)
+    expect(web.store.get().skipped.finance_monthly_budget.on).toBe(false)
+    expect(isDismissed(web.store.get(), 'ann:sale', NOW + 2000)).toBe(false)
+  })
+
+  it('a write that failed is sent by retry, and retry does nothing when there is nothing to send', async () => {
+    const { account, device } = shared()
+    const web = device()
+    account.down = true
+    await debounced(() => dismiss(web.store, 'ann:sale'))
+    account.down = false
+    expect(account.state.dismissed).toBeUndefined()
+    await web.store.retry()
+    expect(account.state.dismissed['ann:sale']).toBeTruthy()
+    web.readRemote.mockClear()
+    await web.store.retry()
+    expect(web.readRemote).not.toHaveBeenCalled()
+  })
+
+  it('flush writes at once without reading first', async () => {
+    const { account, device } = shared()
+    const web = device()
+    dismiss(web.store, 'ann:sale')
+    const done = web.store.flush()
+    expect(web.saveRemote).toHaveBeenCalledTimes(1) // already asked for, before anything is awaited
+    await done
+    expect(web.readRemote).not.toHaveBeenCalled()
+    expect(account.state.dismissed['ann:sale']).toBeTruthy()
+  })
+
+  it('a write still reading when another person signs in never reaches them', async () => {
+    let answer
+    const saveRemote = vi.fn(async () => {})
+    const store = createBannerStore({ readRemote: () => new Promise((r) => (answer = r)), saveRemote, debounceMs: 60_000, now: () => NOW })
+    store.start({})
+    vi.useFakeTimers()
+    try {
+      dismiss(store, 'ann:sale')
+      await vi.advanceTimersByTimeAsync(60_000)
+    } finally {
+      vi.useRealTimers()
+    }
+    store.stop()
+    store.start({})
+    answer({})
+    await new Promise((r) => setTimeout(r, 0))
+    expect(saveRemote).not.toHaveBeenCalled()
+    expect(store.get().dismissed).toEqual({})
   })
 })

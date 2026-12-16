@@ -3,7 +3,7 @@ import { zonedToMs } from '@lifetrack/utils'
 import { chain, validateWorkflow } from '@lifetrack/core/automation'
 import { AppError } from '../src/errors'
 import { createApi } from '../src/api'
-import { backoffMs, isTemporary } from '../src/automation'
+import { HANDOVER_MS, backoffMs, createAutomationApi, isTemporary } from '../src/automation'
 import { createMemorySupabase } from '../src/testing/memorySupabase'
 import { createSupabaseAdapter } from '../src/supabaseAdapter'
 import { withSchemaValidation } from '../src/validatingAdapter'
@@ -219,5 +219,52 @@ describe('the edges of the new actions', () => {
     store.hooks.fail.error = Object.assign(new Error(''), { code: '08006' })
     await tick()
     expect(dump('notifications').find((n) => n.title === 'Routine failed: Blank').body.length).toBeGreaterThan(5)
+  })
+})
+
+describe('retries and who makes them', () => {
+  const task = { trigger: { kind: 'schedule_daily', config: { time: '08:00' } }, actions: [{ kind: 'create_task', config: { title: 'T', category: 'Personal', priority: 'low', due: 'today' } }] }
+  const failOnce = async (spec, table) => {
+    await routine(spec)
+    store.hooks.fail = (t, op) => t === table && op === 'insert'
+    store.hooks.fail.error = Object.assign(new Error('network'), { code: '08006' })
+    await tick()
+    store.hooks.fail = null
+    return dump('automation_executions')[0]
+  }
+  it('a retry after the report\'s notification failed does not write the note twice', async () => {
+    await store.insert('transactions', { txn_date: '2026-12-05', type: 'expense', amount_paise: 80000, category: 'Food', payment_method: 'UPI', note: '' })
+    const failed = await failOnce({ ...task, actions: [{ kind: 'generate_report', config: { report: 'monthly_finance', which: 'current', notify: 'yes' } }] }, 'notifications')
+    expect(failed.status).toBe('failed')
+    expect((await connect(A).a.retryExecution(failed.id, { today: TODAY, nowMs: NOW })).status).toBe('completed')
+    expect(dump('notes')).toHaveLength(1)
+    expect(dump('notifications')).toHaveLength(1)
+  })
+  it('leaves a run the app made to the app for two minutes before the server retries it', async () => {
+    await failOnce(task, 'tasks')
+    const server = makeStore(withSchemaValidation(createSupabaseAdapter(client), { insertSchemas, updateSchemas }))
+    const job = createAutomationApi(server, createApi(server), { source: 'server' })
+    await job.runAutomations({ ...o, nowMs: NOW + 70_000 })
+    expect(dump('automation_executions')[0].attempt).toBe(1)
+    await job.runAutomations({ ...o, nowMs: NOW + 70_000 + HANDOVER_MS })
+    expect(dump('automation_executions')[0]).toMatchObject({ attempt: 2, status: 'completed' })
+  })
+  it('does not take a retry that is still running for one left behind, however old the run is', async () => {
+    const failed = await failOnce(task, 'tasks')
+    await store.update('automation_executions', failed.id, { status: 'running', attempt: 2 })
+    const row = store.peek('automation_executions')[0]
+    row.created_at = new Date(NOW - 3600_000).toISOString()
+    row.updated_at = new Date(NOW - 1000).toISOString()
+    await tick()
+    expect(dump('automation_executions')[0].status).toBe('running')
+  })
+  it('leaves a report unclaimed while its module is locked, and writes it after the unlock', async () => {
+    await store.insert('transactions', { txn_date: '2026-12-05', type: 'expense', amount_paise: 80000, category: 'Food', payment_method: 'UPI', note: '' })
+    await routine({ ...task, actions: [{ kind: 'generate_report', config: { report: 'monthly_finance', which: 'current', notify: 'no' } }] })
+    await routine(task, { name: 'Unaffected' })
+    await tick({ closedTables: ['transactions', 'budgets'] })
+    expect(dump('automation_executions').map((e) => e.workflow_name)).toEqual(['Unaffected'])
+    await tick()
+    expect(dump('notes')).toHaveLength(1)
   })
 })

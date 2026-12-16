@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NOTIFY_ON, REPORTS, TEMPLATES, actionDef, actionSummary, chain, fromTemplate, goalLines, isValidTimeZone, optionalTablesFor, tablesFor, triggerSummary, validateWorkflow } from '../src/automation'
+import { NOTIFY_ON, REPORTS, TEMPLATES, actionDef, actionSummary, chain, fromTemplate, goalLines, isValidTimeZone, optionalTablesFor, privateTablesFor, tablesFor, triggerSummary, validateWorkflow } from '../src/automation'
 import { createdIds, effectCounts, evaluateCondition, factsFor, findOccurrences, nextSlot, planRun, slotTime, variablesFor } from '../src/automationEngine'
 import { buildReport, fmtValue } from '../src/automationReports'
 
@@ -258,5 +258,50 @@ describe('validation, tables and bookkeeping', () => {
   })
   it('remembers every id a step created, including a list of them', () => {
     expect([...createdIds([{ steps: [{ status: 'ok', ref: 'a' }, { status: 'ok', refs: ['b', 'c'] }, { status: 'failed', ref: 'z' }] }])].sort()).toEqual(['a', 'b', 'c'])
+  })
+})
+
+// A schedule slot that was missed (app closed) is caught up to 12 hours later, often on the next day. It must still be about the slot's day.
+describe('a slot caught up after midnight', () => {
+  const late = ctx({ today: '2026-12-01', nowMs: at('2026-12-01', '07:00') })
+  const run = (spec, src, c = late) => {
+    const w = wf(spec)
+    const [o] = findOccurrences(w, src, c)
+    return planRun(w, o, src, c)
+  }
+  const monthEndAt = { kind: 'schedule_month_end', config: { time: '20:00' } }
+
+  it('writes the report for the month that ended, and leaves the new month\'s report free to be written', () => {
+    const transactions = [tx('a', '2026-11-05', 'expense', 50000), tx('b', '2026-12-20', 'expense', 100)]
+    const spec = { trigger: monthEndAt, actions: [{ kind: 'generate_report', config: { report: 'monthly_finance', which: 'current', notify: 'no' } }] }
+    const note = step(run(spec, srcOf({ transactions })), 'generate_report').effect.note
+    expect(note.title).toBe('Monthly finance report: 2026-11-01 to 2026-11-30')
+    const december = run(spec, srcOf({ transactions, notes: [note] }), ctx({ today: '2026-12-31', nowMs: at('2026-12-31', '20:01') }))
+    expect(step(december, 'generate_report').effect.note.title).toBe('Monthly finance report: 2026-12-01 to 2026-12-31')
+  })
+  it('judges the day conditions, the goals and the text by the slot\'s day', () => {
+    const plan = run({ trigger: monthEndAt, conditions: [{ mode: 'all', rules: [{ field: 'period.is_month_end', op: 'eq', value: 'true' }, { field: 'day.weekday', op: 'eq', value: '1' }] }], actions: [{ kind: 'create_goals', config: { period: 'monthly', titles: 'Review {{month.name}}' } }] }, srcOf())
+    expect(step(plan, 'create_goals').effect.rows).toMatchObject([{ title: 'Review November 2026', start_date: '2026-11-01', due_date: '2026-11-30' }])
+  })
+  it('names a late daily review after its own day, so tonight\'s is not a second one with the same title', () => {
+    const tasks = [
+      { id: 'y', title: 'Yesterday', status: 'done', completed_at: '2026-11-30T10:00:00+05:30' },
+      { id: 't', title: 'This morning', status: 'done', completed_at: '2026-12-01T06:00:00+05:30' },
+    ]
+    const row = step(run({ trigger: { kind: 'daily_review', config: { time: '21:00' } }, actions: [{ kind: 'create_review_task', config: { period: 'daily' } }] }, srcOf({ tasks })), 'create_review_task').effect.row
+    expect(row).toMatchObject({ title: 'Daily review: 2026-11-30', due_date: '2026-12-01' })
+    expect(row.notes.split('\n')[0]).toBe('2026-11-30: 1 task done, 0 still open.')
+  })
+})
+
+describe('the lockable tables a routine needs', () => {
+  it('are only those of the reports it writes, and the notes they go to', () => {
+    expect(privateTablesFor(fromTemplate('routine-weekly-goals'))).toEqual([])
+    expect(privateTablesFor(fromTemplate('routine-unfinished'))).toEqual([])
+    expect(privateTablesFor(fromTemplate('routine-month-finance'))).toEqual(['notes', 'transactions', 'budgets'])
+    expect(privateTablesFor(fromTemplate('routine-month-productivity'))).toEqual(['notes'])
+    expect(privateTablesFor(fromTemplate('routine-month-body'))).toContain('health_logs')
+    expect(privateTablesFor(fromTemplate('routine-weekly-summary'))).toEqual(expect.arrayContaining(['transactions', 'workouts', 'health_logs']))
+    expect(privateTablesFor(undefined)).toEqual([])
   })
 })

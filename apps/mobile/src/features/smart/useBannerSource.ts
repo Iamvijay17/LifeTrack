@@ -40,12 +40,13 @@ export function useBannerSource() {
     if (!user) return { visible: [], hidden: [] }
     const rowsOf = (t: { loading: boolean; error: Error | null; rows: any[] }) => (t.loading || t.error ? [] : t.rows)
     const signalsReady = !tasks.loading && !goals.loading && !notifications.loading
+    const progress = (t: { loading: boolean; error: Error | null; rows: any[] }) => (t.loading || t.error ? null : t.rows) // null = not known
     const candidates = [
       // The phone has no guided onboarding, so setup banners follow the account's age alone.
       ...(ready ? (setupBanners as (...a: unknown[]) => any[])(completion, { onboardingStatus: 'done', accountAgeMs: age }) : []),
       ...(announcementBanners as (...a: unknown[]) => any[])(announcements, { platform: 'mobile', accountAgeMs: age, appVersion: version, userId: user.id, onboardingDone: true }),
       ...(signalsReady
-        ? (signalBanners as (...a: unknown[]) => any[])({ tasks: rowsOf(tasks), goals: rowsOf(goals), milestones: rowsOf(milestones), sessions: rowsOf(sessions), notifications: rowsOf(notifications) }, { today, nowMs })
+        ? (signalBanners as (...a: unknown[]) => any[])({ tasks: rowsOf(tasks), goals: rowsOf(goals), milestones: progress(milestones), sessions: progress(sessions), notifications: rowsOf(notifications) }, { today, nowMs })
         : []),
       ...locals,
     ]

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Line, LineChart } from 'recharts'
 import {
   CALENDAR_MEASURES,
@@ -6,6 +6,7 @@ import {
   WELLNESS_FIELDS,
   energyConsistency,
   healthCalendar,
+  keepTouched,
   moodBySleep,
   wellnessPayload,
   wellnessSeries,
@@ -30,10 +31,17 @@ function CheckIn({ logs, today, day, onDay }) {
   const log = logs.find((h) => h.log_date === day)
   const [form, setForm] = useState(() => wellnessToForm(log))
   const [dirty, setDirty] = useState(false)
+  const baseline = useRef(form)
+  const shownDay = useRef(day)
   useEffect(() => {
-    setForm(wellnessToForm(log))
-    setDirty(false)
-    // A different day, or a saved change to this one.
+    const next = wellnessToForm(log)
+    const before = baseline.current
+    const switched = shownDay.current !== day
+    baseline.current = next
+    shownDay.current = day
+    // A different day replaces the form; a change to this one (water added, another device) keeps what has been picked and not saved.
+    setForm((f) => (switched ? next : keepTouched(f, before, next)))
+    if (switched) setDirty(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, log?.updated_at])
   const set = (key, value) => {
@@ -43,6 +51,7 @@ function CheckIn({ logs, today, day, onDay }) {
   const [save, saving] = useAction(
     async () => {
       await saveHealth(day, wellnessPayload(form, log))
+      if (shownDay.current === day) baseline.current = form
       setDirty(false)
     },
     { success: 'Check-in saved' },

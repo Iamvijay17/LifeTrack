@@ -7,6 +7,12 @@ const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null)
 const round = (n, dp = 1) => (n == null ? null : Math.round(n * 10 ** dp) / 10 ** dp)
 const toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 
+// ------------------------------------------------------------------- forms
+/** Refreshes a form from its stored record without losing typed text: a field still equal to `before` takes the value in `next`, any other is kept. */
+export function keepTouched(current, before, next) {
+  return Object.fromEntries(Object.keys(next).map((k) => [k, JSON.stringify(current[k]) === JSON.stringify(before[k]) ? next[k] : current[k]]))
+}
+
 // ---------------------------------------------------------- sleep sessions
 export const SESSION_KINDS = [
   { value: 'nap', label: 'Afternoon nap' },
@@ -45,6 +51,21 @@ export function validateSession(form, { logs = [], sessions = [], id = null } = 
   const other = sessions.find((x) => x.id !== id && clashes(x.log_date, x.start_time.slice(0, 5), x.end_time.slice(0, 5)))
   if (other) throw new Error(`This overlaps another sleep on ${fmtDay(other.log_date, 'd MMM')}.`)
   return { log_date, kind, start_time, end_time, duration_minutes: duration, notes }
+}
+
+/**
+ * The same overlap rule from the other side: the daily log's night against the naps and other sleep already saved, so one sleep is not counted twice.
+ * Only new or changed times are checked, so a day that already overlaps can still have its other fields saved. Throws a readable Error.
+ */
+export function validateMainSleep({ log_date, bedtime, wake_time }, sessions = [], stored = null) {
+  if (!bedtime || !wake_time) return
+  if (stored?.bedtime?.slice(0, 5) === bedtime && stored?.wake_time?.slice(0, 5) === wake_time) return
+  const [s, e] = intervalOf(log_date, bedtime, wake_time)
+  const other = sessions.find((x) => {
+    const [s2, e2] = intervalOf(x.log_date, x.start_time.slice(0, 5), x.end_time.slice(0, 5))
+    return s < e2 && s2 < e
+  })
+  if (other) throw new Error(`This overlaps another sleep on ${fmtDay(other.log_date, 'd MMM')} (${sessionLabel(other.kind)}). Edit or delete that one first.`)
 }
 
 /** Map date -> { main, extra, total } minutes for every date with any sleep recorded. */
@@ -224,6 +245,9 @@ export function healthReminders(settings) {
     weighin: { on: r.weighin?.on === true, time: time(r.weighin?.time, '07:30'), weekday: Number.isInteger(r.weighin?.weekday) && r.weighin.weekday >= 0 && r.weighin.weekday <= 6 ? r.weighin.weekday : 1 },
   }
 }
+
+/** Why these reminder settings cannot be saved, or null. Water hours that end before they start would never remind. */
+export const healthRemindersProblem = (r) => (r.water.on && toMin(r.water.from) >= toMin(r.water.to) ? 'Water reminders: "Until" has to be later than "From".' : null)
 
 /**
  * Notification candidates for today, in the shape of notificationSources. Water slots run from `from` to `to` every `every` minutes; each expires

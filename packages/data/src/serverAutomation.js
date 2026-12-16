@@ -10,6 +10,7 @@
 //   list(table, userId)                  -> rows of that person
 //   insert(table, row)                   -> the inserted row   (a unique violation must throw an error with code '23505')
 //   update(table, id, userId, patch)     -> the updated row
+//   updateIf(table, id, userId, patch, updatedAt) -> the updated row, or null when it changed since `updatedAt` (optional)
 //   listEnabledWorkflows()               -> every switched-on routine of everybody (with user_id)
 //   listSettings(userIds)                -> Map(userId -> { timezone, week_starts_on, currency, automation_prefs })
 //   recentSlotKeys(workflowIds, sinceIso)-> Set of `${workflow_id}|${dedupe_key}` already claimed for schedule slots
@@ -43,6 +44,8 @@ export function createServerStore(db, userId) {
     insert: async (t, row) => { const out = await db.insert(t, { ...row, user_id: userId }); put(t, out); return out },
     update: async (t, id, patch) => { const out = await db.update(t, id, userId, patch); put(t, out); return out },
     upsert: async (t, row) => { const out = await db.upsert(t, { ...row, user_id: userId }); put(t, out); return out },
+    // Claims a row for a retry: two overlapping invocations cannot both take the same failed run.
+    ...(db.updateIf ? { updateIf: async (t, id, patch, updatedAt) => { const out = await db.updateIf(t, id, userId, patch, updatedAt); if (out) put(t, out); return out } } : {}),
   }
 }
 

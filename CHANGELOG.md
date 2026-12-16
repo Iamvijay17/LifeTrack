@@ -5,6 +5,30 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 ## [Unreleased]
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
+### Fixed (December 2026 bug hunt)
+No migration. **Redeploy `run-automations`**, or the report fix below does not reach the server job.
+
+**Routines**
+- The server job never ran a "Write a summary report" routine: one table it reads is ordered by a column it does not have.
+- A retry now loads what its steps need first (it could report success without doing the step, or repeat one), and two runners no longer retry the same run at once from the server.
+- A month-end or evening run caught up after midnight is for the day it was due.
+- The web app no longer runs a routine while offline, or writes a report with a locked module's data missing.
+
+**Time Audit and Then vs Now**
+- Editing only a note no longer moves a timer entry's times (it could be refused, or become a 24 hour block). Filling a gap uses the gap's exact times.
+- A forgotten timer counts at most 24 hours. "Add time" just after midnight offers the hour that just passed.
+- Weekly habits: a week is counted as missed only once it is over, in the period its last day falls in. This changes completion figures in Habits, Insights and reports.
+- Goals are dated in your time zone, a habit or goal that did not exist yet is not shown as 0, and steps are counted once in the summary.
+
+**Sleep, health and quick log**
+- Saving the daily log no longer erases sleep logged from a notification, and half-typed entries survive a background refresh.
+- Averages use whole minutes. Overlapping sleep and reminder windows that could never fire are refused.
+- A late answer to a mood or sleep reminder is logged on the reminder's day; queued answers are cleared at sign-out.
+
+**Smart banners**
+- A dismissed announcement stays dismissed, "due today" is not hidden by dismissing "due tomorrow", and banners wait for the data and account state they depend on.
+- Editing an announcement keeps the audience and times the form does not show. Dismissals are merged with the account before saving and retried after being offline.
+
 ### Added
 - **Smart banners, announcements and setup help** (web and phone). One calm banner slot at the top of the app and of each tab shows the loudest thing worth saying: a missing detail (profile name, routine, monthly budget, weight, a career goal), an important reminder, a deadline, a goal falling behind, or an announcement. A missing-detail banner opens a form with only the missing fields, checks them, saves, and removes itself; several missing areas become one "Finish setting up" banner with a checklist. "Don't ask again" is respected for good (and undone from the checklist). Dismissals, skips and preferences are saved on your account, so the web app and the phone agree, and they work offline. Announcements (news, offers, maintenance) are managed in System health → **Announcements** by a platform administrator: dates, priority, buttons, audience (web or phone, account age, rollout %), shown in real time. Release notes (**What's new**) show once per version. **Announcements & tips** switches live in Notifications → Preferences; the phone's inbox also gained All/Unread and category filters. Accounts under a day old are left alone. **Run `0037_smart_banners.sql`** (additive: `user_settings.banner_state` and an `announcements` table; until it runs, banners work from this device only and there are no announcements). Redeploy nothing else. See `docs/SMART_UI.md`.
 - **Quick-log reminders: a notification with answer buttons that logs without opening the app** (Android app; edited on the website and the phone). A reminder asks one question, for example "How much water did you drink?", with buttons such as **+250 ml**, **+500 ml** and **Skip**; tapping one logs it in the background and shows a short "Logged 250 ml". You make the list yourself in Notifications → Preferences → **Quick-log reminders** (web and phone share the same list): what it logs (**Water**, **Mood**, **Sleep**), the question, the buttons and their values (add, change, remove, reorder; water can use your usual amounts), every N minutes between two times or at set times, the days, and a switch. It stays quiet in quiet hours and when the Health category is off, and stops for the day once the water goal is reached or the question is answered. Delivered by local notifications on the phone, so it needs no server job. **No migration to run for the feature itself** (the list is saved in `user_settings.habit_prefs.quick_logs`). Water needs `0009_nutrition.sql` for the water log (without it only the day's total is raised); Mood needs `0034_health_wellness.sql`. **New native build needed** (adds `expo-task-manager`), and on OPPO, Xiaomi, Vivo and OnePlus phones allow LifeTrack to run in the background. See `docs/QUICK_LOG.md`.

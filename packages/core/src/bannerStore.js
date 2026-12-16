@@ -14,15 +14,17 @@ export const sameState = (a, b) => stableJson(a) === stableJson(b)
 /**
  * @param {object} io
  * @param {(state: object) => void} [io.saveLocal]            write this device's copy (sync or async; errors are ignored)
- * @param {(state: object) => Promise<void>} [io.saveRemote]  write the account's copy; a rejection leaves the change to be retried on the next change
+ * @param {(state: object) => Promise<void>} [io.saveRemote]  write the account's copy; a rejection leaves the change to be retried (next change, `retry`)
+ * @param {() => Promise<unknown>} [io.readRemote]            read the account's copy just before writing it, so another device's newer entries are kept
  * @param {() => number} [io.now]
  * @param {number} [io.debounceMs]
  */
-export function createBannerStore({ saveLocal, saveRemote, now = Date.now, debounceMs = 600 } = {}) {
+export function createBannerStore({ saveLocal, saveRemote, readRemote, now = Date.now, debounceMs = 600 } = {}) {
   let state = EMPTY_STATE
   let remote = null // what we last saw in (or wrote to) the account, normalized
   let timer = null
   let ready = false
+  let owner = 0 // moves on at every start: a write begun for one person never reads into, or lands on, the next one
   let session = { shown: new Set() }
   const subs = new Set()
   const emit = () => subs.forEach((f) => f())
@@ -35,28 +37,48 @@ export function createBannerStore({ saveLocal, saveRemote, now = Date.now, debou
       /* private mode, full storage: the account copy still holds it */
     }
   }
-  const push = async () => {
-    timer = null
-    if (!saveRemote || (remote && sameState(remote, state))) return
-    const body = state
-    try {
-      await saveRemote(body)
-      remote = body
-    } catch {
-      /* the account may not have the column yet, or we are offline: this device keeps working and the next change tries again */
-    }
-  }
-  const schedule = () => {
-    clearTimeout(timer)
-    timer = setTimeout(push, debounceMs)
-  }
-  const set = (next) => {
+  const apply = (next) => {
     if (sameState(next, state)) return false
     state = next
     writeLocal()
     emit()
-    if (ready) schedule()
     return true
+  }
+  const push = async ({ read = true } = {}) => {
+    timer = null
+    if (!saveRemote || (remote && sameState(remote, state))) return
+    const mine = owner
+    let body = state
+    try {
+      if (read && readRemote) {
+        // Another device may have written since we last heard from the account: merge with what is there now instead of replacing it.
+        const theirs = normalizeBannerState(await readRemote())
+        if (mine !== owner) return
+        if (ready) {
+          apply(mergeBannerState(state, theirs))
+          body = state
+        } else body = mergeBannerState(body, theirs) // signed out meanwhile: still finish this person's write, keep nothing
+        remote = theirs
+        if (sameState(theirs, body)) return
+      }
+      await saveRemote(body)
+      if (mine === owner) remote = body
+    } catch {
+      /* the account may not have the column yet, or we are offline: this device keeps working and the next change or `retry` tries again */
+    }
+  }
+  const cancel = () => {
+    clearTimeout(timer)
+    timer = null
+  }
+  const schedule = () => {
+    cancel()
+    timer = setTimeout(push, debounceMs)
+  }
+  const set = (next) => {
+    const changed = apply(next)
+    if (changed && ready) schedule()
+    return changed
   }
 
   return {
@@ -69,7 +91,8 @@ export function createBannerStore({ saveLocal, saveRemote, now = Date.now, debou
     },
     /** Start for a signed-in person with this device's saved copy (any shape). Sync with the account once it is known (`receiveRemote`). */
     start(local) {
-      clearTimeout(timer)
+      cancel()
+      owner += 1
       session = { shown: new Set() }
       remote = null
       ready = true
@@ -78,7 +101,7 @@ export function createBannerStore({ saveLocal, saveRemote, now = Date.now, debou
     },
     /** Stop (signed out): forget everything held for the person. Nothing is written. */
     stop() {
-      clearTimeout(timer)
+      cancel()
       ready = false
       remote = null
       state = EMPTY_STATE
@@ -99,7 +122,9 @@ export function createBannerStore({ saveLocal, saveRemote, now = Date.now, debou
       if (!ready) return
       set(normalizeBannerState(fn(state, now())))
     },
-    /** Write the account copy now (e.g. when the tab is closing). */
-    flush: () => (timer ? (clearTimeout(timer), push()) : Promise.resolve()),
+    /** Write the account copy now (e.g. when the tab is closing). Without reading first: there may be time for one request only. */
+    flush: () => (timer ? (cancel(), push({ read: false })) : Promise.resolve()),
+    /** Send what a failed write left behind (the connection is back, the app is in front again). Does nothing when the account is up to date. */
+    retry: () => (ready && !timer && remote && !sameState(remote, state) ? push() : Promise.resolve()),
   }
 }

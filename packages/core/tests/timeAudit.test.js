@@ -26,6 +26,7 @@ import {
   stopTimeFor,
   summaryToRows,
   trendBuckets,
+  timesFromForm,
 } from '../src/timeAudit'
 import { compareValue } from '../src/insights'
 
@@ -312,5 +313,43 @@ describe('where a timer may stop', () => {
     expect(stopTimeFor([before, running], running, NOW).limitedBy).toBeNull()
     const old = { ...running, start_at: iso('2026-12-13', '09:00') }
     expect(stopTimeFor([old], old, NOW)).toEqual({ endMs: Date.parse(old.start_at) + 24 * 3600_000, limitedBy: 'max' })
+  })
+})
+
+describe('regressions: the form and timers', () => {
+  const tz = 'Asia/Kolkata'
+  const timer = { id: 't', start_at: '2026-12-14T04:30:05.000Z', end_at: '2026-12-14T04:30:40.000Z' } // 10:00:05 to 10:00:40
+  const form = (e) => {
+    const { date, startTime, endTime } = localParts(e, tz) // the fields the web and phone forms hold
+    return { date, startTime, endTime }
+  }
+  const times = (e) => ({ start_at: e.start_at, end_at: e.end_at })
+
+  it('keeps the seconds of a side that was not edited', () => {
+    expect(timesFromForm(timer, form(timer), tz)).toEqual(times(timer))
+    const later = timesFromForm(timer, { ...form(timer), endTime: '10:30' }, tz)
+    expect(later).toEqual({ start_at: timer.start_at, end_at: '2026-12-14T05:00:00.000Z' })
+    const running = { id: 'r', start_at: timer.start_at, end_at: null }
+    expect(timesFromForm(running, form(running), tz)).toEqual({ start_at: timer.start_at, end_at: null })
+  })
+  it('keeps the old end only while the form still means that minute', () => {
+    // 23:00 to 01:00 the next day; moving the start to 00:30 makes "01:00" the same day, not the next one.
+    const night = { id: 'n', start_at: '2026-12-10T17:30:10.000Z', end_at: '2026-12-10T19:30:20.000Z' }
+    expect(timesFromForm(night, { ...form(night), startTime: '00:30' }, tz)).toEqual({ start_at: '2026-12-09T19:00:00.000Z', end_at: '2026-12-09T19:30:00.000Z' })
+  })
+  it('prefills a gap between timer entries without touching either of them', () => {
+    const a = { id: 'a', category: 'work', start_at: '2026-12-15T04:30:10.000Z', end_at: '2026-12-15T04:45:20.000Z' }
+    const b = { id: 'b', category: 'work', start_at: '2026-12-15T05:30:40.500Z', end_at: '2026-12-15T06:00:00.000Z' }
+    const day = daySummary([a, b], '2026-12-15', tz, categoryIndex(), { nowMs: Date.parse('2026-12-16T08:00:00Z') })
+    const gap = day.segments.filter((x) => x.kind === 'untracked')[1]
+    const range = { start_at: new Date(gap.fromMs).toISOString(), end_at: new Date(gap.toMs).toISOString() }
+    expect(range).toEqual({ start_at: a.end_at, end_at: b.start_at })
+    expect(findOverlaps([a, b], timesFromForm(range, form(range), tz), Date.now())).toEqual([])
+  })
+  it('counts a forgotten running timer for 24 hours at most, as stopping it would', () => {
+    const e = { id: 'f', category: 'work', start_at: '2026-12-13T03:30:00.000Z', end_at: null }
+    const sum = rangeSummary([e], { from: '2026-12-13', to: '2026-12-19' }, tz, categoryIndex(), { nowMs: Date.parse('2026-12-16T12:30:00Z'), today: '2026-12-16' })
+    expect(sum.totals.tracked).toBe(24 * 60)
+    expect(sum.trackedDays).toBe(2)
   })
 })

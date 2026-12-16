@@ -27,3 +27,14 @@ describe('health form', () => {
     expect(healthToForm({ bedtime: '23:30:00', water_ml: 10, weight_kg: 70.2 })).toMatchObject({ bedtime: '23:30', water_ml: '10', weight_kg: '70.2' })
   })
 })
+
+describe('health form and a sleep logged from a notification', () => {
+  const save = (stored: Record<string, unknown>, edit: object) => healthFormToPayload(healthFormSchema.parse({ ...healthToForm(stored), ...edit }), stored)
+  it('keeps the stored duration while the times are unchanged', () => {
+    expect(save({ sleep_minutes: 450 }, { steps: '4000' })).not.toHaveProperty('sleep_minutes')
+    const timed = { bedtime: '23:00:00', wake_time: '07:00:00', sleep_minutes: 450 }
+    expect(save(timed, { steps: '4000' })).not.toHaveProperty('sleep_minutes')
+    expect(save(timed, { wake_time: '06:00' }).sleep_minutes).toBe(420)
+    expect(save(timed, { bedtime: '', wake_time: '' }).sleep_minutes).toBeNull()
+  })
+})

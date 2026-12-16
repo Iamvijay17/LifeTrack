@@ -1,5 +1,5 @@
 // Pure health-log logic (no React, no Supabase): the daily form <-> record conversion, the last-7-days series and summaries.
-import { addDays, eachDay, fmtDay, sleepDetailsToForm, sleepDetailsToPayload } from '@lifetrack/utils'
+import { addDays, eachDay, fmtDay, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch } from '@lifetrack/utils'
 import { sleepMinutes } from './sleep'
 
 // -------------------------------------------------------------- form <-> record
@@ -15,13 +15,13 @@ export const logToForm = (h) => ({
   ...sleepDetailsToForm(h),
 })
 
-/** The daily-log form values -> the columns to store. Sleep duration is derived here, never typed. `stored` is the day's saved log, if any. */
+/** The daily-log form values -> the columns to store. Sleep duration is derived from the times (see sleepMinutesPatch). `stored` is the day's saved log, if any. */
 export function formToLog(v, stored) {
   const n = (s) => (s === '' ? null : Number(s))
   return {
     bedtime: v.bedtime || null,
     wake_time: v.wake_time || null,
-    sleep_minutes: v.bedtime ? sleepMinutes(v.bedtime, v.wake_time) : null,
+    ...sleepMinutesPatch(v, stored, v.bedtime ? sleepMinutes(v.bedtime, v.wake_time) : null),
     water_ml: n(v.water_ml) ?? 0,
     steps: n(v.steps) ?? 0,
     energy_level: n(v.energy_level),
@@ -40,6 +40,7 @@ export function healthWeek(logs, today) {
       d,
       label: fmtDay(d, 'EEE'),
       sleep: h?.sleep_minutes != null ? Math.round((h.sleep_minutes / 60) * 10) / 10 : null,
+      minutes: h?.sleep_minutes ?? null, // averages use this: `sleep` is rounded for the chart
       water: h?.water_ml || null,
       steps: h?.steps || null,
     }
@@ -49,7 +50,7 @@ export function healthWeek(logs, today) {
 /** Average sleep in minutes over the nights that were logged (null when none) and how many nights that was. */
 export function averageSleep(week) {
   const nights = week.filter((w) => w.sleep != null)
-  return { minutes: nights.length ? (nights.reduce((a, b) => a + b.sleep, 0) / nights.length) * 60 : null, nights: nights.length }
+  return { minutes: nights.length ? (nights.reduce((a, b) => a + (b.minutes ?? b.sleep * 60), 0) / nights.length) : null, nights: nights.length }
 }
 
 /** Body weight from the daily logs: first, latest, change since the first log, and the last `limit` points for the chart. */

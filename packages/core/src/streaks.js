@@ -124,18 +124,29 @@ export function completion(habit, logs, from, to, today, weekStartsOn = 1, tz = 
   if (archivedOn && archivedOn < hi) hi = archivedOn
   if (lo > hi) return { done: 0, expected: 0, rate: null }
   if (habit.frequency === 'weekly') {
+    // A week's shortfall is known only once the week is over, and belongs to the range its last day falls in: a range that cuts a week
+    // in half (a month view, "today") must not be charged the whole target for the few days of it that it holds.
     let done = 0
-    let weeks = 0
+    let expected = 0
     for (let w = startOfWeek(lo, weekStartsOn); w <= hi; w = addDays(w, 7)) {
       if (weekPaused(habit, w)) continue
-      weeks++
+      let inRange = 0
+      let inWeek = 0
+      let open = 0 // days of this week the habit could be done on
       for (let i = 0; i < 7; i++) {
         const d = addDays(w, i)
-        if (d >= lo && d <= hi && map.get(d) === 'done') done++
+        if (d >= habit.start_date && !isPaused(habit, d)) open++
+        if (map.get(d) !== 'done') continue
+        inWeek++
+        if (d >= lo && d <= hi) inRange++
       }
+      const end = addDays(w, 6)
+      const missed = end <= hi && end < today ? Math.max(0, Math.min(habit.weekly_target, open) - inWeek) : 0
+      const counted = Math.min(inRange, habit.weekly_target)
+      done += counted
+      expected += counted + missed
     }
-    const expected = weeks * habit.weekly_target
-    return { done: Math.min(done, expected), expected, rate: expected ? Math.min(1, done / expected) : null }
+    return { done, expected, rate: expected ? done / expected : null }
   }
   let done = 0,
     expected = 0

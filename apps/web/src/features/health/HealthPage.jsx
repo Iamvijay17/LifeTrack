@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
-import { useTables } from '@/hooks/store'
+import { useTable, useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { averageSleep, healthWeek, recentLogs, weightSeries } from '@/domain/health'
@@ -34,6 +34,8 @@ export default function HealthPage() {
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, error, refetch } = useTables('health_logs', 'workouts')
+  // Not part of the page's gate: the daily log must work on a database without the naps table.
+  const { rows: sessions } = useTable('sleep_sessions')
   const [date, setDate] = useState(null)
   const day = date ?? today
   const [waterOpen, setWaterOpen] = useState(false)
@@ -88,7 +90,7 @@ export default function HealthPage() {
               energy={energy}
             />
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-              <DailyLogForm day={day} today={today} log={logs.find((h) => h.log_date === day)} onDayChange={setDate} />
+              <DailyLogForm day={day} today={today} log={logs.find((h) => h.log_date === day)} sessions={sessions} onDayChange={setDate} />
               <HealthCharts
                 logs={logs}
                 workouts={data.workouts}

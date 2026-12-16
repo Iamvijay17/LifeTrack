@@ -9,7 +9,7 @@ export const isValidCustomWater = (n) => Number.isFinite(n) && Math.floor(n) > 0
 export function healthWeek(logs, today) {
   return eachDay(addDays(today, -6), today).map((d) => {
     const h = logs.find((x) => x.log_date === d)
-    return { d, label: fmtDay(d, 'EEE'), sleep: h?.sleep_minutes != null ? Math.round((h.sleep_minutes / 60) * 10) / 10 : null, water: h?.water_ml || null, steps: h?.steps || null }
+    return { d, label: fmtDay(d, 'EEE'), sleep: h?.sleep_minutes != null ? Math.round((h.sleep_minutes / 60) * 10) / 10 : null, minutes: h?.sleep_minutes ?? null, water: h?.water_ml || null, steps: h?.steps || null }
   })
 }
 
@@ -21,7 +21,7 @@ export function healthSummary(logs, today) {
   return {
     week,
     nightsLogged: sleepVals.length,
-    avgSleepMinutes: sleepVals.length ? (sleepVals.reduce((a, b) => a + b.sleep, 0) / sleepVals.length) * 60 : null,
+    avgSleepMinutes: sleepVals.length ? sleepVals.reduce((a, b) => a + b.minutes, 0) / sleepVals.length : null,
     todayLog: logs.find((h) => h.log_date === today) ?? null,
     latestWeight: last ? Number(last.weight_kg) : null,
     weightChange: weights.length > 1 ? Number(last.weight_kg) - Number(first.weight_kg) : null,

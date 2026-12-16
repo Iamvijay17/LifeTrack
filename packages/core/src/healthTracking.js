@@ -82,7 +82,8 @@ export function rangeSummary(logs, { from, to, workouts = [], goalMinutes }) {
   const out = {}
   for (const [name, pick] of Object.entries(VALUES)) {
     const values = inRange.map(pick).filter((v) => v != null)
-    out[name] = { average: round(mean(values), DECIMALS[name]), days: values.length }
+    // Sleep is in hours and is turned back into minutes for display: one decimal would move 7h 20m to 7h 18m.
+    out[name] = { average: round(mean(values), name === 'sleep' ? 2 : DECIMALS[name]), days: values.length }
   }
   const cardioDays = workouts.filter((w) => w.workout_date >= from && w.workout_date <= to).map((w) => w.workout_date)
   const byDate = new Map(inRange.map((h) => [h.log_date, h]))

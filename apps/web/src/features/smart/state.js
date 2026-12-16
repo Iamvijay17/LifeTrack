@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import {
   dismissBanner,
   markTip,
@@ -30,6 +30,10 @@ const readLocal = (id) => {
   }
 }
 
+const needColumn = () => {
+  if (!remoteOk) throw new Error('banner_state is not available on this account yet')
+}
+
 const store = createBannerStore({
   saveLocal: (state) => {
     if (!uid) return
@@ -39,8 +43,12 @@ const store = createBannerStore({
       /* private mode or full storage: the account copy still holds it */
     }
   },
+  readRemote: async () => {
+    needColumn()
+    return (await db.list('user_settings'))[0]?.banner_state
+  },
   saveRemote: async (state) => {
-    if (!remoteOk) throw new Error('banner_state is not available on this account yet')
+    needColumn()
     const rows = await db.upsert('user_settings', [{ banner_state: state }], { onConflict: 'user_id' })
     patch('user_settings', rows)
   },
@@ -67,26 +75,44 @@ export const forgetBannerState = (id) => {
   }
 }
 
-/** Mount once in the signed-in shell: loads this account's banner state, folds in the account copy and changes made on other devices. */
+/** The longest the banners wait for the account's copy before going ahead with what this browser knows. */
+export const ACCOUNT_WAIT_MS = 8000
+
+/**
+ * Mount once in the signed-in shell: loads this account's banner state, folds in the account copy and changes made on other devices. Returns true once
+ * the account copy has arrived, its read has failed, or `ACCOUNT_WAIT_MS` has passed. Choosing banners before that would bring back ones already
+ * dismissed (signing out removes this browser's copy).
+ */
 export function useBannerSync() {
   const { user } = useAuth()
   const { row, loading, settings } = useSettings()
   const id = user?.id ?? null
+  const [settled, setSettled] = useState(null) // the account that no longer needs waiting for
   useEffect(() => {
     if (!id) return
     startBannerStore(id)
     const flush = () => void bannerStore.flush()
+    const retry = () => void bannerStore.retry()
     window.addEventListener('pagehide', flush)
+    window.addEventListener('online', retry)
+    window.addEventListener('focus', retry)
+    const timer = setTimeout(() => setSettled(id), ACCOUNT_WAIT_MS)
     return () => {
+      clearTimeout(timer)
       window.removeEventListener('pagehide', flush)
+      window.removeEventListener('online', retry)
+      window.removeEventListener('focus', retry)
       stopBannerStore()
     }
   }, [id])
   const remote = settings.banner_state
   useEffect(() => {
     remoteOk = !!row && 'banner_state' in row
-    if (id && !loading && remoteOk) bannerStore.receiveRemote(remote)
+    if (!id || loading) return
+    if (remoteOk) bannerStore.receiveRemote(remote)
+    setSettled(id)
   }, [id, loading, row, remote])
+  return !!id && settled === id
 }
 
 const subscribe = (f) => bannerStore.subscribe(f)

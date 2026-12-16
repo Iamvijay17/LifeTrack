@@ -10,7 +10,7 @@ import { requiredDay } from '@/lib/validation'
 import { saveTimeEntry } from '@/services/api'
 import { AppError } from '@/services/errors'
 import { toast } from 'sonner'
-import { entryFromLocal, localParts } from '@lifetrack/core/timeAudit'
+import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
 import { clock, columnsOf, fieldValue, mins } from './format'
 
 const schema = z.object({
@@ -41,8 +41,15 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
     }
     const end = roundDown(nowMs)
     const dayEnd = date === localParts({ start_at: new Date(nowMs).toISOString() }, tz).date
+    // Just after midnight the hour before now started yesterday.
     return dayEnd
-      ? { date, startTime: clock(end - 60 * 60_000, tz), endTime: clock(end, tz), category: 'work', note: '' }
+      ? {
+          date: localParts({ start_at: new Date(end - 60 * 60_000).toISOString() }, tz).date,
+          startTime: clock(end - 60 * 60_000, tz),
+          endTime: clock(end, tz),
+          category: 'work',
+          note: '',
+        }
       : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' }
   }
   const fromEntry = (e) => {
@@ -61,13 +68,13 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
     valuesFor: () => (entry ? fromEntry(entry) : blank()),
   })
   const v = watch()
-  const past = /^\d{2}:\d{2}$/.test(v.startTime ?? '') && /^\d{2}:\d{2}$/.test(v.endTime ?? '') && v.endTime <= v.startTime && !running
+  // Asked of the times that would be saved: an untouched block under a minute long shows the same start and end but does not cross midnight.
+  const times = running ? null : timesFromForm(entry ?? range, v, tz)
+  const span = times && localParts(times, tz)
+  const past = !!span && span.endDate !== span.date
 
   const [save, pending] = useAction(async (values, fit = false) => {
-    const times = entryFromLocal(
-      { date: values.date, startTime: values.startTime, endTime: running ? values.startTime : values.endTime },
-      tz,
-    )
+    const times = timesFromForm(entry ?? range, values, tz)
     if (!times) throw new AppError('Check the date and the times.')
     const row = { ...columnsOf(values.category), note: values.note, start_at: times.start_at }
     if (!running) row.end_at = times.end_at

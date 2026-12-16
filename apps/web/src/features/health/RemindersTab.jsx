@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { WATER_INTERVALS, healthReminders } from '@lifetrack/core/healthWellness'
+import { WATER_INTERVALS, healthReminders, healthRemindersProblem } from '@lifetrack/core/healthWellness'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, Input, Select, Switch } from '@/components/ui/form'
@@ -22,6 +22,8 @@ export function RemindersTab() {
   const set = (name, patch) => setDraft({ ...r, [name]: { ...r[name], ...patch } })
   const [submit, saving] = useAction(
     async () => {
+      const problem = healthRemindersProblem(r)
+      if (problem) throw new Error(problem)
       await save({ habit_prefs: { ...settings.habit_prefs, health_reminders: r } })
       setDraft(null)
     },

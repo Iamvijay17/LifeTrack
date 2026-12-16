@@ -55,3 +55,12 @@ export function sleepDetailsToPayload(v: Partial<SleepDetailsForm>, stored?: Sto
   if (environment || has('sleep_environment')) out.sleep_environment = environment
   return out
 }
+
+/**
+ * The daily form's `sleep_minutes` column. Left out (so the stored value stays) when the two times are as stored and a duration is already there: a quick
+ * answer from a notification stores only the duration, and may differ from the times. Changing or clearing the times sends the new duration.
+ */
+export function sleepMinutesPatch(v: { bedtime: string; wake_time: string }, stored: Stored, computed: number | null): { sleep_minutes?: number | null } {
+  const same = (key: 'bedtime' | 'wake_time') => String(stored?.[key] ?? '').slice(0, 5) === v[key]
+  return stored?.sleep_minutes != null && same('bedtime') && same('wake_time') ? {} : { sleep_minutes: computed }
+}

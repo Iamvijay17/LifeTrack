@@ -341,6 +341,22 @@ async function outbox_settled() {
 }
 
 describe('duplicate prevention', () => {
+  it('a routine run is never claimed offline: the server or another device may already be running it', async () => {
+    await boot()
+    await loaded('automation_executions')
+    server.current.online = false
+    await expect(store.insert('automation_executions', { workflow_id: 'w', dedupe_key: 'slot:2026-12-14@08:00' })).rejects.toThrow()
+    expect(store.peek('automation_executions')).toEqual([])
+    expect(sync.entries()).toEqual([])
+  })
+  it('progress on a run that was already claimed waits for the connection, so finished steps are not repeated', async () => {
+    await boot()
+    await loaded('automation_executions')
+    const run = await store.insert('automation_executions', { workflow_id: 'w', dedupe_key: 'slot:2026-12-14@08:00', status: 'running' })
+    setOnline(false)
+    await store.update('automation_executions', run.id, { status: 'completed' })
+    expect(sync.entries()).toHaveLength(1)
+  })
   it('a request that succeeded but whose answer was lost is not applied twice', async () => {
     await boot()
     await loaded('tasks')

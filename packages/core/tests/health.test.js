@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { healthSummary, healthWeek, historyLine, isValidCustomWater, signedKg } from '../src/health'
 import { sleepMinutes } from '../src/sleep'
+import { averageSleep, formToLog, healthWeek as webWeek, logToForm } from '../src/web/health'
 
 const L = (d, o = {}) => ({ id: d, log_date: d, sleep_minutes: null, water_ml: 0, steps: 0, energy_level: null, weight_kg: null, ...o })
 describe('health', () => {
@@ -32,5 +33,22 @@ describe('health', () => {
     expect(signedKg(0.5)).toBe('+0.5 kg')
     expect(historyLine(L('x', { sleep_minutes: 90, water_ml: 250, energy_level: 3 }))).toBe('Sleep 1h 30m  ·  Water 250 ml  ·  Energy 3/5')
     expect([0, 1, 5000, 5001, NaN].map(isValidCustomWater)).toEqual([false, true, true, false, false])
+  })
+})
+
+describe('regressions', () => {
+  it('the average of 7h 20m is 7h 20m, not the chart value 7.3h', () => {
+    const logs = [L('2026-11-02', { sleep_minutes: 440 })]
+    expect(healthSummary(logs, '2026-11-02').avgSleepMinutes).toBe(440)
+    expect(averageSleep(webWeek(logs, '2026-11-02')).minutes).toBe(440)
+  })
+  it('saving the web daily log keeps a sleep logged from a notification', () => {
+    const quick = L('2026-11-02', { sleep_minutes: 450 })
+    const save = (stored, edit) => formToLog({ ...logToForm(stored), ...edit }, stored)
+    expect(save(quick, { steps: '4000' })).not.toHaveProperty('sleep_minutes') // left as stored
+    const timed = L('2026-11-02', { bedtime: '23:00:00', wake_time: '07:00:00', sleep_minutes: 450 }) // times say 8h, the answer 7.5h
+    expect(save(timed, { steps: '4000' })).not.toHaveProperty('sleep_minutes')
+    expect(save(timed, { wake_time: '06:00' }).sleep_minutes).toBe(420)
+    expect(save(timed, { bedtime: '', wake_time: '' }).sleep_minutes).toBeNull()
   })
 })

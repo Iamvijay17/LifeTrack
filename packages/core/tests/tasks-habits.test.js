@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupTasksForDay, taskFlags, byPriority, isOpen } from '../src/tasks'
+import { completion } from '../src/streaks'
 import { habitStats, habitSummary, habitHeatmap, levelFor, scheduleLabel, pctText, isScheduledOn } from '../src/habits'
 
 const T = (o) => ({ id: o.id, title: o.id, status: 'pending', priority: 'medium', due_date: '2026-11-02', created_at: '2026-11-01T00:00:00Z', ...o })
@@ -68,5 +69,29 @@ describe('habit stats', () => {
     expect(pctText(null)).toBe('—')
     expect([0, 0.2, 0.5, 0.9, 1].map(levelFor)).toEqual([0, 1, 2, 3, 4])
     expect(isScheduledOn({ frequency: 'weekly' }, TODAY)).toBe(true)
+  })
+})
+
+describe('completion of a weekly habit', () => {
+  // 2026-11-02 is a Monday; weeks start on Monday.
+  const h = { id: 'w', frequency: 'weekly', weekly_target: 3, start_date: '2026-10-05', days_of_week: [] }
+  const logs = (...days) => days.map((d) => ({ log_date: d, status: 'done' }))
+  const run = (l, from, to, today, habit = h) => completion(habit, l, from, to, today, 1)
+
+  it('asks nothing of a week that is still running', () => {
+    expect(run([], '2026-11-02', '2026-11-02', '2026-11-02')).toEqual({ done: 0, expected: 0, rate: null })
+    expect(run(logs('2026-11-02'), '2026-11-02', '2026-11-04', '2026-11-04')).toEqual({ done: 1, expected: 1, rate: 1 })
+  })
+  it('charges the shortfall once the week is over, to the range holding its last day', () => {
+    const l = logs('2026-10-26')
+    expect(run(l, '2026-10-26', '2026-10-31', '2026-11-10')).toEqual({ done: 1, expected: 1, rate: 1 }) // the week ends 1 November
+    expect(run(l, '2026-11-01', '2026-11-01', '2026-11-10')).toEqual({ done: 0, expected: 2, rate: 0 })
+  })
+  it('counts the check-ins made before the range towards the week\'s target, and no more than the target', () => {
+    expect(run(logs('2026-10-26', '2026-10-27', '2026-10-28'), '2026-11-01', '2026-11-01', '2026-11-10')).toEqual({ done: 0, expected: 0, rate: null })
+    expect(run(logs('2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'), '2026-11-02', '2026-11-08', '2026-11-10')).toEqual({ done: 3, expected: 3, rate: 1 })
+  })
+  it('expects no more than the days a habit that started mid-week had', () => {
+    expect(run([], '2026-11-02', '2026-11-08', '2026-11-10', { ...h, start_date: '2026-11-07' })).toEqual({ done: 0, expected: 2, rate: 0 })
   })
 })

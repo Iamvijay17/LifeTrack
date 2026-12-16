@@ -104,4 +104,21 @@ describe('Time Audit screen', () => {
     expect(save).toHaveBeenCalledTimes(2)
     expect((save.mock.calls[1] as any[])[2]).toMatchObject({ fit: true })
   }, 20000)
+
+  it("logs exactly the gap between timer entries, and editing a short entry keeps its seconds", async () => {
+    const a = E('2026-12-15', '09:00', '10:00', 'work', { end_at: '2026-12-15T04:30:20.000Z' })
+    const b = E('2026-12-15', '11:00', '11:30', 'work', { start_at: '2026-12-15T05:30:40.000Z', end_at: '2026-12-15T05:31:10.000Z' })
+    mockTables = { user_settings: settings, time_entries: [a, b] }
+    const save = jest.spyOn(api, 'saveTimeEntry').mockResolvedValue({ id: 'new' } as any)
+    await show()
+    fireEvent.press(await screen.findByRole('button', { name: 'Log 10:00 to 11:00' }, { timeout: 8000 }))
+    fireEvent.press(await screen.findByRole('button', { name: 'Log time' }))
+    await screen.findByText('Time Audit')
+    expect((save.mock.calls[0] as any[])[1]).toMatchObject({ start_at: a.end_at, end_at: b.start_at })
+    fireEvent.press(await screen.findByRole('button', { name: 'Edit Work 11:00 to 11:01' }))
+    expect(screen.queryByText(/crosses midnight/)).toBeNull()
+    fireEvent.press(await screen.findByRole('button', { name: 'Save changes' }))
+    await screen.findByText('Time Audit')
+    expect((save.mock.calls[1] as any[])[1]).toMatchObject({ start_at: b.start_at, end_at: b.end_at })
+  }, 20000)
 })

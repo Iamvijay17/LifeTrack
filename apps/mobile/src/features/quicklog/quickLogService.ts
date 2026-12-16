@@ -1,7 +1,7 @@
 // Quick-log reminders on the phone: schedules the notifications (each with answer buttons) and logs the answer when a button is tapped, even with the
 // app closed. Every device dependency is injected (no Expo imports here), so the rules are unit-tested without a phone. The device wiring is in ./index.ts.
 // What the reminders are (types, questions, buttons, times) and the rules for them are in @lifetrack/core/quickLog, shared with the web editor.
-import { addDays, dateStrInTz, timeStrInTz } from '@lifetrack/utils'
+import { dateStrInTz, timeStrInTz } from '@lifetrack/utils'
 import {
   buttonValues, categoryIdFor, goalReached, loggedText, logOp, notificationContent, parseQuickAction, planAll, quickActions, quickLogsOf,
 } from '@lifetrack/core/quickLog'
@@ -49,6 +49,8 @@ const HANDLED_KEY = 'lifetrack:quick-log-handled'
 const DEFAULT_TZ = 'Asia/Kolkata'
 const MAX_PENDING = 20 // answers kept for a later try; more than this is not a real queue
 export const slotId = (itemId: string, atMs: number) => `ql-${itemId}-${atMs}`
+/** The day a reminder asked about, from the slot time in its id; null for any other id. */
+const slotDate = (id: string, tz: string) => { const m = /^ql-[a-z0-9]+-(\d{10,})$/.exec(id); return m ? dateStrInTz(Number(m[1]), tz) : null }
 
 const missingFunction = (e: { message: string; code?: string }) => e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message)
 /** Failures worth trying again later: no network, or a lock (the app lock or a Nutrition / Health module lock) that opening the app clears. */
@@ -135,12 +137,11 @@ export function createQuickLogs(d: QuickLogDeps) {
     return done
   })
 
-  /** Today's reminders of this type are no longer wanted once its answer is in. Later days stay. */
-  const dropTodaysSlots = async (type: string) => {
+  /** The reminders of this type for `date` are no longer wanted once that day's answer is in. Other days stay. */
+  const dropSlots = async (type: string, date: string) => {
     const s = await read<State | null>(STATE_KEY, null)
     if (!s) return
-    const tomorrow = addDays(dateStrInTz(now(), s.tz || DEFAULT_TZ), 1)
-    const gone = s.slots.filter((x) => x.type === type && dateStrInTz(x.atMs, s.tz || DEFAULT_TZ) < tomorrow)
+    const gone = s.slots.filter((x) => x.type === type && dateStrInTz(x.atMs, s.tz || DEFAULT_TZ) === date)
     if (!gone.length) return
     await d.cancel(gone.map((x) => x.id)).catch(() => {})
     await write(STATE_KEY, { ...s, slots: s.slots.filter((x) => !gone.includes(x)), sig: `${s.sig}:answered` })
@@ -164,7 +165,8 @@ export function createQuickLogs(d: QuickLogDeps) {
     const { type, value } = action as { type: string; value: number }
     const state = await read<State | null>(STATE_KEY, null)
     const tz = state?.tz || DEFAULT_TZ
-    const date = dateStrInTz(now(), tz)
+    // Water counts when it is tapped. Mood and sleep answer the day that was asked about, even when tapped the next morning.
+    const date = (type !== 'water' && slotDate(nid, tz)) || dateStrInTz(now(), tz)
     const time = timeStrInTz(now(), tz)
     const link = type === 'water' ? '/nutrition' : '/health'
     if (!(await d.hasSession())) {
@@ -175,7 +177,7 @@ export function createQuickLogs(d: QuickLogDeps) {
     if (r.ok) {
       const goalMl = state?.goalMl ?? 0
       await d.present({ ...loggedText(type, value, { totalMl: r.totalMl, goalMl }), data: { kind: 'quicklog-logged', link } }, nid)
-      if (type !== 'water' || (r.totalMl != null && goalReached(goalMl, r.totalMl))) await dropTodaysSlots(type)
+      if (type !== 'water' || (r.totalMl != null && goalReached(goalMl, r.totalMl))) await dropSlots(type, date)
       return out('logged', nid)
     }
     if (retryable(r.error)) {
@@ -201,6 +203,8 @@ export function createQuickLogs(d: QuickLogDeps) {
     flushPending,
     /** Remove every scheduled reminder (sign-out, or everything was switched off). */
     cancelAll: () => serial(cancelAll),
+    /** Sign-out: also forgets the answers still waiting, so they are never logged into the next account. */
+    signOut: () => serial(async () => { await cancelAll(); await d.storage.removeItem(PENDING_KEY) }),
     /** A test reminder in a few seconds with the item's own question and buttons, so you can see them work. It is not one of the kept slots. */
     async sendTest(item: any, input: SyncInput) {
       const p = prepare(item, input, now())

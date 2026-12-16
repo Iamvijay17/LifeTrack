@@ -185,7 +185,7 @@ describe('groups and the summary', () => {
   })
   it('counts the comparable figures', () => {
     expect(r.summary.comparable).toBe(r.summary.better + r.summary.worse + r.summary.same + r.summary.changed)
-    expect(r.summary.unavailable).toBe(THEN_NOW_METRICS.length - r.summary.comparable)
+    expect(r.summary.unavailable).toBe(THEN_NOW_METRICS.filter((m) => !m.duplicateOf).length - r.summary.comparable)
     expect(summarise([{ verdict: 'unavailable' }])).toMatchObject({ comparable: 0, unavailable: 1 })
   })
   it('a tie between better and worse reads as mixed', () => {
@@ -269,5 +269,41 @@ describe('shared formatting', () => {
   it('has a word for every verdict and trend', () => {
     for (const v of ['better', 'worse', 'same', 'changed', 'unavailable']) expect(VERDICT_WORD[v]).toBeTruthy()
     for (const t of ['improving', 'declining', 'mixed', 'unavailable']) expect(TREND_WORD[t]).toBeTruthy()
+  })
+})
+
+describe('regressions', () => {
+  const gym = { id: 'w', name: 'Gym', frequency: 'weekly', weekly_target: 3, start_date: '2026-09-01', days_of_week: [], archived_at: null }
+  const done = (days) => days.map((d) => ({ id: d, habit_id: 'w', log_date: d, status: 'done' }))
+
+  it('charges no missed check-in for weeks whose target was met, however the month cuts them', () => {
+    const days = []
+    for (let t = Date.parse('2026-09-28'); t <= Date.parse(TODAY); t += 86_400_000) {
+      const d = new Date(t)
+      if ([1, 2, 3].includes(d.getUTCDay())) days.push(d.toISOString().slice(0, 10))
+    }
+    const r = buildThenNow(raw({ habits: [gym], habit_logs: done(days) }), opts('month'))
+    expect(get(r, 'habitsMissed')).toMatchObject({ cur: 0, prev: 0 })
+    expect(get(r, 'habitRate')).toMatchObject({ cur: 1, prev: 1 })
+  })
+  it('dates a completion in the person\'s time zone, not in UTC', () => {
+    const goals = [{ id: 'g', title: 'G', status: 'completed', created_at: '2026-11-01T06:00:00Z', completed_at: '2026-11-17T20:30:00Z' }] // 18 Nov 02:00 in Kolkata
+    expect(get(buildThenNow(raw({ goals }), opts('day')), 'goalsDone')).toMatchObject({ cur: 1, prev: 0 })
+    expect(get(buildThenNow(raw({ goals }), opts('day', { tz: 'America/New_York' })), 'goalsDone')).toMatchObject({ cur: 0, prev: 1 })
+  })
+  it('does not show a habit or goals that did not exist yet as zero', () => {
+    const fresh = { ...habit, id: 'new', name: 'New', start_date: '2026-11-01' }
+    const logs = [{ id: 'a', habit_id: 'new', log_date: '2026-11-02', status: 'done' }, { id: 'b', habit_id: 'hb', log_date: '2026-10-02', status: 'done' }]
+    const goals = [{ id: 'g', title: 'G', status: 'completed', created_at: '2026-11-01T06:00:00Z', completed_at: '2026-11-10T06:00:00Z' }]
+    const r = buildThenNow(raw({ habits: [habit, fresh], habit_logs: logs, goals }), opts('month'))
+    expect(r.breakdowns.habits.find((x) => x.label === 'New')).toMatchObject({ prev: null, verdict: 'unavailable', fromZero: false })
+    expect(get(r, 'goalsDone')).toMatchObject({ cur: 1, prev: null, verdict: 'unavailable' })
+    expect(get(r, 'milestonesDone').prev).toBeNull()
+  })
+  it('counts daily steps once in the headline figures', () => {
+    const r = buildThenNow(raw({ health_logs: [hl('2026-10-02', { steps: 1000 }), hl('2026-11-02', { steps: 9000 })] }), opts('month'))
+    expect(get(r, 'steps').verdict).toBe('better')
+    expect(get(r, 'stepsHealth').verdict).toBe('better')
+    expect(r.summary).toMatchObject({ comparable: 1, better: 1 })
   })
 })
