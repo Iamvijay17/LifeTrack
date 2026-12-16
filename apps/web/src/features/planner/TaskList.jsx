@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import { CheckButton } from '@/components/shared/CheckButton'
 import { Strike } from '@/components/shared/Strike'
-import { m, spring } from '@/components/motion/primitives'
+import { Leaving, m, spring } from '@/components/motion/primitives'
 import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
@@ -48,6 +48,7 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
     <m.li
       layout="position"
       layoutId={`task-${task.id}`}
+      exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
       transition={spring.snappy}
       {...rowProps}
       className={cn(
@@ -172,9 +173,11 @@ export function TaskSection({ title, tasks, today, onEdit, showDue, hint, empty,
       {hint && <p className="mb-1 text-xs text-muted-foreground">{hint}</p>}
       {tasks.length ? (
         <ul>
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} today={today} onEdit={onEdit} showDue={showDue} rowProps={rowProps?.(t)} />
-          ))}
+          <Leaving>
+            {tasks.map((t) => (
+              <TaskRow key={t.id} task={t} today={today} onEdit={onEdit} showDue={showDue} rowProps={rowProps?.(t)} />
+            ))}
+          </Leaving>
         </ul>
       ) : (
         <p className="px-2 py-3 text-sm text-muted-foreground">{empty}</p>

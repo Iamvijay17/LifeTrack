@@ -1,5 +1,5 @@
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { LazyMotion, MotionConfig, m, useMotionValue, useSpring } from 'motion/react'
+import { AnimatePresence, LazyMotion, MotionConfig, m, useMotionValue, useSpring } from 'motion/react'
 import { drawCountable, hasCountable, parseCountable } from '@lifetrack/utils'
 import { cn } from '@/lib/utils'
 import { useAppearance } from '@/hooks/useAppearance'
@@ -56,6 +56,26 @@ export const StaggerItem = ({ as = 'div', className, children, ...p }) => {
     </Tag>
   )
 }
+
+/**
+ * A list whose items leave gently and whose neighbours glide up into the gap. Wrap each item in <Item> inside <Leaving>.
+ * `initial={false}` on purpose: arriving is the page's job (cards and <Stagger> already do it).
+ */
+export const Leaving = ({ children }) => <AnimatePresence initial={false}>{children}</AnimatePresence>
+export const itemExit = { opacity: 0, scale: 0.94, transition: { duration: duration.base, ease: ease.in } }
+export const Item = ({ className, children, ...p }) => (
+  <m.div
+    layout="position"
+    initial={{ opacity: 0, scale: 0.94 }}
+    animate={{ opacity: 1, scale: 1 }}
+    exit={itemExit}
+    transition={spring.snappy}
+    className={className}
+    {...p}
+  >
+    {children}
+  </m.div>
+)
 
 /** Rises in the first time it scrolls into view. */
 export const Reveal = ({ delay = 0, y = 14, as = 'div', className, children, ...p }) => {

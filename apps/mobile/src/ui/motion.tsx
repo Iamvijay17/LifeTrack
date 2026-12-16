@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Pressable, StyleSheet, Text, View, useWindowDimensions, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
 import { motion, type ModuleName } from '@lifetrack/design-tokens'
@@ -24,6 +24,21 @@ AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { deviceReduc
 export function setMotionPreference(reduce: boolean) { if (chosenReduced !== reduce) { chosenReduced = reduce; changed() } }
 /** True when the person asked for less motion, on the device or in the app's settings. */
 export const useReducedMotion = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => deviceReduced || chosenReduced)
+
+/**
+ * When a list grows or shrinks, the rows around the change glide into place and new ones fade in. Call it with the row count before rendering.
+ * No delete animation on purpose: removing views mid-animation has crashed Android builds before.
+ */
+export function useListMotion(count: number | undefined) {
+  const off = useReducedMotion() || process.env.NODE_ENV === 'test'
+  const before = useRef(count)
+  if (before.current !== count) {
+    if (before.current != null && count != null && !off) {
+      LayoutAnimation.configureNext({ duration: 220, create: { type: 'easeInEaseOut', property: 'opacity' }, update: { type: 'easeInEaseOut' } })
+    }
+    before.current = count
+  }
+}
 
 // Cards that appear in the same commit take turns: each takes the next slot, and the count starts over once they have all mounted.
 let slot = 0
