@@ -15,6 +15,7 @@ import { useSettings } from '../../hooks/useSettings'
 import { ensureChannels, pushService } from './index'
 import { notificationIdFromData, routeFromNotificationData } from './payload'
 import { presentationFor } from './timerNotifier'
+import { useSettleSources } from './useSettleSources'
 
 // While the app is open, show incoming notifications as banners (and in the notification list) with sound.
 Notifications.setNotificationHandler({
@@ -33,6 +34,7 @@ export function NotificationsBootstrap() {
   const { rows } = useTable<Row & { read_at: string | null }>('notifications')
   const prefs = useRef(settings.notification_prefs)
   prefs.current = settings.notification_prefs
+  useSettleSources()
 
   // Channels + keep this device's push token fresh (never prompts) + react to token rotation.
   useEffect(() => {

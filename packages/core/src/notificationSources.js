@@ -256,3 +256,42 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
 
 /** The candidates whose time has come and has not passed. A late app still gets today's digests; yesterday's are gone. */
 export const dueCandidates = (candidates, nowMs) => candidates.filter((c) => c.dueMs <= nowMs && nowMs < c.expiresMs)
+
+// Some digests say how things stand right now ("3 overdue tasks", "2 habits left today"), unlike something that happened. Once raised they would keep
+// saying it after the work was done, so they are checked against the rows again. Day digests are only checked on their own day; "overdue" is checked
+// whatever day it was raised, and only today's one is kept.
+const OVERDUE = 'src:tasks-overdue:'
+const LIVE = [
+  { kind: 'task', prefix: OVERDUE },
+  { kind: 'task', prefix: 'src:tasks-today:' },
+  { kind: 'habit', prefix: 'src:habits:' },
+  { kind: 'workout', prefix: 'src:workout:' },
+]
+
+/**
+ * Which raised notifications no longer say what is true.
+ * @param rows        the person's notification rows
+ * @param candidates  what `sourceCandidates` says now (all of them, due or not)
+ * @param ctx         { today, kinds: the categories that were really checked — a category that is off or not loaded has no candidates and must be left alone;
+ *                      asOf: optional { kind: ms } of when that category's rows were read, so a notification raised since then is not judged by older rows }
+ * @returns `done`: rows with nothing left to say; `changed`: `{ row, patch: { title, body } }` entries. Unread rows only: read ones are history.
+ */
+export function staleSources(rows, candidates, { today, kinds, asOf = {} }) {
+  const now = new Map(candidates.map((c) => [c.key, c]))
+  const done = []
+  const changed = []
+  for (const row of rows) {
+    if (row.read_at || row.dismissed_at) continue
+    const source = LIVE.find((s) => row.dedupe_key?.startsWith(s.prefix))
+    if (!source || !kinds.includes(source.kind)) continue
+    if (source.prefix !== OVERDUE && row.dedupe_key !== source.prefix + today) continue
+    if (asOf[source.kind] != null && Date.parse(row.created_at) > asOf[source.kind]) continue
+    const c = now.get(row.dedupe_key)
+    if (!c) done.push(row)
+    else {
+      const patch = { title: c.title.slice(0, 200), body: c.body }
+      if (patch.title !== row.title || patch.body !== (row.body ?? '')) changed.push({ row, patch })
+    }
+  }
+  return { done, changed }
+}

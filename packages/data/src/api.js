@@ -381,6 +381,8 @@ export function createApi(store) {
   // A notification is read, snoozed (hidden until a time) or dismissed (out of the inbox, kept in the history). The columns each action writes are
   // in @lifetrack/core/notifications so the web app, the mobile app and the tests agree on them.
   const markNotificationRead = (n) => (n.read_at ? Promise.resolve(n) : store.update('notifications', n.id, readPatch(Date.now())))
+  /** Brings a notification's words up to date (see staleSources in @lifetrack/core/notificationSources). */
+  const refreshNotification = (n, { title, body }) => store.update('notifications', n.id, { title, body })
   const markNotificationUnread = (n) => (n.read_at ? store.update('notifications', n.id, unreadPatch()) : Promise.resolve(n))
   /** Hides a notification until `untilMs`, then it is back in the inbox as unread. Use it for "snooze" and for "reschedule" alike. */
   async function snoozeNotification(n, untilMs, nowMs = Date.now()) {
@@ -685,5 +687,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

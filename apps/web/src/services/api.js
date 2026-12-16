@@ -45,6 +45,7 @@ export const {
   clearReadNotifications,
   markNotificationRead,
   markNotificationUnread,
+  refreshNotification,
   markAllRead,
   snoozeNotification,
   dismissNotification,

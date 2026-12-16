@@ -1,13 +1,26 @@
 import { useEffect, useRef } from 'react'
-import { dueCandidates, sourceCandidates, SOURCE_KINDS, SOURCE_TABLES, sourceTables } from '@lifetrack/core/notificationSources'
+import {
+  dueCandidates,
+  sourceCandidates,
+  SOURCE_KINDS,
+  SOURCE_TABLES,
+  sourceTables,
+  staleSources,
+} from '@lifetrack/core/notificationSources'
+import { categoryEnabled } from '@lifetrack/core/notifications'
+import { dateStrInTz } from '@lifetrack/utils'
 import * as store from '@/hooks/store'
-import { raiseNotification } from '@/services/api'
+import { markNotificationRead, raiseNotification, refreshNotification } from '@/services/api'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { useNotificationSettings } from './useNotificationSettings'
 
 const TICK_MS = 60_000
 // The first check waits a moment, so loading the tables it reads (tasks, habits, transactions…) does not compete with what the page you opened needs.
 const START_DELAY_MS = 2_000
+// Finishing a task or ticking a habit takes its notification down (or updates it) this long after the change, without waiting for the next tick.
+const SETTLE_DELAY_MS = 1_000
+const SETTLE_TABLES = new Set(['tasks', 'habits', 'habit_logs', 'habit_pauses', 'workouts', 'routines'])
+const DONE_MEMORY_MS = 7 * 86_400_000
 
 const memory = (uid) => `lifetrack:raised:${uid}`
 function readRaised(uid) {
@@ -34,6 +47,8 @@ function writeRaised(uid, raised, nowMs) {
  *    a laptop, both try, one wins, nobody is told twice.
  *  - A device also remembers the keys it has raised, so deleting a notification from the history does not bring it back on the next refresh.
  *  - A category whose tables have not loaded (or failed to) is skipped, not treated as empty: an unloaded habit log must never read as "nothing done".
+ *  - A notification that says how things stand ("3 overdue tasks") is brought up to date, or marked read once there is nothing left (staleSources).
+ *    It is marked read once: if you mark it unread again it stays that way on this device.
  */
 export function useSmartNotifications() {
   const { settings, prefs, tz, userId, userSettings } = useNotificationSettings()
@@ -49,49 +64,77 @@ export function useSmartNotifications() {
     let busy = false
     let stopped = false
     const raised = readRaised(userId)
+    /** What the rows say now, leaving out any category whose data is not all there. */
+    const survey = () => {
+      const { settings, prefs, tz, userSettings, healthLocked, locked } = latest.current
+      const usable = { ...prefs }
+      // The "not logged today" nudge checks each module on its own below, so one locked or slow table does not silence the rest.
+      for (const kind of SOURCE_KINDS) if (kind !== 'log' && !SOURCE_TABLES[kind].every(store.isReady)) usable[kind] = false
+      const peek = store.peek
+      const rowsOf = (table, isLockedModule) => (isLockedModule || !store.isReady(table) ? null : peek(table))
+      const nowMs = Date.now()
+      const candidates = sourceCandidates(
+        {
+          tasks: peek('tasks'),
+          habits: peek('habits'),
+          habitLogs: peek('habit_logs'),
+          habitPauses: store.isReady('habit_pauses') ? peek('habit_pauses') : [],
+          workouts: peek('workouts'),
+          routines: peek('routines'),
+          interviews: peek('interview_events'),
+          applications: peek('job_applications'),
+          topics: peek('learning_topics'),
+          recurringRules: peek('recurring_rules'),
+          goals: peek('goals'),
+          milestones: peek('milestones'),
+          transactions: peek('transactions'),
+          budgets: peek('budgets'),
+          healthLogs: healthLocked ? null : peek('health_logs'),
+          logData: {
+            transactions: rowsOf('transactions', locked.finance),
+            food: rowsOf('food_logs', locked.nutrition),
+            health: rowsOf('health_logs', locked.health),
+          },
+        },
+        { nowMs, tz, settings, prefs: usable, user: userSettings },
+      )
+      return { candidates, nowMs, today: dateStrInTz(nowMs, tz), prefs, tz }
+    }
+
+    /** Updates, or marks read, the notifications that no longer say what is true. */
+    const settle = async ({ candidates, nowMs, today, prefs }) => {
+      if (stopped || !store.isFresh('notifications')) return
+      const kinds = SOURCE_KINDS.filter((k) => k !== 'log' && categoryEnabled(prefs, k) && SOURCE_TABLES[k].every(store.isFresh))
+      const { done, changed } = staleSources(store.peek('notifications'), candidates, { today, kinds })
+      const jobs = changed.map(({ row, patch }) => refreshNotification(row, patch))
+      for (const row of done) {
+        if (raised[`done:${row.id}`]) continue
+        raised[`done:${row.id}`] = nowMs + DONE_MEMORY_MS
+        jobs.push(
+          markNotificationRead(row).catch(() => delete raised[`done:${row.id}`]), // not saved: try again next tick
+        )
+      }
+      await Promise.allSettled(jobs)
+    }
+
+    const remember = (nowMs) => {
+      const live = writeRaised(userId, raised, nowMs)
+      for (const k of Object.keys(raised)) if (!(k in live)) delete raised[k]
+    }
+
     const run = async () => {
       if (busy || stopped) return
       busy = true
       try {
-        const { settings, prefs, tz, userSettings, healthLocked, locked } = latest.current
-        const wanted = sourceTables(prefs, settings)
+        const wanted = sourceTables(latest.current.prefs, latest.current.settings)
         // Habit pauses are optional (migration 0018): a missing table means "never paused", it must not hold back the habit nudge.
         const pausesToo = wanted.includes('habits') ? ['habit_pauses'] : []
         await Promise.all([...wanted, ...pausesToo, 'notifications'].map((t) => store.load(t)))
         if (stopped || !store.isReady('notifications')) return
-        // Skip any category whose data is not all there.
-        const usable = { ...prefs }
-        // The "not logged today" nudge checks each module on its own below, so one locked or slow table does not silence the rest.
-        for (const kind of SOURCE_KINDS) if (kind !== 'log' && !SOURCE_TABLES[kind].every(store.isReady)) usable[kind] = false
-        const peek = store.peek
-        const rowsOf = (table, isLockedModule) => (isLockedModule || !store.isReady(table) ? null : peek(table))
-        const nowMs = Date.now()
-        const candidates = sourceCandidates(
-          {
-            tasks: peek('tasks'),
-            habits: peek('habits'),
-            habitLogs: peek('habit_logs'),
-            habitPauses: store.isReady('habit_pauses') ? peek('habit_pauses') : [],
-            workouts: peek('workouts'),
-            routines: peek('routines'),
-            interviews: peek('interview_events'),
-            applications: peek('job_applications'),
-            topics: peek('learning_topics'),
-            recurringRules: peek('recurring_rules'),
-            goals: peek('goals'),
-            milestones: peek('milestones'),
-            transactions: peek('transactions'),
-            budgets: peek('budgets'),
-            healthLogs: healthLocked ? null : peek('health_logs'),
-            logData: {
-              transactions: rowsOf('transactions', locked.finance),
-              food: rowsOf('food_logs', locked.nutrition),
-              health: rowsOf('health_logs', locked.health),
-            },
-          },
-          { nowMs, tz, settings, prefs: usable, user: userSettings },
-        )
-        const existing = new Set(peek('notifications').map((n) => n.dedupe_key))
+        const now = survey()
+        const { candidates, nowMs } = now
+        await settle(now)
+        const existing = new Set(store.peek('notifications').map((n) => n.dedupe_key))
         for (const c of dueCandidates(candidates, nowMs)) {
           if (raised[c.key]) continue
           if (existing.has(c.key)) {
@@ -100,22 +143,39 @@ export function useSmartNotifications() {
           }
           raised[c.key] = c.expiresMs // claim it first so an overlapping tick can't send a second
           try {
-            await raiseNotification({ key: c.key, kind: c.kind, title: c.title, body: c.body, link: c.link, priority: c.priority })
+            await raiseNotification({
+              key: c.key,
+              kind: c.kind,
+              title: c.title,
+              body: c.body,
+              link: c.link,
+              priority: c.priority,
+            })
           } catch {
             delete raised[c.key] // not saved: try again next tick
           }
         }
-        const live = writeRaised(userId, raised, nowMs)
-        for (const k of Object.keys(raised)) if (!(k in live)) delete raised[k]
+        remember(nowMs)
       } finally {
         busy = false
       }
     }
+    let soon
+    const off = store.onTableChange((table) => {
+      if (!SETTLE_TABLES.has(table)) return
+      clearTimeout(soon)
+      soon = setTimeout(() => {
+        const now = survey()
+        void settle(now).then(() => remember(now.nowMs))
+      }, SETTLE_DELAY_MS)
+    })
     const first = setTimeout(run, START_DELAY_MS)
     const id = setInterval(run, TICK_MS)
     window.addEventListener('focus', run)
     return () => {
       stopped = true
+      off()
+      clearTimeout(soon)
       clearTimeout(first)
       clearInterval(id)
       window.removeEventListener('focus', run)

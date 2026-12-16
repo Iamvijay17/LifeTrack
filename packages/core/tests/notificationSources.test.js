@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { zonedToMs } from '@lifetrack/utils'
 import { notificationSettings } from '../src/notifications'
-import { dueCandidates, sourceCandidates, sourceTables } from '../src/notificationSources'
+import { dueCandidates, sourceCandidates, sourceTables, staleSources } from '../src/notificationSources'
 
 const TZ = 'Asia/Kolkata'
 const D = '2026-11-11' // a Wednesday
@@ -166,5 +166,39 @@ describe('dueCandidates and sourceTables', () => {
     expect(sourceTables({ task: false, habit: false, workout: false, job: false, bill: false, study: false, health: false }, settings)).toEqual(['goals', 'milestones'])
     expect(sourceTables({}, notificationSettings({ smart: false }))).toEqual([])
     expect(new Set(sourceTables({}, settings)).size).toBe(sourceTables({}, settings).length)
+  })
+})
+
+describe('staleSources', () => {
+  const row = (o) => ({ id: 'n', dedupe_key: `src:tasks-overdue:${D}`, title: '3 overdue tasks', body: 'a · b · c', read_at: null, dismissed_at: null, created_at: '2026-11-11T02:30:00Z', ...o })
+  const ctx = { today: D, kinds: ['task', 'habit', 'workout'] }
+  const late = (title) => task({ id: title, title, due_date: '2026-11-01' })
+
+  it('is done once nothing is overdue, whichever day it was raised', () => {
+    const rows = [row(), row({ id: 'old', dedupe_key: 'src:tasks-overdue:2026-11-10' })]
+    expect(staleSources(rows, run({ tasks: [task({ status: 'done' })] }), ctx).done).toEqual(rows)
+  })
+
+  it('keeps only today’s overdue notification, with today’s count', () => {
+    const rows = [row(), row({ id: 'old', dedupe_key: 'src:tasks-overdue:2026-11-10' })]
+    const out = staleSources(rows, run({ tasks: [late('Old one')] }), ctx)
+    expect(out.done.map((n) => n.id)).toEqual(['old'])
+    expect(out.changed).toEqual([{ row: rows[0], patch: { title: '1 overdue task', body: 'Old one' } }])
+    expect(staleSources([row({ title: '1 overdue task', body: 'Old one' })], run({ tasks: [late('Old one')] }), ctx)).toEqual({ done: [], changed: [] })
+  })
+
+  it('takes a day digest down when its work is done, and leaves past days as they were', () => {
+    const rows = [row({ id: 'h', dedupe_key: `src:habits:${D}` }), row({ id: 'y', dedupe_key: 'src:habits:2026-11-10' })]
+    const habitLogs = [{ habit_id: 'h1', log_date: D, status: 'done' }]
+    expect(staleSources(rows, run({ habits: [habit()], habitLogs }), ctx).done.map((n) => n.id)).toEqual(['h'])
+  })
+
+  it('leaves alone what it cannot judge: read, dismissed, other sources, unchecked categories and rows newer than the data', () => {
+    const none = run({})
+    const rows = [row({ read_at: '2026-11-11T03:00:00Z' }), row({ dismissed_at: '2026-11-11T03:00:00Z' }), row({ dedupe_key: `src:bills-today:${D}` }), row({ dedupe_key: 'reminder:1' }), row({ dedupe_key: null })]
+    expect(staleSources(rows, none, ctx)).toEqual({ done: [], changed: [] })
+    expect(staleSources([row()], none, { today: D, kinds: ['habit'] })).toEqual({ done: [], changed: [] })
+    expect(staleSources([row()], none, { ...ctx, asOf: { task: at(D, '07:00') } })).toEqual({ done: [], changed: [] }) // raised at 08:00, data from 07:00
+    expect(staleSources([row()], none, { ...ctx, asOf: { task: at(D, '09:00') } }).done).toHaveLength(1)
   })
 })

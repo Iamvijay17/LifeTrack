@@ -615,6 +615,8 @@ export const rpc = (name, args) => tracked(() => db.rpc(name, args))
 export const peek = (table) => get(table).rows
 /** Whether a table has finished loading. A background job must not act on a table that has not (an unloaded list reads as empty, not as unknown). */
 export const isReady = (table) => get(table).status === 'ready'
+/** Loaded, and not the offline copy from an earlier visit: safe to say that something is no longer there. */
+export const isFresh = (table) => isReady(table) && !get(table).cachedAt
 
 // The sync engine hands back what the server confirmed; the screen shows it.
 sync.bindStore({

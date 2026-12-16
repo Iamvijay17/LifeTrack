@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   system: vi.fn(),
   raise: vi.fn(),
+  read: vi.fn(),
+  refresh: vi.fn(),
   tables: {},
   ready: new Set(),
   load: vi.fn(),
@@ -31,10 +33,16 @@ vi.mock('@/hooks/store', () => ({
   useTable: () => ({ rows: mocks.rows }),
   load: (t) => mocks.load(t),
   isReady: (t) => mocks.ready.has(t),
+  isFresh: (t) => mocks.ready.has(t),
+  onTableChange: (fn) => ((mocks.changed = fn), () => (mocks.changed = null)),
   peek: (t) => mocks.tables[t] ?? [],
 }))
 vi.mock('@/features/notifications/browserNotifications', () => ({ showSystemNotification: (o) => mocks.system(o) }))
-vi.mock('@/services/api', () => ({ raiseNotification: (o) => mocks.raise(o) }))
+vi.mock('@/services/api', () => ({
+  raiseNotification: (o) => mocks.raise(o),
+  markNotificationRead: (n) => mocks.read(n),
+  refreshNotification: (n, patch) => mocks.refresh(n, patch),
+}))
 vi.mock('@/features/notifications/useNotificationSettings', () => ({ useNotificationSettings: () => mocks.settings }))
 
 import { useNotificationDelivery } from '@/features/notifications/useNotificationDelivery'
@@ -73,9 +81,11 @@ beforeEach(() => {
   vi.setSystemTime(NOW)
   localStorage.clear()
   Object.assign(mocks, { rows: [], tables: {}, ready: new Set(), settings: settingsFor() })
-  for (const f of [mocks.toast, mocks.navigate, mocks.system, mocks.raise, mocks.load]) f.mockReset()
+  for (const f of [mocks.toast, mocks.navigate, mocks.system, mocks.raise, mocks.read, mocks.refresh, mocks.load]) f.mockReset()
   mocks.system.mockResolvedValue(true)
   mocks.raise.mockResolvedValue({})
+  mocks.read.mockResolvedValue({})
+  mocks.refresh.mockResolvedValue({})
   mocks.load.mockResolvedValue(undefined)
   focus(true)
 })
@@ -432,5 +442,35 @@ describe('useSmartNotifications', () => {
     mocks.settings = { ...settingsFor(), userId: null }
     await run()
     expect(mocks.raise).not.toHaveBeenCalled()
+  })
+
+  describe('notifications that are no longer true', () => {
+    const overdue = () => N({ id: 'o', dedupe_key: `src:tasks-overdue:${D}`, title: '3 overdue tasks', priority: 'high' })
+
+    it('marks "overdue" read soon after the last one is finished, without waiting for the next tick', async () => {
+      mocks.tables = { tasks: [task({ due_date: '2026-11-01' })], notifications: [overdue()] }
+      await run()
+      expect(mocks.read).not.toHaveBeenCalled()
+      expect(mocks.refresh).toHaveBeenCalledWith(mocks.tables.notifications[0], { title: '1 overdue task', body: 'File taxes' })
+      mocks.tables.tasks = [task({ due_date: '2026-11-01', status: 'done' })]
+      mocks.changed('tasks')
+      await tick(1_000)
+      expect(mocks.read).toHaveBeenCalledWith(mocks.tables.notifications[0])
+    })
+
+    it('marks it read once, so marking it unread again sticks', async () => {
+      mocks.tables = { tasks: [], notifications: [overdue()] }
+      await run()
+      await tick(180_000)
+      expect(mocks.read).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves it alone while the tasks have not loaded', async () => {
+      mocks.ready.delete('tasks')
+      mocks.tables = { tasks: [], notifications: [overdue()] }
+      await run()
+      expect(mocks.read).not.toHaveBeenCalled()
+      expect(mocks.refresh).not.toHaveBeenCalled()
+    })
   })
 })

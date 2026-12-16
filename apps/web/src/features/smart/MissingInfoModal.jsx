@@ -137,15 +137,9 @@ function MissingInfoForm({ sectionKey }) {
       pending={saving}
       submitLabel="Save"
       extraFooter={
-        <ContextualTooltip
-          id="skip-setup"
-          side="top"
-          text="Skipped details are never offered by a banner again. You can still add them from the setup checklist in Settings."
-        >
-          <Button type="button" variant="ghost" onClick={skip} disabled={saving}>
-            Don’t ask again
-          </Button>
-        </ContextualTooltip>
+        <Button type="button" variant="ghost" onClick={skip} disabled={saving}>
+          Don’t ask again
+        </Button>
       }
     >
       {fields.map((f, i) => (
@@ -170,6 +164,12 @@ function MissingInfoForm({ sectionKey }) {
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> Only what is missing is asked for.
         </p>
       )}
+      {/* In the flow of the form: a floating hint over the footer button would cover the field above it. */}
+      <ContextualTooltip
+        inline
+        id="skip-setup"
+        text="“Don’t ask again” stops banners for these details. You can still add them from the setup checklist in Settings."
+      />
     </FormDialog>
   )
 }

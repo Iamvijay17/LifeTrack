@@ -10,8 +10,11 @@ const SIDE = { top: 'bottom-full mb-2', bottom: 'top-full mt-2' }
  * (remembered on their account, so it does not come back on another device). Switched off for everyone who turned tips off in their preferences.
  * The hint is part of the page for assistive technology (`aria-describedby` on the wrapper's first control is the caller's choice; the hint itself is a
  * labelled note), and never takes focus.
+ *
+ * `inline` puts the hint in the flow of the page (no children, nothing to hover over): use it where a floating one would cover something you need,
+ * such as the fields of a short dialog.
  */
-export function ContextualTooltip({ id, text, children, side = 'top', delayMs = 700, className, enabled = true }) {
+export function ContextualTooltip({ id, text, children, side = 'top', inline = false, delayMs = 700, className, enabled = true }) {
   const state = useBannerState()
   const noteId = useId()
   const wanted = enabled && state.prefs.tips !== false && state.tips[`tip:${id}`] == null
@@ -22,7 +25,7 @@ export function ContextualTooltip({ id, text, children, side = 'top', delayMs = 
     return () => clearTimeout(t)
   }, [wanted, delayMs])
   return (
-    <span className={cn('relative inline-flex', className)}>
+    <span className={cn('relative', inline ? 'block' : 'inline-flex', className)}>
       {children}
       <AnimatePresence>
         {show && wanted && (
@@ -34,8 +37,8 @@ export function ContextualTooltip({ id, text, children, side = 'top', delayMs = 
             exit={{ opacity: 0, transition: { duration: duration.fast } }}
             transition={{ duration: duration.base, ease: ease.out }}
             className={cn(
-              'absolute right-0 z-30 flex w-64 items-start gap-2 rounded-lg border border-border bg-card p-2.5 text-left text-xs leading-5 shadow-overlay',
-              SIDE[side],
+              'flex items-start gap-2 rounded-lg border border-border bg-card p-2.5 text-left text-xs leading-5',
+              !inline && ['absolute right-0 z-30 w-64 shadow-overlay', SIDE[side]],
             )}
           >
             <span className="min-w-0 flex-1 text-foreground/90">{text}</span>
