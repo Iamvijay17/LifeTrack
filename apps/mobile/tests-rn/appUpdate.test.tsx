@@ -34,7 +34,7 @@ const fakeNative = (over: Partial<UpdateNative> = {}): UpdateNative => ({ downlo
 const recent = (over: object = {}) => ({ [PREFS_KEY]: JSON.stringify({ autoCheck: true, lastCheckedAt: Date.now() - 60_000, ...over }) })
 
 const mount = async (ui: React.ReactElement, props: Partial<React.ComponentProps<typeof AppUpdateProvider>> = {}) =>
-  render(<ThemeProvider><AppUpdateProvider platform="android" installedVersion="2.9.7" backend={backendFor('2.9.7')} native={fakeNative()} storage={memory(recent())} {...props}>{ui}</AppUpdateProvider></ThemeProvider>)
+  render(<ThemeProvider><AppUpdateProvider platform="android" installedVersion="2.9.7" backend={backendFor('2.9.7')} native={fakeNative()} storage={memory(recent())} autoCheckDelayMs={0} {...props}>{ui}</AppUpdateProvider></ThemeProvider>)
 const press = async (name: string) => { await fireEvent.press(screen.getByRole('button', { name })) }
 
 afterEach(() => { cleanup(); jest.clearAllMocks() })
@@ -186,6 +186,16 @@ describe('App updates screen', () => {
     const backend = backendFor('2.9.8')
     await mount(<AppUpdate />, { storage: memory(), backend })
     expect(await screen.findByText('Version 2.9.8 is available')).toBeTruthy()
+    expect(backend.getJson).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits before the automatic check, so the first screen has the network to itself', async () => {
+    const backend = backendFor('2.9.8')
+    await mount(<AppUpdate />, { storage: memory(), backend, autoCheckDelayMs: 600 })
+    await screen.findByText('Version 2.9.7')
+    await new Promise((r) => setTimeout(r, 200))
+    expect(backend.session).not.toHaveBeenCalled()
+    expect(await screen.findByText('Version 2.9.8 is available', {}, { timeout: 3000 })).toBeTruthy()
     expect(backend.getJson).toHaveBeenCalledTimes(1)
   })
 

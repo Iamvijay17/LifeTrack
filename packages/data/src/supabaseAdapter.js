@@ -126,11 +126,12 @@ export const createSupabaseAdapter = (supabase) => ({
   /**
    * Realtime: one channel, one binding per table. INSERT/UPDATE are filtered to this user's rows server-side.
    * DELETE can't be filtered (the old row only carries its primary key), so it is subscribed unfiltered and carries ids only.
+   * `tables` narrows the subscription (default: every table): each table is three bindings the server must set up, which a phone feels.
    */
-  subscribe: (onChange, onStatus) => {
+  subscribe: (onChange, onStatus, { tables = ALL_TABLES } = {}) => {
     const uid = getUserId()
     let channel = supabase.channel('lifetrack-changes')
-    for (const table of ALL_TABLES) {
+    for (const table of tables) {
       channel = channel
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table, filter: `user_id=eq.${uid}` }, (p) => onChange(table, p))
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table, filter: `user_id=eq.${uid}` }, (p) => onChange(table, p))

@@ -71,8 +71,16 @@ export function createQueryStore(db: DbAdapter, qc: QueryClient) {
     },
     async remove(t: string, id: string) { await db.remove(t, id); drop(t, [id]) },
     async removeMany(t: string, ids: string[]) { await db.removeMany(t, ids); drop(t, ids) },
-    /** Re-pull every table that has been loaded (focus / reconnect / realtime catch-up). */
-    refetchLoaded: () => qc.invalidateQueries({ queryKey: ['table'] }),
+    /**
+     * Re-pull every table that has been loaded (focus / reconnect / realtime catch-up).
+     * With `maxAgeMs`, a table fetched more recently than that, or being fetched right now, is left alone: the foreground, the realtime
+     * connection and TanStack's own focus refetch all ask at about the same moment, and each ask used to download every table again.
+     */
+    refetchLoaded: (maxAgeMs?: number) =>
+      qc.invalidateQueries({
+        queryKey: ['table'],
+        ...(maxAgeMs === undefined ? {} : { predicate: (q) => q.state.fetchStatus !== 'fetching' && Date.now() - q.state.dataUpdatedAt >= maxAgeMs }),
+      }),
     invalidate: (t: string) => qc.invalidateQueries({ queryKey: tableKey(t) }),
   }
 }
