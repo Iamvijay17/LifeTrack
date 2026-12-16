@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, Text, View, useWindowDimensions, type PressableProps, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg'
 import { Ionicons } from '@expo/vector-icons'
@@ -14,12 +14,34 @@ import { useAccent } from './accent'
 const EASE_OUT = Easing.bezier(motion.easeOut[0], motion.easeOut[1], motion.easeOut[2], motion.easeOut[3])
 const SPRING = { stiffness: motion.spring.stiffness, damping: motion.spring.damping, mass: 0.8, useNativeDriver: true }
 
-let reduced = false
+let deviceReduced = false
+let chosenReduced = false
 const listeners = new Set<() => void>()
-AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduced = v; listeners.forEach((l) => l()) }).catch(() => {})
-AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { reduced = v; listeners.forEach((l) => l()) })
-/** True when the person has asked their device for less motion. */
-export const useReducedMotion = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => reduced)
+const changed = () => listeners.forEach((l) => l())
+AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { deviceReduced = v; changed() }).catch(() => {})
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v) => { deviceReduced = v; changed() })
+/** "Reduce motion" chosen in the app's settings (saved on the account, so a choice made on the web counts here too). */
+export function setMotionPreference(reduce: boolean) { if (chosenReduced !== reduce) { chosenReduced = reduce; changed() } }
+/** True when the person asked for less motion, on the device or in the app's settings. */
+export const useReducedMotion = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => deviceReduced || chosenReduced)
+
+// Cards that appear in the same commit take turns: each takes the next slot, and the count starts over once they have all mounted.
+let slot = 0
+let slotTimer: ReturnType<typeof setTimeout> | undefined
+function nextSlot() {
+  slotTimer ??= setTimeout(() => { slot = 0; slotTimer = undefined }, 0)
+  return Math.min(slot++, 6)
+}
+/** The style that makes a card rise in when it first appears, after the ones above it. Spread it into an animated view's style. */
+export function useEntrance() {
+  const off = useReducedMotion() || process.env.NODE_ENV === 'test'
+  const v = useRef(new Animated.Value(off ? 1 : 0)).current
+  useEffect(() => {
+    if (off) { v.setValue(1); return }
+    Animated.timing(v, { toValue: 1, duration: motion.slow, delay: nextSlot() * 45, easing: EASE_OUT, useNativeDriver: true }).start()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return useMemo(() => ({ opacity: v, translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }), [v])
+}
 
 /** Fades and rises in once, when it first appears. */
 export function FadeIn({ children, delay = 0, y = 10, style }: { children: ReactNode; delay?: number; y?: number; style?: StyleProp<ViewStyle> }) {
@@ -34,14 +56,14 @@ export function FadeIn({ children, delay = 0, y = 10, style }: { children: React
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 /** A Pressable that gives under the finger. */
-export function PressableScale({ scaleTo = 0.97, style, children, onPressIn, onPressOut, ...props }: Omit<PressableProps, 'style' | 'children'> & { scaleTo?: number; style?: StyleProp<ViewStyle>; children?: ReactNode }) {
+export function PressableScale({ scaleTo = 0.97, style, enter, children, onPressIn, onPressOut, ...props }: Omit<PressableProps, 'style' | 'children'> & { scaleTo?: number; style?: StyleProp<ViewStyle>; enter?: ReturnType<typeof useEntrance>; children?: ReactNode }) {
   const v = useRef(new Animated.Value(1)).current
   const to = (toValue: number) => Animated.spring(v, { toValue, ...SPRING }).start()
   return (
     <AnimatedPressable {...props}
       onPressIn={(e) => { to(scaleTo); onPressIn?.(e) }}
       onPressOut={(e) => { to(1); onPressOut?.(e) }}
-      style={[style, { transform: [{ scale: v }] }]}>
+      style={[style, enter ? { opacity: enter.opacity, transform: [{ translateY: enter.translateY }, { scale: v }] } : { transform: [{ scale: v }] }]}>
       {children}
     </AnimatedPressable>
   )
@@ -140,10 +162,11 @@ export function Hero({ children, module, style }: { children: ReactNode; module?
   const [size, setSize] = useState({ w: 0, h: 0 })
   const { w, h } = size
   const reach = Math.max(w, h)
+  const enter = useEntrance()
   return (
-    <View
+    <Animated.View
       onLayout={(e) => { const { width, height } = e.nativeEvent.layout; setSize((p) => (Math.abs(p.w - width) < 0.5 && Math.abs(p.h - height) < 0.5 ? p : { w: width, h: height })) }}
-      style={[{ backgroundColor: colors.card, borderRadius: radius.xxl, borderWidth: 1, borderColor: colors.border, padding: 18, overflow: 'hidden' }, style]}>
+      style={[{ backgroundColor: colors.card, borderRadius: radius.xxl, borderWidth: 1, borderColor: colors.border, padding: 18, overflow: 'hidden' }, style, { opacity: enter.opacity, transform: [{ translateY: enter.translateY }] }]}>
       {w > 0 && h > 0 ? (
         <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
           <Defs>
@@ -159,7 +182,7 @@ export function Hero({ children, module, style }: { children: ReactNode; module?
         </Svg>
       ) : null}
       {children}
-    </View>
+    </Animated.View>
   )
 }
 

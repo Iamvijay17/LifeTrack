@@ -465,6 +465,41 @@ html[data-motion='reduced'] .lt-ambient {
   .lt-card {
     @apply rounded-xl border border-border bg-card shadow-card;
   }
+  /*
+   * Cards arrive one after another, on every page, whenever they are first drawn (also when data replaces a skeleton). `translate` and a
+   * `backwards` fill leave the hover lift and press transforms alone, and `:where` keeps any other animation on a card in charge.
+   * Inside <Stagger> or another card there is nothing to do: the parent already arrives.
+   */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    :where(html:not([data-motion='reduced']) main) .lt-card {
+      animation: lt-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--lt-i, 0) * 45ms) backwards;
+    }
+    :where(main :is(.lt-card, [data-stagger])) .lt-card {
+      animation: none;
+    }
+    :where(main :is(.grid, [class*='space-y-'])) > :nth-child(2) {
+      --lt-i: 1;
+    }
+    :where(main :is(.grid, [class*='space-y-'])) > :nth-child(3) {
+      --lt-i: 2;
+    }
+    :where(main :is(.grid, [class*='space-y-'])) > :nth-child(4) {
+      --lt-i: 3;
+    }
+    :where(main :is(.grid, [class*='space-y-'])) > :nth-child(5) {
+      --lt-i: 4;
+    }
+    :where(main :is(.grid, [class*='space-y-'])) > :nth-child(n + 6) {
+      --lt-i: 5;
+    }
+  }
+  @keyframes lt-card-in {
+    from {
+      opacity: 0;
+      translate: 0 14px;
+      scale: 0.985;
+    }
+  }
   .lt-glass {
     background: rgb(var(--card) / 0.72);
     backdrop-filter: blur(14px) saturate(1.4);

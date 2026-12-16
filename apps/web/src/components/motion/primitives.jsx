@@ -43,7 +43,7 @@ const rise = { hidden: { opacity: 0, y: 12 }, show: { opacity: 1, y: 0, transiti
 export const Stagger = ({ gap = 0.05, delay = 0, as = 'div', className, children, ...p }) => {
   const Tag = m[as]
   return (
-    <Tag data-reveal initial="hidden" animate="show" variants={staggerParent(gap, delay)} className={className} {...p}>
+    <Tag data-reveal data-stagger initial="hidden" animate="show" variants={staggerParent(gap, delay)} className={className} {...p}>
       {children}
     </Tag>
   )
