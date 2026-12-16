@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { handleCallback, handleRequest } from '../../../supabase/functions/google-integration/logic.js'
 import { authUrl, signState, verifyState } from '../../../supabase/functions/_shared/google.js'
+import { googleStore } from '../../../supabase/functions/_shared/googleStore.js'
 import { fingerprint, fromGoogle, hashOf, planCalendarSync, toGoogle, toRRule, zonedMidnight } from '../../../supabase/functions/_shared/calendarSync.js'
 
 const ENV = { SUPABASE_URL: 'https://proj.supabase.co', GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'csecret', OAUTH_STATE_SECRET: 'state-secret-state-secret', APP_ORIGIN: 'https://app.example.com' }
@@ -23,6 +24,7 @@ function fakeStore() {
     addEvent: async (u, p, kind, message) => void s.events.push({ u, p, kind, message }),
     countEvents: async (u, kind) => s.events.filter((e) => e.u === u && e.kind === kind).length, // every fake event is "recent"
     getTimezone: async () => TZ,
+    getLock: async (u, session) => ({ locked: !!s.lock && session !== 'unlocked', scope: s.lock?.scope ?? 'app' }),
     listCalendarEvents: async (u) => s.calendar.filter((e) => e.user_id === u),
     insertCalendarEvent: async (u, row) => {
       const r = { id: `L${++s.seq}`, user_id: u, rrule: null, ...row }
@@ -355,5 +357,71 @@ describe('calendar-sync end to end', () => {
     for (let i = 0; i < 1600; i++) addLocal({ title: `E${i}`, starts_at: new Date(NOW + 3600000 * (i + 1)).toISOString(), ends_at: new Date(NOW + 3600000 * (i + 2)).toISOString() })
     expect((await call({ action: 'calendar-sync', provider: 'google_calendar' })).status).toBe(413)
     expect(google.events).toHaveLength(0)
+  })
+})
+
+// The app lock is enforced by the database for the tables, but this function uses the service role, so it has to ask. Without this a stolen token that
+// never entered the PIN could download the Drive backup (every table), or connect the thief's own Drive so that the next backup goes there.
+describe('app lock', () => {
+  const as = (session, body) => handleRequest(
+    { method: 'POST', origin: ENV.APP_ORIGIN, authorization: 'Bearer ok', body, rawLength: 100 },
+    { authenticate: async () => ({ userId: 'U1', sessionId: session }), store, fetch: google.fetch, env: ENV, now: () => NOW },
+  )
+  const finishBody = async (provider) => ({ action: 'finish', code: 'c', state: await signState({ userId: 'U1', provider }, ENV.OAUTH_STATE_SECRET, NOW) })
+  const DRIVE = ['drive-backup', 'drive-list', 'drive-download', 'start', 'disconnect']
+
+  beforeEach(async () => {
+    await connect('google_drive')
+    await connect('google_calendar')
+    google.folderId = 'FOLDER'
+    google.files.push({ id: 'F1', parents: ['FOLDER'], text: '{"app":"lifetrack","tables":{"transactions":[]}}' })
+  })
+
+  it('refuses a locked session every Drive action, connecting and disconnecting, without calling Google', async () => {
+    store.s.lock = { scope: 'app' }
+    const before = google.calls.length
+    for (const action of DRIVE) {
+      const r = await as('stolen', { action, provider: 'google_drive', fileId: 'F1', text: '{"app":"lifetrack","tables":{}}' })
+      expect([action, r.status, r.body.error]).toEqual([action, 403, 'locked'])
+    }
+    expect((await as('stolen', await finishBody('google_drive'))).status).toBe(403)
+    for (const action of ['calendars', 'calendar-sync']) expect((await as('stolen', { action, provider: 'google_calendar' })).body.error).toBe('locked')
+    expect(google.calls.length).toBe(before)
+    expect(store.s.integrations.has('U1|google_drive')).toBe(true)
+  })
+  it('works as before for the session that entered the PIN', async () => {
+    store.s.lock = { scope: 'app' }
+    const r = await as('unlocked', { action: 'drive-download', provider: 'google_drive', fileId: 'F1' })
+    expect(r.status).toBe(200)
+    expect(r.body.text).toContain('lifetrack')
+  })
+  it('with module locks (no lock screen) calendar sync still works, but the backups and the connection stay behind the PIN', async () => {
+    store.s.lock = { scope: 'modules' }
+    expect((await as('other', { action: 'calendars', provider: 'google_calendar' })).status).toBe(200)
+    expect((await as('other', { action: 'calendar-sync', provider: 'google_calendar' })).status).toBe(200)
+    for (const action of DRIVE) expect((await as('other', { action, provider: 'google_drive', fileId: 'F1' })).body.error).toBe('locked')
+  })
+  it('still says what it can do', async () => {
+    store.s.lock = { scope: 'app' }
+    expect((await as('stolen', { action: 'capabilities' })).status).toBe(200)
+  })
+})
+
+// The store's answer to "is this session locked out?", over a stand-in for the service-role client.
+describe('googleStore.getLock', () => {
+  const sb = ({ status, statusError = null, scope } = {}) => ({
+    rpc: async (fn, args) => (expect([fn, args]).toEqual(['pk_status', { p_user: 'U1', p_session: 'S1' }]), { data: status, error: statusError }),
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: scope === undefined ? {} : { lock_scope: scope }, error: null }) }) }) }),
+  })
+  const lock = (o) => googleStore(sb(o)).getLock('U1', 'S1')
+  it('is open with no app lock or an unlocked session, and locked (with its scope) otherwise', async () => {
+    expect(await lock({ status: { app_lock_enabled: false, unlocked: true } })).toMatchObject({ locked: false })
+    expect(await lock({ status: { app_lock_enabled: true, unlocked: true } })).toMatchObject({ locked: false })
+    expect(await lock({ status: { app_lock_enabled: true, unlocked: false } })).toEqual({ locked: true, scope: 'app' })
+    expect(await lock({ status: { app_lock_enabled: true, unlocked: false }, scope: 'modules' })).toEqual({ locked: true, scope: 'modules' })
+  })
+  it('a project without the app lock is open; any other failure is an error, never "open"', async () => {
+    expect(await lock({ statusError: { code: 'PGRST202', message: 'no such function' } })).toMatchObject({ locked: false })
+    await expect(lock({ statusError: { code: '57014', message: 'timeout' } })).rejects.toThrow('timeout')
   })
 })

@@ -7,6 +7,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { handleRequest } from './logic.js'
 import { googleStore } from '../_shared/googleStore.js'
+import { b64uDecode } from '../_shared/webauthn.js'
 
 Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
@@ -17,7 +18,10 @@ Deno.serve(async (req) => {
     const jwt = (authorization ?? '').replace(/^Bearer\s+/i, '')
     if (!jwt) return null
     const { data, error } = await sb.auth.getUser(jwt) // GoTrue checks the signature, the expiry and that the session still exists
-    return error || !data.user ? null : { userId: data.user.id, email: data.user.email ?? '' }
+    if (error || !data.user) return null
+    let sessionId: string | null = null // the app lock is per session; the token was just verified, so its claim can be read
+    try { sessionId = JSON.parse(new TextDecoder().decode(b64uDecode(jwt.split('.')[1]))).session_id ?? null } catch { /* no session claim: treated as locked */ }
+    return { userId: data.user.id, sessionId, email: data.user.email ?? '' }
   }
   let body: unknown = null
   let rawLength = 0

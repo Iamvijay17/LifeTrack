@@ -20,4 +20,8 @@ export const AUTH_STUB = `
   grant usage on schema storage to anon, authenticated, service_role;
   grant all on storage.buckets, storage.objects to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
+  -- Hosted Supabase also grants EXECUTE on new functions (and use of new sequences) to these roles BY NAME, so 'revoke ... from public' alone does not close a
+  -- function there. Without these two lines the tests would pass for a function that anyone with the anon key can call in production.
+  alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 `
