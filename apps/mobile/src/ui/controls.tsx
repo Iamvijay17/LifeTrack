@@ -8,7 +8,7 @@ import { useSettings } from '../hooks/useSettings'
 import { Button, Txt } from './index'
 import { Sheet } from './Sheet'
 import { Accent, useAccent } from './accent'
-import { AnimatedNumber, FadeIn, IconTile, PressableScale, Skeleton } from './motion'
+import { AnimatedNumber, FadeIn, IconTile, PressableScale, Skeleton, useEntrance } from './motion'
 
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
@@ -71,10 +71,12 @@ export function StatTile({ label, value, sub, progress, tone, module, icon, onPr
       {progress != null ? <View style={{ marginTop: 4 }}><ProgressBar value={progress} color={tone ? colors[tone] : undefined} label={label} /></View> : null}
     </>
   )
+  const enter = useEntrance()
+  const rise = { opacity: enter.opacity, transform: [{ translateY: enter.translateY }] }
   const tile = { flexBasis: '47%' as const, flexGrow: 1, backgroundColor: colors.card, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 4 }
   const content = onPress
-    ? <PressableScale scaleTo={0.97} accessibilityRole="link" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={tile}>{body}</PressableScale>
-    : <View style={tile}>{body}</View>
+    ? <PressableScale scaleTo={0.97} accessibilityRole="link" accessibilityLabel={`${label}: ${value}`} onPress={onPress} enter={enter} style={tile}>{body}</PressableScale>
+    : <Animated.View style={[tile, rise]}>{body}</Animated.View>
   return module ? <Accent module={module}>{content}</Accent> : content
 }
 

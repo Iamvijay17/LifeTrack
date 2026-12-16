@@ -16,7 +16,7 @@ export function PageHeader({ title, description, actions, icon }) {
     >
       <div className="flex min-w-0 items-center gap-3.5">
         {Icon && (
-          <span className="lt-icon-tile h-11 w-11 rounded-[0.875rem]">
+          <span className="lt-icon-tile lt-pop h-11 w-11 rounded-[0.875rem]">
             <Icon className="h-5 w-5" aria-hidden />
           </span>
         )}
