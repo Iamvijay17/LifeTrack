@@ -29,7 +29,7 @@
     "verify:bundles": "pnpm --filter @lifetrack/web verify:bundles"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.2",
+    "@electric-sql/pglite": "^0.6.3",
     "@vitest/coverage-v8": "5.1.2",
     "typescript": "^5.9.0",
     "@eslint/js": "^9.39.5",
