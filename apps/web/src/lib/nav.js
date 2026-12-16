@@ -1,5 +1,6 @@
 import {
   LayoutDashboard,
+  ListTodo,
   TrendingUp,
   CalendarCheck,
   CalendarDays,
@@ -40,6 +41,7 @@ export const NAV_GROUPS = [
     title: 'Overview',
     items: [
       { to: '/', module: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
+      { to: '/today', module: 'dashboard', label: 'Today', icon: ListTodo },
       { to: '/search', module: 'search', label: 'Search', icon: Search },
     ],
   },

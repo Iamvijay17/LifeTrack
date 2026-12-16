@@ -2,13 +2,26 @@ import { describe, expect, it } from 'vitest'
 import { todayList } from '@lifetrack/core/agenda'
 
 const opts = { today: '2026-12-16', tz: 'Asia/Kolkata' }
-const task = (id, due_date, extra = {}) => ({ id, title: id, due_date, status: 'pending', priority: 'medium', created_at: '2026-12-01', ...extra })
+const task = (id, due_date, extra = {}) => ({
+  id,
+  title: id,
+  due_date,
+  status: 'pending',
+  priority: 'medium',
+  created_at: '2026-12-01',
+  ...extra,
+})
 
 describe('todayList', () => {
   it('lists overdue tasks and reminders oldest first, apart from today', () => {
     const list = todayList(
       {
-        tasks: [task('late', '2026-12-15'), task('now', '2026-12-16'), task('later', '2026-12-17'), task('dropped', '2026-12-10', { status: 'cancelled' })],
+        tasks: [
+          task('late', '2026-12-15'),
+          task('now', '2026-12-16'),
+          task('later', '2026-12-17'),
+          task('dropped', '2026-12-10', { status: 'cancelled' }),
+        ],
         reminders: [
           { id: 'r1', title: 'Pay rent', active: true, remind_date: '2026-12-01', remind_time: '09:00:00' },
           { id: 'r2', title: 'Paused', active: false, remind_date: '2026-12-01', remind_time: '09:00:00' },
