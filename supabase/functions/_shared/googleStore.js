@@ -6,6 +6,16 @@ export function googleStore(sb) {
     return r.data
   }
   return {
+    /** Is THIS session locked out by the app lock? Answered by the same database function the passkey functions use (0012). */
+    getLock: async (userId, sessionId) => {
+      const r = await sb.rpc('pk_status', { p_user: userId, p_session: sessionId })
+      // A project without 0012 has no app lock at all. Any other failure is thrown: unknown must not mean open.
+      if (r.error && ['PGRST202', '42883'].includes(r.error.code)) return { locked: false, scope: 'app' }
+      const status = must(r)
+      if (!status.app_lock_enabled || status.unlocked) return { locked: false, scope: 'app' }
+      const sec = await sb.from('user_security').select('*').eq('user_id', userId).maybeSingle()
+      return { locked: true, scope: must(sec)?.lock_scope ?? 'app' } // before 0015 there is no lock_scope: the whole-app lock
+    },
     getToken: async (userId, provider) => must(await sb.from('integration_tokens').select('*').eq('user_id', userId).eq('provider', provider).maybeSingle()),
     saveToken: async (userId, provider, t) => must(await sb.from('integration_tokens').upsert({ user_id: userId, provider, ...t }, { onConflict: 'user_id,provider' })),
     saveAccessToken: async (userId, provider, access_token, access_expires_at) =>

@@ -10,6 +10,9 @@
 //   * Connecting is finished by the SIGNED-IN app, not by the redirect: the callback only hands the code back to the browser, and `finish` stores tokens
 //     only when the signed state names the caller. A consent link started from one LifeTrack account therefore cannot attach someone else's Google
 //     account to it (OAuth login-CSRF), and the code (single-use at Google) never connects anything on its own.
+//   * The app lock applies here too. This function uses the service role, so no row-level policy stands between a session that never entered the PIN and
+//     the Drive backup (which holds every table) or the connection itself (a thief could attach their own Drive and receive the next backup). A locked
+//     session is refused. With module locks there is no lock screen, so calendar sync (calendar events cannot be locked) keeps working.
 import { PROVIDERS, RevokedError, SCOPES, accessTokenFor, authUrl, calendar, drive, exchangeCode, revokeAtGoogle, signState, verifyState } from '../_shared/google.js'
 import { fingerprint, fromGoogle, hashOf, planCalendarSync, toGoogle } from '../_shared/calendarSync.js'
 
@@ -17,6 +20,8 @@ const MAX_BODY = 25 * 1024 * 1024
 const MAX_WRITES = 1500
 const FINISH_MAX_FAILURES = 5
 const FINISH_WINDOW_MS = 10 * 60_000 // the state's own lifetime
+/** What a session may still do while locked under MODULE locks: these only move calendar events, which no module lock covers. */
+const OPEN_UNDER_MODULE_LOCKS = ['calendars', 'calendar-sync']
 const DAY = 86400000
 const reply = (status, body, headers = {}) => ({ status, body, headers })
 const fail = (status, error, message, extra = {}) => reply(status, { ok: false, error, message, ...extra })
@@ -47,6 +52,9 @@ export async function handleRequest(request, deps) {
   const { action, provider } = request.body
   if (action === 'capabilities') return done(reply(200, { ok: true, configured: isConfigured(env), providers: PROVIDERS, scopes: SCOPES }))
   if (!isConfigured(env)) return done(fail(503, 'not_configured', 'Google integrations are not set up on this server yet. See docs/INTEGRATIONS.md.'))
+  const lock = await store.getLock(me.userId, me.sessionId)
+  if (lock.locked && !(lock.scope === 'modules' && OPEN_UNDER_MODULE_LOCKS.includes(action)))
+    return done(fail(403, 'locked', 'LifeTrack is locked. Unlock it with your PIN, then try again.'))
   if (action === 'finish') return done(await finishConnect(request.body, me.userId, { store, fetch, env, now }))
   if (!PROVIDERS.includes(provider)) return done(fail(400, 'bad_provider', 'Unknown integration.'))
 

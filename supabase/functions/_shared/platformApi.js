@@ -132,6 +132,29 @@ export function backoffSeconds(attemptsDone, random = 0.5) {
   return Math.round(base * (0.8 + 0.4 * random))
 }
 const V4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/
+/** The eight 16-bit groups of an IPv6 address, however it is spelled (`::`, a dotted IPv4 tail), or null when it is not one. */
+function v6Groups(s) {
+  let tail = []
+  let text = s
+  const dotted = /^(.*:)(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/.exec(s)
+  if (dotted) {
+    const p = dotted[2].split('.').map(Number)
+    if (p.some((x) => x > 255)) return null
+    tail = [(p[0] << 8) | p[1], (p[2] << 8) | p[3]]
+    text = dotted[1].endsWith('::') ? dotted[1] : dotted[1].slice(0, -1)
+  }
+  const halves = text.split('::')
+  if (halves.length > 2) return null
+  const read = (h) => (h ? h.split(':').map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN)) : [])
+  const head = read(halves[0])
+  const rest = [...read(halves[1]), ...tail]
+  if (halves.length === 1) head.push(...tail)
+  const gap = 8 - head.length - (halves.length === 2 ? rest.length : 0)
+  if (halves.length === 2 ? gap < 1 : gap !== 0) return null
+  const all = halves.length === 2 ? [...head, ...Array(gap).fill(0), ...rest] : head
+  return all.some(Number.isNaN) ? null : all
+}
+const embedded = (hi, lo) => isPublicIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`)
 /** False for every address that is not a normal public one (loopback, private, link-local incl. cloud metadata, carrier NAT, documentation, multicast, reserved). */
 export function isPublicIp(ip) {
   const s = String(ip).trim().toLowerCase().replace(/^\[|\]$/g, '')
@@ -150,14 +173,16 @@ export function isPublicIp(ip) {
     if (a === 203 && b === 0 && c === 113) return false
     return true
   }
-  if (!s.includes(':')) return false
-  const mapped = /^(?:::ffff:|64:ff9b::)(\d+\.\d+\.\d+\.\d+)$/.exec(s)
-  if (mapped) return isPublicIp(mapped[1])
-  if (s === '::' || s === '::1') return false
-  const first = parseInt(s.split(':')[0] || '0', 16)
-  if ((first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00) return false // unique-local, link-local, multicast
-  if (s.startsWith('2001:db8') || s.startsWith('2001:0db8')) return false
-  return true
+  const g = v6Groups(s)
+  if (!g) return false
+  // An IPv4 address carried inside IPv6 is as public as the IPv4 one: mapped (::ffff:0:0/96), NAT64 (64:ff9b::/96), 6to4 (2002::/16).
+  const zero = (from, to) => g.slice(from, to).every((x) => x === 0)
+  if (zero(0, 5) && g[5] === 0xffff) return embedded(g[6], g[7])
+  if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return embedded(g[6], g[7])
+  if (g[0] === 0x2002) return embedded(g[1], g[2])
+  // Otherwise only global unicast (2000::/3) can be a public server: that leaves out ::, ::1, IPv4-compatible, unique-local, link-local and multicast.
+  if ((g[0] & 0xe000) !== 0x2000) return false
+  return !(g[0] === 0x2001 && (g[1] === 0x0db8 || g[1] === 0)) // documentation, Teredo tunnels
 }
 const BLOCKED_NAME = /(^|\.)(localhost|local|internal|lan|home|corp|intranet|localdomain)$/
 /**

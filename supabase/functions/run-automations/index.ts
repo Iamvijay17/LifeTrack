@@ -6,6 +6,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { createServerDb } from '../_shared/auto/serverDb.js'
 import { runAll } from '../_shared/auto/serverAutomation.js'
+import { respectModuleLocks } from './locks.js'
 
 const timingSafeEqual = (a: string, b: string) => {
   if (a.length !== b.length) return false
@@ -20,8 +21,14 @@ Deno.serve(async (req) => {
   if (!secret || !timingSafeEqual(given, secret)) return new Response('unauthorized', { status: 401 }) // fails closed when unset
 
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+  // The service role passes every lock, so the runner asks for the person's lock settings itself (see locks.js).
+  const loadSecurity = async (userId: string) => {
+    const r = await sb.from('user_security').select('*').eq('user_id', userId).maybeSingle()
+    if (r.error && !['42P01', 'PGRST205'].includes(r.error.code)) throw new Error(r.error.message) // a project without 0012 has no locks
+    return r.data
+  }
   try {
-    const result = await runAll({ db: createServerDb(sb), log: (m: string) => console.log('[run-automations]', m) })
+    const result = await runAll({ db: respectModuleLocks(createServerDb(sb), loadSecurity), log: (m: string) => console.log('[run-automations]', m) })
     // Counts only: no titles, notes or anything a person wrote ever reaches the logs.
     console.log('[run-automations]', JSON.stringify({ users: result.users, checked: result.checked, ran: result.ran, skipped: result.skipped, failed: result.failed.length }))
     return Response.json(result, { status: result.failed.length ? 207 : 200 })
