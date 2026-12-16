@@ -112,6 +112,17 @@ describe('health triggers and the Health lock', () => {
     expect((await run(locked(['finance']))).tasks).toHaveLength(1)
   })
 
+  it('checks water against the account’s goal, from the chosen time', async () => {
+    const water = { trigger: { kind: 'water_below', config: { time: '18:00' } }, actions: [{ kind: 'create_task', config: { title: '{{water.left}} ml left' } }] }
+    const db = fakeDb({
+      user_settings: [{ ...settings, water_goal_ml: 2500 }],
+      health_logs: [{ id: crypto.randomUUID(), user_id: A, log_date: '2026-12-31', sleep_minutes: null, water_ml: 900, created_at: '2026-12-31T00:00:00Z' }],
+      automation_workflows: [wfRow(A, water)],
+    })
+    await runAll({ db, nowMs: NOW })
+    expect(db.tables.tasks.map((t) => t.title)).toEqual(['1600 ml left'])
+  })
+
   it('leaves the routine unclaimed while Health is locked, even with Journal & notes locked too', async () => {
     for (const modules of [['health'], ['health', 'notes']]) {
       const t = await run(locked(modules))
