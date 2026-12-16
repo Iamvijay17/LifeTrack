@@ -90,6 +90,7 @@ export const DEFAULTS = {
     appearance_prefs: {},
     report_prefs: {},
     onboarding_state: {},
+    banner_state: {},
     automation_prefs: {},
   },
   learning_topics: { notes: s, revision_dates: [], archived: false },

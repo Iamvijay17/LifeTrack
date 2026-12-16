@@ -45,6 +45,7 @@ import { dashboardPageMenu, dashboardWidgetMenu } from './contextMenu'
 import { DashboardHero } from './DashboardHero'
 import { ActivityCard } from './ActivityCard'
 import { GettingStartedCard } from './GettingStartedCard'
+import { ProfileCompletionWidget } from '@/features/smart/ProfileCompletionWidget'
 import { GoalsCard } from './GoalsCard'
 import { PrioritiesCard } from './PrioritiesCard'
 import { ProgressCard } from './ProgressCard'
@@ -536,6 +537,7 @@ export default function OverviewPage() {
       />
       <DataGate loading={loading || habitsLoading} error={error || habitsError} onRetry={refetch} skeleton="dashboard">
         <LockedModulesNotice className="mb-4" />
+        {!fresh && <ProfileCompletionWidget className="mb-4" />}
         {!fresh && <KpiStrip kpis={kpis} />}
         {editing && (
           <EditBar

@@ -26,6 +26,7 @@ const TABLE_MIGRATION = {
   automation_executions: '0019_automation.sql',
   time_categories: '0036_time_audit_routines.sql',
   time_entries: '0036_time_audit_routines.sql',
+  announcements: '0037_smart_banners.sql',
   recurring_rules: '0008_recurring_rules.sql',
   foods: '0009_nutrition.sql',
   food_logs: '0009_nutrition.sql',

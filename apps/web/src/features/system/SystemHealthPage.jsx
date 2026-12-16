@@ -28,6 +28,7 @@ import { LATENCY_BUCKETS, availability, errorRate, overallStatus, percentileFrom
 import { isPlatformAdmin, platformAvailable, systemErrors, systemMetrics, systemOverview } from '@/services/platform'
 import { UnavailableState, ago, stamp } from '@/features/developers/shared'
 import { DatabasePerformance } from './DatabasePerformance'
+import { AnnouncementsAdmin } from './AnnouncementsAdmin'
 
 const TONE = { operational: 'success', degraded: 'warning', down: 'danger', unknown: 'neutral' }
 const LABEL = { operational: 'Operational', degraded: 'Degraded', down: 'Down', unknown: 'No data yet' }
@@ -493,9 +494,10 @@ export default function SystemHealthPage() {
             options={[
               { value: 'overview', label: 'Overview' },
               { value: 'database', label: 'Database performance' },
+              { value: 'announcements', label: 'Announcements' },
             ]}
           />
-          {section === 'database' ? <DatabasePerformance /> : <Dashboard />}
+          {section === 'database' ? <DatabasePerformance /> : section === 'announcements' ? <AnnouncementsAdmin /> : <Dashboard />}
         </>
       )}
     </>

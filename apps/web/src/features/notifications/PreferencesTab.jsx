@@ -12,6 +12,7 @@ import { showSystemNotification, useBrowserNotifications } from './browserNotifi
 import { formatWhen } from './notificationFormat'
 import { categoryStyle } from './notificationTheme'
 import { QuickLogSettings } from './QuickLogSettings'
+import { BannerPreferences } from '@/features/smart/BannerPreferences'
 
 /** What each category switch covers. A reminder's type is its category, so these switches govern reminders and the nudges from that module together. */
 const COVERS = {
@@ -184,6 +185,8 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
       </SettingsSection>
 
       <QuickLogSettings />
+
+      <BannerPreferences />
 
       <SettingsSection
         icon={SlidersHorizontal}

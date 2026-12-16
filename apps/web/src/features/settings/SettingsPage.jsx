@@ -18,6 +18,7 @@ import { ProfileCard } from './ProfileCard'
 import { ScoreWeightsCard } from './ScoreWeightsCard'
 import { DemoCard } from '@/features/demo/Demo'
 import { SetupCard } from './SetupCard'
+import { ProfileCompletionWidget } from '@/features/smart/ProfileCompletionWidget'
 import { SoundCard } from './SoundCard'
 
 /** One labelled group of cards. The label sits in a left rail on wide screens and above the cards on narrow ones. */
@@ -55,6 +56,7 @@ export default function SettingsPage() {
             <SoundCard />
           </Group>
           <Group title="Setup & tours" desc="Finish the guided setup, or replay a tour of any module.">
+            <ProfileCompletionWidget />
             <SetupCard />
             <DemoCard />
           </Group>

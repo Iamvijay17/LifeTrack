@@ -7,6 +7,7 @@ import { QuickLogSync } from '../../src/features/quicklog/QuickLogSync'
 import { RecurringRunner } from '../../src/features/finance/RecurringRunner'
 import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
 import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
+import { SmartUiHost } from '../../src/features/smart/SmartUiHost'
 import { Accent, moduleForSegment } from '../../src/ui/accent'
 
 // A deep link straight to a module still has the tabs underneath it, so Back always has somewhere to go.
@@ -26,6 +27,7 @@ export default function AppLayout() {
       <NotificationsBootstrap />
       <QuickLogSync />
       <RecurringRunner />
+      <SmartUiHost />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" />
         {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
