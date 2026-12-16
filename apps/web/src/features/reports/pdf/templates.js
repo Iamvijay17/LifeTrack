@@ -6,6 +6,7 @@ import { completion, streaks } from '@lifetrack/core/streaks'
 import { countedMinutes, topicTotals, sessionName } from '@lifetrack/core/learning'
 import { goalPercent } from '@lifetrack/core/goals'
 import { funnel } from '@lifetrack/core/jobs'
+import { INSIGHT_NOTE, formatRecapValue, healthComparisons, insightGoals } from '@lifetrack/core/healthInsights'
 import { fmtDateTime, fmtDay, fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 
@@ -455,7 +456,7 @@ T.fitness = ({ data, from, last, settings, report }) => {
   return blocks
 }
 
-T.health = ({ data, from, last }) => {
+T.health = ({ data, from, last, settings }) => {
   const logs = data.health_logs.filter((h) => h.log_date >= from && h.log_date <= last).sort((a, b) => a.log_date.localeCompare(b.log_date))
   const any = logs.filter((h) => h.sleep_minutes != null || h.water_ml > 0 || h.steps > 0 || h.energy_level != null)
   if (!any.length) return []
@@ -463,6 +464,16 @@ T.health = ({ data, from, last }) => {
   const energy = logs.filter((h) => h.energy_level != null)
   const water = logs.filter((h) => h.water_ml > 0)
   const steps = logs.filter((h) => h.steps > 0)
+  const ratings = [
+    ['Average sleep quality', 'sleep_quality'],
+    ['Average mood', 'mood'],
+    ['Average stress', 'stress'],
+  ].map(([label, key]) => {
+    const values = logs.filter((h) => h[key] != null).map((h) => h[key])
+    return (
+      values.length > 0 && { label, value: `${num(avg(values))}/5`, sub: `${values.length} day${values.length === 1 ? '' : 's'} rated` }
+    )
+  })
   const blocks = [
     { type: 'heading', text: 'Sleep & Health' },
     {
@@ -480,6 +491,7 @@ T.health = ({ data, from, last }) => {
         water.length > 0 && { label: 'Average water', value: `${num(avg(water.map((h) => h.water_ml)), 0)} ml` },
         steps.length > 0 && { label: 'Average steps', value: num(avg(steps.map((h) => h.steps)), 0) },
         energy.length > 0 && { label: 'Average energy', value: `${num(avg(energy.map((h) => h.energy_level)))}/5` },
+        ...ratings,
       ].filter(Boolean),
     },
   ]
@@ -503,6 +515,27 @@ T.health = ({ data, from, last }) => {
       series: [{ name: 'Steps', values: steps.map((h) => h.steps) }],
       format: (v) => num(v, 0),
     })
+  // Health records only: workouts belong to another module (and may be locked), so steps and workout comparisons stay on the Insights tab.
+  const together = healthComparisons(
+    { logs },
+    { today: last, days: diffDays(last, from) + 1, ...insightGoals(settings), stepsGoal: 0 },
+  ).items
+  if (together.length) {
+    const side = (item, s) => `${s.label}: ${formatRecapValue(item.kind, s.value)} (${s.days} days)`
+    blocks.push(
+      { type: 'heading', text: 'What happened together', level: 2 },
+      {
+        type: 'table',
+        columns: [
+          { header: 'Comparison', width: 1.6 },
+          { header: 'One side', width: 1.7 },
+          { header: 'Other side', width: 1.7 },
+        ],
+        rows: together.map((x) => [x.title, side(x, x.a), side(x, x.b)]),
+      },
+      { type: 'note', text: INSIGHT_NOTE },
+    )
+  }
   blocks.push(
     { type: 'heading', text: 'Daily health log', level: 2 },
     {

@@ -125,7 +125,7 @@ describe.each([
 })
 
 describe('Health sections', () => {
-  it.each([['Sleep', 'Sleep debt (estimate)'], ['Water', 'Last 30 days'], ['Mood', 'Daily check-in'], ['Reminders', 'Health reminders']])('the %s section renders', async (tab, heading) => {
+  it.each([['Sleep', 'Sleep debt (estimate)'], ['Water', 'Last 30 days'], ['Mood', 'Daily check-in'], ['Insights', 'What happened together'], ['Reminders', 'Health reminders']])('the %s section renders', async (tab, heading) => {
     mockTables = { ...TABLES, user_settings: [{ id: 's', user_id: 'u', ...SETTINGS }] }
     await show(Health, 'health')
     await fireEvent.press(await screen.findByRole('button', { name: tab }, { timeout: 8000 }))

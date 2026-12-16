@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocalSearchParams } from 'expo-router'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
@@ -18,6 +19,7 @@ import { useTheme } from '../../../src/providers/ThemeProvider'
 import { WaterSheet } from '../../../src/features/health/WaterSheet'
 import { BodyCard } from '../../../src/features/health/BodyCard'
 import { History } from '../../../src/features/health/History'
+import { InsightsTab } from '../../../src/features/health/InsightsTab'
 import { Rating, SleepDetails } from '../../../src/features/health/SleepDetails'
 import { Trends } from '../../../src/features/health/Trends'
 import { RemindersTab } from '../../../src/features/health/RemindersTab'
@@ -30,7 +32,7 @@ import { Chip, DataGate, DateNav, StatTile, TimeField, pullToRefresh } from '../
 import { AnimatedNumber, Gradient } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
 
-const TABS = [['overview', 'Overview'], ['sleep', 'Sleep'], ['water', 'Water'], ['wellness', 'Mood'], ['reminders', 'Reminders']] as const
+const TABS = [['overview', 'Overview'], ['sleep', 'Sleep'], ['water', 'Water'], ['wellness', 'Mood'], ['insights', 'Insights'], ['reminders', 'Reminders']] as const
 const STARS = [[8, 14], [22, 34], [38, 10], [52, 26], [68, 12], [84, 30]]
 /** The week's sleep, under a night sky. Stays dark in the light theme, because the night does. */
 function NightHero({ value, sub, nights, goalHours }: { value: string; sub: string; nights: { d: string; label: string; sleep: number | null }[]; goalHours: number }) {
@@ -64,6 +66,8 @@ export default function Health() {
   const day = date ?? today
   const [water, setWater] = useState(false)
   const [tab, setTab] = useState<string>('overview')
+  const asked = useLocalSearchParams<{ tab?: string }>()?.tab // where the weekly recap notification leads
+  useEffect(() => { if (TABS.some(([key]) => key === asked)) setTab(asked as string) }, [asked])
   const log = data.health_logs.find((h: any) => h.log_date === day)
   const { values, errors, set, reset, validate } = useZodForm(healthFormSchema, healthToForm(null))
   const { rows: sessions } = useTable<any>('sleep_sessions')
@@ -106,6 +110,7 @@ export default function Health() {
           {tab === 'sleep' ? <SleepTab logs={data.health_logs} today={today} goalMinutes={sleepGoal} /> : null}
           {tab === 'water' ? <WaterTab logs={data.health_logs} today={today} goalMl={settings.water_goal_ml} /> : null}
           {tab === 'wellness' ? <WellnessTab logs={data.health_logs} today={today} settings={settings} /> : null}
+          {tab === 'insights' ? <InsightsTab logs={data.health_logs} workouts={data.workouts} today={today} settings={settings} /> : null}
           {tab === 'reminders' ? <RemindersTab /> : null}
           {/* Hidden rather than unmounted, so a half-typed daily log is not lost. */}
           <View style={{ gap: 14, display: tab === 'overview' ? 'flex' : 'none' }}>

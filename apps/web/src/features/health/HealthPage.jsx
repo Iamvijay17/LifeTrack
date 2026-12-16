@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Droplets } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
@@ -16,6 +17,7 @@ import { DailyLogForm } from './DailyLogForm'
 import { HealthCharts } from './HealthCharts'
 import { HealthHistory } from './HealthHistory'
 import { HealthStats } from './HealthStats'
+import { InsightsTab } from './InsightsTab'
 import { WaterDialog } from './WaterDialog'
 import { RemindersTab } from './RemindersTab'
 import { SleepTab } from './SleepTab'
@@ -27,6 +29,7 @@ const TABS = [
   { value: 'sleep', label: 'Sleep' },
   { value: 'water', label: 'Water' },
   { value: 'wellness', label: 'Mood' },
+  { value: 'insights', label: 'Insights' },
   { value: 'reminders', label: 'Reminders' },
 ]
 
@@ -39,7 +42,12 @@ export default function HealthPage() {
   const [date, setDate] = useState(null)
   const day = date ?? today
   const [waterOpen, setWaterOpen] = useState(false)
-  const [tab, setTab] = useState('overview')
+  const [params] = useSearchParams()
+  // `?tab=insights` is where the weekly recap notification leads, also when this page is already open.
+  const asked = params.get('tab')
+  const [picked, setPicked] = useState({ tab: 'overview', asked: null })
+  const tab = asked !== picked.asked && TABS.some((t) => t.value === asked) ? asked : picked.tab
+  const setTab = (next) => setPicked({ tab: next, asked })
 
   const logs = data.health_logs
   const week = useMemo(() => healthWeek(logs, today), [logs, today])
@@ -76,6 +84,7 @@ export default function HealthPage() {
           {tab === 'sleep' && <SleepTab logs={logs} today={today} goalMinutes={sleepGoal} />}
           {tab === 'water' && <WaterTab logs={logs} today={today} goalMl={settings.water_goal_ml} />}
           {tab === 'wellness' && <WellnessTab logs={logs} today={today} settings={settings} />}
+          {tab === 'insights' && <InsightsTab logs={logs} workouts={data.workouts} today={today} settings={settings} />}
           {tab === 'reminders' && <RemindersTab />}
           {/* Kept mounted while another tab shows, so a half-typed daily log is not lost. */}
           <div className={tab === 'overview' ? 'space-y-5' : 'hidden'}>

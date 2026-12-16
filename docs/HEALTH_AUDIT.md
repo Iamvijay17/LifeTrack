@@ -64,3 +64,19 @@ Run `supabase/migrations/0034_health_wellness.sql` after 0033.
 - Reminders (all off by default) for water, wind down, bedtime, morning log and weekly weigh-in, as `health` notifications. They are raised while the web or mobile app is open; there is no server push for them.
 
 Not built: beverage types, step and movement reminders.
+
+## P4 (16 December 2026)
+
+No migration. Rules in `core/healthInsights.js`, shown on the new Insights tab (web and mobile).
+
+- Recap of 7 or 30 days beside the period before. A change needs three days on both sides.
+- Plain observations about the last seven days.
+- Comparisons of the person's own days over 30, 90 or 365 days. Five days on each side; differences under 0.3 rating points or 20 minutes are not listed.
+- Optional weekly recap notification (`habit_prefs.health_recap`), raised while the web or mobile app is open. No server push.
+- The PDF report's health section adds quality, mood, stress and comparisons (health records only, so no workout or steps comparisons there).
+
+Not built: health triggers and conditions in the Automation Studio, sleep quality or mood in the developer API, the `/insights` page, and CSV.
+
+Limits: comparisons are differences of averages, not statistical tests; with many comparisons some differences will be chance, which the screen says. Figures use the night's main sleep, not naps.
+
+P2 and P3 are still pending.

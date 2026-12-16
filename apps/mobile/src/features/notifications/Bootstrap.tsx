@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { clientNowTime, unreadCount } from '@lifetrack/core/reminders'
 import { healthCandidates, healthReminders } from '@lifetrack/core/healthWellness'
+import { healthRecapCandidates, healthRecapPrefs } from '@lifetrack/core/healthInsights'
 import { dueCandidates } from '@lifetrack/core/notificationSources'
 import { categoryEnabled } from '@lifetrack/core/notifications'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
@@ -78,7 +79,7 @@ export function NotificationsBootstrap() {
   // Health reminders (off unless switched on). The dedupe key is unique, so a web tab raising the same one makes no second copy.
   const latest = useRef(settings)
   latest.current = settings
-  const wantsHealth = !!row && Object.values(healthReminders(settings)).some((r: any) => r.on)
+  const wantsHealth = !!row && (healthRecapPrefs(settings).on || Object.values(healthReminders(settings)).some((r: any) => r.on))
   useEffect(() => {
     if (!wantsHealth) return
     const tried = new Set<string>()
@@ -90,7 +91,9 @@ export function NotificationsBootstrap() {
         await Promise.all([store.load('health_logs'), store.load('notifications')])
         const nowMs = Date.now()
         const existing = new Set(store.peek('notifications').map((n: any) => n.dedupe_key))
-        const all = healthCandidates({ healthLogs: store.peek('health_logs') }, { nowMs, tz: latest.current.timezone, user: latest.current })
+        const ctx = { nowMs, tz: latest.current.timezone, user: latest.current }
+        const data = { healthLogs: store.peek('health_logs') }
+        const all = [...healthCandidates(data, ctx), ...healthRecapCandidates(data, ctx)]
         for (const c of dueCandidates(all, nowMs) as any[]) {
           if (tried.has(c.key) || existing.has(c.key)) continue
           await api.raiseNotification({ key: c.key, kind: c.kind, title: c.title, body: c.body, link: c.link, priority: c.priority })

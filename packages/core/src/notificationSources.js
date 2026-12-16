@@ -7,6 +7,7 @@ import { addDays, dateStrInTz, fmtClock, formatMoney, localDayMinutes, monthEnd,
 import { todayAgenda } from './agenda'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
 import { healthCandidates } from './healthWellness'
+import { healthRecapCandidates } from './healthInsights'
 import { LOG_TABLES, loggingCandidates, logNudgeEnabled } from './logNudge'
 import { categoryEnabled, fromItemPriority, topPriority } from './notifications'
 import { ruleStatus, ruleTitle } from './recurring'
@@ -248,7 +249,7 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
     }
   }
   // Health reminders have their own switches (all off by default) and times; the category switch still silences them.
-  if (on('health')) out.push(...healthCandidates(d, { nowMs, tz, user }))
+  if (on('health')) out.push(...healthCandidates(d, { nowMs, tz, user }), ...healthRecapCandidates(d, { nowMs, tz, user }))
   out.push(...loggingCandidates(d.logData, { nowMs, tz, settings, prefs }))
   return out
 }
