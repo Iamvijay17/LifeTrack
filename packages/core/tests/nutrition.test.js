@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STARTER_FOODS } from '../../constants/src/foods.js'
-import {
-  dayStatus, analyze, buildCatalog, calendarTotals, dailySeries, dayMeals, dayTotals, duplicateDraft, entryDraftFromFood, entryName, entryRow, firstLogDate, foodNutrition,
-  frequentFoods, guessMeal, hasGoals, goalsOf, isValidWaterAmount, liveFavorites, macroSplit, missingDays, mealDistribution, percentOfGoal, perServing,
-  recentFoods, remainingOf, round, scaleNutrition, searchFoods, servingOptions, standoutDays, sumNutrition, toggleFavorite, topFoods, viewRange, waterDay, weeklyTrend,
-} from '../src/nutrition.js'
+import { dayStatus, analyze, buildCatalog, calendarTotals, dailySeries, dayMeals, dayTotals, duplicateDraft, entryDraftFromFood, entryName, entryRow, firstLogDate, foodNutrition, frequentFoods, guessMeal, hasGoals, goalsOf, isValidWaterAmount, liveFavorites, macroSplit, missingDays, mealDistribution, percentOfGoal, perServing, recentFoods, remainingOf, round, scaleNutrition, searchFoods, servingOptions, standoutDays, sumNutrition, toggleFavorite, topFoods, viewRange, waterDay, weeklyTrend, assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '../src/nutrition.js'
 
 const L = (date, meal, kcal, o = {}) => ({ id: `${date}-${meal}-${kcal}-${o.name ?? ''}`, created_at: `${date}T08:00:00Z`, log_date: date, log_time: null, meal_type: meal, name: 'Food', quantity: 1, serving_label: '1 serving', kcal, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, food_id: null, base_key: null, ...o })
 
@@ -280,5 +276,40 @@ describe('dayStatus (dashboard)', () => {
     const s = dayStatus(logs, null, '2026-11-10')
     expect(s).toMatchObject({ hasCalorieGoal: false, percent: null, remaining: null })
     expect(dayStatus([], null, '2026-11-10')).toMatchObject({ logged: false, count: 0 })
+  })
+})
+
+describe('water: Health and Nutrition show the same total', () => {
+  const D = '2026-11-02'
+  const drinks = [{ id: 'a', log_date: D, amount_ml: 500 }, { id: 'b', log_date: D, amount_ml: 250 }]
+  const health = (water_ml, log_date = D) => ({ id: log_date, log_date, water_ml, steps: 10 })
+  const shown = (logs, date = D) => healthLogsWithDrinks(logs, drinks).find((h) => h.log_date === date)?.water_ml
+
+  it('a daily log that says less than the drinks (lowered, or deleted and recreated) shows the drinks', () => {
+    expect(shown([health(100)])).toBe(750)
+    expect(shown([health(0)])).toBe(750)
+    expect(shown([health(100)])).toBe(waterDay(drinks, health(100), D).total)
+  })
+  it('a day with drinks but no daily log still has its water', () => {
+    expect(shown([])).toBe(750)
+    expect(healthLogsWithDrinks([], drinks)).toHaveLength(1)
+  })
+  it('keeps a typed total: on a day without drinks, and water typed on top of drinks', () => {
+    const other = health(1800, '2026-11-01')
+    expect(healthLogsWithDrinks([other], drinks)[0]).toBe(other)
+    expect(shown([health(2000)])).toBe(2000)
+    expect(healthLogsWithDrinks([other], [])).toEqual([other])
+  })
+  it('refuses a daily-log total below the drinks and says how to fix it', () => {
+    expect(() => assertWaterCoversDrinks('100', 750)).toThrow(/750 ml.*Water tab/)
+    expect(() => assertWaterCoversDrinks('', 750)).toThrow(/drinks/)
+    expect(() => assertWaterCoversDrinks('750', 750)).not.toThrow()
+    expect(() => assertWaterCoversDrinks('', 0)).not.toThrow()
+  })
+  it('pre-fills the daily form with at least the drinks, leaving everything else alone', () => {
+    expect(formWithDrinks({ water_ml: '', steps: '' }, 750)).toEqual({ water_ml: '750', steps: '' })
+    expect(formWithDrinks({ water_ml: '900' }, 750)).toEqual({ water_ml: '900' })
+    expect(formWithDrinks({ water_ml: '' }, 0)).toEqual({ water_ml: '' })
+    expect(drinksTotal(drinks, D)).toBe(750)
   })
 })

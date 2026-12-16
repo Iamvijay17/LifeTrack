@@ -4,6 +4,7 @@ import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
 import { cardioSteps } from '@lifetrack/core/fitness'
+import { assertWaterCoversDrinks, drinksStayNote, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
 import { keepTouched, validateMainSleep } from '@lifetrack/core/healthWellness'
@@ -69,28 +70,37 @@ export default function Health() {
   const asked = useLocalSearchParams<{ tab?: string }>()?.tab // where the weekly recap notification leads
   useEffect(() => { if (TABS.some(([key]) => key === asked)) setTab(asked as string) }, [asked])
   const log = data.health_logs.find((h: any) => h.log_date === day)
+  const { rows: drinks } = useTable<any>('water_logs')
+  const drinksMl = drinksTotal(drinks, day)
+  // What every tab shows: a day's water is never less than its logged drinks (the same number Food & Nutrition shows).
+  const logs: any[] = useMemo(() => healthLogsWithDrinks(data.health_logs, drinks), [data.health_logs, drinks])
   const { values, errors, set, reset, validate } = useZodForm(healthFormSchema, healthToForm(null))
   const { rows: sessions } = useTable<any>('sleep_sessions')
   const baseline = useRef(healthToForm(null))
   const shownDay = useRef(day)
   // A different day replaces the form; a change to this one (water added, another device) keeps what has been typed and not saved.
   useEffect(() => {
-    const next = healthToForm(log)
+    const next = formWithDrinks(healthToForm(log), drinksMl)
     reset(shownDay.current !== day ? next : (keepTouched(values, baseline.current, next) as typeof next))
     baseline.current = next
     shownDay.current = day
-  }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [day, log?.id, log?.updated_at, drinksMl]) // eslint-disable-line react-hooks/exhaustive-deps
   const liveSleep = sleepMinutes(values.bedtime, values.wake_time)
 
   const [save, saving] = useAction(async () => {
     const v = validate()
     if (!v) return
+    assertWaterCoversDrinks(v.water_ml, drinksMl)
     validateMainSleep({ log_date: day, bedtime: v.bedtime, wake_time: v.wake_time }, sessions, log)
     await api.saveHealth(day, healthFormToPayload(v, log))
     if (shownDay.current === day) baseline.current = values
   })
-  const [del] = useAction((id: string) => store.remove('health_logs', id))
-  const h: any = useMemo(() => healthSummary(data.health_logs, today), [data.health_logs, today])
+  const [del] = useAction(async (id: string) => {
+    await store.remove('health_logs', id)
+    // The drinks outlive the log, so the day keeps their water.
+    if (drinksMl) await api.addWater(day, drinksMl)
+  })
+  const h: any = useMemo(() => healthSummary(logs, today), [logs, today])
   const cardio = cardioSteps(data.workouts, today)
   const stepsToday = (h.todayLog?.steps ?? 0) + cardio
   const sleepGoal = sleepGoalOf(settings)
@@ -107,10 +117,10 @@ export default function Health() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} accessibilityLabel="Health sections">
             {TABS.map(([key, label]) => <Chip key={key} label={label} selected={tab === key} onPress={() => setTab(key)} />)}
           </ScrollView>
-          {tab === 'sleep' ? <SleepTab logs={data.health_logs} today={today} goalMinutes={sleepGoal} /> : null}
-          {tab === 'water' ? <WaterTab logs={data.health_logs} today={today} goalMl={settings.water_goal_ml} /> : null}
-          {tab === 'wellness' ? <WellnessTab logs={data.health_logs} today={today} settings={settings} /> : null}
-          {tab === 'insights' ? <InsightsTab logs={data.health_logs} workouts={data.workouts} today={today} settings={settings} /> : null}
+          {tab === 'sleep' ? <SleepTab logs={logs} today={today} goalMinutes={sleepGoal} /> : null}
+          {tab === 'water' ? <WaterTab logs={logs} today={today} goalMl={settings.water_goal_ml} /> : null}
+          {tab === 'wellness' ? <WellnessTab logs={logs} today={today} settings={settings} /> : null}
+          {tab === 'insights' ? <InsightsTab logs={logs} workouts={data.workouts} today={today} settings={settings} /> : null}
           {tab === 'reminders' ? <RemindersTab /> : null}
           {/* Hidden rather than unmounted, so a half-typed daily log is not lost. */}
           <View style={{ gap: 14, display: tab === 'overview' ? 'flex' : 'none' }}>
@@ -143,13 +153,13 @@ export default function Health() {
             <Field label="Weight (kg)" value={values.weight_kg} onChangeText={(t) => set('weight_kg', t)} error={errors.weight_kg} keyboardType="decimal-pad" />
             <Field label="Notes" value={values.notes} onChangeText={(t) => set('notes', t)} multiline numberOfLines={2} style={{ minHeight: 64, textAlignVertical: 'top', paddingTop: 12 }} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              {log ? <View style={{ flex: 1 }}><Button title="Delete" variant="ghost" onPress={async () => { if (await confirm(`Delete the log for ${fmtDay(day, 'd MMM')}?`)) del(log.id) }} /></View> : null}
+              {log ? <View style={{ flex: 1 }}><Button title="Delete" variant="ghost" onPress={async () => { if (await confirm(`Delete the log for ${fmtDay(day, 'd MMM')}?`, drinksMl ? drinksStayNote(drinksMl) : undefined)) del(log.id) }} /></View> : null}
               <View style={{ flex: 2 }}><Button title={log ? 'Update log' : 'Save log'} onPress={save} loading={saving} /></View>
             </View>
           </Card>
 
           <Trends
-            logs={data.health_logs}
+            logs={logs}
             workouts={data.workouts}
             today={today}
             weekStartsOn={settings.week_starts_on}
@@ -166,8 +176,8 @@ export default function Health() {
               ['Avg energy', energy != null ? `${energy} / 5` : null],
             ]}
           />
-          <BodyCard logs={data.health_logs} latestKg={h.latestWeight} today={today} />
-          <History logs={data.health_logs} today={today} goalMinutes={sleepGoal} onSelect={setDate} />
+          <BodyCard logs={logs} latestKg={h.latestWeight} today={today} />
+          <History logs={logs} today={today} goalMinutes={sleepGoal} onSelect={setDate} />
           </View>
         </DataGate>
       </ScrollView>

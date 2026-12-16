@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { View } from 'react-native'
 import { WATER_PRESETS, isValidCustomWater } from '@lifetrack/core/health'
 import { lastWaterEntry } from '@lifetrack/core/healthTracking'
+import { drinksTotal } from '@lifetrack/core/nutrition'
 import { timeStrInTz } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
@@ -21,8 +22,9 @@ export function WaterSheet({ visible, onClose, date, current, goal }: { visible:
   const water = useTable<any>('water_logs')
   const { settings } = useSettings()
   const keepsEntries = !water.error
+  const total = Math.max(current, drinksTotal(water.rows, date))
   const lastEntry: any = keepsEntries ? lastWaterEntry(water.rows, date) : null
-  const undoAmount: number | undefined = lastEntry ? lastEntry.amount_ml : !keepsEntries && current > 0 ? added.at(-1) : undefined
+  const undoAmount: number | undefined = lastEntry ? lastEntry.amount_ml : !keepsEntries && total > 0 ? added.at(-1) : undefined
   const [add, adding] = useAction(async (ml: number) => {
     if (keepsEntries) await api.logWater(date, ml, timeStrInTz(new Date(), settings.timezone))
     else { await api.addWater(date, ml); setAdded((a) => [...a, ml]) }
@@ -36,8 +38,8 @@ export function WaterSheet({ visible, onClose, date, current, goal }: { visible:
   const n = Number(custom)
   return (
     <Sheet visible={visible} title="Log water" onClose={onClose}>
-      <Txt muted>{current} ml{goal ? ` of ${goal} ml` : ''} today</Txt>
-      {goal > 0 ? <ProgressBar value={(current / goal) * 100} label="Water progress" /> : null}
+      <Txt muted>{total} ml{goal ? ` of ${goal} ml` : ''} today</Txt>
+      {goal > 0 ? <ProgressBar value={(total / goal) * 100} label="Water progress" /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {WATER_PRESETS.map((ml: number) => <View key={ml} style={{ minWidth: '45%', flexGrow: 1 }}><Button title={`+${ml} ml`} variant="ghost" disabled={pending} onPress={() => add(ml)} /></View>)}
       </View>

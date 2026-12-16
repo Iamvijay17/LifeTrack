@@ -456,3 +456,37 @@ describe('regressions', () => {
     expect(screen.getByRole('button', { name: 'Save check-in' })).toBeEnabled()
   })
 })
+
+describe('daily log water vs logged drinks', () => {
+  const form = (props) => <DailyLogForm day={DAY} today={DAY} onDayChange={() => {}} {...props} />
+  const water = () => screen.getByLabelText('Water (ml)')
+
+  it('shows the drinks when the saved total says less', () => {
+    render(form({ log: H({ water_ml: 200 }), drinksMl: 750 }))
+    expect(water()).toHaveValue(750)
+  })
+  it('refuses a total below the drinks and says where to fix it', async () => {
+    render(form({ log: H({ water_ml: 750 }), drinksMl: 750 }))
+    await userEvent.clear(water())
+    await userEvent.type(water(), '100')
+    await userEvent.click(screen.getByRole('button', { name: 'Update log' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    expect(toast.error.mock.calls.at(-1)[0]).toMatch(/750 ml.*Water tab/)
+    expect(mocks.saveHealth).not.toHaveBeenCalled()
+  })
+  it('deleting the day’s log keeps the water from drinks', async () => {
+    mocks.confirm.mockResolvedValue(true)
+    mocks.remove.mockResolvedValue(true)
+    mocks.addWater.mockResolvedValue({})
+    render(form({ log: H({ water_ml: 900 }), drinksMl: 750 }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(mocks.addWater).toHaveBeenCalledWith(DAY, 750))
+    expect(mocks.confirm.mock.calls[0][0].description).toMatch(/750 ml.*drinks/)
+  })
+  it('the water dialog shows the drinks too', () => {
+    mocks.rows = [H({ water_ml: 200 })]
+    mocks.water = { rows: [{ id: 'w1', log_date: DAY, amount_ml: 750 }], error: null }
+    render(<WaterDialog open onOpenChange={() => {}} date={DAY} />)
+    expect(screen.getByText('750 ml of 3000 ml today')).toBeInTheDocument()
+  })
+})

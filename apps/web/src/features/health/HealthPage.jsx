@@ -11,6 +11,7 @@ import { useToday } from '@/hooks/useToday'
 import { averageSleep, healthWeek, recentLogs, weightSeries } from '@/domain/health'
 import { bodyPrefsOf } from '@lifetrack/core/healthTracking'
 import { cardioSteps } from '@lifetrack/core/fitness'
+import { drinksTotal, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
 import { BodyCard } from './BodyCard'
 import { DailyLogForm } from './DailyLogForm'
@@ -39,6 +40,7 @@ export default function HealthPage() {
   const { data, loading, error, refetch } = useTables('health_logs', 'workouts')
   // Not part of the page's gate: the daily log must work on a database without the naps table.
   const { rows: sessions } = useTable('sleep_sessions')
+  const { rows: drinks } = useTable('water_logs')
   const [date, setDate] = useState(null)
   const day = date ?? today
   const [waterOpen, setWaterOpen] = useState(false)
@@ -49,7 +51,8 @@ export default function HealthPage() {
   const tab = asked !== picked.asked && TABS.some((t) => t.value === asked) ? asked : picked.tab
   const setTab = (next) => setPicked({ tab: next, asked })
 
-  const logs = data.health_logs
+  // What every tab shows: a day's water is never less than its logged drinks (the same number Food & Nutrition shows).
+  const logs = useMemo(() => healthLogsWithDrinks(data.health_logs, drinks), [data.health_logs, drinks])
   const week = useMemo(() => healthWeek(logs, today), [logs, today])
   const sleep = useMemo(() => averageSleep(week), [week])
   const weight = useMemo(() => weightSeries(logs, 30), [logs])
@@ -99,7 +102,14 @@ export default function HealthPage() {
               energy={energy}
             />
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-              <DailyLogForm day={day} today={today} log={logs.find((h) => h.log_date === day)} sessions={sessions} onDayChange={setDate} />
+              <DailyLogForm
+                day={day}
+                today={today}
+                log={data.health_logs.find((h) => h.log_date === day)}
+                drinksMl={drinksTotal(drinks, day)}
+                sessions={sessions}
+                onDayChange={setDate}
+              />
               <HealthCharts
                 logs={logs}
                 workouts={data.workouts}

@@ -6,7 +6,7 @@ import { StatCard } from '@/components/shared/StatCard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress, Segmented } from '@/components/ui/misc'
 import { MonthNav } from '@/features/finance/MonthNav'
-import { analyze, fmtKcal, viewRange, weeklyTrend } from '@/domain/nutrition'
+import { analyze, fmtKcal, healthLogsWithDrinks, viewRange, weeklyTrend } from '@/domain/nutrition'
 import { eachDay, fmtDay, monthStart } from '@/lib/dates'
 
 export const MACRO_COLOR = { protein_g: '#84CC16', carbs_g: '#F59E0B', fat_g: '#F43F5E' }
@@ -63,7 +63,10 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
           carbs_g: p.logged ? p.carbs_g : null,
           fat_g: p.logged ? p.fat_g : null,
         }))
-  const waterByDay = useMemo(() => new Map(n.healthLogs.map((h) => [h.log_date, h.water_ml])), [n.healthLogs])
+  const waterByDay = useMemo(
+    () => new Map(healthLogsWithDrinks(n.healthLogs, n.waterLogs).map((h) => [h.log_date, h.water_ml])),
+    [n.healthLogs, n.waterLogs],
+  )
   const waterData = useMemo(
     () =>
       eachDay(range.from, range.to).map((d) => ({

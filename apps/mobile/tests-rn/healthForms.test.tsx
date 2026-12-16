@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { Alert } from 'react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { queryClient } from '../src/data/client'
@@ -45,4 +46,17 @@ it('the check-in keeps an unsaved rating', async () => {
   await change({ notes: 'from the web', updated_at: '2' })
   await shows('Notes', 'from the web')
   expect(screen.getByRole('button', { name: 'Calm' })).toBeSelected()
+}, 30000)
+
+it('water in the daily log never goes below the logged drinks', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+  await show()
+  await screen.findByLabelText('Steps', {}, { timeout: 8000 })
+  await change({})
+  await act(async () => { queryClient.setQueryData(tableKey('water_logs'), [{ id: 'w1', log_date: row({}).log_date, amount_ml: 750, log_time: null }]) })
+  await shows('Water (ml)', '750')
+  await fireEvent.changeText(screen.getByLabelText('Water (ml)'), '100')
+  await fireEvent.press(screen.getByRole('button', { name: 'Update log' }))
+  await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not save', expect.stringMatching(/750 ml.*Water tab/)))
+  alert.mockRestore()
 }, 30000)
