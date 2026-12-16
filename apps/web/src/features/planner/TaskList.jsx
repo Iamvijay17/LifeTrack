@@ -12,6 +12,7 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { CheckButton } from '@/components/shared/CheckButton'
+import { Strike } from '@/components/shared/Strike'
 import { m, spring } from '@/components/motion/primitives'
 import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
@@ -66,6 +67,7 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
         </button>
       ) : (
         <CheckButton
+          tickId={task.id}
           done={done}
           disabled={pending}
           onToggle={() => setStatus(done ? 'pending' : 'done')}
@@ -74,11 +76,13 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className={cn('line-clamp-2 break-words text-sm transition-colors', (done || inactive) && 'text-muted-foreground line-through')}>
+        <p className={cn('line-clamp-2 break-words text-sm transition-colors', (done || inactive) && 'text-muted-foreground')}>
           {!done && !inactive && (
             <span aria-hidden className={cn('mr-2 inline-block h-1.5 w-1.5 -translate-y-px rounded-full', PRIORITY_MARK[task.priority])} />
           )}
-          {task.title}
+          <Strike done={done || inactive} tickId={task.id}>
+            {task.title}
+          </Strike>
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {task.start_time && (

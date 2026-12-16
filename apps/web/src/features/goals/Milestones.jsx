@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trash2 } from 'lucide-react'
 import { CheckButton } from '@/components/shared/CheckButton'
+import { Strike } from '@/components/shared/Strike'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form'
 import { nextMilestonePosition } from '@/domain/goals'
@@ -52,7 +53,9 @@ export function Milestones({ goal, milestones }) {
               label={`${m.done ? 'Mark not done' : 'Mark done'}: ${m.title}`}
               className="-ml-2.5 bg-card md:ml-[-0.2rem] md:h-6 md:w-6 [&>span]:md:h-[18px] [&>span]:md:w-[18px]"
             />
-            <span className={cn('min-w-0 flex-1 truncate', m.done && 'text-muted-foreground line-through')}>{m.title}</span>
+            <span className={cn('min-w-0 flex-1 truncate', m.done && 'text-muted-foreground')}>
+              <Strike done={m.done}>{m.title}</Strike>
+            </span>
             {m.due_date && <span className="text-xs text-muted-foreground">{fmtDay(m.due_date, 'd MMM')}</span>}
             <button
               type="button"

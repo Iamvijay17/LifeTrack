@@ -193,15 +193,61 @@ export function CheckCircle({ done, onPress, label, color, size = 26, disabled }
   const tint = color ?? a.from
   const v = useRef(new Animated.Value(done ? 1 : 0)).current
   useEffect(() => { Animated.spring(v, { toValue: done ? 1 : 0, stiffness: 520, damping: 18, mass: 0.8, useNativeDriver: true }).start() }, [done]) // eslint-disable-line react-hooks/exhaustive-deps
+  const off = useReducedMotion() || process.env.NODE_ENV === 'test'
+  const [burst, setBurst] = useState(0)
   return (
     <PressableScale accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !!disabled }} accessibilityLabel={label} disabled={disabled} hitSlop={8} scaleTo={0.88}
-      onPress={() => { if (!done) haptics.success(); else haptics.tap(); onPress() }}
+      onPress={() => { if (!done) { haptics.success(); if (!off) setBurst((b) => b + 1) } else haptics.tap(); onPress() }}
       style={{ minWidth: Math.max(44, size), minHeight: Math.max(44, size), alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.6 : 1 }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color ?? (done ? tint : colors.mutedForeground), alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: tint, opacity: v, transform: [{ scale: v }] }} />
         <Animated.View style={{ opacity: v, transform: [{ scale: v }] }}><Ionicons name="checkmark" size={size * 0.68} color="#FFFFFF" /></Animated.View>
+        {burst ? <Sparks key={burst} size={size} color={tint} onDone={() => setBurst(0)} /> : null}
       </View>
     </PressableScale>
+  )
+}
+
+const SPARKS = 8
+/** A ring and eight sparks flying out of a check that was just ticked. Mounted for half a second, then gone. */
+function Sparks({ size, color, onDone }: { size: number; color: string; onDone: () => void }) {
+  const t = useRef(new Animated.Value(0)).current
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 480, easing: EASE_OUT, useNativeDriver: true }).start(onDone) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color, opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 2] }) }] }} />
+      {Array.from({ length: SPARKS }, (_, i) => {
+        const a = (i / SPARKS) * Math.PI * 2 - Math.PI / 2
+        const far = size * (i % 2 ? 0.85 : 1.15)
+        return (
+          <Animated.View key={i} style={{ position: 'absolute', width: 5, height: 5, borderRadius: 3, backgroundColor: color, opacity: t.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }), transform: [
+            { translateX: t.interpolate({ inputRange: [0, 1], outputRange: [Math.cos(a) * size * 0.4, Math.cos(a) * far] }) },
+            { translateY: t.interpolate({ inputRange: [0, 1], outputRange: [Math.sin(a) * size * 0.4, Math.sin(a) * far] }) },
+          ] }} />
+        )
+      })}
+    </View>
+  )
+}
+
+/** Text with a line that draws itself through each of its lines when the thing is finished. */
+export function StrikeText({ done, style, containerStyle, numberOfLines = 1, children }: { done: boolean; style?: StyleProp<TextStyle>; containerStyle?: StyleProp<ViewStyle>; numberOfLines?: number; children: string }) {
+  const off = useReducedMotion() || process.env.NODE_ENV === 'test'
+  const [lines, setLines] = useState<{ x: number; y: number; width: number; height: number }[]>([])
+  const v = useRef(new Animated.Value(done ? 1 : 0)).current
+  useEffect(() => {
+    if (off) { v.setValue(done ? 1 : 0); return }
+    Animated.timing(v, { toValue: done ? 1 : 0, duration: 260, easing: EASE_OUT, useNativeDriver: true }).start()
+  }, [done, off]) // eslint-disable-line react-hooks/exhaustive-deps
+  const color = StyleSheet.flatten(style)?.color
+  return (
+    <View style={containerStyle}>
+      <Text numberOfLines={numberOfLines} onTextLayout={(e) => setLines(e.nativeEvent.lines.slice(0, numberOfLines))} style={style}>{children}</Text>
+      {lines.map((l, i) => (
+        // Scaling happens around the middle, so each line is shifted back by the missing half to grow from the left.
+        <Animated.View key={i} pointerEvents="none" style={{ position: 'absolute', left: l.x, top: l.y + l.height / 2, width: l.width, height: 1.5, backgroundColor: color, opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-l.width / 2, 0] }) }, { scaleX: v }] }} />
+      ))}
+    </View>
   )
 }
 
@@ -224,15 +270,16 @@ export function Skeleton({ height = 16, width = '100%', radius = 8, style }: { h
 
 const PIECES = 36
 const CONFETTI = ['#8B5CF6', '#6366F1', '#22C55E', '#F59E0B', '#EC4899', '#38BDF8', '#FAFAFA']
-/** Confetti for real achievements. `fire()` to burst; render `node` once at the top of the screen. */
+/** Confetti for real achievements. `fire()` to burst, `fire('🔥 30d streak')` to name it; render `node` once at the top of the screen. */
 export function useConfetti() {
   const off = useReducedMotion()
   const { width, height } = useWindowDimensions()
-  const [shot, setShot] = useState(0)
-  const node = shot ? <ConfettiBurst key={shot} width={width} height={height} onDone={() => setShot(0)} /> : null
-  return { node, fire: () => { haptics.success(); if (!off) setShot((s) => s + 1) } }
+  const [shot, setShot] = useState<{ n: number; badge?: string } | null>(null)
+  const node = shot ? <ConfettiBurst key={shot.n} badge={shot.badge} width={width} height={height} onDone={() => setShot(null)} /> : null
+  return { node, fire: (badge?: string) => { haptics.success(); if (!off) setShot((s) => ({ n: (s?.n ?? 0) + 1, badge })) } }
 }
-function ConfettiBurst({ width, height, onDone }: { width: number; height: number; onDone: () => void }) {
+function ConfettiBurst({ width, height, badge, onDone }: { width: number; height: number; badge?: string; onDone: () => void }) {
+  const { colors } = useTheme()
   const t = useRef(new Animated.Value(0)).current
   const pieces = useRef(Array.from({ length: PIECES }, (_, i) => ({
     x: width / 2 + (Math.random() - 0.5) * width * 0.9,
@@ -255,6 +302,15 @@ function ConfettiBurst({ width, height, onDone }: { width: number; height: numbe
           ],
         }} />
       ))}
+      {badge ? (
+        <Animated.View style={{
+          position: 'absolute', top: height * 0.34, alignSelf: 'center', paddingHorizontal: 22, paddingVertical: 12, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card,
+          opacity: t.interpolate({ inputRange: [0, 0.12, 0.8, 1], outputRange: [0, 1, 1, 0] }),
+          transform: [{ scale: t.interpolate({ inputRange: [0, 0.14, 0.24, 1], outputRange: [0.5, 1.1, 1, 1] }) }],
+        }}>
+          <Text style={{ color: colors.foreground, fontSize: 22, fontWeight: '700' }}>{badge}</Text>
+        </Animated.View>
+      ) : null}
     </View>
   )
 }

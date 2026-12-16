@@ -26,7 +26,7 @@ export function GoalCard({ row, today, onEdit, cardProps }) {
   const finished = p.percent >= 100 || g.status === 'completed'
   const wasFinished = useRef(finished)
   useEffect(() => {
-    if (finished && !wasFinished.current) celebrate()
+    if (finished && !wasFinished.current) celebrate({ badge: '🎯 Goal complete' })
     wasFinished.current = finished
   }, [finished])
 

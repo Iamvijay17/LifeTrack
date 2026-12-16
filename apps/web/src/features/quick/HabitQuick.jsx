@@ -6,6 +6,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useAction } from '@/hooks/useAction'
 import { setHabitStatus } from '@/services/api'
 import { cn } from '@/lib/utils'
+import { Strike } from '@/components/shared/Strike'
 
 /** Quick add → "Complete habit": today's due habits as tap-to-check rows. */
 export function HabitQuick({ onClose }) {
@@ -43,7 +44,9 @@ export function HabitQuick({ onClose }) {
                   >
                     {done && <Check className="h-3.5 w-3.5" />}
                   </span>
-                  <span className={cn('flex-1 text-sm', done && 'text-muted-foreground line-through')}>{s.habit.name}</span>
+                  <span className={cn('flex-1 text-sm', done && 'text-muted-foreground')}>
+                    <Strike done={done}>{s.habit.name}</Strike>
+                  </span>
                 </button>
               </li>
             )

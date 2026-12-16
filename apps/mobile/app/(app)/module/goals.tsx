@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
@@ -15,6 +15,7 @@ import { GoalForm } from '../../../src/features/goals/GoalForm'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
+import { CheckCircle, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Badge, Chip, DataGate, DateField, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Field, Txt } from '../../../src/ui'
 
@@ -37,13 +38,8 @@ function Milestones({ goal, milestones }: { goal: any; milestones: any[] }) {
     <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 8 }}>
       {mine.map((m: any) => (
         <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: m.done }} accessibilityLabel={`${m.done ? 'Mark not done' : 'Mark done'}: ${m.title}`} onPress={() => toggle(m)}
-            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: m.done ? colors.success : colors.mutedForeground, backgroundColor: m.done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-              {m.done ? <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>✓</Text> : null}
-            </View>
-          </Pressable>
-          <Text style={{ flex: 1, color: m.done ? colors.mutedForeground : colors.foreground, textDecorationLine: m.done ? 'line-through' : 'none' }}>{m.title}</Text>
+          <CheckCircle done={m.done} onPress={() => toggle(m)} label={`${m.done ? 'Mark not done' : 'Mark done'}: ${m.title}`} color={colors.success} size={22} />
+          <StrikeText done={m.done} numberOfLines={3} containerStyle={{ flex: 1 }} style={{ color: m.done ? colors.mutedForeground : colors.foreground }}>{m.title}</StrikeText>
           {m.due_date ? <Txt variant="small" muted>{fmtDay(m.due_date, 'd MMM')}</Txt> : null}
           <Pressable accessibilityRole="button" accessibilityLabel={`Delete milestone ${m.title}`} onPress={async () => { if (await confirm('Delete this milestone?', m.title)) remove(m.id) }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 18 }}>✕</Text>
@@ -72,6 +68,14 @@ export default function Goals() {
 
   const shown: any[] = useMemo(() => goalList(data.goals, data.milestones, data.study_sessions, { tab, period }), [data, tab, period])
   const sum = useMemo(() => goalsSummary(data.goals, data.milestones, data.study_sessions, today), [data, today])
+  // Completing a goal is worth celebrating, as it happens.
+  const confetti = useConfetti()
+  const wasCompleted = useRef<number | null>(null)
+  useEffect(() => {
+    if (loading) return
+    if (wasCompleted.current != null && sum.completed > wasCompleted.current) confetti.fire('🎯 Goal complete')
+    wasCompleted.current = sum.completed
+  }, [sum.completed, loading]) // eslint-disable-line react-hooks/exhaustive-deps
   const g = menu
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -130,6 +134,7 @@ export default function Goals() {
         { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this goal?', 'Its milestones are deleted too. Notes and study sessions stay.')) del(g.id) } },
       ] : []} />
       <GoalForm visible={form.open} goal={form.goal} today={today} onClose={() => setForm({ open: false, goal: null })} />
+      {confetti.node}
     </SafeAreaView>
   )
 }

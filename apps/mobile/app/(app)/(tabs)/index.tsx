@@ -24,7 +24,7 @@ import { BarChart } from '../../../src/ui/charts'
 import { Sheet } from '../../../src/ui/Sheet'
 import { DataGate, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Accent } from '../../../src/ui/accent'
-import { AnimatedNumber, CheckCircle, FadeIn, Hero, IconTile, PressableScale, useConfetti } from '../../../src/ui/motion'
+import { AnimatedNumber, CheckCircle, FadeIn, Hero, IconTile, PressableScale, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
@@ -75,7 +75,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
             <View style={{ width: 44, alignItems: 'center' }}><IconTile name={AGENDA_ICON[i.kind]} size={26} soft /></View>
           )}
           <Pressable accessibilityRole="link" accessibilityLabel={i.title} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
-            <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, color: i.done ? colors.mutedForeground : colors.foreground, textDecorationLine: i.done ? 'line-through' : 'none' }}>{i.title}</Text>
+            <StrikeText done={i.done} containerStyle={{ flex: 1 }} style={{ fontSize: 16, color: i.done ? colors.mutedForeground : colors.foreground }}>{i.title}</StrikeText>
             {i.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{signFor(i.txnType)}{money(i.amount_paise)}</Text> : null}
             {i.time ? <Text style={{ color: colors.mutedForeground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{i.time}</Text> : null}
           </Pressable>
