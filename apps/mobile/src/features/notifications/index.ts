@@ -2,9 +2,11 @@ import * as Notifications from 'expo-notifications'
 import * as Device from 'expo-device'
 import Constants from 'expo-constants'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as SecureStore from 'expo-secure-store'
+import { getRandomBytes } from 'expo-crypto'
 import { Platform } from 'react-native'
 import { supabase } from '../../lib/supabase'
-import { createPushService } from './pushService'
+import { createPushService, installSecretFrom } from './pushService'
 import { createTimerNotifier } from './timerNotifier'
 
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? (Constants as { easConfig?: { projectId?: string } }).easConfig?.projectId
@@ -21,6 +23,7 @@ export const pushService = createPushService({
   requestPermission: async () => perm(await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: true, allowSound: true } })),
   getExpoPushToken: async (id) => (await Notifications.getExpoPushTokenAsync({ projectId: id })).data,
   storage: AsyncStorage,
+  installSecret: installSecretFrom(SecureStore, getRandomBytes),
   rpc: async (fn, args) => { if (!supabase) return { error: { message: 'not configured' } }; return supabase.rpc(fn, args) },
 })
 

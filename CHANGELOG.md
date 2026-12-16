@@ -5,6 +5,13 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 ## [Unreleased]
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
+### Security
+**Run `0039_push_token_proof_and_test_limit.sql`** (additive; needs 0006 and 0027) and **redeploy `webhook-dispatch`**, then press *Send test* once. The push token protection starts when a new phone build has registered.
+
+- Webhooks connect to the address that passed the public-address check, so a name that changes its answer (DNS rebinding) cannot reach an internal one.
+- A push token can no longer be moved to another account by someone who only knows it.
+- *Send test* for webhooks is limited to 5 a minute.
+
 ### Fixed (December 2026 bug hunt)
 No migration. **Redeploy `run-automations`**, or the report fix below does not reach the server job.
 

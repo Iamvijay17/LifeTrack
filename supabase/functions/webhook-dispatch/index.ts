@@ -7,6 +7,7 @@
 // RETAIN_API_LOG_DAYS, RETAIN_METRICS_DAYS, RETAIN_ERROR_DAYS, RETAIN_JOB_DAYS, RETAIN_WEBHOOK_DAYS, RETAIN_AUDIT_DAYS (0 keeps audit history forever).
 import { createClient } from '@supabase/supabase-js'
 import { runDispatch } from './logic.js'
+import { pinnedPost } from './pinnedPost.js'
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
 const must = <T>(r: { data: T | null; error: { message: string } | null }) => {
@@ -34,6 +35,10 @@ const store = {
   purge: async (args: Record<string, number>) => must(await sb.rpc('purge_platform_data', args)) as Record<string, number>,
 }
 
+// Sends to an already checked IP; TLS still verifies the certificate against the host name.
+const post = (url: string, init: any) =>
+  pinnedPost(url, init, { connect: (o: any) => Deno.connect(o), startTls: (c: any, o: any) => Deno.startTls(c, o) })
+
 // Resolves a host name to its addresses (A and AAAA), so every one can be checked before anything is sent.
 const resolve = async (host: string) => {
   const [a, aaaa] = await Promise.allSettled([Deno.resolveDns(host, 'A'), Deno.resolveDns(host, 'AAAA')])
@@ -56,7 +61,7 @@ Deno.serve(async (req) => {
     const env = Object.fromEntries(
       ['WEBHOOK_ALLOW_HTTP', 'RETAIN_API_LOG_DAYS', 'RETAIN_METRICS_DAYS', 'RETAIN_ERROR_DAYS', 'RETAIN_JOB_DAYS', 'RETAIN_WEBHOOK_DAYS', 'RETAIN_AUDIT_DAYS'].map((k) => [k, Deno.env.get(k) ?? '']),
     )
-    const result = await runDispatch({ userId, limit: userId ? 25 : 50 }, { store, fetch: (u: string, i?: RequestInit) => fetch(u, i), resolve, env })
+    const result = await runDispatch({ userId, limit: userId ? 25 : 50 }, { store, post, resolve, env })
     return reply(200, { ok: true, ...result })
   } catch {
     return reply(500, { ok: false, error: 'server_error' })

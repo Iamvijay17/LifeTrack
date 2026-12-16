@@ -338,6 +338,26 @@ describe('webhooks', () => {
     expect((await ctx.db.query(`select count(*)::int n from webhook_deliveries where endpoint_id = '${r.id}'`)).rows[0]).toEqual({ n: 0 })
     expect(await ctx.fails(asB((q) => q(`select delete_webhook_endpoint('${ep}')`)))).toMatch(/not found/)
   })
+  it('limits test events per person, so the button cannot be used to flood an address', async () => {
+    const make = (as: typeof asA, host: string) => as((q) => q(`select create_webhook_endpoint('https://${host}/h', '', '{task.created}') r`)).then((x) => x.rows[0].r.id as string)
+    const mine = [await make(asA, 'one.example.com'), await make(asA, 'two.example.com')]
+    const other = await make(asB, 'three.example.com')
+    await ctx.db.query(`delete from rate_windows where subject like 'webhook-test:%'`)
+    await ctx.db.exec('begin') // now() is the transaction's start, so all calls fall in one window
+    try {
+      for (let i = 0; i < 5; i++) await asA((q) => q(`select queue_webhook_test('${mine[i % 2]}')`))
+      await asB((q) => q(`select queue_webhook_test('${other}')`)) // someone else's limit is their own
+      const refused = await asA(async (q) => {
+        await q('savepoint sixth') // the refusal must not abort the transaction before the role is reset
+        const message = await ctx.fails(q(`select queue_webhook_test('${mine[1]}')`))
+        await q('rollback to savepoint sixth')
+        return message
+      })
+      expect(refused).toMatch(/Too many test events/)
+    } finally {
+      await ctx.db.exec('rollback')
+    }
+  })
 })
 
 describe('retention and account deletion', () => {

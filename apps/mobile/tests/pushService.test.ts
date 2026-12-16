@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createPushService, describeEnableResult, permissionOf, type PushDeps } from '../src/features/notifications/pushService'
+import { createPushService, describeEnableResult, installSecretFrom, permissionOf, type PushDeps } from '../src/features/notifications/pushService'
 import { notificationIdFromData, routeFromNotificationData } from '../src/features/notifications/payload'
 
 const mem = () => { const m = new Map<string, string>(); return { m, storage: { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v) }, removeItem: async (k: string) => { m.delete(k) } } } }
 const make = (over: Partial<PushDeps> = {}, perm: { status: 'granted' | 'denied' | 'undetermined'; canAskAgain: boolean } = { status: 'undetermined', canAskAgain: true }) => {
   const { m, storage } = mem()
   const state = { perm }
-  const rpc = vi.fn(async () => ({ error: null as { message: string } | null }))
+  const rpc = vi.fn(async () => ({ error: null as { message: string; code?: string } | null }))
   const requestPermission = vi.fn(async () => state.perm)
   const deps: PushDeps = {
     platform: 'ios', isDevice: true, deviceName: 'Vijay iPhone', projectId: 'proj-1',
-    getPermission: async () => state.perm, requestPermission, getExpoPushToken: async () => 'ExponentPushToken[abc]', storage, rpc, ...over,
+    getPermission: async () => state.perm, requestPermission, getExpoPushToken: async () => 'ExponentPushToken[abc]', storage, rpc, installSecret: async () => 'install-secret', ...over,
   }
   return { svc: createPushService(deps), m, rpc, requestPermission, state }
 }
@@ -31,7 +31,7 @@ describe('enable()', () => {
     const r = await svc.enable()
     expect(r).toEqual({ ok: true, token: 'ExponentPushToken[abc]' })
     expect(requestPermission).toHaveBeenCalledTimes(1)
-    expect(rpc).toHaveBeenCalledWith('register_push_token', { p_token: 'ExponentPushToken[abc]', p_platform: 'ios', p_device_name: 'Vijay iPhone' })
+    expect(rpc).toHaveBeenCalledWith('register_push_token', { p_token: 'ExponentPushToken[abc]', p_platform: 'ios', p_device_name: 'Vijay iPhone', p_install_secret: 'install-secret' })
     expect(m.get('lifetrack:push-token')).toBe('ExponentPushToken[abc]')
     expect((await svc.status()).enabled).toBe(true)
   })
@@ -61,6 +61,44 @@ describe('enable()', () => {
     serverFail.rpc.mockResolvedValue({ error: { message: 'not authenticated' } })
     expect(await serverFail.svc.enable()).toEqual({ ok: false, reason: 'register-failed', message: 'not authenticated' })
     expect((await serverFail.svc.status()).enabled).toBe(false)
+  })
+})
+
+describe('the install secret (0039)', () => {
+  const granted = { status: 'granted', canAskAgain: true } as const
+  const keychain = () => { const m = new Map<string, string>(); return { m, store: { getItemAsync: async (k: string) => m.get(k) ?? null, setItemAsync: vi.fn(async (k: string, v: string) => { m.set(k, v) }) } } }
+  const random = (n: number) => new Uint8Array(n).fill(171)
+
+  it('is made once, long enough for the server, and reused by later launches', async () => {
+    const { m, store } = keychain()
+    const secret = installSecretFrom(store, random)
+    const [a, b] = await Promise.all([secret(), secret()])
+    expect(a).toBe('ab'.repeat(32))
+    expect(b).toBe(a)
+    expect(store.setItemAsync).toHaveBeenCalledTimes(1)
+    expect(await installSecretFrom(store, () => new Uint8Array(32))()).toBe(a)
+    expect([...m.keys()]).toEqual(['lifetrack.push-install'])
+  })
+  it('registers with no secret when the keychain cannot be read, and tries the keychain again next time', async () => {
+    let locked = true
+    const { store } = keychain()
+    const secret = installSecretFrom({ ...store, getItemAsync: async (k) => { if (locked) throw new Error('locked'); return store.getItemAsync(k) } }, random)
+    const x = make({ installSecret: secret }, granted)
+    expect((await x.svc.enable()).ok).toBe(true)
+    expect(x.rpc).toHaveBeenLastCalledWith('register_push_token', expect.objectContaining({ p_install_secret: '' }))
+    locked = false
+    await x.svc.refresh()
+    expect(x.rpc).toHaveBeenLastCalledWith('register_push_token', expect.objectContaining({ p_install_secret: 'ab'.repeat(32) }))
+  })
+  it('falls back to the old call against a server without 0039, but never to get past a refusal', async () => {
+    const old = make({}, granted)
+    old.rpc.mockResolvedValueOnce({ error: { code: 'PGRST202', message: 'Could not find the function' } })
+    expect((await old.svc.enable()).ok).toBe(true)
+    expect(old.rpc).toHaveBeenLastCalledWith('register_push_token', { p_token: 'ExponentPushToken[abc]', p_platform: 'ios', p_device_name: 'Vijay iPhone' })
+    const refused = make({}, granted)
+    refused.rpc.mockResolvedValue({ error: { code: '42501', message: 'This device is registered to another account.' } })
+    expect(await refused.svc.enable()).toEqual({ ok: false, reason: 'register-failed', message: 'This device is registered to another account.' })
+    expect(refused.rpc).toHaveBeenCalledTimes(1)
   })
 })
 
