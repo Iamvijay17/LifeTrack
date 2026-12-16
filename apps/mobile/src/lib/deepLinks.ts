@@ -10,12 +10,15 @@ export function webLinkToRoute(link: string | null | undefined): string {
   if (!link) return '/'
   let path = link.trim()
   try { if (/^[a-z]+:\/\//i.test(path)) path = new URL(path).pathname } catch { return '/' }
+  const tab = /\?(?:[^#]*&)?tab=([a-z]+)/.exec(link)?.[1]
   path = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/'
   if (path === '/') return '/'
   if (TABS.has(path)) return path
   if (FALLBACK[path]) return FALLBACK[path]
   const m = /^\/(?:module\/)?([a-z]+)$/.exec(path)
-  return m && MODULES.has(m[1]) ? `/module/${m[1]}` : '/'
+  if (!m || !MODULES.has(m[1])) return '/'
+  // The health screen is the one that opens on a named section.
+  return m[1] === 'health' && tab ? `/module/health?tab=${tab}` : `/module/${m[1]}`
 }
 
 /** Extracts the router path from an incoming URL (custom scheme or https). `lifetrack://planner` → `/planner`. */
