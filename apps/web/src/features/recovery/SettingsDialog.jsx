@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Field, Select, Switch } from '@/components/ui/form'
@@ -13,9 +13,13 @@ const CAPACITY = [4, 5, 6, 7, 8, 9, 10, 12]
 /** Working hours, how much a day can hold and how far ahead to look. Stored in the calendar settings (no new column). */
 export function SettingsDialog({ open, onOpenChange, prefs, update }) {
   const [v, setV] = useState(null)
+  // Seed from the saved settings when the dialog OPENS, and only then: `prefs` is a new object whenever the settings refresh in the background,
+  // and that must not overwrite a time or limit the person is in the middle of changing.
+  const latest = useRef(prefs)
+  latest.current = prefs
   useEffect(() => {
     if (!open) return
-    const c = recoveryConfig(prefs)
+    const c = recoveryConfig(latest.current)
     setV({
       start: minutesToTime(c.workStart),
       end: minutesToTime(c.workEnd),
@@ -23,7 +27,7 @@ export function SettingsDialog({ open, onOpenChange, prefs, update }) {
       horizon: c.horizonDays,
       weekends: c.skipWeekends,
     })
-  }, [open, prefs])
+  }, [open])
   const [save, pending] = useAction(
     async () => {
       await update({
