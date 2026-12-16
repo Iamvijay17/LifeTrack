@@ -529,6 +529,26 @@ html[data-motion='reduced'] .lt-ambient {
     font-size: 1.5rem;
     font-weight: 700;
   }
+  /* Small drawings that grow in, one after another (`--lt-i` is their turn). `scale` composes with any transform already on them. */
+  @media screen and (prefers-reduced-motion: no-preference) {
+    :where(html:not([data-motion='reduced'])) .lt-grow {
+      animation: lt-grow 0.5s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--lt-i, 0) * 45ms) backwards;
+    }
+    :where(html:not([data-motion='reduced'])) .lt-pop {
+      animation: lt-pop-dot 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--lt-i, 0) * 40ms) backwards;
+    }
+  }
+  @keyframes lt-grow {
+    from {
+      scale: 1 0;
+    }
+  }
+  @keyframes lt-pop-dot {
+    from {
+      opacity: 0;
+      scale: 0.4;
+    }
+  }
   @keyframes lt-card-in {
     from {
       opacity: 0;

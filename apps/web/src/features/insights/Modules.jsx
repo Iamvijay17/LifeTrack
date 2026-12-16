@@ -1,7 +1,7 @@
 import { Bar, BarChart, Line, LineChart, ComposedChart, Area, AreaChart } from 'recharts'
 import { Briefcase, Dumbbell, GraduationCap, Repeat, Wallet } from 'lucide-react'
 import { Chart, C, PALETTE, grid, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
-import { Reveal } from '@/components/motion/primitives'
+import { AnimatedValue, Reveal } from '@/components/motion/primitives'
 import { fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 import { formatValue } from './format'
@@ -535,7 +535,9 @@ export function HabitsTab({ report, money }) {
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="text-xs text-muted-foreground">{k}</dt>
-                  <dd className="lt-stat-value mt-0.5 text-xl tabular-nums">{v}</dd>
+                  <dd className="lt-stat-value mt-0.5 text-xl tabular-nums">
+                    {typeof v === 'string' || typeof v === 'number' ? <AnimatedValue value={v} /> : v}
+                  </dd>
                 </div>
               ))}
             </dl>

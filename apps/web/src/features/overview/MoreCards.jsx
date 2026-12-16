@@ -10,6 +10,7 @@ import { budgetTone, signFor } from '@lifetrack/core/finance'
 import { dateStrInTz, fmtDateTime, fmtDay, monthStart } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { WidgetEmpty } from './parts'
+import { AnimatedValue } from '@/components/motion/primitives'
 
 // The dashboard cards that have no module page card of their own. Each reads rows the page has already loaded (or, for notes, the same store
 // the Notes page reads), so none of them fetches anything extra, and every figure can be traced to a real record.
@@ -28,7 +29,9 @@ export function FocusCard({ minutes, targetMinutes, running, className }) {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="lt-stat-value text-[1.75rem] leading-tight">{minutes} min</span>
+          <span className="lt-stat-value text-[1.75rem] leading-tight">
+            <AnimatedValue value={`${minutes} min`} />
+          </span>
           <span className="text-xs text-muted-foreground">{targetMinutes > 0 ? `of ${targetMinutes} min today` : 'focused today'}</span>
         </div>
         {pct != null && <Progress value={pct} label="Focus time today" />}
@@ -149,7 +152,9 @@ export function BudgetCard({ sum, money, className }) {
         {sum.budget > 0 ? (
           <>
             <div className="flex items-baseline justify-between gap-2">
-              <span className="lt-stat-value text-[1.75rem] leading-tight">{money(sum.expense)}</span>
+              <span className="lt-stat-value text-[1.75rem] leading-tight">
+                <AnimatedValue value={money(sum.expense)} />
+              </span>
               <span className="text-xs text-muted-foreground">of {money(sum.budget)}</span>
             </div>
             <Progress value={Math.min(100, (sum.budgetUsed ?? 0) * 100)} tone={budgetTone(sum.budgetUsed)} label="Budget used" />

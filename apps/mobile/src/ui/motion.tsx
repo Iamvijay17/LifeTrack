@@ -54,6 +54,19 @@ export function FadeIn({ children, delay = 0, y = 10, style }: { children: React
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [y, 0] }) }] }]}>{children}</Animated.View>
 }
 
+/** A drawing that grows into place: `from="bottom"` for bars that rise off their axis, `from="centre"` for round things. */
+export function GrowIn({ children, from = 'bottom', style }: { children: ReactNode; from?: 'bottom' | 'centre'; style?: StyleProp<ViewStyle> }) {
+  const off = useReducedMotion() || process.env.NODE_ENV === 'test'
+  const v = useRef(new Animated.Value(off ? 1 : 0)).current
+  useEffect(() => {
+    if (off) { v.setValue(1); return }
+    Animated.timing(v, { toValue: 1, duration: 600, delay: 80, easing: EASE_OUT, useNativeDriver: true }).start()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const scale = v.interpolate({ inputRange: [0, 1], outputRange: [from === 'bottom' ? 0 : 0.7, 1] })
+  const move = from === 'bottom' ? { transformOrigin: 'bottom' as const, transform: [{ scaleY: scale }] } : { transform: [{ scale }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-90deg', '0deg'] }) }] }
+  return <Animated.View style={[style, { opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }) }, move]}>{children}</Animated.View>
+}
+
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 /** A Pressable that gives under the finger. */
 export function PressableScale({ scaleTo = 0.97, style, enter, children, onPressIn, onPressOut, ...props }: Omit<PressableProps, 'style' | 'children'> & { scaleTo?: number; style?: StyleProp<ViewStyle>; enter?: ReturnType<typeof useEntrance>; children?: ReactNode }) {

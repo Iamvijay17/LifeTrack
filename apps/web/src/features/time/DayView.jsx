@@ -10,12 +10,15 @@ import { Clock } from 'lucide-react'
 import { fmtDay } from '@/lib/dates'
 import { DayList, Timeline } from './Timeline'
 import { mins } from './format'
+import { AnimatedValue } from '@/components/motion/primitives'
 
 function Tile({ label, value, sub, tone }) {
   return (
     <Card className="p-4">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className={`lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums ${tone ?? ''}`}>{value}</div>
+      <div className={`lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums ${tone ?? ''}`}>
+        {typeof value === 'string' || typeof value === 'number' ? <AnimatedValue value={value} /> : value}
+      </div>
       {sub && <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div>}
     </Card>
   )

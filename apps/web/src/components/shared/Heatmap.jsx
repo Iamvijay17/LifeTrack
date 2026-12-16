@@ -27,7 +27,7 @@ export function Heatmap({ levels, titles, today, weeks = 26, weekStartsOn = 1, o
             ))}
           </div>
           {cols.map((col, w) => (
-            <div key={w} className="grid grid-rows-7 gap-1">
+            <div key={w} className="lt-pop grid grid-rows-7 gap-1" style={{ '--lt-i': w / 3 }}>
               {col.map((d) => {
                 // Future days only hold the grid's shape, so they are not buttons at all.
                 if (d > today) return <span key={d} aria-hidden className="h-3 w-3" />

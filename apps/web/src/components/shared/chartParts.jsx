@@ -72,8 +72,9 @@ export function SparkBars({ values, highlight, className = 'h-8' }) {
       {values.map((v, i) => (
         <span
           key={i}
-          className="flex-1 origin-bottom rounded-[3px] transition-transform duration-500 ease-out"
+          className="lt-grow flex-1 origin-bottom rounded-[3px] transition-transform duration-500 ease-out"
           style={{
+            '--lt-i': i,
             height: '100%',
             transform: `scaleY(${Math.max(0.06, (v ?? 0) / max)})`,
             background: v ? `rgb(var(--mod) / ${i === highlight ? 1 : 0.42})` : 'rgb(var(--muted))',
@@ -89,7 +90,11 @@ export function SparkDots({ values, className = '' }) {
   return (
     <div aria-hidden className={`flex items-center justify-between gap-1 ${className}`}>
       {values.map((v, i) => (
-        <span key={i} className={`h-2.5 w-2.5 rounded-full ${v ? 'bg-gradient-to-br from-mod to-mod-2' : 'bg-muted'}`} />
+        <span
+          key={i}
+          className={`lt-pop h-2.5 w-2.5 rounded-full ${v ? 'bg-gradient-to-br from-mod to-mod-2' : 'bg-muted'}`}
+          style={{ '--lt-i': i }}
+        />
       ))}
     </div>
   )

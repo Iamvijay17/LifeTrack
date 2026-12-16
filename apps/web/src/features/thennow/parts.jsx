@@ -26,6 +26,7 @@ import { LockedCard } from '@/features/security/ModuleUnlock'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { TREND_WORD, VERDICT_WORD, changeOf, formatValue } from './format'
+import { AnimatedValue } from '@/components/motion/primitives'
 
 export const GROUP_ICON = {
   learning: GraduationCap,
@@ -116,7 +117,7 @@ export function MetricCard({ m, money, names, lockedBy, onChart, selected }) {
       ) : unavailable ? (
         <>
           <div className="lt-stat-value mt-1.5 text-[1.5rem] leading-tight text-muted-foreground tabular-nums">
-            {formatValue(m.kind, m.cur, money)}
+            <AnimatedValue value={formatValue(m.kind, m.cur, money)} />
           </div>
           {m.cur != null && (
             <div className="mt-1 text-xs text-muted-foreground tabular-nums">
@@ -133,7 +134,7 @@ export function MetricCard({ m, money, names, lockedBy, onChart, selected }) {
             className="lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums"
             aria-label={`${names[0]}: ${formatValue(m.kind, m.cur, money)}`}
           >
-            {formatValue(m.kind, m.cur, money)}
+            <AnimatedValue value={formatValue(m.kind, m.cur, money)} />
           </div>
           <div className="mt-1 text-xs text-muted-foreground tabular-nums">
             {names[1]}: <span className="text-foreground/80">{formatValue(m.kind, m.prev, money)}</span>
@@ -180,7 +181,9 @@ export function SummaryStrip({ summary, periods }) {
         {tiles.map((t) => (
           <Card key={t.key} className="p-4" data-testid={`summary-${t.key}`}>
             <div className="text-xs font-medium text-muted-foreground">{t.label}</div>
-            <div className={cn('lt-stat-value mt-1.5 text-[1.75rem] leading-tight tabular-nums', t.cls)}>{t.value}</div>
+            <div className={cn('lt-stat-value mt-1.5 text-[1.75rem] leading-tight tabular-nums', t.cls)}>
+              {typeof t.value === 'string' || typeof t.value === 'number' ? <AnimatedValue value={t.value} /> : t.value}
+            </div>
             <div className="mt-1 text-xs text-muted-foreground">{t.sub}</div>
           </Card>
         ))}
