@@ -19,6 +19,7 @@ export const SAMPLE_TABLES = [
   'reminders',
   'calendar_events',
   'calendar_event_exceptions',
+  'health_logs',
 ]
 
 /** Workflows, runs and the pause switch, newest first, with the counts the dashboard shows. */

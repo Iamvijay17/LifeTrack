@@ -69,12 +69,16 @@ export const TRIGGERS = [
   { kind: 'goal_progress', group: 'Goals', label: 'A goal reaches a percentage', subject: 'goal', tables: ['goals', 'milestones', 'study_sessions'], fields: [{ key: 'percent', label: 'Progress reaches', type: 'number', min: 1, max: 100, required: true, hint: 'Percent' }, { key: 'goal_id', label: 'Goal', type: 'goal', hint: 'Any active goal, or one in particular.' }], defaults: { percent: 50 } },
   { kind: 'goal_completed', group: 'Goals', label: 'A goal is completed', subject: 'goal', tables: ['goals', 'milestones', 'study_sessions'], fields: [] },
   { kind: 'goal_deadline', group: 'Goals', label: 'A goal deadline is approaching', subject: 'goal', tables: ['goals', 'milestones', 'study_sessions'], fields: [{ key: 'days_before', label: 'Days before the deadline', type: 'number', min: 0, max: 90, required: true }], defaults: { days_before: 7 } },
+  // health: they read the daily health log. A value that was not logged is unknown (never zero), so nothing starts from it.
+  // `private`: what a Health lock hides. The actions copy the figure into places a lock does not cover, so both runners hold these back.
+  { kind: 'sleep_short', group: 'Health', label: 'Last night’s sleep was short', subject: 'sleep', tables: ['health_logs'], private: ['health_logs'], fields: [{ key: 'hours', label: 'Slept less than (hours)', type: 'number', min: 1, max: 14, step: 0.5, required: true }], defaults: { hours: 6 }, hint: 'Checked once today’s sleep is logged (the night that ended today). Naps are not counted.' },
+  { kind: 'water_below', group: 'Health', label: 'Water is below target by a time', subject: 'water', tables: ['health_logs'], private: ['health_logs'], fields: [{ ...TIME, label: 'By what time' }, { key: 'target_ml', label: 'Target (ml)', type: 'number', min: 100, max: 20000, hint: 'Empty uses your daily water goal.' }], defaults: { time: '18:00' }, hint: 'Needs some water logged that day: a day with nothing logged is unknown, not zero.' },
   // other
   { kind: 'reminder_due', group: 'Other', label: 'A reminder time is reached', subject: 'reminder', tables: ['reminders'], fields: [{ key: 'reminder_id', label: 'Reminder', type: 'reminder', hint: 'Any reminder, or one in particular.' }] },
   { kind: 'calendar_event_soon', group: 'Other', label: 'A calendar event is approaching', subject: 'event', tables: ['calendar_events', 'calendar_event_exceptions'], fields: [{ key: 'minutes_before', label: 'Minutes before it starts', type: 'number', min: 5, max: 10080, required: true }], defaults: { minutes_before: 30 } },
 ]
 export const triggerDef = (kind) => TRIGGERS.find((t) => t.kind === kind)
-export const TRIGGER_GROUPS = ['Time', 'Tasks', 'Habits', 'Goals', 'Other']
+export const TRIGGER_GROUPS = ['Time', 'Tasks', 'Habits', 'Goals', 'Health', 'Other']
 export const isScheduleTrigger = (kind) => triggerDef(kind)?.subject === 'schedule'
 
 // -------------------------------------------------------------------------------------------------- conditions
@@ -140,6 +144,8 @@ export const VARIABLES = {
   habit: ['habit.name', 'habit.streak'],
   goal: ['goal.title', 'goal.progress'],
   reminder: ['reminder.title'],
+  sleep: ['sleep.duration', 'sleep.hours'],
+  water: ['water.ml', 'water.target', 'water.left'],
   event: ['event.title', 'event.time'],
   schedule: [],
   all: ['date', 'weekday', 'week.start', 'week.end', 'month.name'],
@@ -317,6 +323,8 @@ export function triggerSummary(kind, c = {}) {
     case 'task_due_soon': return `A task is due in ${c.days_before ?? '…'} day(s) or less`
     case 'habit_streak': return `A habit reaches a ${c.length ?? '…'}-day streak`
     case 'goal_progress': return `A goal reaches ${c.percent ?? '…'}%`
+    case 'sleep_short': return `Last night’s sleep was under ${c.hours ?? '…'} h`
+    case 'water_below': return `Water is under ${c.target_ml ? `${c.target_ml} ml` : 'your goal'} at ${c.time ?? '…'}`
     case 'goal_deadline': return `A goal deadline is ${c.days_before ?? '…'} day(s) away`
     case 'calendar_event_soon': return `${c.minutes_before ?? '…'} min before a calendar event`
     default: return triggerDef(kind)?.label ?? kind
@@ -549,7 +557,17 @@ TEMPLATES.push(
     actions: [{ kind: 'notify_open_tasks', config: { scope: 'overdue' } }],
   }),
 )
-export const TEMPLATE_GROUPS = ['Routines', 'Daily Productivity', 'Habit Management', 'Career & Learning', 'Fitness']
+TEMPLATES.push(
+  T('short-night', 'Health', 'Short night: take it easy', 'When last night’s sleep was under 6 hours, sets an early wind-down reminder for tonight.', {
+    trigger: { kind: 'sleep_short', config: { hours: 6 } },
+    actions: [{ kind: 'create_reminder', config: { title: 'Wind down early tonight', body: 'You slept {{sleep.duration}} last night.', due: 'today', time: '21:30' } }],
+  }),
+  T('water-behind', 'Health', 'Water behind in the evening', 'If logged water is below your goal at 6 pm, tells you how much is left.', {
+    trigger: { kind: 'water_below', config: { time: '18:00' } },
+    actions: [{ kind: 'notify', config: { title: 'Drink some water', body: '{{water.left}} ml to go today.', priority: 'normal' } }],
+  }),
+)
+export const TEMPLATE_GROUPS = ['Routines', 'Daily Productivity', 'Habit Management', 'Career & Learning', 'Fitness', 'Health']
 export const templateByKey = (key) => TEMPLATES.find((t) => t.key === key)
 
 /** A fresh, editable, switched-off workflow from a template. */
@@ -569,10 +587,12 @@ const REPORT_PRIVATE_TABLES = {
   monthly_productivity: [],
   monthly_body: ['workouts', 'exercise_logs', 'health_logs'],
 }
-/** The lockable tables a workflow reads or writes. Only reports touch any: the note they write is lockable too. */
+/** The private tables whose figures the trigger itself hands to the actions (a health trigger). */
+export const triggerPrivateTables = (workflow) => triggerDef(workflow?.graph?.nodes?.find((n) => n.type === 'trigger')?.kind)?.private ?? []
+/** The lockable tables a workflow reads or writes: what a report summarises (and the note it writes), and what a health trigger reads. */
 export function privateTablesFor(workflow) {
   const reports = (workflow?.graph?.nodes ?? []).filter((n) => n.type === 'action' && n.kind === 'generate_report')
-  return [...new Set(reports.flatMap((n) => ['notes', ...(REPORT_PRIVATE_TABLES[n.config?.report] ?? [])]))]
+  return [...new Set([...triggerPrivateTables(workflow), ...reports.flatMap((n) => ['notes', ...(REPORT_PRIVATE_TABLES[n.config?.report] ?? [])])])]
 }
 const CONDITION_TABLES = { 'week.has_goals': ['goals'], 'month.has_goals': ['goals'], 'day.open_tasks': ['tasks'] }
 /** Tables a workflow reads when they exist but can do without (a person who never logged time has no time_entries): loaded best-effort, never a reason to skip a run. */

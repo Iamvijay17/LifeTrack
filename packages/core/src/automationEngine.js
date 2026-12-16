@@ -5,7 +5,7 @@
 // Why "occurrences with keys" instead of watching for changes: the app only runs while it is open, and many devices may be open. Every
 // occurrence has a stable key ("this task, completed at this moment", "this slot of this schedule"); the executor claims the key in the
 // database first (unique), so one thing starts one run, however many devices or restarts see it.
-import { addDays, dateStrInTz, diffDays, fmtDay, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, dateStrInTz, diffDays, fmtDay, fmtDuration, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
 import { goalPercent } from './goals'
 import { expandEvent } from './calendarRecurrence'
 import { isScheduled, streaks } from './streaks'
@@ -192,6 +192,18 @@ export function findOccurrences(workflow, src, ctx) {
       }
       break
     }
+    case 'sleep_short': {
+      const h = healthOn(src, today) // the log of the day the person woke up
+      if (h?.sleep_minutes != null && h.sleep_minutes < Number(c.hours) * 60) out.push(occ(`sleep_short:${today}`, sleepSubject(h), `Slept ${fmtDuration(h.sleep_minutes)}`, nowMs))
+      break
+    }
+    case 'water_below': {
+      const at = zonedToMs(today, c.time, tz)
+      if (!(at <= nowMs && at >= activatedMs)) break // not yet time today, or switched on after it
+      const water = waterSubject(healthOn(src, today), c, src)
+      if (water && water.ml < water.target) out.push(occ(`water_below:${today}@${c.time}`, water, `${water.ml} of ${water.target} ml`, nowMs))
+      break
+    }
     case 'reminder_due':
       for (const r of src.reminders ?? []) {
         if ((c.reminder_id && r.id !== c.reminder_id) || r.last_fired_on !== today || !(ms(r.updated_at) >= activatedMs)) continue
@@ -211,6 +223,14 @@ export function findOccurrences(workflow, src, ctx) {
     default:
   }
   return out
+}
+
+// Health: null means "not logged". `water_ml` is 0 by default in the database, so 0 also means nothing was logged.
+const healthOn = (src, date) => (src.healthLogs ?? []).find((h) => h.log_date === date)
+const sleepSubject = (h) => ({ type: 'sleep', row: h, minutes: h.sleep_minutes })
+function waterSubject(h, c, src) {
+  const target = Number(c.target_ml || src.waterGoal)
+  return h?.water_ml > 0 && target > 0 ? { type: 'water', row: h, ml: h.water_ml, target } : null
 }
 
 function goalSubject(g, src) {
@@ -327,6 +347,8 @@ export function variablesFor(subject, src, ctx) {
   if (subject?.type === 'habit' && r) v.habit = { name: r.name, streak: subject.streak ?? factsFor(subject, src, ctx)['habit.streak'] }
   if (subject?.type === 'goal' && r) v.goal = { title: r.title, progress: subject.progress }
   if (subject?.type === 'reminder' && r) v.reminder = { title: r.title }
+  if (subject?.type === 'sleep') v.sleep = { duration: fmtDuration(subject.minutes), hours: Math.round((subject.minutes / 60) * 10) / 10 }
+  if (subject?.type === 'water') v.water = { ml: subject.ml, target: subject.target, left: Math.max(0, subject.target - subject.ml) }
   if (subject?.type === 'event') v.event = { title: subject.title, time: new Date(subject.startMs).toISOString() }
   return v
 }
@@ -541,6 +563,18 @@ export function sampleOccurrence(workflow, src, ctx, pickId) {
     case 'reminder': {
       const r = pick(src.reminders) ?? (src.reminders ?? [])[0] ?? { id: 'sample', title: 'Sample reminder' }
       return { key: 'test', subject: { type: 'reminder', row: r }, label: r.title, at: now, synthetic: r.id === 'sample' }
+    }
+    case 'sleep': {
+      const real = healthOn(src, ctx.today)
+      const synthetic = real?.sleep_minutes == null
+      const subject = sleepSubject(synthetic ? { id: 'sample', log_date: ctx.today, sleep_minutes: Math.max(0, Math.round(Number(t.config?.hours ?? 6) * 60) - 30) } : real)
+      return { key: 'test', subject, label: `${synthetic ? 'Sample: slept' : 'Slept'} ${fmtDuration(subject.minutes)}`, at: now, synthetic }
+    }
+    case 'water': {
+      const real = waterSubject(healthOn(src, ctx.today), t.config ?? {}, src)
+      const target = Number(t.config?.target_ml || src.waterGoal) || 2000
+      const subject = real ?? { type: 'water', row: { id: 'sample', log_date: ctx.today }, ml: Math.round(target / 2), target }
+      return { key: 'test', subject, label: `${real ? '' : 'Sample: '}${subject.ml} of ${subject.target} ml`, at: now, synthetic: !real }
     }
     case 'event': return { key: 'test', subject: { type: 'event', row: { id: 'sample' }, title: 'Sample event', startMs: now + 30 * 60_000 }, label: 'Sample: event', at: now, synthetic: true }
     default: return null

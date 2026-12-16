@@ -310,6 +310,7 @@ export function createAutomationApi(store, { raiseNotification, setTaskStatus },
       tasks: store.peek('tasks'), habits: store.peek('habits'), habitLogs: store.peek('habit_logs'), habitPauses: store.peek('habit_pauses'),
       goals: store.peek('goals'), milestones: store.peek('milestones'), sessions: store.peek('study_sessions'), reminders: store.peek('reminders'),
       events: store.peek('calendar_events'), exceptions: store.peek('calendar_event_exceptions'),
+      healthLogs: store.peek('health_logs'), waterGoal: store.peek('user_settings')[0]?.water_goal_ml ?? 0,
     })
     let ran = 0
     let started = 0
