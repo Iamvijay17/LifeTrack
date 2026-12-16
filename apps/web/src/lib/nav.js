@@ -31,6 +31,8 @@ import {
   Braces,
   Activity,
   ToggleRight,
+  Clock,
+  GitCompareArrows,
 } from 'lucide-react'
 
 export const NAV_GROUPS = [
@@ -49,6 +51,7 @@ export const NAV_GROUPS = [
       { to: '/recovery', module: 'recovery', label: 'Smart Recovery', short: 'Recovery', icon: CalendarClock },
       { to: '/automation', module: 'automation', label: 'Automation Studio', short: 'Automation', icon: Workflow },
       { to: '/focus', module: 'focus', label: 'Focus Mode', short: 'Focus', icon: Timer },
+      { to: '/time', module: 'time', label: 'Time Audit', short: 'Time', icon: Clock },
       { to: '/habits', module: 'habits', label: 'Habits', icon: Repeat },
       { to: '/challenges', module: 'challenges', label: 'Challenges', icon: Flag },
       { to: '/notes', module: 'notes', label: 'Notes & Journal', short: 'Notes', icon: NotebookPen },
@@ -76,6 +79,7 @@ export const NAV_GROUPS = [
     title: 'Insights',
     items: [
       { to: '/insights', module: 'insights', label: 'Insights', icon: TrendingUp },
+      { to: '/then-now', module: 'thennow', label: 'Then vs Now', short: 'Then/Now', icon: GitCompareArrows },
       { to: '/analytics', module: 'analytics', label: 'Analytics', icon: BarChart3 },
       { to: '/reports', module: 'reports', label: 'Reports', icon: FileText },
     ],

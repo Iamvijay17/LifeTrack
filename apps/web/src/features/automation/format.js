@@ -14,6 +14,8 @@ import {
   GitBranch,
   AlarmClock,
   ListTodo,
+  FileText,
+  Archive,
 } from 'lucide-react'
 import { fmtDateTime } from '@lifetrack/utils'
 
@@ -42,6 +44,11 @@ export const ACTION_ICON = {
   create_review_task: ClipboardCheck,
   add_checklist_item: ListChecks,
   complete: CheckCircle2,
+  create_goals: Target,
+  generate_report: FileText,
+  notify_open_tasks: Bell,
+  create_daily_checklist: ListChecks,
+  archive_completed_goals: Archive,
 }
 export const nodeIcon = (n) => (n.type === 'action' ? (ACTION_ICON[n.kind] ?? ListTodo) : (NODE_STYLE[n.type]?.icon ?? Zap))
 

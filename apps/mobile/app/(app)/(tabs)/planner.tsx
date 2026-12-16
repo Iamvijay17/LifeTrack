@@ -17,6 +17,7 @@ import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { CheckCircle } from '../../../src/ui/motion'
 import { Button, Txt } from '../../../src/ui'
+import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
 const PRIORITY_TONE = { high: 'danger', medium: 'warning', low: 'neutral' } as const
 
@@ -86,6 +87,7 @@ export default function Planner() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <View style={{ padding: 16, gap: 12 }}>
+        <BannerSlot />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">Planner</Txt>
           <Button title="＋ New" onPress={() => setForm({ open: true, task: null })} />

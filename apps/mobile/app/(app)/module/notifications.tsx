@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router'
 import { fmtDay } from '@lifetrack/utils'
 import { REMINDER_KINDS, kindLabel, prefEnabled, repeatLabel, sortInbox, sortReminders, unreadCount } from '@lifetrack/core/reminders'
 import { relTime } from '@lifetrack/core/dashboard'
+import { categoryLabel } from '@lifetrack/core/notifications'
 import { api, store } from '../../../src/data/client'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -12,13 +13,15 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { PushDeviceCard } from '../../../src/features/notifications/PushDeviceCard'
+import { BannerPreferencesCard } from '../../../src/features/smart/BannerPreferencesCard'
+import { QuickLogCard } from '../../../src/features/quicklog/QuickLogCard'
 import { routeFromNotificationData } from '../../../src/features/notifications/payload'
 import { webLinkToRoute } from '../../../src/lib/deepLinks'
 import { ReminderForm } from '../../../src/features/reminders/ReminderForm'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, Chip, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Txt } from '../../../src/ui'
 
 type Tab = 'inbox' | 'reminders' | 'prefs'
@@ -29,6 +32,8 @@ export default function Notifications() {
   const { settings, save } = useSettings()
   const { data, loading, refreshing, error, refetch } = useTables('notifications', 'reminders')
   const [tab, setTab] = useState<Tab>('inbox')
+  const [status, setStatus] = useState<'all' | 'unread'>('all')
+  const [kind, setKind] = useState('all')
   const [form, setForm] = useState<{ open: boolean; reminder: any | null }>({ open: false, reminder: null })
   const [menu, setMenu] = useState<any | null>(null)
   const [read] = useAction((n: any) => api.markNotificationRead(n))
@@ -41,6 +46,10 @@ export default function Notifications() {
 
   const inbox: any[] = sortInbox(data.notifications)
   const unread = unreadCount(inbox)
+  // Filters: unread only, and one category (a category only appears as a chip while something in the inbox has it).
+  const kinds = [...new Set(inbox.map((n) => String(n.kind)))]
+  const shown = inbox.filter((n) => (status === 'all' || !n.read_at) && (kind === 'all' || n.kind === kind))
+  const filtering = status !== 'all' || kind !== 'all'
   const reminders: any[] = sortReminders(data.reminders)
   const open = (n: any) => { read(n); if (n.link) router.push(webLinkToRoute(n.link) as never) }
 
@@ -55,8 +64,16 @@ export default function Notifications() {
               <View style={{ flex: 1 }}><Button title="Mark all read" variant="ghost" disabled={!unread} loading={readingAll} onPress={() => readAll()} /></View>
               <View style={{ flex: 1 }}><Button title="Clear read" variant="ghost" disabled={!inbox.some((n) => n.read_at)} onPress={async () => { if (await confirm('Clear read notifications?', 'Unread ones are kept.', 'Clear')) clear() }} /></View>
             </View>
+            <Segmented value={status} onChange={setStatus} options={[{ value: 'all', label: 'All' }, { value: 'unread', label: unread ? `Unread (${unread})` : 'Unread' }]} />
+            {kinds.length > 1 ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                <Chip label="All categories" selected={kind === 'all'} onPress={() => setKind('all')} />
+                {kinds.map((k) => <Chip key={k} label={`${categoryLabel(k)} (${inbox.filter((n) => n.kind === k).length})`} selected={kind === k} onPress={() => setKind(k)} />)}
+              </ScrollView>
+            ) : null}
             {inbox.length === 0 ? <EmptyState title="No notifications" description="Create a reminder and it will show up here when it is due." action={{ label: 'Set a reminder', onPress: () => { setTab('reminders'); setForm({ open: true, reminder: null }) } }} />
-              : inbox.map((n) => (
+              : shown.length === 0 ? <EmptyState title="Nothing matches" description="Try another category, or show all notifications." action={filtering ? { label: 'Clear filters', onPress: () => { setStatus('all'); setKind('all') } } : undefined} />
+              : shown.map((n) => (
                 <Card key={n.id} onPress={() => open(n)}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <View accessibilityLabel={n.read_at ? 'read' : 'unread'} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: n.read_at ? 'transparent' : colors.primary }} />
@@ -94,6 +111,8 @@ export default function Notifications() {
                 </View>
               ))}
             </Card>
+            <QuickLogCard />
+            <BannerPreferencesCard />
           </>) : null}
         </DataGate>
       </ScrollView>

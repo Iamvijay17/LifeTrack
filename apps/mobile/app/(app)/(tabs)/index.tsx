@@ -26,6 +26,7 @@ import { DataGate, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/
 import { Accent } from '../../../src/ui/accent'
 import { AnimatedNumber, CheckCircle, FadeIn, Hero, IconTile, PressableScale, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
+import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
 const QUICK_LOOK: Record<string, { icon: IconName; module: any }> = {
   task: { icon: 'checkbox-outline', module: 'planner' },
@@ -318,6 +319,7 @@ export default function Dashboard() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+        <BannerSlot />
         <FadeIn>
           <Hero>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>

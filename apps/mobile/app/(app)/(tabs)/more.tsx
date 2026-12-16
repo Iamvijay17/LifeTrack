@@ -8,6 +8,7 @@ import { IconTile } from '../../../src/ui/motion'
 import { Button, Card, Screen, Txt } from '../../../src/ui'
 import { useOptionalAppUpdate } from '../../../src/features/appUpdate/AppUpdateProvider'
 import { Badge } from '../../../src/ui/controls'
+import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
 export default function More() {
   const router = useRouter()
@@ -15,6 +16,7 @@ export default function More() {
   const update = useOptionalAppUpdate()
   return (
     <Screen>
+      <BannerSlot />
       <Txt variant="title">More</Txt>
       {MODULES.map((m) => (
         <Card key={m.slug} onPress={() => router.push(m.href as never)}>

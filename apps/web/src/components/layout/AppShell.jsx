@@ -33,6 +33,8 @@ import { exitDemo } from '@/services/demo'
 import { useOnboardingSync } from '@/hooks/useOnboarding'
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow'
 import { TourProvider } from '@/features/tour/TourProvider'
+import { SmartUiHost } from '@/features/smart/SmartUiHost'
+import { GlobalBanner } from '@/features/smart/GlobalBanner'
 import { setAppearance, useAppearance, useAppearanceSync } from '@/hooks/useAppearance'
 import { seedDefaults } from '@/services/api'
 import { moduleForPath, navItemForPath } from '@/lib/modules'
@@ -180,6 +182,7 @@ function Shell() {
             {...menu.pageProps({ label: 'Page actions' })}
           >
             <Banners />
+            <GlobalBanner />
             <Header />
             <main
               id="main"
@@ -208,6 +211,7 @@ function Shell() {
           <SyncCenter />
           <QuickFab />
           <OnboardingFlow />
+          <SmartUiHost />
         </TourProvider>
       </CommandCenterProvider>
     </QuickActionsProvider>

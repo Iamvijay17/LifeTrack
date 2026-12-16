@@ -1,4 +1,7 @@
 import { AlertTriangle, Trash2 } from 'lucide-react'
+import { TIMEZONES } from '@/lib/dates'
+import { useSettings } from '@/hooks/useSettings'
+import { isScheduleTrigger } from '@lifetrack/core/automation'
 import { ACTIONS, LIMITS, TRIGGERS, TRIGGER_GROUPS, actionDef, nodeTitle, subjectOf, triggerDef } from '@lifetrack/core/automation'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
@@ -101,7 +104,9 @@ export function NodePanel({ graph, node, problems, data, onConfig, onKind, onRem
 }
 
 /** Shown when no step is selected: name, description and the run limit. */
-export function WorkflowPanel({ values, onChange }) {
+export function WorkflowPanel({ values, trigger, onChange }) {
+  const { settings } = useSettings()
+  const zones = values.timezone && !TIMEZONES.includes(values.timezone) ? [values.timezone, ...TIMEZONES] : TIMEZONES
   return (
     <div className="space-y-4" data-testid="workflow-panel">
       <h2 className="text-sm font-semibold">Workflow</h2>
@@ -122,6 +127,28 @@ export function WorkflowPanel({ values, onChange }) {
           value={values.max_runs_per_day}
           onChange={(e) => onChange({ max_runs_per_day: e.target.value === '' ? '' : Number(e.target.value) })}
         />
+      </Field>
+      {trigger && isScheduleTrigger(trigger.kind) && (
+        <Field label="Time zone" hint={`The clock this schedule follows. By default it is your account's (${settings.timezone}).`}>
+          <Select value={values.timezone} onChange={(e) => onChange({ timezone: e.target.value })}>
+            <option value="">Same as my account ({settings.timezone})</option>
+            {zones.map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <Field
+        label="Tell me when it runs"
+        hint="A notification about each finished run of this workflow. Failures are the ones worth hearing about."
+      >
+        <Select value={values.notify_on} onChange={(e) => onChange({ notify_on: e.target.value })}>
+          <option value="never">Never</option>
+          <option value="failure">Only when it fails</option>
+          <option value="always">Every run</option>
+        </Select>
       </Field>
       <p className="text-xs text-muted-foreground">Select a step on the canvas to edit it.</p>
     </div>

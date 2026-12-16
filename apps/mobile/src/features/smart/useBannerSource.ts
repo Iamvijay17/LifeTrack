@@ -1,0 +1,66 @@
+import { useEffect, useMemo } from 'react'
+import Constants from 'expo-constants'
+import { DAY_MS, selectBanners } from '@lifetrack/core/banners'
+import { announcementBanners, signalBanners } from '@lifetrack/core/bannerSources'
+import { setupBanners } from '@lifetrack/core/setupCompletion'
+import { baselineVersion } from '@lifetrack/core/whatsNew'
+import { useTable } from '../../data/useTable'
+import { useNow } from '../../hooks/useNow'
+import { useToday } from '../../hooks/useToday'
+import { useAuth } from '../../providers/AuthProvider'
+import { useAnnouncements } from './announcements'
+import { accountAgeMs, bannerActions, bannerStore, publishFeed, useLocalBanners } from './state'
+import { useSetup } from './useSetup'
+
+export const appVersion = () => String(Constants.expoConfig?.version ?? '')
+
+/**
+ * Gathers every proposal for the banner slot (missing information, announcements, deadlines and warnings from the person's data, one-off messages),
+ * lets the engine choose, and publishes the choice for the BannerSlot on each tab. Mounted once, a moment after the app opens. Re-evaluates every 30
+ * seconds, so a banner whose end time arrives disappears without a restart.
+ */
+export function useBannerSource() {
+  const { session } = useAuth()
+  const user = session?.user
+  const setup = useSetup()
+  const announcements = useAnnouncements()
+  const locals = useLocalBanners()
+  const today = useToday()
+  const nowMs = useNow(30_000)
+  const tasks = useTable<any>('tasks')
+  const goals = useTable<any>('goals')
+  const milestones = useTable<any>('milestones')
+  const sessions = useTable<any>('study_sessions')
+  const notifications = useTable<any>('notifications')
+  const { state, completion, ready } = setup
+  const age = accountAgeMs(user as any, nowMs)
+  const version = appVersion()
+
+  const result = useMemo(() => {
+    if (!user) return { visible: [], hidden: [] }
+    const rowsOf = (t: { loading: boolean; error: Error | null; rows: any[] }) => (t.loading || t.error ? [] : t.rows)
+    const signalsReady = !tasks.loading && !goals.loading && !notifications.loading
+    const candidates = [
+      // The phone has no guided onboarding, so setup banners follow the account's age alone.
+      ...(ready ? (setupBanners as (...a: unknown[]) => any[])(completion, { onboardingStatus: 'done', accountAgeMs: age }) : []),
+      ...(announcementBanners as (...a: unknown[]) => any[])(announcements, { platform: 'mobile', accountAgeMs: age, appVersion: version, userId: user.id, onboardingDone: true }),
+      ...(signalsReady
+        ? (signalBanners as (...a: unknown[]) => any[])({ tasks: rowsOf(tasks), goals: rowsOf(goals), milestones: rowsOf(milestones), sessions: rowsOf(sessions), notifications: rowsOf(notifications) }, { today, nowMs })
+        : []),
+      ...locals,
+    ]
+    return (selectBanners as (...a: unknown[]) => { visible: any[]; hidden: any[] })(candidates, { nowMs, state, path: '/', session: bannerStore.session() })
+  }, [user, ready, completion, age, announcements, version, tasks, goals, milestones, sessions, notifications, today, nowMs, locals, state])
+
+  useEffect(() => { publishFeed(result) }, [result])
+  useEffect(() => () => publishFeed({ visible: [], hidden: [] }), [])
+
+  // A brand-new account has not missed anything yet: record the current version as already read, so its first release notes are the next update's.
+  useEffect(() => {
+    if (user && state.whatsnew === '' && age < DAY_MS) {
+      const v = baselineVersion(version)
+      if (v) bannerActions.releaseSeen(v)
+    }
+  }, [user, state.whatsnew, age, version])
+  return result
+}

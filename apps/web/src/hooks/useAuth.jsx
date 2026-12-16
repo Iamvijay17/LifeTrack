@@ -19,6 +19,7 @@ const ARRIVED_FROM_RESET_LINK =
 const forgetOnSignOut = (uid) => {
   try {
     localStorage.removeItem(`lifetrack:recents:${uid}`)
+    localStorage.removeItem(`lifetrack:banners:${uid}`) // what they dismissed and skipped is theirs; the account keeps it
   } catch {
     /* storage unavailable: nothing was kept */
   }

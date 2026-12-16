@@ -285,6 +285,33 @@ export const GUIDES = [
     ],
   },
   {
+    module: 'time',
+    summary: 'A 24-hour time log: what you did with each part of the day, and how this week compares with the last.',
+    steps: [
+      'Press Start to run a timer, or Add time to log a block you already lived. A block can cross midnight.',
+      'The day bar shows every logged block in its category colour. Hatched gaps are time you did not log.',
+      'Use the Week, Month and Compare tabs for trends, and export the log as CSV or PDF.',
+    ],
+    tips: [
+      'Untracked time is never counted as wasted: it only means nothing was logged for it.',
+      'Two entries cannot share the same time. When you add one that clashes, you can shorten it to the free time.',
+      'A period with no entries shows "n/a" in comparisons, not 0.',
+    ],
+  },
+  {
+    module: 'thennow',
+    summary: 'Compare this period with the one before across study, fitness, money, sleep, habits and time, from your own records.',
+    steps: [
+      'Pick Day, Week, Month, 3 months, 6 months, Year or Custom. The exact dates of both periods are shown at the top.',
+      'Read each section: the current figure, the earlier one, and whether it got better, worse or simply changed.',
+      'Use Look closer to chart one figure, line up its days, or see the last six months. Export a PDF or CSV from the top.',
+    ],
+    tips: [
+      'A period that is still running is compared with the same number of days of the one before it.',
+      'A change from zero is shown as new, never as a percentage. A dash means nothing was recorded.',
+    ],
+  },
+  {
     module: 'analytics',
     summary: 'Trends across everything you track.',
     steps: [

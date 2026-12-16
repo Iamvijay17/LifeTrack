@@ -1,6 +1,9 @@
 import { useNavigate } from 'react-router-dom'
 import { Copy, Pencil, Trash2, Zap } from 'lucide-react'
-import { triggerNode, triggerSummary, validateWorkflow } from '@lifetrack/core/automation'
+import { isScheduleTrigger, triggerNode, triggerSummary, validateWorkflow } from '@lifetrack/core/automation'
+import { nextSlot } from '@lifetrack/core/automationEngine'
+import { fmtDateTime } from '@lifetrack/utils'
+import { useSettings } from '@/hooks/useSettings'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/misc'
 import { Switch } from '@/components/ui/form'
@@ -10,7 +13,10 @@ import { ago, statusMeta } from './format'
 /** One workflow in the list: what starts it, whether it is on, how its last run went. */
 export function WorkflowCard({ workflow: w, last, act }) {
   const nav = useNavigate()
+  const { settings } = useSettings()
   const t = triggerNode(w.graph)
+  const tz = w.timezone || settings.timezone
+  const next = w.enabled && t && isScheduleTrigger(t.kind) ? nextSlot(t.kind, t.config, { tz, nowMs: Date.now() }) : null
   const problems = validateWorkflow(w).errors.length
   const s = last ? statusMeta(last.status) : null
   return (
@@ -23,6 +29,8 @@ export function WorkflowCard({ workflow: w, last, act }) {
         <span className="block truncate text-xs text-muted-foreground">{t ? triggerSummary(t.kind, t.config) : 'No trigger yet'}</span>
         <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
           {problems > 0 && <Badge tone="warning">Incomplete</Badge>}
+          {next && <Badge tone="primary">Next: {fmtDateTime(new Date(next.at).toISOString(), tz)}</Badge>}
+          {last?.source === 'server' && <Badge tone="neutral">Ran on the server</Badge>}
           {s ? (
             <Badge tone={s.tone}>
               {s.label} {ago(last.created_at)}

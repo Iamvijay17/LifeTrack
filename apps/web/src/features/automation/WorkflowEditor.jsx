@@ -19,6 +19,7 @@ import {
   removeEdge,
   removeNode,
   triggerDef,
+  triggerNode,
   updateConfig,
   validateWorkflow,
 } from '@lifetrack/core/automation'
@@ -42,7 +43,15 @@ import { useAutomationData } from './useAutomation'
 import { useGraphHistory } from './useGraphHistory'
 import { useWorkflowActions } from './useWorkflowActions'
 
-const snapshot = (w) => JSON.stringify({ n: w.name, d: w.description, g: w.graph, m: w.max_runs_per_day })
+const snapshot = (w) =>
+  JSON.stringify({ n: w.name, d: w.description, g: w.graph, m: w.max_runs_per_day, z: w.timezone || '', o: w.notify_on || 'never' })
+const metaOf = (w) => ({
+  name: w.name,
+  description: w.description ?? '',
+  max_runs_per_day: w.max_runs_per_day ?? 50,
+  timezone: w.timezone ?? '',
+  notify_on: w.notify_on ?? 'never',
+})
 const typing = (t) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable="true"], [role="listbox"]')
 
 function EditorBody({ seed, live }) {
@@ -52,10 +61,8 @@ function EditorBody({ seed, live }) {
   const desktop = useIsDesktop()
   const { data } = useTables('habits', 'goals', 'reminders')
   const hist = useGraphHistory(seed.graph)
-  const [meta, setMeta] = useState({ name: seed.name, description: seed.description ?? '', max_runs_per_day: seed.max_runs_per_day ?? 50 })
-  const [baseline, setBaseline] = useState(() =>
-    snapshot({ ...seed, ...{ name: seed.name, description: seed.description ?? '', max_runs_per_day: seed.max_runs_per_day ?? 50 } }),
-  )
+  const [meta, setMeta] = useState(() => metaOf(seed))
+  const [baseline, setBaseline] = useState(() => snapshot({ ...seed, ...metaOf(seed) }))
   const [selection, setSelection] = useState(null)
   const [mode, setMode] = useState(desktop ? 'canvas' : 'steps')
   const [testing, setTesting] = useState(false)
@@ -70,6 +77,8 @@ function EditorBody({ seed, live }) {
       name: meta.name,
       description: meta.description,
       max_runs_per_day: meta.max_runs_per_day,
+      timezone: meta.timezone || null,
+      notify_on: meta.notify_on,
       graph: hist.graph,
       template_key: live?.template_key ?? seed.template_key ?? null,
     }),
@@ -119,6 +128,9 @@ function EditorBody({ seed, live }) {
         graph: hist.graph,
         max_runs_per_day: Number(meta.max_runs_per_day) || 50,
         template_key: workflow.template_key,
+        // Only sent when it differs from the default (or the row already has it), so saving still works on a database that has not had migration 0036 yet.
+        ...(meta.timezone || live?.timezone !== undefined ? { timezone: meta.timezone || null } : {}),
+        ...(meta.notify_on !== 'never' || live?.notify_on !== undefined ? { notify_on: meta.notify_on } : {}),
       })
       setBaseline(snapshot({ ...workflow, name: meta.name.trim() }))
       if (switchedOff) toast.warning('Saved, and switched off: it is no longer complete.')
@@ -236,7 +248,7 @@ function EditorBody({ seed, live }) {
       onToggleNext={(to, on) => toggleNext(selectedNode.id, to, on)}
     />
   ) : (
-    <WorkflowPanel values={meta} onChange={(p) => setMeta((m) => ({ ...m, ...p }))} />
+    <WorkflowPanel values={meta} trigger={triggerNode(hist.graph)} onChange={(p) => setMeta((m) => ({ ...m, ...p }))} />
   )
 
   return (

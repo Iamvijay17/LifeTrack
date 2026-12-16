@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react'
+import { Text, View } from 'react-native'
+import { entryFromLocal, localParts } from '@lifetrack/core/timeAudit'
+import { api } from '../../data/client'
+import { useAction } from '../../hooks/useAction'
+import { useTheme } from '../../providers/ThemeProvider'
+import { Sheet } from '../../ui/Sheet'
+import { DateField, SelectField, TimeField } from '../../ui/controls'
+import { Button, Field, Txt } from '../../ui'
+import { clock, columnsOf, fieldValue, mins } from './format'
+
+type Clash = { message: string; fit: { start_at: string; end_at: string } | null; form: Form }
+type Form = { date: string; startTime: string; endTime: string; category: string; note: string }
+
+/**
+ * Add or edit a block of time. A clash with another entry is explained in place; when part of the block is free the person can choose to
+ * shorten it to that time. Nothing else is ever changed behind their back. `range` prefills a gap from the day list.
+ */
+export function EntrySheet({ visible, entry, range, date, options, tz, onClose }: { visible: boolean; entry: any | null; range: { start_at: string; end_at: string } | null; date: string; options: { value: string; label: string }[]; tz: string; onClose: () => void }) {
+  const { colors } = useTheme()
+  const running = !!entry && !entry.end_at
+  const [form, setForm] = useState<Form>({ date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
+  const [clash, setClash] = useState<Clash | null>(null)
+  const [problem, setProblem] = useState('')
+  useEffect(() => {
+    if (!visible) return
+    setClash(null)
+    setProblem('')
+    if (entry) {
+      const p = localParts(entry, tz)
+      setForm({ date: p.date, startTime: p.startTime, endTime: p.endTime || '', category: fieldValue(entry), note: entry.note ?? '' })
+    } else if (range) {
+      const p = localParts(range, tz)
+      setForm({ date: p.date, startTime: p.startTime, endTime: p.endTime, category: 'work', note: '' })
+    } else {
+      const end = Math.floor(Date.now() / 300_000) * 300_000
+      const todayHere = localParts({ start_at: new Date(end).toISOString() }, tz).date === date
+      setForm(todayHere ? { date, startTime: clock(end - 3_600_000, tz), endTime: clock(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
+    }
+  }, [visible, entry?.id, range?.start_at, date]) // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
+  const crosses = !running && form.endTime && form.endTime <= form.startTime
+
+  const [save, pending] = useAction(async (f: Form, fit: boolean = false) => {
+    const times = entryFromLocal({ date: f.date, startTime: f.startTime, endTime: running ? f.startTime : f.endTime }, tz)
+    if (!times) { setProblem('Check the date and the times.'); return }
+    const row: { start_at: string; end_at?: string; category: string; custom_category_id: string | null; note: string } = { ...columnsOf(f.category), note: f.note, start_at: times.start_at }
+    if (!running) row.end_at = times.end_at
+    try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now() }) }
+    catch (e: any) {
+      if (e?.code === '23P01' && e.overlaps) { setClash({ message: e.message, fit: e.fit, form: f }); return }
+      if (e?.name === 'AppError' && !e.code) { setProblem(e.message); return }
+      throw e
+    }
+    onClose()
+  })
+  return (
+    <Sheet visible={visible} title={entry ? 'Edit time' : 'Add time'} onClose={onClose} footer={<Button title={entry ? 'Save changes' : 'Log time'} onPress={() => { setClash(null); setProblem(''); save(form) }} loading={pending} />}>
+      <SelectField label="Category" value={form.category} options={options} onChange={set('category')} />
+      <DateField label="Date the block starts" value={form.date} onChange={set('date')} />
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <TimeField label="Start" value={form.startTime} onChange={set('startTime')} />
+        {running ? <View style={{ flex: 1, gap: 6 }}><Text style={{ color: colors.foreground, fontWeight: '500' }}>End</Text><Txt muted>Still running. Stop the timer to set the end.</Txt></View> : <TimeField label="End" value={form.endTime} onChange={set('endTime')} />}
+      </View>
+      {crosses ? <Txt variant="small" muted>The end is not after the start, so this block crosses midnight and ends the next day.</Txt> : null}
+      <Field label="Note (optional)" value={form.note} onChangeText={set('note')} maxLength={500} />
+      {problem ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{problem}</Text> : null}
+      {clash ? (
+        <View testID="time-clash" accessibilityLiveRegion="polite" style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.warning }}>
+          <Text style={{ color: colors.foreground }}>{clash.message}</Text>
+          {clash.fit
+            ? <Button title={`Shorten to the free time (${clock(Date.parse(clash.fit.start_at), tz)}–${clock(Date.parse(clash.fit.end_at), tz)}, ${mins((Date.parse(clash.fit.end_at) - Date.parse(clash.fit.start_at)) / 60_000)})`} variant="ghost" onPress={() => save(clash.form, true)} />
+            : <Txt variant="small" muted>None of that time is free. Pick other times, or edit the entry that is already there.</Txt>}
+        </View>
+      ) : null}
+    </Sheet>
+  )
+}

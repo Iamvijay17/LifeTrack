@@ -20,6 +20,8 @@ const SERVER_ONLY = new Set([
   'webhook_endpoints', 'webhook_secrets', 'webhook_deliveries', 'webhook_attempts',
   // 0028 (performance, feature flags, experiments): admin-only, reached through functions.
   'query_stats', 'db_perf_snapshots', 'feature_flags', 'feature_flag_envs', 'platform_controls', 'feature_flag_history', 'experiments', 'experiment_events',
+  // 0037 (smart banners): product announcements are read straight from the table by the apps (live rows only) and written by a platform admin.
+  'announcements',
 ])
 let cols: Record<string, { name: string; nullable: boolean; hasDefault: boolean }[]> = {}
 

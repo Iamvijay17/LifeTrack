@@ -16,6 +16,7 @@ import { confirm } from '../../../src/ui/confirm'
 import { Badge, Chip, DataGate, DateNav, EmptyState, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, CheckCircle, Hero, ProgressRing, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
+import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
 function HabitRow({ s, date, onMenu }: { s: any; date: string; onMenu: (s: any) => void }) {
   const { colors } = useTheme()
@@ -83,6 +84,7 @@ export default function Habits() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+        <BannerSlot />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">Habits</Txt>
           <Button title="＋ New" onPress={() => setForm({ open: true, habit: null })} />

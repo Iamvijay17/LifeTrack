@@ -62,7 +62,7 @@ const insertShapes = {
     daily_study_target_minutes: int().min(0).max(1440).optional(), monthly_budget_paise: paise().optional(),
     water_goal_ml: int().min(0).max(20000).optional(), steps_goal: int().min(0).max(200000).optional(),
     week_starts_on: z.union([z.literal(0), z.literal(1)]).optional(),
-    calendar_prefs: json(z.record(z.string(), z.any())).optional(), appearance_prefs: json(z.record(z.string(), z.any())).optional(), report_prefs: json(z.record(z.string(), z.any())).optional(), onboarding_state: json(z.record(z.string(), z.any())).optional(),
+    calendar_prefs: json(z.record(z.string(), z.any())).optional(), appearance_prefs: json(z.record(z.string(), z.any())).optional(), report_prefs: json(z.record(z.string(), z.any())).optional(), onboarding_state: json(z.record(z.string(), z.any())).optional(), banner_state: json(z.record(z.string(), z.any())).optional(),
     habit_prefs: json(z.record(z.string(), z.any())).optional(), workout_plan: json(z.record(z.string(), z.any())).optional(), defaults_seeded: z.boolean().optional(),
     score_weights: json(z.record(z.string(), z.number())).optional(), dashboard_widgets: json(z.record(z.string(), z.any())).optional(),
     notification_prefs: json(z.record(z.string(), z.boolean())).optional(), notification_settings: json(z.record(z.string(), z.any())).optional(), automation_prefs: json(z.record(z.string(), z.any())).optional(), focus_prefs: json(z.record(z.string(), z.number())).optional(),
@@ -226,12 +226,18 @@ const insertShapes = {
     name: str(1, 120), description: str(0, 500).optional(), enabled: z.boolean().optional(), trigger_kind: str(0, 40).optional(),
     graph: json(z.object({ nodes: z.array(z.any()).max(30), edges: z.array(z.any()).max(90) })).optional(), template_key: str(0, 60).nullable().optional(),
     max_runs_per_day: int().min(1).max(200).optional(), activated_at: ts.nullable().optional(),
+    timezone: str(1, 64).nullable().optional(), notify_on: z.enum(['always', 'failure', 'never']).optional(),
   },
   automation_executions: {
     workflow_id: uuid.nullable().optional(), workflow_name: str(0, 120).optional(), trigger_kind: str(0, 40).optional(), trigger_info: json(z.record(z.string(), z.any())).optional(),
     status: z.enum(['pending', 'running', 'completed', 'failed', 'skipped']).optional(), attempt: int().min(1).max(10).optional(), steps: json(z.array(z.any())).optional(),
     reason: str(0, 500).optional(), error: str(0, 1000).optional(), retryable: z.boolean().optional(), dedupe_key: str(1, 300).nullable().optional(),
-    started_at: ts.nullable().optional(), finished_at: ts.nullable().optional(),
+    started_at: ts.nullable().optional(), finished_at: ts.nullable().optional(), source: z.enum(['app', 'server']).optional(),
+  },
+  time_categories: { name: str(1, 40), color: hex.optional(), productive: z.boolean().optional(), archived: z.boolean().optional() },
+  time_entries: {
+    category: z.string().regex(/^[a-z][a-z_]{0,29}$/).optional(), custom_category_id: uuid.nullable().optional(), start_at: ts, end_at: ts.nullable().optional(),
+    note: str(0, 500).optional(), source: z.enum(['manual', 'timer']).optional(),
   },
 } satisfies Record<string, z.ZodRawShape>
 

@@ -82,3 +82,31 @@ describe('isolation', () => {
     expect(await ctx.fails(ctx.asUser(U, (q: any) => q(`update user_settings set automation_prefs = '[]'`)))).toMatch(/check constraint/)
   })
 })
+
+describe('routines: time zone, notification preference and where a run came from (0036)', () => {
+  it('a workflow starts with no zone of its own and no notifications, and takes only known preferences', async () => {
+    const r = await as((q) => q(`select timezone, notify_on from automation_workflows where id = '${wf}'`))
+    expect(r.rows[0]).toMatchObject({ timezone: null, notify_on: 'never' })
+    for (const v of ['always', 'failure', 'never']) {
+      expect(await ctx.fails(as((q) => q(`update automation_workflows set notify_on = '${v}' where id = '${wf}'`)))).toBeNull()
+    }
+    expect(await ctx.fails(as((q) => q(`update automation_workflows set notify_on = 'sometimes' where id = '${wf}'`)))).toMatch(/check constraint/)
+    expect(await ctx.fails(as((q) => q(`update automation_workflows set timezone = 'Asia/Kolkata' where id = '${wf}'`)))).toBeNull()
+  })
+  it('a run says whether the app or the server started it, and nothing else', async () => {
+    const r = await run('k-source')
+    expect((await as((q) => q(`select source from automation_executions where id = '${r.rows[0].id}'`))).rows[0].source).toBe('app')
+    expect(await ctx.fails(as((q) => q(`update automation_executions set source = 'server' where id = '${r.rows[0].id}'`)))).toBeNull()
+    expect(await ctx.fails(as((q) => q(`update automation_executions set source = 'cron' where id = '${r.rows[0].id}'`)))).toMatch(/check constraint/)
+  })
+  it('the server job and the app can never both claim one scheduled occurrence', async () => {
+    await run('slot:2026-12-14@08:00')
+    expect(await ctx.fails(as((q) => q(`insert into automation_executions(workflow_id, dedupe_key, source) values ('${wf}', 'slot:2026-12-14@08:00', 'server')`)))).toMatch(/unique|duplicate/)
+  })
+  it('another person cannot read or change any of it', async () => {
+    const other = (fn: (q: any) => Promise<any>) => ctx.asUser(V, fn)
+    expect((await other((q) => q(`select id from automation_workflows where id = '${wf}'`))).rows).toHaveLength(0)
+    await other((q) => q(`update automation_workflows set notify_on = 'always' where id = '${wf}'`))
+    expect((await as((q) => q(`select notify_on from automation_workflows where id = '${wf}'`))).rows[0].notify_on).not.toBe('always')
+  })
+})
