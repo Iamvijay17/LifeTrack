@@ -215,8 +215,8 @@ export function ConditionEditor({ config, onChange, subject }) {
       </Button>
       {CONDITION_FIELDS.length > 0 && available.length === fieldsForSubject(null).length && (
         <p className="text-xs text-muted-foreground">
-          Only day-based rules are available for {subject === 'schedule' ? 'a time' : 'this'} trigger. Choose a task, habit or goal
-          trigger for more.
+          Only day-based rules are available for {subject === 'schedule' ? 'a time' : 'this'} trigger. Choose a task, habit or goal trigger
+          for more.
         </p>
       )}
     </div>

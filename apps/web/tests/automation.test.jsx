@@ -297,7 +297,10 @@ describe('the editor (desktop canvas)', () => {
 describe('health triggers', () => {
   it('runs from today’s sleep log, and waits while Health is locked', async () => {
     await store.insert('health_logs', { log_date: TODAY, sleep_minutes: 300 })
-    const w = await make({ trigger: { kind: 'sleep_short', config: { hours: 6 } }, actions: [{ kind: 'create_task', config: { title: 'Slept {{sleep.duration}}', due: 'today' } }] })
+    const w = await make({
+      trigger: { kind: 'sleep_short', config: { hours: 6 } },
+      actions: [{ kind: 'create_task', config: { title: 'Slept {{sleep.duration}}', due: 'today' } }],
+    })
     await setWorkflowEnabled(w, true)
     await runAutomations({ today: TODAY, tz: TZ, closedTables: ['health_logs'] })
     expect(await rows('tasks')).toHaveLength(0)
