@@ -1,0 +1,236 @@
+import { describe, expect, it, vi } from 'vitest'
+import { zonedToMs } from '@lifetrack/utils'
+import { defaultQuickLog } from '@lifetrack/core/quickLog'
+import { createQuickLogs, slotId, type DbResult, type QuickLogDeps, type SyncInput } from '../src/features/quicklog/quickLogService'
+
+const tz = 'Asia/Kolkata'
+const NOW = zonedToMs('2026-12-10', '10:10', tz)
+const water = (over: object = {}) => ({ ...defaultQuickLog('water', 'wtr001'), on: true, schedule: { mode: 'every', every: 60, from: '09:00', to: '21:00', times: ['12:00'] }, ...over })
+const mood = (over: object = {}) => ({ ...defaultQuickLog('mood', 'mood01'), on: true, ...over })
+const sleep = (over: object = {}) => ({ ...defaultQuickLog('sleep', 'slp001'), on: true, ...over })
+const user = (items: object[], extra: object = {}) => ({ timezone: tz, water_goal_ml: 3000, habit_prefs: { quick_logs: items }, ...extra })
+const input = (items: object[], over: Partial<SyncInput> = {}, extra: object = {}): SyncInput => ({ user: user(items, extra), context: { waterMl: 0, healthLog: null }, waterLogs: [], ...over })
+const ok = (health: object | null = { water_ml: 1750 }): DbResult => ({ data: { entry: {}, health }, error: null })
+const fine: DbResult = { data: null, error: null }
+
+function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; session?: boolean; notify?: boolean; now?: () => number } = {}) {
+  const m = new Map<string, string>()
+  const scheduled = new Map<string, { atMs: number; content: any }>()
+  const presented: { id: string; title: string; body: string }[] = []
+  const dismissed: string[] = []
+  const cancelled: string[] = []
+  const categories = new Map<string, any[]>()
+  const rpcCalls: { fn: string; args: any }[] = []
+  const upserts: { table: string; row: any; onConflict: string }[] = []
+  const storage = { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v) }, removeItem: async (k: string) => { m.delete(k) } }
+  const deps: QuickLogDeps = {
+    schedule: async (content, atMs, id) => { scheduled.set(id, { atMs, content }) },
+    cancel: async (ids) => { for (const id of ids) { cancelled.push(id); scheduled.delete(id) } },
+    present: async (c, id) => { presented.push({ id, title: c.title, body: c.body }) },
+    dismiss: async (id) => { dismissed.push(id) },
+    defineCategory: async (id, actions) => { categories.set(id, actions) },
+    storage,
+    hasSession: async () => opts.session ?? true,
+    rpc: async (fn, args) => { rpcCalls.push({ fn, args }); return (opts.rpc ?? (async () => ok()))(fn, args) },
+    upsert: async (table, row, onConflict) => { upserts.push({ table, row, onConflict }); return (opts.upsert ?? (async () => fine))(table, row, onConflict) },
+    canNotify: async () => opts.notify ?? true,
+    now: opts.now ?? (() => NOW),
+    sleep: async () => {},
+  }
+  return { svc: createQuickLogs(deps), deps, storage, scheduled, presented, dismissed, cancelled, categories, rpcCalls, upserts, m }
+}
+const tap = (action: string, id = 'ql-1') => ({ actionIdentifier: action, notification: { request: { identifier: id } } })
+const startOf = (day: string) => zonedToMs(day, '00:00', tz)
+
+describe('scheduling', () => {
+  it('schedules each item’s slots with the item’s own question and a category for its buttons', async () => {
+    const { svc, scheduled, categories } = make()
+    const n = await svc.sync(input([water({ question: 'Drink some?' }), mood()]))
+    expect(n).toBe(scheduled.size)
+    const w = scheduled.get(slotId('wtr001', zonedToMs('2026-12-10', '11:00', tz)))!
+    expect(w.content).toMatchObject({ title: 'Drink some?', categoryIdentifier: 'ql-water-250_500-s', data: { kind: 'quicklog', quickType: 'water' } })
+    const mo = scheduled.get(slotId('mood01', zonedToMs('2026-12-10', '20:00', tz)))!
+    expect(mo.content).toMatchObject({ title: 'How are you feeling?', categoryIdentifier: 'ql-mood-3_5-s' })
+    expect(categories.get('ql-water-250_500-s')?.map((a) => a.buttonTitle)).toEqual(['+250 ml', '+500 ml', 'Skip'])
+    expect(categories.get('ql-mood-3_5-s')?.map((a) => a.identifier)).toEqual(['ql:mood:3', 'ql:mood:5', 'ql:skip'])
+  })
+  it('uses the person’s own values and the usual amounts when asked', async () => {
+    const a = make()
+    await a.svc.sync(input([water({ values: [100, 300] })]))
+    expect([...a.categories.keys()]).toEqual(['ql-water-100_300-s'])
+    const b = make()
+    const logs = ['2026-12-09', '2026-12-08', '2026-12-07'].map((log_date) => ({ log_date, amount_ml: 200 })).concat([{ log_date: '2026-12-09', amount_ml: 350 }])
+    await b.svc.sync(input([water({ auto: true })], { waterLogs: logs }))
+    expect([...b.categories.keys()]).toEqual(['ql-water-200_350-s'])
+  })
+  it('a third button when Skip is off', async () => {
+    const { svc, categories } = make()
+    await svc.sync(input([water({ skip: false, values: [100, 250, 500] })]))
+    expect(categories.get('ql-water-100_250_500-n')?.map((a) => a.buttonTitle)).toEqual(['+100 ml', '+250 ml', '+500 ml'])
+  })
+  it('asking again with the same input changes nothing', async () => {
+    const { svc, scheduled } = make()
+    await svc.sync(input([water()]))
+    const spy = vi.spyOn(scheduled, 'set')
+    await svc.sync(input([water()]))
+    expect(spy).not.toHaveBeenCalled()
+  })
+  it('editing the list replaces what changed and drops what is gone', async () => {
+    const { svc, scheduled, cancelled } = make()
+    await svc.sync(input([water(), mood()]))
+    const before = scheduled.size
+    await svc.sync(input([water()])) // the mood reminder was deleted
+    expect([...scheduled.keys()].some((k) => k.includes('mood01'))).toBe(false)
+    expect(scheduled.size).toBeLessThan(before)
+    expect(cancelled.some((k) => k.includes('mood01'))).toBe(true)
+    await svc.sync(input([water({ schedule: { mode: 'every', every: 120, from: '09:00', to: '21:00', times: [] } })]))
+    expect(scheduled.size).toBeLessThan(15)
+  })
+  it('switching everything off, or losing notification permission, removes every reminder', async () => {
+    const a = make()
+    await a.svc.sync(input([water()]))
+    await a.svc.sync(input([water({ on: false })]))
+    expect(a.scheduled.size).toBe(0)
+    expect(a.m.has('lifetrack:quick-log')).toBe(false)
+    const b = make({ notify: false })
+    expect(await b.svc.sync(input([water()]))).toBe(0)
+    expect(b.scheduled.size).toBe(0)
+  })
+  it('an answer already in today removes today’s reminders', async () => {
+    const { svc, scheduled } = make()
+    await svc.sync(input([water(), mood()]))
+    await svc.sync(input([water(), mood()], { context: { waterMl: 3000, healthLog: { mood: 4 } } }))
+    expect([...scheduled.values()].filter((s) => s.atMs < startOf('2026-12-11'))).toHaveLength(0)
+    expect(scheduled.size).toBeGreaterThan(0) // tomorrow stays
+  })
+  it('keeps quiet hours and the Health switch', async () => {
+    const q = make()
+    await q.svc.sync(input([water()], {}, { notification_settings: { quiet: { enabled: true, from: '12:00', to: '14:00' } } }))
+    expect(q.scheduled.has(slotId('wtr001', zonedToMs('2026-12-10', '12:00', tz)))).toBe(false)
+    expect(q.scheduled.has(slotId('wtr001', zonedToMs('2026-12-10', '14:00', tz)))).toBe(true)
+    const h = make()
+    expect(await h.svc.sync(input([water()], {}, { notification_prefs: { health: false } }))).toBe(0)
+  })
+  it('a test reminder arrives in seconds and is not kept as one of the slots', async () => {
+    const { svc, scheduled, m } = make()
+    await svc.sendTest(sleep({ question: 'Slept well?' }), input([sleep()]))
+    expect([...scheduled.keys()][0]).toMatch(/^ql-test-/)
+    expect([...scheduled.values()][0]).toMatchObject({ atMs: NOW + 4000, content: { title: 'Slept well?' } })
+    expect(m.has('lifetrack:quick-log')).toBe(false)
+  })
+})
+
+describe('a button tap', () => {
+  it('water: logs the amount for today in the person’s timezone and replaces the reminder with a confirmation', async () => {
+    const { svc, rpcCalls, presented, dismissed } = make()
+    await svc.sync(input([water()]))
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('logged')
+    expect(rpcCalls).toEqual([{ fn: 'log_water', args: { p_date: '2026-12-10', p_ml: 250, p_time: '10:10' } }])
+    expect(presented).toEqual([{ id: 'ql-1', title: 'Logged 250 ml', body: '1,750 ml of 3,000 ml today.' }]) // same id: it replaces the reminder
+    expect(dismissed).toEqual(['ql-1']) // and is cleared after a few seconds
+  })
+  it('uses the day in the person’s timezone, not the phone’s', async () => {
+    const { svc, rpcCalls } = make({ now: () => zonedToMs('2026-12-10', '23:50', tz) })
+    await svc.sync(input([water()]))
+    await svc.handleResponse(tap('ql:water:100'))
+    expect(rpcCalls[0].args).toMatchObject({ p_date: '2026-12-10', p_time: '23:50' })
+  })
+  it('mood: sets only that column of today’s health log, and stops today’s mood reminders', async () => {
+    const { svc, upserts, presented, scheduled } = make()
+    await svc.sync(input([mood(), water()]))
+    expect(await svc.handleResponse(tap('ql:mood:5'))).toBe('logged')
+    expect(upserts).toEqual([{ table: 'health_logs', row: { log_date: '2026-12-10', mood: 5 }, onConflict: 'user_id,log_date' }])
+    expect(presented[0].title).toBe('Mood logged: Great')
+    expect([...scheduled.keys()].filter((k) => k.includes('mood01')).every((k) => Number(k.split('-').pop()) >= startOf('2026-12-11'))).toBe(true)
+    expect([...scheduled.keys()].some((k) => k.includes('wtr001'))).toBe(true) // water is a different question
+  })
+  it('sleep: stores minutes', async () => {
+    const { svc, upserts } = make()
+    await svc.handleResponse(tap('ql:sleep:7.5'))
+    expect(upserts[0].row).toEqual({ log_date: '2026-12-10', sleep_minutes: 450 })
+  })
+  it('Skip logs nothing and just clears the notification', async () => {
+    const { svc, rpcCalls, upserts, dismissed, presented } = make()
+    expect(await svc.handleResponse(tap('ql:skip'))).toBe('skipped')
+    expect([rpcCalls, upserts, presented]).toEqual([[], [], []])
+    expect(dismissed).toEqual(['ql-1'])
+  })
+  it('ignores any other button or a tap on the notification itself', async () => {
+    const { svc, rpcCalls, upserts } = make()
+    for (const a of ['expo.modules.notifications.actions.DEFAULT', 'reply', 'ql:water:99999', 'ql:mood:9', 'ql:weight:70', 'water:add:250']) expect(await svc.handleResponse(tap(a))).toBe('ignored')
+    expect([rpcCalls, upserts]).toEqual([[], []])
+  })
+  it('logs once even when the same tap is delivered twice', async () => {
+    const { svc, rpcCalls } = make()
+    await svc.sync(input([water()]))
+    const [a, b] = await Promise.all([svc.handleResponse(tap('ql:water:250')), svc.handleResponse(tap('ql:water:250'))])
+    expect([a, b].sort()).toEqual(['duplicate', 'logged'])
+    expect(rpcCalls).toHaveLength(1)
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('duplicate')
+    expect(await svc.handleResponse(tap('ql:water:250', 'ql-2'))).toBe('logged') // another reminder is another drink
+  })
+  it('a second copy of the service sharing the saved state also sees a duplicate', async () => {
+    const a = make()
+    await a.svc.handleResponse(tap('ql:water:250'))
+    const rpc = vi.fn(async (): Promise<DbResult> => ok())
+    const b = createQuickLogs({ ...a.deps, rpc })
+    expect(await b.handleResponse(tap('ql:water:250'))).toBe('duplicate')
+    expect(rpc).not.toHaveBeenCalled()
+  })
+  it('reaching the water goal stops today’s water reminders', async () => {
+    const { svc, scheduled, presented } = make({ rpc: async () => ok({ water_ml: 3100 }) })
+    await svc.sync(input([water()], { context: { waterMl: 2600, healthLog: null } }))
+    await svc.handleResponse(tap('ql:water:500'))
+    expect(presented[0].body).toMatch(/Goal of 3,000 ml reached/)
+    expect([...scheduled.values()].every((s) => s.atMs >= startOf('2026-12-11'))).toBe(true)
+    expect(scheduled.size).toBeGreaterThan(0)
+  })
+  it('water on a database without the nutrition migration falls back to the day total', async () => {
+    const rpc = vi.fn(async (fn: string): Promise<DbResult> => (fn === 'log_water' ? { data: null, error: { message: 'Could not find the function public.log_water', code: 'PGRST202' } } : { data: { water_ml: 750 }, error: null }))
+    const { svc, rpcCalls, presented } = make({ rpc })
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('logged')
+    expect(rpcCalls.map((c) => c.fn)).toEqual(['log_water', 'add_water'])
+    expect(presented[0].title).toBe('Logged 250 ml')
+  })
+  it('tells the person to sign in when nobody is signed in', async () => {
+    const { svc, rpcCalls, presented } = make({ session: false })
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('signed-out')
+    expect(rpcCalls).toEqual([])
+    expect(presented[0].title).toMatch(/Sign in/)
+  })
+  it('offline: keeps the answer and adds it later, once, with the day it was given', async () => {
+    let offline = true
+    const rpc = async (): Promise<DbResult> => (offline ? { data: null, error: { message: 'Network request failed' } } : ok())
+    const { svc, presented, rpcCalls, m } = make({ rpc })
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('queued')
+    expect(presented[0].title).toBe('Saved for later')
+    expect(await svc.flushPending()).toBe(0)
+    expect(JSON.parse(m.get('lifetrack:quick-log-pending')!)).toHaveLength(1)
+    offline = false
+    expect(await svc.flushPending()).toBe(1)
+    expect(await svc.flushPending()).toBe(0)
+    expect(m.has('lifetrack:quick-log-pending')).toBe(false)
+    expect(rpcCalls.at(-1)!.args).toMatchObject({ p_date: '2026-12-10', p_ml: 250 })
+  })
+  it('a lock (app lock or module lock) also keeps the answer for later, for any type', async () => {
+    const lock: DbResult = { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } }
+    expect(await make({ rpc: async () => lock }).svc.handleResponse(tap('ql:water:250'))).toBe('queued')
+    expect(await make({ upsert: async () => lock }).svc.handleResponse(tap('ql:mood:4'))).toBe('queued')
+  })
+  it('a rejected value is reported, not retried forever', async () => {
+    const { svc, presented, m } = make({ upsert: async () => ({ data: null, error: { message: 'check constraint violated', code: '23514' } }) })
+    expect(await svc.handleResponse(tap('ql:mood:4'))).toBe('failed')
+    expect(presented[0].title).toBe('Could not log that')
+    expect(m.has('lifetrack:quick-log-pending')).toBe(false)
+  })
+  it('a request that throws is handled like a failure, never an unhandled error', async () => {
+    const { svc } = make({ rpc: async () => { throw new Error('fetch failed') } })
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('queued')
+  })
+  it('signing out removes the scheduled reminders', async () => {
+    const { svc, scheduled } = make()
+    await svc.sync(input([water()]))
+    await svc.cancelAll()
+    expect(scheduled.size).toBe(0)
+  })
+})

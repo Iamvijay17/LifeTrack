@@ -73,6 +73,24 @@ export const FLAG_REGISTRY = [
     protected: false,
     default: true,
   },
+  {
+    key: 'module.time_audit',
+    name: 'Time Audit',
+    description: 'The Time Audit pages and menu entry.',
+    kind: 'release',
+    module: 'time',
+    protected: false,
+    default: true,
+  },
+  {
+    key: 'module.then_now',
+    name: 'Then vs Now',
+    description: 'The Then vs Now progress comparison page and menu entry.',
+    kind: 'release',
+    module: 'thennow',
+    protected: false,
+    default: true,
+  },
 ]
 export const registryDefault = (key) => FLAG_REGISTRY.find((f) => f.key === key)?.default ?? false
 

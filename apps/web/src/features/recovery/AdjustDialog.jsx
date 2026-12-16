@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Check, X } from 'lucide-react'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -18,12 +18,17 @@ export function AdjustDialog({ open, onOpenChange, suggestion, initial, source, 
   const [date, setDate] = useState('')
   const [start, setStart] = useState('09:00')
   const [dur, setDur] = useState(60)
+  // Start from the suggestion when the dialog OPENS, and only then. The suggestion is recomputed whenever the page refreshes its data or the clock ticks,
+  // and a new object must not wipe a day, time or length the person is in the middle of choosing.
+  const latest = useRef(initial)
+  latest.current = initial
   useEffect(() => {
-    if (!open || !initial) return
-    setDate(initial.date)
-    setStart(initial.start)
-    setDur(Math.max(15, timeToMinutes(initial.end) - timeToMinutes(initial.start)))
-  }, [open, initial])
+    const from = latest.current
+    if (!open || !from) return
+    setDate(from.date)
+    setStart(from.start)
+    setDur(Math.max(15, timeToMinutes(from.end) - timeToMinutes(from.start)))
+  }, [open, suggestion?.id])
 
   const placement = useMemo(() => {
     const s = timeToMinutes(start)

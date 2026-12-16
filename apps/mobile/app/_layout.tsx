@@ -13,6 +13,7 @@ import { pathFromUrl, rememberPending, takePending } from '../src/lib/deepLinks'
 import { LockScreen, SecurityUnavailable } from '../src/features/security/LockScreen'
 import { ActivityCapture, SecurityProvider, useSecurity } from '../src/features/security/SecurityProvider'
 import { Screen, Txt } from '../src/ui'
+import '../src/features/quicklog/task' // the quick-log button handler must exist as soon as the app's JavaScript loads, also in a background start
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
 

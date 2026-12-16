@@ -22,6 +22,7 @@ import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, EmptyState, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Hero } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
+import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
 const PAGE = 40
 type TxType = 'expense' | 'income' | 'savings'
@@ -111,6 +112,7 @@ export default function Finance() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+        <BannerSlot />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">Finance</Txt>
           <Button title="＋ Add" onPress={() => setTxForm({ open: true, txn: null, type: 'expense' })} />

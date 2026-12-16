@@ -86,9 +86,9 @@ Editor: drag nodes (snap 8 px), drag from a node's round handle to connect, clic
 Keyboard: Tab between steps, arrows move, Delete removes, "Runs next" checkboxes connect without a pointer. Reduced motion stops the connection flow animation. Phone: the **Steps** view is the viewer and simplified editor (tap a step, edit in a sheet, add from a list).
 
 ## 7. Known limitations
-* Runs only while the app is open (see 5). A schedule slot missed while no device was open is **not** fired late beyond 12 h.
+* Runs while the app is open, and also with the app closed once the optional `run-automations` server job is scheduled (see [ROUTINE_AUTOMATION.md](ROUTINE_AUTOMATION.md)). A schedule slot missed while nothing was running is **not** fired late beyond 12 h.
 * Habit missed: daily/custom habits only (a weekly habit has no "day it was missed"; use *weekly target*).
-* Web only; no mobile screen. Mobile devices do not run the engine.
+* The builder is web only. The phone has a Routines screen (list, switch, delete, history, retry, add a ready-made routine); mobile devices do not run the engine themselves, the server job does.
 * `retryExecution` from two devices at the very same instant could apply a non-notification step twice (the claim is on the run, not on a retry).
 * Tasks created by automations are not tagged in the `tasks` table; loop protection relies on the execution log's recorded ids (so it forgets them if the history is deleted).
 * No nested condition trees (chain conditions instead), no "else" branch.

@@ -20,6 +20,8 @@ import Goals from '../app/(app)/module/goals'
 import Notes from '../app/(app)/module/notes'
 import Analytics from '../app/(app)/module/analytics'
 import Notifications from '../app/(app)/module/notifications'
+import Routines from '../app/(app)/module/routines'
+import TimeAudit from '../app/(app)/module/time'
 import Settings from '../app/(app)/module/settings'
 import SignIn from '../app/(auth)/sign-in'
 
@@ -77,6 +79,8 @@ const SCREENS: [string, React.ComponentType, string, string][] = [
   ['Notes', Notes, 'notes', 'Notes & Journal'],
   ['Analytics', Analytics, 'analytics', 'Analytics'],
   ['Notifications', Notifications, 'notifications', 'Notifications'],
+  ['Routines', Routines, 'routines', 'Routines are on'],
+  ['Time Audit', TimeAudit, 'time', 'Time Audit'],
   ['Settings', Settings, 'settings', 'Settings'],
 ]
 

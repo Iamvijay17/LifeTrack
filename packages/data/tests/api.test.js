@@ -62,6 +62,20 @@ describe('tasks', () => {
     await api.setTaskStatus({ ...t, status: 'pending' }, 'done', TODAY) // another device already created it → 23505 is tolerated
     expect(db('tasks')).toHaveLength(2)
   })
+  it('re-completing a recurring task does not even try to create the next occurrence when it is already known', async () => {
+    const t = await api.createTask({ title: 'daily', recurrence: 'daily', due_date: TODAY })
+    await api.setTaskStatus(t, 'done', TODAY)
+    const spy = vi.spyOn(store, 'insert')
+    await api.setTaskStatus({ ...t, status: 'pending' }, 'done', TODAY)
+    expect(spy).not.toHaveBeenCalled()
+  })
+  it('an occurrence another device created that this one has not loaded yet is refused by the database and tolerated', async () => {
+    const t = await api.createTask({ title: 'daily', recurrence: 'daily', due_date: TODAY })
+    const { id, created_at, updated_at, ...rest } = t
+    await adapter.insert('tasks', [{ ...rest, due_date: '2026-11-03', status: 'pending' }]) // another device, behind this one's back
+    await api.setTaskStatus(t, 'done', TODAY)
+    expect(db('tasks')).toHaveLength(2)
+  })
   it('a late completion skips occurrences already in the past, and respects recurrence_until', async () => {
     const late = await api.createTask({ title: 'daily', recurrence: 'daily', due_date: '2026-10-25' })
     await api.setTaskStatus(late, 'done', TODAY)

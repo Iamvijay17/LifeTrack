@@ -46,15 +46,17 @@ test.describe('planner', () => {
     await page.getByLabel('Title').fill('Daily standup')
     await pickOption(page.getByLabel('Repeat', { exact: true }), 'daily')
     await page.getByRole('button', { name: 'Add task' }).click()
+    // Exact match: a "Due today: Daily standup" notification toast can be on screen too (depends on the time of day), and is not a task row.
+    const rows = page.getByText('Daily standup', { exact: true })
     await page.getByRole('button', { name: 'Complete "Daily standup"' }).click()
     await expect(page.getByRole('button', { name: 'Mark "Daily standup" as not done' })).toBeVisible()
     await page.getByRole('button', { name: 'Next day' }).click()
-    await expect(page.getByText('Daily standup')).toHaveCount(1)
+    await expect(rows).toHaveCount(1)
     await page.getByRole('button', { name: 'Previous day' }).click()
     await page.getByRole('button', { name: 'Mark "Daily standup" as not done' }).click() // reopen
     await page.getByRole('button', { name: 'Complete "Daily standup"' }).click() // complete again
     await page.getByRole('button', { name: 'Next day' }).click()
-    await expect(page.getByText('Daily standup')).toHaveCount(1) // still just one (unique series+date)
+    await expect(rows).toHaveCount(1) // still just one (unique series+date)
   })
 })
 

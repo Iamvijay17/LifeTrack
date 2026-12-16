@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.webhook-dispatch]
 verify_jwt = false
+
+[functions.run-automations]
+verify_jwt = false

@@ -52,6 +52,8 @@ jobs:
         run: supabase functions deploy api --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: Deploy webhook-dispatch (scheduler with CRON_SECRET, or a signed-in user)
         run: supabase functions deploy webhook-dispatch --project-ref "$PROJECT_REF" --no-verify-jwt
+      - name: Deploy run-automations (routines that run with the app closed; scheduler with CRON_SECRET)
+        run: supabase functions deploy run-automations --project-ref "$PROJECT_REF" --no-verify-jwt
       - name: Deploy webauthn (passkeys)
         run: supabase functions deploy webauthn --project-ref "$PROJECT_REF"
       - name: Deploy device-key (phone biometric unlock)

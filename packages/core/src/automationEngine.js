@@ -5,12 +5,13 @@
 // Why "occurrences with keys" instead of watching for changes: the app only runs while it is open, and many devices may be open. Every
 // occurrence has a stable key ("this task, completed at this moment", "this slot of this schedule"); the executor claims the key in the
 // database first (unique), so one thing starts one run, however many devices or restarts see it.
-import { addDays, dateStrInTz, diffDays, localDayMinutes, monthEnd, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, dateStrInTz, diffDays, fmtDay, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
 import { goalPercent } from './goals'
 import { expandEvent } from './calendarRecurrence'
 import { isScheduled, streaks } from './streaks'
 import { isOpen } from './tasks'
-import { LIMITS, WEEKDAYS, conditionField, isScheduleTrigger, runOrder, triggerDef, triggerNode } from './automation'
+import { LIMITS, MAX_GOALS_AT_ONCE, WEEKDAYS, conditionField, goalLines, isScheduleTrigger, reportDef, runOrder, triggerDef, triggerNode } from './automation'
+import { buildReport } from './automationReports'
 
 const PRIORITY_RANK = { low: 0, medium: 1, high: 2, urgent: 3 }
 const ms = (iso) => (iso ? Date.parse(iso) : NaN)
@@ -31,6 +32,7 @@ export function slotTime(kind, c, date) {
     case 'schedule_weekly':
     case 'weekly_review': return Number(c.day) === weekday(date) ? c.time : null
     case 'schedule_monthly': return Math.min(Number(c.day), daysInMonth(date)) === Number(date.slice(8)) ? c.time : null
+    case 'schedule_month_end': return monthEnd(date) === date ? c.time : null
     case 'schedule_interval': {
       const n = diffDays(date, c.start)
       return n >= 0 && n % Number(c.every) === 0 ? c.time : null
@@ -50,6 +52,22 @@ export function dueSlot(kind, c, { tz, nowMs, activatedMs }) {
     if (at <= nowMs && at >= activatedMs && nowMs - at <= LIMITS.catchupMs && (!best || at > best.at)) best = { date, time, at }
   }
   return best
+}
+
+/**
+ * The next time a schedule fires after `nowMs`, in the routine's time zone: { date, time, at } or null (a one-off date in the past, or nothing
+ * within a year). This is what "Next run" shows, and it is computed with the same slot rules the runs use.
+ */
+export function nextSlot(kind, c, { tz, nowMs }) {
+  const start = dateStrInTz(nowMs, tz)
+  for (let i = 0; i <= 400; i++) {
+    const date = addDays(start, i)
+    const time = slotTime(kind, c ?? {}, date)
+    if (!time) continue
+    const at = zonedToMs(date, time, tz)
+    if (at > nowMs) return { date, time, at }
+  }
+  return null
 }
 
 // -------------------------------------------------------------------------------------------- occurrences
@@ -203,7 +221,7 @@ function goalSubject(g, src) {
 /** Ids of rows automations have created (tasks, milestones…): they never start another automation of the "created / overdue / due soon" kind. */
 export function createdIds(executions) {
   const ids = new Set()
-  for (const e of executions ?? []) for (const s of e.steps ?? []) if (s.ref && s.status === 'ok') ids.add(s.ref)
+  for (const e of executions ?? []) for (const s of e.steps ?? []) if (s.status === 'ok') { if (s.ref) ids.add(s.ref); for (const r of s.refs ?? []) ids.add(r) }
   return ids
 }
 
@@ -222,10 +240,20 @@ export function runAllowance(workflow, executions, { tz, nowMs }) {
 }
 
 // --------------------------------------------------------------------------------------------- conditions
+/** Goals of a period kind that belong to the date range (by their start date, or by when they were made when they have none). */
+function goalsOf(src, period, from, to, tz) {
+  return (src.goals ?? []).filter((g) => g.period === period && (g.start_date ? g.start_date >= from && g.start_date <= to : (g.created_at ? dateStrInTz(g.created_at, tz) >= from && dateStrInTz(g.created_at, tz) <= to : false)))
+}
+
 /** The values conditions compare against, for one occurrence. */
 export function factsFor(subject, src, ctx) {
   const { today, tz, nowMs } = ctx
   const f = { 'day.is_weekday': String(![0, 6].includes(weekday(today))), 'day.weekday': String(weekday(today)), 'day.hour': Math.floor(localDayMinutes(nowMs, tz).minutes / 60) }
+  const w0 = startOfWeek(today, wso(ctx))
+  f['period.is_month_end'] = String(monthEnd(today) === today)
+  f['week.has_goals'] = String(goalsOf(src, 'weekly', w0, addDays(w0, 6), tz).length > 0)
+  f['month.has_goals'] = String(goalsOf(src, 'monthly', monthStart(today), monthEnd(today), tz).length > 0)
+  f['day.open_tasks'] = (src.tasks ?? []).filter((t) => isOpen(t) && t.due_date && t.due_date <= today).length
   const r = subject?.row
   if (subject?.type === 'task' && r) {
     f['task.status'] = r.status
@@ -285,7 +313,8 @@ export function evaluateCondition(config, facts) {
 // --------------------------------------------------------------------------------------------- templating
 export function variablesFor(subject, src, ctx) {
   const r = subject?.row
-  const v = { date: ctx.today, weekday: WEEKDAYS[weekday(ctx.today)] }
+  const w0 = startOfWeek(ctx.today, wso(ctx))
+  const v = { date: ctx.today, weekday: WEEKDAYS[weekday(ctx.today)], week: { start: w0, end: addDays(w0, 6) }, month: { name: fmtDay(ctx.today, 'MMMM yyyy') } }
   if (subject?.type === 'task' && r) v.task = { title: r.title, priority: r.priority, category: r.category, due_date: r.due_date ?? 'no date' }
   if (subject?.type === 'habit' && r) v.habit = { name: r.name, streak: subject.streak ?? factsFor(subject, src, ctx)['habit.streak'] }
   if (subject?.type === 'goal' && r) v.goal = { title: r.title, progress: subject.progress }
@@ -374,6 +403,51 @@ function planAction(node, subject, src, ctx, runKey) {
       const mine = (src.milestones ?? []).filter((m) => m.goal_id === g.id)
       if (mine.some((m) => m.title.trim().toLowerCase() === title.toLowerCase())) return { status: 'skipped', detail: `"${g.title}" already has "${title}".` }
       return { status: 'planned', detail: `Add "${title}" to the checklist of "${g.title}"`, effect: { op: 'insert', table: 'milestones', row: { goal_id: g.id, title, position: mine.reduce((n, m) => Math.max(n, m.position ?? 0), 0) + 1, done: false } } }
+    }
+    case 'create_goals': {
+      const weekly = c.period !== 'monthly'
+      const from = weekly ? startOfWeek(today, wso(ctx)) : monthStart(today)
+      const to = weekly ? addDays(from, 6) : monthEnd(today)
+      const period = weekly ? 'weekly' : 'monthly'
+      const have = goalsOf(src, period, from, to, ctx.tz).map((g) => g.title.trim().toLowerCase())
+      const titles = [...new Set(goalLines(c.titles).slice(0, MAX_GOALS_AT_ONCE).map((l) => text(l, 120)).filter(Boolean))]
+      const fresh = titles.filter((t) => !have.includes(t.toLowerCase()))
+      if (!titles.length) return { status: 'skipped', detail: 'There are no goal titles to create.' }
+      if (!fresh.length) return { status: 'skipped', detail: `The ${period} goals for ${from} already exist.` }
+      const rows = fresh.map((title) => ({ title, category: c.category || 'Personal', period, start_date: from, due_date: to, status: 'active', manual_progress: 0, target_minutes: 0, notes: '' }))
+      return { status: 'planned', detail: `Create ${rows.length} ${period} goal${rows.length === 1 ? '' : 's'} (${from} to ${to}): ${fresh.join(', ')}`.slice(0, 480), effect: { op: 'insert_many', table: 'goals', rows, match: ['title', 'period', 'start_date'] } }
+    }
+    case 'generate_report': {
+      const def = reportDef(c.report)
+      if (!def) return { status: 'skipped', detail: 'Choose which report to write.' }
+      const r = buildReport(c.report, c.which === 'current' ? 'current' : 'previous', src, ctx)
+      if (!r.hasData) return { status: 'skipped', detail: `${def.label}: nothing was recorded for ${r.periodLabel}, so no report was written.` }
+      if ((src.raw?.notes ?? []).some((n) => n.title === r.title)) return { status: 'skipped', detail: `"${r.title}" already exists.` }
+      const notify = c.notify === 'no' ? null : { key: `auto:${runKey}:${node.id}`, title: r.title, body: r.headline, link: '/notes' }
+      return { status: 'planned', detail: `Write the note "${r.title}"${notify ? ' and notify you' : ''}`, effect: { op: 'report', note: { title: r.title, body: r.body, category: 'Reports', tags: ['report', 'automation'] }, notify } }
+    }
+    case 'notify_open_tasks': {
+      const open = (src.tasks ?? []).filter((t) => isOpen(t) && t.due_date && (c.scope === 'today' ? t.due_date === today : t.due_date <= today))
+      if (!open.length) return { status: 'skipped', detail: 'No unfinished tasks.' }
+      const late = open.filter((t) => t.due_date < today).length
+      const shown = open.sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 5).map((t) => t.title)
+      const title = `${open.length} unfinished task${open.length === 1 ? '' : 's'}${late ? ` (${late} overdue)` : ''}`
+      return { status: 'planned', detail: `Notify: ${title}`, effect: { op: 'notify', key: `auto:${runKey}:${node.id}`, title, body: cut(`${shown.join(', ')}${open.length > shown.length ? ` and ${open.length - shown.length} more` : ''}`, 500), priority: late ? 'high' : 'normal', link: '/planner' } }
+    }
+    case 'create_daily_checklist': {
+      const habits = activeHabits(src).filter((h) => isScheduled(h, today) && !(h.pauses ?? []).some((p) => p.start_date <= today && (!p.end_date || p.end_date >= today)))
+      const due = (src.tasks ?? []).filter((t) => isOpen(t) && t.due_date === today && !t.title.startsWith('Daily routine checklist'))
+      if (!habits.length && !due.length) return { status: 'skipped', detail: 'Nothing is scheduled for today.' }
+      const title = `Daily routine checklist: ${today}`
+      if ((src.tasks ?? []).some((t) => t.title === title)) return { status: 'skipped', detail: 'Today\'s checklist already exists.' }
+      const notes = [habits.length ? `Habits today\n${habits.map((h) => `- [ ] ${h.name}`).join('\n')}` : '', due.length ? `Tasks due today\n${due.slice(0, 15).map((t) => `- [ ] ${t.title}`).join('\n')}` : ''].filter(Boolean).join('\n\n')
+      return { status: 'planned', detail: `Create "${title}" with ${habits.length} habit${habits.length === 1 ? '' : 's'} and ${due.length} task${due.length === 1 ? '' : 's'}`, effect: { op: 'insert', table: 'tasks', row: { title, notes: cut(notes, 2000), category: 'Routine', priority: c.priority || 'medium', due_date: today, status: 'pending' } } }
+    }
+    case 'archive_completed_goals': {
+      const minDays = Math.max(0, Number(c.older_days) || 0)
+      const goals = (src.goals ?? []).filter((g) => g.status === 'completed' && (!c.period || c.period === 'any' || g.period === c.period) && (!minDays || (g.completed_at && dateStrInTz(g.completed_at, ctx.tz) <= addDays(today, -minDays))))
+      if (!goals.length) return { status: 'skipped', detail: 'There are no completed goals to archive.' }
+      return { status: 'planned', detail: `Archive ${goals.length} completed goal${goals.length === 1 ? '' : 's'}: ${goals.slice(0, 5).map((g) => g.title).join(', ')}`.slice(0, 480), effect: { op: 'update_many', table: 'goals', ids: goals.map((g) => g.id), patch: { status: 'archived' } } }
     }
     case 'complete':
       return { status: 'planned', detail: 'Mark the run as completed', effect: { op: 'none' } }
@@ -469,8 +543,8 @@ export function effectCounts(steps) {
   for (const s of steps) {
     const e = s.effect
     if (!e || e.op === 'none') continue
-    const k = e.op === 'notify' ? 'notifications' : (e.table ?? 'tasks')
-    n[k] = (n[k] ?? 0) + 1
+    const k = e.op === 'notify' ? 'notifications' : e.op === 'report' ? 'notes' : (e.table ?? 'tasks')
+    n[k] = (n[k] ?? 0) + (e.op === 'insert_many' ? e.rows.length : e.op === 'update_many' ? e.ids.length : 1)
   }
   return n
 }

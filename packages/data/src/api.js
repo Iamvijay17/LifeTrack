@@ -14,6 +14,7 @@ import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
 import { AppError } from './errors'
 import { createAutomationApi } from './automation'
 import { createChallengeApi } from './challenges'
+import { createTimeAuditApi } from './timeAudit'
 
 /**
  * Domain operations that span more than one row. `store` is the app's cache/mutation layer and must provide
@@ -52,7 +53,9 @@ export function createApi(store) {
       let next = nextOccurrence(task, anchorDay)
       // Skip occurrences already in the past so a late completion doesn't spawn a pile of overdue copies.
       while (next && today && next < today) next = nextDueDate(next, task.recurrence, anchorDay)
-      if (next && (!task.recurrence_until || next <= task.recurrence_until)) {
+      // Reopened and completed again: the next occurrence is already there. Do not even try (the database would refuse it, and the screen would show a copy until it did).
+      const known = next && task.series_id && store.peek('tasks').some((t) => t.series_id === task.series_id && t.due_date === next)
+      if (next && !known && (!task.recurrence_until || next <= task.recurrence_until)) {
         const { id, created_at, updated_at, ...rest } = task
         try {
           await store.insert('tasks', { ...rest, due_date: next, status: 'pending', started_at: null, completed_at: null })
@@ -680,6 +683,7 @@ export function createApi(store) {
 
   const automation = createAutomationApi(store, { raiseNotification, setTaskStatus })
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
+  const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

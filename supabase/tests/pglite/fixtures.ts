@@ -85,6 +85,8 @@ export const FIXTURES: Record<string, Fixture> = {
   calendar_events: { insert: (r, o, f) => one(r, `insert into calendar_events(user_id, title, starts_at, ends_at, goal_id, topic_id, application_id, routine_id) values ($1,'Standup','2026-11-05T04:00:00Z','2026-11-05T04:30:00Z',$2,$3,$4,$5)`, [o, f.goal_id ?? null, f.topic_id ?? null, f.application_id ?? null, f.routine_id ?? null]) },
   automation_workflows: { insert: (r, o) => one(r, `insert into automation_workflows(user_id, name) values ($1,'Evening check')`, [o]) },
   automation_executions: { parents: { workflow_id: 'automation_workflows' }, insert: (r, o, f) => one(r, `insert into automation_executions(user_id, workflow_id, dedupe_key) values ($1,$2,'k1')`, [o, f.workflow_id]) },
+  time_categories: { insert: (r, o) => one(r, `insert into time_categories(user_id, name) values ($1,'Reading')`, [o]) },
+  time_entries: { insert: (r, o, f) => one(r, `insert into time_entries(user_id, category, custom_category_id, start_at, end_at) values ($1,$2,$3,'2026-11-02T04:00:00Z','2026-11-02T05:00:00Z')`, [o, f.custom_category_id ? 'custom' : 'work', f.custom_category_id ?? null]) },
   task_reschedules: { parents: { task_id: 'tasks' }, insert: (r, o, f) => one(r, `insert into task_reschedules(user_id, task_id, action, from_date, to_date, to_start, to_end) values ($1,$2,'rescheduled','2026-11-02','2026-11-04','09:00','10:00')`, [o, f.task_id]) },
   calendar_event_exceptions: { parents: { event_id: 'calendar_events' }, insert: (r, o, f) => one(r, `insert into calendar_event_exceptions(user_id, event_id, occurrence_date, status) values ($1,$2,'2026-11-05','cancelled')`, [o, f.event_id]) },
 }
@@ -94,6 +96,7 @@ export const FIXTURES: Record<string, Fixture> = {
 export const OPTIONAL_LINKS: { child: string; column: string; parent: string }[] = [
   { child: 'goals', column: 'topic_id', parent: 'learning_topics' },
   { child: 'challenges', column: 'habit_id', parent: 'habits' },
+  { child: 'time_entries', column: 'custom_category_id', parent: 'time_categories' },
   { child: 'study_sessions', column: 'goal_id', parent: 'goals' },
   { child: 'study_sessions', column: 'topic_id', parent: 'learning_topics' },
   { child: 'workouts', column: 'routine_id', parent: 'routines' },

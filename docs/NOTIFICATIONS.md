@@ -103,7 +103,8 @@ LifeTrack is open on some device; see §8.
 *Desktop notifications* · *Quiet hours* (from, until, allow urgent) · *Smart notifications* (on/off, morning summary time, evening check-in time, interview
 heads-up) · *Categories* (one switch each). Times are validated as you type: quiet hours cannot start and end together and the evening nudge has to be later
 than the morning one; an invalid value is explained and not saved. Settings are saved to `user_settings.notification_settings` and the existing
-`notification_prefs`, so they follow you to every device.
+`notification_prefs`, so they follow you to every device. *Quick-log reminders* (notifications with answer buttons that log in the background, edited here and on the
+phone) are described in [QUICK_LOG.md](QUICK_LOG.md).
 
 ## 7. Technical map
 
