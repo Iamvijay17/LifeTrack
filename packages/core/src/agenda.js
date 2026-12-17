@@ -60,7 +60,7 @@ export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }
   }
 
   for (const r of d.reminders ?? [])
-    if (r.active && r.remind_date === today) put({ id: r.id, kind: 'reminder', title: r.title, time: r.remind_time?.slice(0, 5), done: false, refId: r.id })
+    if (r.active && r.remind_date === today) put({ id: r.id, kind: 'reminder', title: r.title, time: r.remind_time?.slice(0, 5), done: false, refId: r.id, source: r })
 
   for (const t of d.topics ?? [])
     if (!t.archived && (t.revision_dates ?? []).includes(today)) put({ id: `revision-${t.id}`, kind: 'revision', title: `Revise ${t.name}`, done: false, refId: t.id })
@@ -83,3 +83,28 @@ export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }
 
 /** The first timed item that has not started yet (`nowTime` is 'HH:MM'), or null: where the "now" marker sits on the rail. */
 export const nextTimed = (agenda, nowTime) => agenda.timed.find((i) => i.time >= nowTime) ?? null
+
+/**
+ * todayAgenda() plus what has slipped, for the Today view: open tasks from earlier days and active reminders whose day has passed, oldest first
+ * (`overdue`, each with its `date`), and earlier-day tasks finished today, so ticking one off moves it to `done` instead of making it vanish.
+ */
+export function todayList(d, opts) {
+  const agenda = todayAgenda(d, opts)
+  const { today, tz } = opts
+  const task = (t) => ({ id: t.id, kind: 'task', title: t.title, done: t.status === 'done', refId: t.id, priority: t.priority, date: t.due_date, source: t })
+  const late = (d.tasks ?? []).filter((t) => t.due_date && t.due_date < today)
+  const overdue = [
+    ...late.filter(isOpen).map(task),
+    ...(d.reminders ?? [])
+      .filter((r) => r.active && r.remind_date < today)
+      .map((r) => ({ id: r.id, kind: 'reminder', title: r.title, done: false, refId: r.id, date: r.remind_date, source: r })),
+  ].sort((a, b) => a.date.localeCompare(b.date)) // stable: same-day tasks stay ahead of reminders
+  const finished = late.filter((t) => t.status === 'done' && t.completed_at && dateStrInTz(t.completed_at, tz) === today).map(task)
+  return {
+    ...agenda,
+    overdue,
+    done: [...finished, ...agenda.done],
+    total: agenda.total + overdue.length + finished.length,
+    doneCount: agenda.doneCount + finished.length,
+  }
+}

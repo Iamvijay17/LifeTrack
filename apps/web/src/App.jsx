@@ -29,6 +29,7 @@ const GlobalSearchPage = page(() => import('@/features/search/SearchPage'))
 const Planner = page(() => import('@/features/planner/PlannerPage'))
 const Calendar = page(() => import('@/features/calendar/CalendarPage'))
 const Recovery = page(() => import('@/features/recovery/RecoveryPage'))
+const Today = page(() => import('@/features/today/TodayPage'))
 const LifeMap = page(() => import('@/features/lifemap/LifeMapPage'))
 const Companion = page(() => import('@/features/companion/CompanionPage'))
 const Automation = page(() => import('@/features/automation/AutomationPage'))
@@ -113,6 +114,7 @@ export default function App() {
                       }
                     >
                       <Route index element={<Overview />} />
+                      <Route path="today" element={<Today />} />
                       <Route path="search" element={<GlobalSearchPage />} />
                       <Route path="planner" element={<Planner />} />
                       <Route path="calendar" element={<Calendar />} />

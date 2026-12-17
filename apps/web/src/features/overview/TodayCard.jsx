@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { fmtTimeOfDay } from '@/lib/dates'
+import { fmtDay, fmtTimeOfDay } from '@/lib/dates'
 import {
   Bell,
   Briefcase,
@@ -56,9 +56,9 @@ const LINKS = (i, today) =>
     bill: '/finance',
   })[i.kind]
 
-function Row({ item, today, money, onToggle, isNext }) {
+function Row({ item, today, money, onToggle, isNext, tickReminders }) {
   const Icon = ICONS[item.kind]
-  const completable = item.kind === 'task' || item.kind === 'habit'
+  const completable = item.kind === 'task' || item.kind === 'habit' || (tickReminders && item.kind === 'reminder')
   return (
     <m.li
       layout="position"
@@ -96,6 +96,7 @@ function Row({ item, today, money, onToggle, isNext }) {
             {money(item.amount_paise)}
           </span>
         )}
+        {item.date && !item.done && <span className="shrink-0 text-xs text-destructive">{fmtDay(item.date)}</span>}
         {item.time && (
           <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
             {fmtTimeOfDay(item.time)}
@@ -108,16 +109,20 @@ function Row({ item, today, money, onToggle, isNext }) {
 
 const Heading = ({ children }) => <p className="lt-eyebrow px-2 pb-1 pt-3 text-[10px]">{children}</p>
 
-/** One ordered list of the whole day. `agenda` is todayAgenda(); finished items glide down into Done. */
-export function TodayCard({ agenda, today, nowTime, money, onToggle, className }) {
-  const empty = agenda.timed.length + agenda.anytime.length + agenda.done.length === 0
+/**
+ * One ordered list of the whole day. `agenda` is todayAgenda(), or todayList() to lead with what is overdue; finished items glide down into Done.
+ * `tickReminders` gives reminders a checkbox too (onToggle then needs the item's `source` row).
+ */
+export function TodayCard({ agenda, today, nowTime, money, onToggle, className, title = 'Today', tickReminders = false }) {
+  const overdue = agenda.overdue ?? []
+  const empty = overdue.length + agenda.timed.length + agenda.anytime.length + agenda.done.length === 0
   const next = nextTimed(agenda, nowTime)
   return (
     <Card className={cn('flex flex-col', className)}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <CalendarCheck className="h-4 w-4 text-mod-text" aria-hidden />
-          Today
+          {title}
         </CardTitle>
         {(agenda.total > 0 || empty) && (
           <span className="text-xs text-muted-foreground">
@@ -140,22 +145,40 @@ export function TodayCard({ agenda, today, nowTime, money, onToggle, className }
           </div>
         ) : (
           <LayoutGroup id="today">
+            {overdue.length > 0 && (
+              <>
+                <Heading>Overdue</Heading>
+                <ul aria-label="Overdue" className="space-y-0.5">
+                  {overdue.map((i) => (
+                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} tickReminders={tickReminders} />
+                  ))}
+                </ul>
+              </>
+            )}
             {agenda.timed.length > 0 && (
               <>
                 <Heading>Scheduled</Heading>
                 <ul aria-label="Scheduled today" className="space-y-0.5">
                   {agenda.timed.map((i) => (
-                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} isNext={next?.id === i.id} />
+                    <Row
+                      key={i.id}
+                      item={i}
+                      today={today}
+                      money={money}
+                      onToggle={onToggle}
+                      isNext={next?.id === i.id}
+                      tickReminders={tickReminders}
+                    />
                   ))}
                 </ul>
               </>
             )}
             {agenda.anytime.length > 0 && (
               <>
-                {agenda.timed.length > 0 && <Heading>Anytime</Heading>}
+                {(agenda.timed.length > 0 || overdue.length > 0) && <Heading>Anytime</Heading>}
                 <ul aria-label="Anytime today" className="mt-1 space-y-0.5">
                   {agenda.anytime.map((i) => (
-                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} />
+                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} tickReminders={tickReminders} />
                   ))}
                 </ul>
               </>
@@ -165,7 +188,7 @@ export function TodayCard({ agenda, today, nowTime, money, onToggle, className }
                 <Heading>Done</Heading>
                 <ul aria-label="Done today" className="space-y-0.5">
                   {agenda.done.map((i) => (
-                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} />
+                    <Row key={i.id} item={i} today={today} money={money} onToggle={onToggle} tickReminders={tickReminders} />
                   ))}
                 </ul>
               </>
