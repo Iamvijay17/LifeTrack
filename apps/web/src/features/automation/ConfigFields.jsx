@@ -52,6 +52,7 @@ export function ConfigFields({ fields, config, onChange, data, nodeType, subject
                 inputMode="numeric"
                 min={f.min}
                 max={f.max}
+                step={f.step}
                 value={v ?? ''}
                 onChange={(e) => set(f.key, e.target.value === '' ? '' : Number(e.target.value))}
               />
@@ -214,7 +215,8 @@ export function ConditionEditor({ config, onChange, subject }) {
       </Button>
       {CONDITION_FIELDS.length > 0 && available.length === fieldsForSubject(null).length && (
         <p className="text-xs text-muted-foreground">
-          Only day-based rules are available for a time trigger. Choose a task, habit or goal trigger for more.
+          Only day-based rules are available for {subject === 'schedule' ? 'a time' : 'this'} trigger. Choose a task, habit or goal trigger
+          for more.
         </p>
       )}
     </div>

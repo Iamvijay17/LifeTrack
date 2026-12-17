@@ -85,6 +85,22 @@ No new environment variables beyond `CRON_SECRET`. `SUPABASE_URL` and `SUPABASE_
   un-migrated database make that part of a report read "not tracked", not zero.
 * "Pause all" stops new runs everywhere (app and server).
 
+### Health triggers
+
+Two triggers in the builder's **Health** group (and two templates). They read the existing daily health log; no migration.
+
+| Trigger | Starts when | Variables |
+| --- | --- | --- |
+| Last night's sleep was short (`sleep_short`, hours) | today's log (the night that ended today) has sleep under that many hours; once a day | `{{sleep.duration}}`, `{{sleep.hours}}` |
+| Water is below target by a time (`water_below`, time, optional ml) | at or after that time, today's water is under the target (empty = the account's water goal); once a day | `{{water.ml}}`, `{{water.target}}`, `{{water.left}}` |
+
+* **Not logged is unknown, never zero.** No sleep figure, no water logged, or no water goal: nothing starts. (So a day with no water logged at all
+  gets no nudge; the Water reminders in Sleep & Health cover that.) Naps are not counted as last night's sleep.
+* `water_below` follows the schedule rule: switching it on after the chosen time waits for tomorrow. Water logged late and still short starts it then.
+* **Health lock.** The actions copy the figure into tasks, reminders and notifications, which no lock covers. While Health is locked the app leaves
+  these routines unclaimed, and the server job does not list them, even when Journal & notes is locked too (`run-automations/locks.js`). What a
+  routine already created stays visible after locking.
+
 ## 4. Where the code is
 
 ```

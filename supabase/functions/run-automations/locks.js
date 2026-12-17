@@ -3,6 +3,10 @@
 // session that never entered the PIN can read them (and that session can create the routine itself). The rows of a locked module are therefore not
 // loaded in that case: the routine is skipped here, unclaimed, and the app runs it once the person has unlocked.
 // The whole-app lock closes notes together with finance on the server, so nothing changes for it.
+//
+// A health trigger is different: its figures go into tasks, reminders and notifications, which no lock covers. So while Health is locked, such a
+// routine is not even listed, whatever the Journal & notes lock says.
+import { triggerPrivateTables } from '../_shared/auto/automation.js'
 
 /** The same lists as LOCKABLE_MODULES in packages/core/src/moduleLocks.js (a test compares them). */
 export const LOCKED_TABLES = {
@@ -16,10 +20,11 @@ export const LOCKED_TABLES = {
 
 /** The tables the server must not read for a person with these lock settings (a user_security row, or null). */
 export function withheldTables(security) {
+  return security?.locked_modules?.includes('notes') ? new Set() : lockedTables(security)
+}
+const lockedTables = (security) => {
   if (!security?.app_lock_enabled || security.lock_scope !== 'modules') return new Set()
-  const locked = security.locked_modules ?? []
-  if (locked.includes('notes')) return new Set()
-  return new Set(locked.flatMap((m) => LOCKED_TABLES[m] ?? []))
+  return new Set((security.locked_modules ?? []).flatMap((m) => LOCKED_TABLES[m] ?? []))
 }
 
 /**
@@ -28,15 +33,18 @@ export function withheldTables(security) {
  */
 export function respectModuleLocks(db, loadSecurity) {
   const cache = new Map()
-  const withheld = (userId) => {
-    if (!cache.has(userId)) cache.set(userId, Promise.resolve(loadSecurity(userId)).then(withheldTables))
+  const locksOf = (userId) => {
+    if (!cache.has(userId)) cache.set(userId, Promise.resolve(loadSecurity(userId)).then((s) => ({ withheld: withheldTables(s), locked: lockedTables(s) })))
     return cache.get(userId)
   }
   return {
     ...db,
     async list(table, userId) {
-      if ((await withheld(userId)).has(table)) throw Object.assign(new Error(`${table} is locked`), { code: 'module_locked' })
-      return db.list(table, userId)
+      const { withheld, locked } = await locksOf(userId)
+      if (withheld.has(table)) throw Object.assign(new Error(`${table} is locked`), { code: 'module_locked' })
+      const rows = await db.list(table, userId)
+      if (table !== 'automation_workflows' || !locked.size) return rows
+      return rows.filter((w) => !triggerPrivateTables(w).some((t) => locked.has(t)))
     },
   }
 }

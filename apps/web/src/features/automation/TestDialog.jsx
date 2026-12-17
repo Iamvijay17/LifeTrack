@@ -44,8 +44,10 @@ export function TestDialog({ open, onOpenChange, workflow }) {
       reminders: data.reminders,
       events: data.calendar_events,
       exceptions: data.calendar_event_exceptions,
+      healthLogs: data.health_logs,
+      waterGoal: settings.water_goal_ml,
     }),
-    [data],
+    [data, settings.water_goal_ml],
   )
   const ctx = useMemo(
     () => ({ today, tz: settings.timezone, nowMs, weekStartsOn: settings.week_starts_on, automationIds: new Set() }),

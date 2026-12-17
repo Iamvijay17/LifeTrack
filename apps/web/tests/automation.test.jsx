@@ -294,6 +294,33 @@ describe('the editor (desktop canvas)', () => {
   })
 })
 
+describe('health triggers', () => {
+  it('runs from today’s sleep log, and waits while Health is locked', async () => {
+    await store.insert('health_logs', { log_date: TODAY, sleep_minutes: 300 })
+    const w = await make({
+      trigger: { kind: 'sleep_short', config: { hours: 6 } },
+      actions: [{ kind: 'create_task', config: { title: 'Slept {{sleep.duration}}', due: 'today' } }],
+    })
+    await setWorkflowEnabled(w, true)
+    await runAutomations({ today: TODAY, tz: TZ, closedTables: ['health_logs'] })
+    expect(await rows('tasks')).toHaveLength(0)
+    expect(await rows('automation_executions')).toHaveLength(0)
+    await runAutomations({ today: TODAY, tz: TZ })
+    expect((await rows('tasks')).map((t) => t.title)).toEqual(['Slept 5h'])
+  })
+
+  it('opens the water template ready to switch on and tries it on the real log', async () => {
+    await store.insert('health_logs', { log_date: TODAY, water_ml: 1000 })
+    const user = userEvent.setup()
+    await open('/automation/new?template=water-behind', 'Automation Studio').catch(() => {})
+    await screen.findByRole('textbox', { name: 'Workflow name' })
+    expect(await screen.findByText('Ready to switch on')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Test/ }))
+    const dialog = await screen.findByRole('dialog', { name: /Test workflow/ })
+    expect(await within(dialog).findByText(/1000 of 3000 ml/)).toBeInTheDocument()
+  })
+})
+
 describe('running and history, end to end', () => {
   it('runs a due workflow once and shows what it did in the history', async () => {
     const tz = TZ
