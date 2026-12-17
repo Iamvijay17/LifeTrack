@@ -26,7 +26,8 @@ const undoToast = async (user, text) => {
 const rows = (table) => db.list(table)
 const gone = () => waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
 describe('Tasks (Daily Planner)', () => {
-  const taskRow = async (title) => (await screen.findByText(title, {}, { timeout: 40_000 })).closest('li')
+  // The row's own title: a due-today notification banner carries the same words, depending on the time of day the test runs.
+  const taskRow = async (title) => (await screen.findByText(title, { selector: '.lt-strike' }, { timeout: 40_000 })).closest('li')
 
   it('page menu adds a task for the viewed day; a row menu completes, reprioritises, re-dates, recategorises, duplicates, renames and deletes', async () => {
     const user = userEvent.setup()
