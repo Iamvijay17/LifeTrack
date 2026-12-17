@@ -22,6 +22,8 @@ const SERVER_ONLY = new Set([
   'query_stats', 'db_perf_snapshots', 'feature_flags', 'feature_flag_envs', 'platform_controls', 'feature_flag_history', 'experiments', 'experiment_events',
   // 0037 (smart banners): product announcements are read straight from the table by the apps (live rows only) and written by a platform admin.
   'announcements',
+  // 0039: which phone may move a push token; only register_push_token reads or writes it.
+  'push_token_claims',
 ])
 let cols: Record<string, { name: string; nullable: boolean; hasDefault: boolean }[]> = {}
 
