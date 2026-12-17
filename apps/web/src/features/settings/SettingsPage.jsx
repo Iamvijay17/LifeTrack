@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, Database } from 'lucide-react'
+import { Bell, Bot, Database, Plug } from 'lucide-react'
 import { Stagger, StaggerItem } from '@/components/motion/primitives'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
@@ -80,6 +80,25 @@ export default function SettingsPage() {
               <SettingsSection headingAs="h3" icon={Database} title="Your data" desc="Exports, backup and restore.">
                 <Link to="/export" className={linkClass}>
                   Open Data Export →
+                </Link>
+              </SettingsSection>
+            </div>
+          </Group>
+          <Group title="Integrations" desc="Other apps and services that work with your LifeTrack data.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SettingsSection
+                headingAs="h3"
+                icon={Bot}
+                title="MCP Server"
+                desc="Let AI apps such as ChatGPT or Claude work with your data."
+              >
+                <Link to="/integrations/mcp" className={linkClass}>
+                  Open MCP Server →
+                </Link>
+              </SettingsSection>
+              <SettingsSection headingAs="h3" icon={Plug} title="Services" desc="Google Calendar, Google Drive and file imports.">
+                <Link to="/integrations" className={linkClass}>
+                  Open Integrations →
                 </Link>
               </SettingsSection>
             </div>

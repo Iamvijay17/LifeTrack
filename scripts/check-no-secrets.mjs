@@ -32,7 +32,7 @@ export function scanDir(dir, found = []) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const dirs = process.argv.slice(2).length ? process.argv.slice(2) : ['apps/web/src', 'apps/web/dist', 'apps/mobile/app', 'apps/mobile/src', 'apps/mobile/dist', 'packages', 'supabase/functions', 'scripts', '.github']
+  const dirs = process.argv.slice(2).length ? process.argv.slice(2) : ['apps/web/src', 'apps/web/dist', 'apps/mobile/app', 'apps/mobile/src', 'apps/mobile/dist', 'packages', 'supabase/functions', 'apps/mcp-server/src', 'apps/mcp-server/scripts', 'docs', 'scripts', '.github']
   const found = dirs.flatMap((d) => scanDir(d))
   if (found.length) { console.error('Secret material found in client code:\n' + found.join('\n')); process.exit(1) }
   console.log(`No service-role/secret keys in: ${dirs.filter(existsSync).join(', ')}`)

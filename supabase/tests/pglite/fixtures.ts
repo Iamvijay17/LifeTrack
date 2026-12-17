@@ -75,6 +75,13 @@ export const FIXTURES: Record<string, Fixture> = {
   integration_tokens: { kind: 'rpc' },
   // 0028: experiment exposures/conversions, written only by functions; no client grants (pglite/flagsPerf.test.ts).
   experiment_events: { kind: 'rpc' },
+  // 0040: MCP server. Settings, connections and activity are owner-read-only; tokens and authorization requests have no client access.
+  // All are written only by functions (apps/mcp-server/tests has their isolation tests).
+  mcp_settings: { kind: 'rpc' },
+  mcp_connections: { kind: 'rpc' },
+  mcp_tokens: { kind: 'rpc' },
+  mcp_auth_requests: { kind: 'rpc' },
+  mcp_activity: { kind: 'rpc' },
   budgets: { insert: (r, o) => one(r, `insert into budgets(user_id, month, amount_paise) values ($1,'2026-11-01',100)`, [o]) },
   journal_entries: { insert: (r, o) => one(r, `insert into journal_entries(user_id, entry_date, content) values ($1,'2026-11-02','x')`, [o]) },
   milestones: { parents: { goal_id: 'goals' }, insert: (r, o, f) => one(r, `insert into milestones(user_id, goal_id, title) values ($1,$2,'Design')`, [o, f.goal_id]) },
@@ -124,4 +131,9 @@ export const SERVER_WRITTEN_LINKS: { child: string; column: string; parent: stri
   { child: 'experiment_events', column: 'experiment_id', parent: 'experiments' },
   { child: 'experiments', column: 'flag_key', parent: 'feature_flags' },
   { child: 'feature_flag_envs', column: 'flag_key', parent: 'feature_flags' },
+  { child: 'mcp_connections', column: 'client_id', parent: 'mcp_clients' },
+  { child: 'mcp_tokens', column: 'connection_id', parent: 'mcp_connections' },
+  { child: 'mcp_auth_requests', column: 'client_id', parent: 'mcp_clients' },
+  { child: 'mcp_auth_requests', column: 'connection_id', parent: 'mcp_connections' },
+  { child: 'mcp_activity', column: 'connection_id', parent: 'mcp_connections' },
 ]
