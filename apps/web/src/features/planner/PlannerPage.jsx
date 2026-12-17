@@ -70,6 +70,8 @@ export default function PlannerPage() {
   const menu = useContextMenu()
   const ask = usePrompt()
   const sel = useSelection(useMemo(() => data.tasks.map((t) => t.id), [data.tasks]))
+  const taskIds = useMemo(() => new Set(data.tasks.map((t) => t.id)), [data.tasks])
+  const exists = (id) => taskIds.has(id)
   const byId = (ids) => ids.map((id) => data.tasks.find((t) => t.id === id)).filter(Boolean)
   const bulk = (ids) => taskBulkItems(byId(ids), { today })
   // What a right-click on a task row (or a long-press) offers, and the selection look and ctrl/shift-click behaviour of a row.
@@ -136,7 +138,8 @@ export default function PlannerPage() {
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <Card className="order-2 lg:order-none lg:col-span-2">
                   <CardContent className="space-y-5">
-                    {g.count === 0 && g.overdue.length === 0 ? (
+                    {/* Overdue and undated work sit in the side column, so the day itself can be empty while the page is not. */}
+                    {!g.priorities.length && !g.pending.length && !g.done.length && !g.off.length && (
                       <EmptyState
                         icon={CalendarCheck}
                         title="Nothing planned for this day"
@@ -147,21 +150,26 @@ export default function PlannerPage() {
                           </Button>
                         }
                       />
-                    ) : (
-                      <>
-                        <TaskSection
-                          title="Top priorities"
-                          tasks={g.priorities}
-                          today={today}
-                          onEdit={edit}
-                          rowProps={rowProps}
-                          hint="Your three most important open tasks, ranked by priority."
-                        />
-                        <TaskSection title="Pending" tasks={g.pending} today={today} onEdit={edit} rowProps={rowProps} />
-                        <TaskSection title="Completed" tasks={g.done} today={today} onEdit={edit} rowProps={rowProps} />
-                        <TaskSection title="Skipped / cancelled" tasks={g.off} today={today} onEdit={edit} rowProps={rowProps} />
-                      </>
                     )}
+                    <TaskSection
+                      exists={exists}
+                      title="Top priorities"
+                      tasks={g.priorities}
+                      today={today}
+                      onEdit={edit}
+                      rowProps={rowProps}
+                      hint="Your three most important open tasks, ranked by priority."
+                    />
+                    <TaskSection exists={exists} title="Pending" tasks={g.pending} today={today} onEdit={edit} rowProps={rowProps} />
+                    <TaskSection exists={exists} title="Completed" tasks={g.done} today={today} onEdit={edit} rowProps={rowProps} />
+                    <TaskSection
+                      exists={exists}
+                      title="Skipped / cancelled"
+                      tasks={g.off}
+                      today={today}
+                      onEdit={edit}
+                      rowProps={rowProps}
+                    />
                   </CardContent>
                 </Card>
                 {/* `contents` lets these cards reorder with the main one on a phone, where overdue work comes first; on desktop they form a side column. */}
@@ -169,13 +177,22 @@ export default function PlannerPage() {
                   {g.overdue.length > 0 && (
                     <Card className="order-1">
                       <CardContent>
-                        <TaskSection title="Overdue" tasks={g.overdue} today={today} onEdit={edit} rowProps={rowProps} showDue />
+                        <TaskSection
+                          exists={exists}
+                          title="Overdue"
+                          tasks={g.overdue}
+                          today={today}
+                          onEdit={edit}
+                          rowProps={rowProps}
+                          showDue
+                        />
                       </CardContent>
                     </Card>
                   )}
                   <Card className="order-3">
                     <CardContent>
                       <TaskSection
+                        exists={exists}
                         title="No due date"
                         tasks={g.someday}
                         today={today}

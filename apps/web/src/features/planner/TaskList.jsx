@@ -11,6 +11,7 @@ import {
   XCircle,
   RotateCcw,
 } from 'lucide-react'
+import { useState } from 'react'
 import { CheckButton } from '@/components/shared/CheckButton'
 import { Strike } from '@/components/shared/Strike'
 import { Leaving, m, spring } from '@/components/motion/primitives'
@@ -162,8 +163,14 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
   )
 }
 
-export function TaskSection({ title, tasks, today, onEdit, showDue, hint, empty, rowProps }) {
-  if (!tasks.length && !empty) return null
+export function TaskSection({ title, tasks, today, onEdit, showDue, hint, empty, rowProps, exists }) {
+  // Deleting the last row would take the section with it, leaving nothing to animate, so the section stays until the row has left.
+  // A row that only moved to another section is different: it glides there, and this one goes at once.
+  const [shown, setShown] = useState(tasks)
+  if (tasks.length && shown !== tasks) setShown(tasks)
+  const deleted = !tasks.length && shown.length > 0 && !!exists && !shown.some((t) => exists(t.id))
+  const showList = tasks.length > 0 || deleted
+  if (!showList && !empty) return null
   return (
     <section>
       <h2 className="lt-eyebrow mb-1.5 flex items-center gap-2">
@@ -171,9 +178,9 @@ export function TaskSection({ title, tasks, today, onEdit, showDue, hint, empty,
         <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] tabular-nums tracking-normal">{tasks.length}</span>
       </h2>
       {hint && <p className="mb-1 text-xs text-muted-foreground">{hint}</p>}
-      {tasks.length ? (
+      {showList ? (
         <ul>
-          <Leaving>
+          <Leaving onExitComplete={() => !tasks.length && setShown([])}>
             {tasks.map((t) => (
               <TaskRow key={t.id} task={t} today={today} onEdit={onEdit} showDue={showDue} rowProps={rowProps?.(t)} />
             ))}

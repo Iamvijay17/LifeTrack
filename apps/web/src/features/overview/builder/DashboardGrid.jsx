@@ -1,4 +1,4 @@
-import { Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Component, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Responsive } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import './grid.css'
@@ -126,6 +126,9 @@ const Frame = memo(function Frame({ widget, name, editing, single, menu, onMove,
  */
 export function DashboardGrid({ workspace, items, editing, menuFor, bindFor, onLayout, onMove }) {
   const [ref, width] = useWidth()
+  // The grid is drawn first and the cards after it, in a transition React can interrupt: building them all in one go froze the page on arrival.
+  const [ready, setReady] = useState(false)
+  useEffect(() => startTransition(() => setReady(true)), [])
   const bp = breakpointFor(width)
   const single = bp === 'sm'
   const shown = useMemo(() => new Set(items.map((x) => x.widget.id)), [items])
@@ -228,7 +231,7 @@ export function DashboardGrid({ workspace, items, editing, menuFor, bindFor, onL
                   canDown={at >= 0 && at < order.length - 1}
                   sizeText={lg ? `${lg.w}×${lg.h}` : null}
                 >
-                  {node}
+                  {ready ? node : null}
                 </Frame>
               </div>
             )

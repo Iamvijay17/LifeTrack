@@ -10,6 +10,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Added (MCP server: use your data from other AI apps)
 A separate Node server (`apps/mcp-server`) lets an AI client you choose (ChatGPT Business or Enterprise/Edu, Claude, MCP Inspector and others) read and, if you allow it, change your own data: 38 tools, 6 resources and 6 prompts over Streamable HTTP, with its own OAuth sign-in or an access token. **Settings → Integrations → MCP Server** (web) holds the off-by-default switch, per-tool permissions (read only at first), tokens and an activity log. Money changes are previewed and confirmed; locked modules stay closed. **Run `0040_mcp_server.sql`** and host the server separately. Not yet tried against a real Supabase project or ChatGPT. Setup: `docs/MCP.md`.
 
+### Fixed (motion polish, web)
+The Dashboard appears before its cards are built, so arriving on it no longer freezes for a moment. Deleting the last task of a Planner section now animates, and a day with only overdue work shows "Nothing planned" instead of an empty card. No migration.
+
 ### Changed (motion, web and phone)
 Cards now arrive one after another; ticking a task or habit throws sparks and draws the strike-through; finished streaks and goals get a bigger celebration; numbers, bars and charts grow into place; lists animate add and delete. All of it stays off with "Reduce motion", which the phone now also reads from the account setting. No new dependency, no migration.
 ### Fixed (December 2026 bug hunt)

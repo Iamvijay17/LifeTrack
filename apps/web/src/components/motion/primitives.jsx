@@ -61,7 +61,11 @@ export const StaggerItem = ({ as = 'div', className, children, ...p }) => {
  * A list whose items leave gently and whose neighbours glide up into the gap. Wrap each item in <Item> inside <Leaving>.
  * `initial={false}` on purpose: arriving is the page's job (cards and <Stagger> already do it).
  */
-export const Leaving = ({ children }) => <AnimatePresence initial={false}>{children}</AnimatePresence>
+export const Leaving = ({ children, onExitComplete }) => (
+  <AnimatePresence initial={false} onExitComplete={onExitComplete}>
+    {children}
+  </AnimatePresence>
+)
 export const itemExit = { opacity: 0, scale: 0.94, transition: { duration: duration.base, ease: ease.in } }
 export const Item = ({ className, children, ...p }) => (
   <m.div
