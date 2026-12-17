@@ -7,7 +7,8 @@
 //     the lease expire. The recipient also gets a stable delivery id in X-LifeTrack-Delivery, so a retry after a lost answer is recognisable.
 //   * Signed with HMAC-SHA256 over `${timestamp}.${body}`; the timestamp is renewed on every attempt and is part of what is signed (replay protection).
 //   * SSRF: the address is checked before the call (https only, no credentials, no internal names or IP literals), the host name is RESOLVED and every
-//     address must be public, and redirects are never followed. Nothing about the response body is kept.
+//     address must be public, the connection is made to one of THOSE addresses (never a second lookup: pinnedPost.js), and redirects are never followed.
+//     Nothing about the response body is kept.
 //   * Retries use exponential backoff with jitter; after max_attempts a delivery becomes `dead` (dead letter) and can be retried by hand.
 import { backoffSeconds, checkWebhookUrl, isPublicIp, signWebhook } from '../_shared/platformApi.js'
 
@@ -16,7 +17,7 @@ const DAY = 24 * 3600 * 1000
 
 /** Sends one claimed delivery and reports the attempt. Never throws. */
 export async function deliverOne(d, deps) {
-  const { fetch, resolve, now = Date.now, random = Math.random, allowHttp = false } = deps
+  const { post, resolve, now = Date.now, random = Math.random, allowHttp = false } = deps
   const t0 = now()
   const finish = async (ok, status, error, { dead = false } = {}) => {
     const attempt = d.attempts + 1
@@ -44,9 +45,8 @@ export async function deliverOne(d, deps) {
     const ctl = new AbortController()
     const timer = setTimeout(() => ctl.abort(), d.timeout_ms)
     try {
-      const res = await fetch(check.url, {
-        method: 'POST',
-        redirect: 'manual',
+      const res = await post(check.url, {
+        addresses, // the ones that just passed the check
         signal: ctl.signal,
         headers: {
           'Content-Type': 'application/json',
@@ -58,7 +58,6 @@ export async function deliverOne(d, deps) {
         },
         body,
       })
-      try { await res.body?.cancel() } catch { /* the body is never read */ }
       if (res.status >= 200 && res.status < 300) return await finish(true, res.status, '')
       if (res.status >= 300 && res.status < 400) return await finish(false, res.status, 'redirect_not_followed')
       return await finish(false, res.status, `HTTP ${res.status}`, { dead: res.status === 410 }) // 410 Gone: the receiver asked us to stop
@@ -75,7 +74,7 @@ export async function deliverOne(d, deps) {
 
 /**
  * One run. `userId` limits it to one person's deliveries (the "deliver now" button); without it, everything due is sent (the scheduler).
- * @param deps { store: { claim, complete, lastJobRun, recordJob, purge }, fetch, resolve, now?, random?, env? }
+ * @param deps { store: { claim, complete, lastJobRun, recordJob, purge }, post, resolve, now?, random?, env? }
  */
 export async function runDispatch({ userId = null, limit = 25 } = {}, deps) {
   const now = deps.now ?? Date.now

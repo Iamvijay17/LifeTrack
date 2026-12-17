@@ -67,6 +67,45 @@ describe('RLS: device_push_tokens (written only through functions)', () => {
   })
 })
 
+describe('push tokens belong to the phone that registered them (0039)', () => {
+  const mine = 'install-secret-of-phone-one-0000000000000000'
+  const theirs = 'install-secret-of-phone-two-0000000000000000'
+  const reg = (user: string, token: string, secret?: string) =>
+    ctx.asUser(user, (q) => q(secret === undefined ? `select register_push_token($1,'android','Phone')` : `select register_push_token($1,'android','Phone',$2)`, secret === undefined ? [token] : [token, secret]))
+  const owner = async (token: string) => (await ctx.db.query<{ user_id: string }>(`select user_id from device_push_tokens where token = $1`, [token])).rows[0]?.user_id
+
+  it('another account that only knows the token cannot take it, with no secret, a wrong one or after the owner signed out', async () => {
+    const t = 'ExponentPushToken[claimed]'
+    await reg(A, t, mine)
+    for (const secret of [undefined, '', 'short', theirs]) expect(await ctx.fails(reg(B, t, secret))).toMatch(/registered to another account/)
+    expect(await owner(t)).toBe(A)
+    await ctx.asUser(A, (q) => q(`select unregister_push_token($1)`, [t]))
+    expect(await ctx.fails(reg(B, t, theirs))).toMatch(/registered to another account/)
+    expect(await owner(t)).toBeUndefined()
+  })
+  it('the same phone still moves between accounts, and the same account is never locked out', async () => {
+    const t = 'ExponentPushToken[shared]'
+    await reg(A, t, mine)
+    await reg(B, t, mine) // the sign-out call never reached the server (offline): the phone moves anyway
+    expect(await owner(t)).toBe(B)
+    await reg(B, t) // an older app build, which sends no secret
+    await reg(A, t, mine) // ...did not remove the claim
+    expect(await ctx.fails(reg(B, t))).toMatch(/registered to another account/)
+    await reg(A, t, theirs) // the app was reinstalled and lost its secret: the account that holds the token takes the new one
+    await reg(B, t, theirs)
+    expect(await owner(t)).toBe(B)
+  })
+  it('keeps only hashes, which no client can read or change', async () => {
+    const rows = (await ctx.db.query<{ token_hash: string; install_hash: string }>(`select * from push_token_claims`)).rows
+    expect(JSON.stringify(rows)).not.toMatch(/ExponentPushToken|install-secret/)
+    for (const stmt of [`select 1 from push_token_claims`, `delete from push_token_claims`]) {
+      expect(await ctx.fails(ctx.asUser(B, (q) => q(stmt)))).toMatch(/permission denied/i)
+      expect(await ctx.fails(ctx.asAnon((q) => q(stmt)))).toMatch(/permission denied/i)
+    }
+    expect(await ctx.fails(ctx.asAnon((q) => q(`select register_push_token('ExponentPushToken[anon]','ios','x','${mine}')`)))).toMatch(/permission denied/i)
+  })
+})
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // Cross-table ownership: RLS does not check foreign keys, so a child must not be attachable to a parent owned by someone else.
 // ---------------------------------------------------------------------------------------------------------------------------

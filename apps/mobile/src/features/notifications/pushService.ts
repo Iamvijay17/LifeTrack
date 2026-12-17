@@ -15,7 +15,26 @@ export interface PushDeps {
   requestPermission: () => Promise<PermissionState>
   getExpoPushToken: (projectId: string) => Promise<string>
   storage: { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void>; removeItem(k: string): Promise<void> }
-  rpc: (fn: 'register_push_token' | 'unregister_push_token', args: Record<string, unknown>) => Promise<{ error: { message: string } | null }>
+  rpc: (fn: 'register_push_token' | 'unregister_push_token', args: Record<string, unknown>) => Promise<{ error: { message: string; code?: string } | null }>
+  /** This install's secret: the server moves a token to another account only for the phone that holds it (migration 0039). */
+  installSecret: () => Promise<string>
+}
+
+const INSTALL_KEY = 'lifetrack.push-install' // SecureStore allows letters, digits, '.', '-' and '_' only
+/** Reads the install secret from the keychain, creating it once. One promise is shared, so two registrations at start-up cannot make two secrets. */
+export function installSecretFrom(
+  store: { getItemAsync(k: string): Promise<string | null>; setItemAsync(k: string, v: string): Promise<void> },
+  random: (bytes: number) => Uint8Array,
+): () => Promise<string> {
+  let pending: Promise<string> | null = null
+  const read = async () => {
+    const saved = await store.getItemAsync(INSTALL_KEY)
+    if (saved) return saved
+    const secret = Array.from(random(32), (b) => b.toString(16).padStart(2, '0')).join('')
+    await store.setItemAsync(INSTALL_KEY, secret)
+    return secret
+  }
+  return () => (pending ??= read().catch((e) => { pending = null; throw e }))
 }
 
 const TOKEN_KEY = 'lifetrack:push-token'
@@ -29,7 +48,10 @@ export function createPushService(d: PushDeps) {
     if (!d.projectId) return { ok: false, reason: 'no-project-id' } // `eas init` has not been run for this build
     let token: string
     try { token = await d.getExpoPushToken(d.projectId) } catch (e) { return { ok: false, reason: 'token-failed', message: (e as Error).message } }
-    const { error } = await d.rpc('register_push_token', { p_token: token, p_platform: d.platform, p_device_name: d.deviceName ?? '' })
+    const args = { p_token: token, p_platform: d.platform, p_device_name: d.deviceName ?? '' }
+    // An unreadable keychain must not turn push off: the server treats an empty secret like an older app build.
+    let { error } = await d.rpc('register_push_token', { ...args, p_install_secret: await d.installSecret().catch(() => '') })
+    if (error?.code === 'PGRST202') ({ error } = await d.rpc('register_push_token', args)) // the server has not run 0039 yet
     if (error) return { ok: false, reason: 'register-failed', message: error.message }
     await d.storage.setItem(TOKEN_KEY, token)
     return { ok: true, token }
