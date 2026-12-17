@@ -107,7 +107,7 @@ export const NAV = NAV_GROUPS.flatMap((g) => g.items)
 export const MOBILE_PRIMARY = ['/', '/planner', '/habits', '/finance']
 
 // Pages below a section that have a name of their own; any other sub-page takes its section's name.
-const SUB_TITLES = { '/automation/history': 'Automation history' }
+const SUB_TITLES = { '/automation/history': 'Automation history', '/integrations/mcp': 'MCP Server', '/mcp/authorize': 'Connect an app' }
 
 /** The browser tab title for a route: the page, else its section (`/fitness/exercises/12` → Gym & Fitness), else the app. */
 export function pageTitle(pathname) {

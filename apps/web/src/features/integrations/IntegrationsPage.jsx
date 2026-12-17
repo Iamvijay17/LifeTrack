@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { format, formatDistanceToNowStrict } from 'date-fns'
 import { toast } from 'sonner'
-import { AlertTriangle, CalendarSync, Cloud, Download, HardDrive, Plug, RefreshCw, Unplug } from 'lucide-react'
+import { AlertTriangle, Bot, CalendarSync, Cloud, Download, HardDrive, Plug, RefreshCw, Unplug } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { SettingsSection } from '@/components/shared/SettingsSection'
 import { EmptyState } from '@/components/shared/states'
@@ -329,6 +329,16 @@ export default function IntegrationsPage() {
             <DriveControls />
           </ProviderCard>
         </div>
+        <SettingsSection
+          headingAs="h3"
+          icon={Bot}
+          title="MCP Server"
+          desc="Let AI apps such as ChatGPT or Claude read, and if you allow it change, your LifeTrack data."
+        >
+          <Link to="/integrations/mcp" className="text-sm font-medium text-mod-text underline underline-offset-2">
+            Open MCP Server →
+          </Link>
+        </SettingsSection>
         <SettingsSection
           headingAs="h3"
           icon={Download}

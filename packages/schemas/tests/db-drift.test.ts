@@ -24,6 +24,9 @@ const SERVER_ONLY = new Set([
   'announcements',
   // 0039: which phone may move a push token; only register_push_token reads or writes it.
   'push_token_claims',
+  // 0040 (MCP server): the app reads its own connections, activity and the server heartbeat and changes them only through functions; tokens, clients and
+  // authorization requests are not readable at all.
+  'mcp_settings', 'mcp_clients', 'mcp_connections', 'mcp_tokens', 'mcp_auth_requests', 'mcp_activity', 'mcp_server_status',
 ])
 let cols: Record<string, { name: string; nullable: boolean; hasDefault: boolean }[]> = {}
 

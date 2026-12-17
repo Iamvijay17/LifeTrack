@@ -58,6 +58,8 @@ const Help = page(() => import('@/features/help/HelpPage'))
 const Settings = page(() => import('@/features/settings/SettingsPage'))
 const Integrations = page(() => import('@/features/integrations/IntegrationsPage'))
 const Developers = page(() => import('@/features/developers/DevelopersPage'))
+const Mcp = page(() => import('@/features/mcp/McpPage'))
+const McpConsent = page(() => import('@/features/mcp/ConsentPage'))
 const Audit = page(() => import('@/features/audit/AuditPage'))
 const SystemHealth = page(() => import('@/features/system/SystemHealthPage'))
 const Features = page(() => import('@/features/features/FeaturesPage'))
@@ -103,6 +105,15 @@ export default function App() {
                       element={
                         <Protected>
                           <Companion />
+                        </Protected>
+                      }
+                    />
+                    {/* Where the MCP server sends a browser to ask for consent: a page of its own, signed in and unlocked like the app. */}
+                    <Route
+                      path="/mcp/authorize"
+                      element={
+                        <Protected>
+                          <McpConsent />
                         </Protected>
                       }
                     />
@@ -227,6 +238,7 @@ export default function App() {
                       <Route path="notifications" element={<Notifications />} />
                       <Route path="export" element={<ExportPage />} />
                       <Route path="integrations" element={<Integrations />} />
+                      <Route path="integrations/mcp" element={<Mcp />} />
                       <Route
                         path="developers"
                         element={

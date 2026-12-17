@@ -1,0 +1,38 @@
+{
+  "name": "@lifetrack/mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Model Context Protocol server: lets an external AI client read and (when allowed) update a person's own LifeTrack data.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/index.ts",
+    "build": "node scripts/build.mjs",
+    "start": "node dist/server.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@lifetrack/constants": "workspace:*",
+    "@lifetrack/core": "workspace:*",
+    "@lifetrack/data": "workspace:*",
+    "@lifetrack/schemas": "workspace:*",
+    "@lifetrack/utils": "workspace:*",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@supabase/postgrest-js": "^2.118.0",
+    "jose": "^6.3.1",
+    "zod": "^4.6.6"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@modelcontextprotocol/client": "^2.5.0",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0",
+    "vitest": "^5.1.2"
+  }
+}

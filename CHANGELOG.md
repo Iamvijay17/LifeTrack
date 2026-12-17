@@ -4,7 +4,11 @@ All notable changes to LifeTrack. Versions follow `MAJOR.MINOR.PATCH` (`apps/mob
 store build numbers are auto-incremented by EAS. Releases raise the patch number automatically (see `docs/DEPLOYMENT.md`, Versioning). Add new entries under **Unreleased** in every pull request.
 
 ## [Unreleased]
+
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
+
+### Added (MCP server: use your data from other AI apps)
+A separate Node server (`apps/mcp-server`) lets an AI client you choose (ChatGPT Business or Enterprise/Edu, Claude, MCP Inspector and others) read and, if you allow it, change your own data: 38 tools, 6 resources and 6 prompts over Streamable HTTP, with its own OAuth sign-in or an access token. **Settings → Integrations → MCP Server** (web) holds the off-by-default switch, per-tool permissions (read only at first), tokens and an activity log. Money changes are previewed and confirmed; locked modules stay closed. **Run `0040_mcp_server.sql`** and host the server separately. Not yet tried against a real Supabase project or ChatGPT. Setup: `docs/MCP.md`.
 
 ### Changed (motion, web and phone)
 Cards now arrive one after another; ticking a task or habit throws sparks and draws the strike-through; finished streaks and goals get a bigger celebration; numbers, bars and charts grow into place; lists animate add and delete. All of it stays off with "Reduce motion", which the phone now also reads from the account setting. No new dependency, no migration.
