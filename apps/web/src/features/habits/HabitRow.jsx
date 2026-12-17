@@ -66,7 +66,7 @@ export function HabitRow({ s, date, today, onEdit, ctxProps }) {
   useEffect(() => {
     if (streak > lastStreak.current && STREAK_MILESTONES.includes(streak)) {
       toast.success(`${streak}${unit} streak on ${habit.name}`, { description: 'Keep it going.' })
-      celebrate({ count: 60 })
+      celebrate({ badge: `🔥 ${streak}${unit} streak` })
     }
     lastStreak.current = streak
   }, [streak, unit, habit.name])

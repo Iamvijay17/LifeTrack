@@ -3,14 +3,16 @@ import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../providers/ThemeProvider'
 import { Button } from './index'
+import { FadeIn, useReducedMotion } from './motion'
 
 /** Bottom sheet for forms. The backdrop fades while the sheet springs up. Keyboard-aware, scrollable, safe-area padded; Android back closes it. */
 export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
   const { colors, radius } = useTheme()
   const insets = useSafeAreaInsets()
-  const rise = useRef(new Animated.Value(80)).current
+  const rise = useRef(new Animated.Value(260)).current
+  const still = useReducedMotion()
   useEffect(() => {
-    if (visible) { rise.setValue(80); Animated.spring(rise, { toValue: 0, stiffness: 300, damping: 30, mass: 0.9, useNativeDriver: true }).start() }
+    if (visible) { rise.setValue(still ? 0 : 260); Animated.spring(rise, { toValue: 0, stiffness: 300, damping: 30, mass: 0.9, useNativeDriver: true }).start() }
   }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose} statusBarTranslucent>
@@ -44,8 +46,10 @@ export function ActionSheet({ visible, title, actions, onClose }: { visible: boo
   const { colors } = useTheme()
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
-      {actions.filter((a) => !a.hidden).map((a) => (
-        <Button key={a.label} title={a.label} variant={a.destructive ? 'danger' : 'ghost'} onPress={() => { onClose(); afterSheetClose(a.onPress) }} />
+      {actions.filter((a) => !a.hidden).map((a, i) => (
+        <FadeIn key={a.label} delay={Math.min(i, 6) * 35}>
+          <Button title={a.label} variant={a.destructive ? 'danger' : 'ghost'} onPress={() => { onClose(); afterSheetClose(a.onPress) }} />
+        </FadeIn>
       ))}
     </Sheet>
   )

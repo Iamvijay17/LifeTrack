@@ -7,6 +7,7 @@ import { LockedCard } from '@/features/security/ModuleUnlock'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { formatChange } from './format'
+import { AnimatedValue } from '@/components/motion/primitives'
 
 /** One consistent legend for every multi-series chart. */
 export const legend = () => (
@@ -101,7 +102,9 @@ export function Metric({ label, value, row, sub, money, module }) {
   return (
     <Card data-module={module} className="p-4">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums">{value}</div>
+      <div className="lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums">
+        {typeof value === 'string' || typeof value === 'number' ? <AnimatedValue value={value} /> : value}
+      </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         {row && <Delta row={row} money={money} />}
         {sub && <span>{sub}</span>}

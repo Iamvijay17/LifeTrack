@@ -18,7 +18,7 @@ function GoalTile({ goal: g, money, onFunds, onEdit, onDelete }) {
   // Hitting the target is worth a moment, once, as it happens.
   const wasReached = useRef(pct >= 100)
   useEffect(() => {
-    if (pct >= 100 && !wasReached.current) celebrate()
+    if (pct >= 100 && !wasReached.current) celebrate({ badge: '💰 Savings goal reached' })
     wasReached.current = pct >= 100
   }, [pct])
   return (

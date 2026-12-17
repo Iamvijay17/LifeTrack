@@ -1,6 +1,7 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { AnimatePresence, ease, m, spring } from '@/components/motion/primitives'
 import { sound } from '@/lib/interaction/SoundManager'
+import { justTicked, tickBurst } from '@/lib/tickFx'
 import { cn } from '@/lib/utils'
 
 const SIZE = { md: 'h-5 w-5', lg: 'h-10 w-10' }
@@ -10,19 +11,34 @@ const TARGET = { md: 'h-11 w-11 md:h-8 md:w-8', lg: 'h-10 w-10' }
  * The check-off circle used across the app. When it's ticked the fill springs in, the tick draws itself and a ring ripples out.
  * `cue` is the completion sound (a habit passes 'habitCheck' so it can have its own switch and volume). `color` overrides the accent (a habit's own colour, say). `icon` replaces the empty circle's look for a status such as "in progress".
  */
-export function CheckButton({ done, onToggle, label, color, size = 'md', disabled, pressed = done, cue = 'check', className, children }) {
-  const wasDone = useRef(done)
+export function CheckButton({
+  done,
+  onToggle,
+  label,
+  color,
+  size = 'md',
+  disabled,
+  pressed = done,
+  cue = 'check',
+  tickId,
+  className,
+  children,
+}) {
+  // `tickId` lets the tick still draw itself when ticking moved this row to another list and mounted a new button.
+  const [fresh] = useState(() => done && justTicked(tickId))
+  const wasDone = useRef(done && !fresh)
   const justDone = done && !wasDone.current
-  wasDone.current = done
+  if (!fresh) wasDone.current = done
   const fill = color ?? 'linear-gradient(135deg, rgb(var(--mod)), rgb(var(--mod-2)))'
   const ring = color ?? 'rgb(var(--mod))'
   return (
     <button
       type="button"
       disabled={disabled}
-      onClick={() => {
+      onClick={(e) => {
         // Ticking something off is the satisfying direction; un-ticking is a quiet switch.
         sound.play(done ? 'toggleOff' : cue)
+        if (!done) tickBurst(e.currentTarget, { id: tickId, color })
         onToggle()
       }}
       aria-label={label}
@@ -38,7 +54,7 @@ export function CheckButton({ done, onToggle, label, color, size = 'md', disable
           )}
           style={color ? { borderColor: color } : undefined}
         />
-        <AnimatePresence initial={false}>
+        <AnimatePresence initial={fresh}>
           {done && (
             <m.span
               key="fill"
@@ -74,7 +90,7 @@ export function CheckButton({ done, onToggle, label, color, size = 'md', disable
         >
           <m.path
             d="M4.5 10.5l3.6 3.6 7.4-8.2"
-            initial={false}
+            initial={fresh ? { pathLength: 0, opacity: 0 } : false}
             animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
             transition={{ duration: 0.22, ease: ease.out, delay: done ? 0.05 : 0 }}
           />

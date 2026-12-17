@@ -69,6 +69,21 @@ Web (`components/motion/primitives.jsx`): `Stagger`, `StaggerItem`, `Reveal`, `A
 
 Native (`src/ui/motion.tsx`): `FadeIn`, `PressableScale`, `AnimatedNumber`, `ProgressRing`, `Gradient`, `IconTile`, `Hero`, `CheckCircle`, `Skeleton`, `useConfetti`, plus `LifeTabBar`.
 
+### What every page gets for free
+
+Built into the shared pieces, so a new screen needs no animation code of its own:
+
+| Moment | Web | Phone |
+| --- | --- | --- |
+| Cards appear, one after another | any `.lt-card` inside `main` (CSS) | `Card`, `Hero`, `StatTile` (`useEntrance`) |
+| Page or tab change | `AppShell` | native stack push, tabs `shift` |
+| Tick something off | `CheckButton` (`tickId` if the tick moves the row), `Strike`, `lib/tickFx.js` | `CheckCircle`, `StrikeText` |
+| Streak or goal reached | `celebrate({ badge })` | `useConfetti().fire(badge)` |
+| List add, delete, reorder | `<Leaving>` + `<Item>` | `useListMotion` (inside `useTable`; no delete animation) |
+| Numbers and drawings | `AnimatedValue`, `ProgressRing`, `.lt-grow`, `.lt-pop` | `AnimatedNumber`, `ProgressRing`, `GrowIn` |
+
+On the phone, "Reduce motion" is honoured from the device and from the account's setting (chosen on the web), through `useReducedMotion()`.
+
 Anything that scrolls into view (`data-reveal`) is forced visible when printing, so a report never prints blank.
 
 ## Performance

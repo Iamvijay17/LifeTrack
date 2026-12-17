@@ -15,7 +15,7 @@ import { TaskForm } from '../../../src/features/planner/TaskForm'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
-import { CheckCircle } from '../../../src/ui/motion'
+import { CheckCircle, StrikeText } from '../../../src/ui/motion'
 import { Button, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 
@@ -39,7 +39,7 @@ function TaskRow({ task, today, showDue, onMenu }: { task: any; today: string; s
         <CheckCircle done={done} disabled={pending} onPress={() => setStatus(done ? 'pending' : 'done')} label={done ? `Mark ${task.title} as not done` : `Complete ${task.title}`} />
       )}
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`} onPress={() => onMenu(task)} style={{ flex: 1, gap: 4 }}>
-        <Text numberOfLines={2} style={{ color: done || inactive ? colors.mutedForeground : colors.foreground, textDecorationLine: done || inactive ? 'line-through' : 'none', fontSize: 16 }}>{task.title}</Text>
+        <StrikeText done={done || inactive} numberOfLines={2} style={{ color: done || inactive ? colors.mutedForeground : colors.foreground, fontSize: 16 }}>{task.title}</StrikeText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Badge tone="primary">{task.category}</Badge>
           {task.priority !== 'medium' ? <Badge tone={PRIORITY_TONE[task.priority as keyof typeof PRIORITY_TONE]}>{task.priority}</Badge> : null}

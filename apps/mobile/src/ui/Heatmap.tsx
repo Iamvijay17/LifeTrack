@@ -4,6 +4,7 @@ import Svg, { Rect } from 'react-native-svg'
 import { addDays, fmtDay, startOfWeek } from '@lifetrack/utils'
 import { useTheme } from '../providers/ThemeProvider'
 import { useAccent } from './accent'
+import { FadeIn } from './motion'
 
 const CELL = 14, GAP = 3
 const ALPHA = ['', '40', '73', 'B3', 'FF'] // hex alpha for levels 1-4
@@ -25,7 +26,7 @@ export function Heatmap({ levels, today, weeks = 20, weekStartsOn = 1, selected,
   const done = [...levels.values()].filter((l) => l > 0).length
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, width), y: 0 }} accessible accessibilityRole="image" accessibilityLabel={`Activity heatmap, ${done} active days in the last ${weeks} weeks`}>
-      <View><Svg width={width} height={height}>{cells}</Svg></View>
+      <FadeIn y={6}><Svg width={width} height={height}>{cells}</Svg></FadeIn>
     </ScrollView>
   )
 }

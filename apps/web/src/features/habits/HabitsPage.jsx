@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate, EmptyState } from '@/components/shared/states'
 import { DateNav } from '@/components/shared/DateNav'
 import { Checkbox } from '@/components/ui/form'
-import { Stagger, StaggerItem } from '@/components/motion/primitives'
+import { Leaving, itemExit, Stagger, StaggerItem } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
 import { useSettings } from '@/hooks/useSettings'
@@ -126,17 +126,19 @@ export default function HabitsPage() {
                   />
                 </div>
                 <Stagger as="ul" gap={0.04} className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
-                  {visible.map((s) => (
-                    <StaggerItem as="li" key={s.habit.id}>
-                      <HabitRow
-                        s={s}
-                        date={day}
-                        today={today}
-                        onEdit={(habit) => setDialog({ open: true, habit })}
-                        ctxProps={rowProps(s)}
-                      />
-                    </StaggerItem>
-                  ))}
+                  <Leaving>
+                    {visible.map((s) => (
+                      <StaggerItem as="li" key={s.habit.id} layout="position" exit={itemExit}>
+                        <HabitRow
+                          s={s}
+                          date={day}
+                          today={today}
+                          onEdit={(habit) => setDialog({ open: true, habit })}
+                          ctxProps={rowProps(s)}
+                        />
+                      </StaggerItem>
+                    ))}
+                  </Leaving>
                 </Stagger>
                 <ConsistencyCard active={active} today={today} weekStartsOn={weekStartsOn} selected={day} onSelect={setDate} />
                 <PerHabitStats active={active} />

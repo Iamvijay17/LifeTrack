@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTheme } from '../providers/ThemeProvider'
-import { FadeIn, Gradient, PressableScale } from './motion'
+import { FadeIn, Gradient, PressableScale, useEntrance } from './motion'
 
 /** Safe-area aware screen. `scroll` + keyboard avoidance keep inputs visible on both platforms. */
 export function Screen({ children, scroll = true, edges = ['top', 'left', 'right'] as const, style }: { children: ReactNode; scroll?: boolean; edges?: readonly ('top' | 'bottom' | 'left' | 'right')[]; style?: ViewStyle }) {
@@ -51,8 +51,13 @@ export function Field({ label, error, inputRef, ...input }: { label: string; err
 
 export function Card({ children, onPress, style }: { children: ReactNode; onPress?: () => void; style?: StyleProp<ViewStyle> }) {
   const { colors, radius } = useTheme()
+  const enter = useEntrance()
   const base = { backgroundColor: colors.card, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 4 }
-  return onPress ? <PressableScale scaleTo={0.985} accessibilityRole="button" onPress={onPress} style={[base, style]}>{children}</PressableScale> : <View style={[base, style]}>{children}</View>
+  // A card that is dimmed on purpose keeps its own opacity and simply doesn't animate.
+  const move = StyleSheet.flatten(style)?.opacity == null ? enter : undefined
+  return onPress
+    ? <PressableScale scaleTo={0.985} accessibilityRole="button" onPress={onPress} enter={move} style={[base, style]}>{children}</PressableScale>
+    : <Animated.View style={[base, style, move ? { opacity: move.opacity, transform: [{ translateY: move.translateY }] } : null]}>{children}</Animated.View>
 }
 
 const styles = StyleSheet.create({

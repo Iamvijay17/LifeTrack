@@ -12,7 +12,8 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import { CheckButton } from '@/components/shared/CheckButton'
-import { m, spring } from '@/components/motion/primitives'
+import { Strike } from '@/components/shared/Strike'
+import { Leaving, m, spring } from '@/components/motion/primitives'
 import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
 import { cn } from '@/lib/utils'
@@ -47,6 +48,7 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
     <m.li
       layout="position"
       layoutId={`task-${task.id}`}
+      exit={{ opacity: 0, x: -16, transition: { duration: 0.18 } }}
       transition={spring.snappy}
       {...rowProps}
       className={cn(
@@ -66,6 +68,7 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
         </button>
       ) : (
         <CheckButton
+          tickId={task.id}
           done={done}
           disabled={pending}
           onToggle={() => setStatus(done ? 'pending' : 'done')}
@@ -74,11 +77,13 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className={cn('line-clamp-2 break-words text-sm transition-colors', (done || inactive) && 'text-muted-foreground line-through')}>
+        <p className={cn('line-clamp-2 break-words text-sm transition-colors', (done || inactive) && 'text-muted-foreground')}>
           {!done && !inactive && (
             <span aria-hidden className={cn('mr-2 inline-block h-1.5 w-1.5 -translate-y-px rounded-full', PRIORITY_MARK[task.priority])} />
           )}
-          {task.title}
+          <Strike done={done || inactive} tickId={task.id}>
+            {task.title}
+          </Strike>
         </p>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">
           {task.start_time && (
@@ -168,9 +173,11 @@ export function TaskSection({ title, tasks, today, onEdit, showDue, hint, empty,
       {hint && <p className="mb-1 text-xs text-muted-foreground">{hint}</p>}
       {tasks.length ? (
         <ul>
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} today={today} onEdit={onEdit} showDue={showDue} rowProps={rowProps?.(t)} />
-          ))}
+          <Leaving>
+            {tasks.map((t) => (
+              <TaskRow key={t.id} task={t} today={today} onEdit={onEdit} showDue={showDue} rowProps={rowProps?.(t)} />
+            ))}
+          </Leaving>
         </ul>
       ) : (
         <p className="px-2 py-3 text-sm text-muted-foreground">{empty}</p>

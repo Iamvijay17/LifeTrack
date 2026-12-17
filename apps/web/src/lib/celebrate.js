@@ -14,11 +14,13 @@ export function tick(ms = 12) {
 
 /**
  * @param origin { x, y } in viewport pixels; defaults to the upper middle of the screen. Pass an element to burst from it.
- * @param count particles. Small wins use a small burst (`celebrate({ count: 28 })`); big ones the default.
+ * @param count particles. Small wins use a small burst (`celebrate({ count: 28 })`); big ones the default, which also fires from both corners.
+ * @param badge a short line that pops up in the middle for a moment ("🔥 30d streak").
  */
-export function celebrate({ origin, count = 90 } = {}) {
+export function celebrate({ origin, count = 90, badge } = {}) {
   sound.play('complete') // the sound has its own switch; the confetti below is skipped for reduced motion
   if (motionOff() || typeof document === 'undefined') return
+  if (badge) popBadge(badge)
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext?.('2d')
   if (!ctx) return
@@ -39,14 +41,17 @@ export function celebrate({ origin, count = 90 } = {}) {
   }
   const x0 = from?.x ?? width / 2
   const y0 = from?.y ?? height * 0.3
-  const particles = Array.from({ length: count }, () => {
-    const angle = Math.random() * Math.PI * 2
-    const speed = 3 + Math.random() * 7
+  const major = count >= 90
+  const particles = Array.from({ length: major ? count * 2 : count }, (_, i) => {
+    // The second half of a big one are two cannons in the bottom corners, aimed up and inward.
+    const corner = i < count ? 0 : i % 2 ? 1 : -1
+    const angle = corner ? -Math.PI / 2 - corner * (0.2 + Math.random() * 0.6) : Math.random() * Math.PI * 2
+    const speed = corner ? 9 + Math.random() * 9 : 3 + Math.random() * 7
     return {
-      x: x0,
-      y: y0,
+      x: corner ? (corner > 0 ? width : 0) : x0,
+      y: corner ? height : y0,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 3.5,
+      vy: Math.sin(angle) * speed - (corner ? 0 : 3.5),
       size: 4 + Math.random() * 5,
       turn: Math.random() * 6,
       spin: (Math.random() - 0.5) * 0.3,
@@ -77,4 +82,24 @@ export function celebrate({ origin, count = 90 } = {}) {
     else canvas.remove()
   }
   requestAnimationFrame(frame)
+}
+
+function popBadge(text) {
+  const el = document.createElement('div')
+  if (!el.animate) return
+  el.setAttribute('aria-hidden', 'true') // the toast that comes with it is what gets read out
+  el.textContent = text
+  el.className = 'lt-badge-pop'
+  document.body.appendChild(el)
+  el.animate(
+    [
+      { opacity: 0, transform: 'translate(-50%, -50%) scale(0.5)' },
+      { opacity: 1, transform: 'translate(-50%, -50%) scale(1.08)', offset: 0.18 },
+      { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.28 },
+      { opacity: 1, transform: 'translate(-50%, -50%) scale(1)', offset: 0.82 },
+      { opacity: 0, transform: 'translate(-50%, -70%) scale(0.96)' },
+    ],
+    { duration: 1700, easing: 'ease-out', fill: 'forwards' },
+  )
+  setTimeout(() => el.remove(), 1750)
 }

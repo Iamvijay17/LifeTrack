@@ -49,6 +49,8 @@ function HabitRow({ s, date, onMenu }: { s: any; date: string; onMenu: (s: any) 
   )
 }
 
+const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365, 500, 1000]
+
 export default function Habits() {
   const { colors } = useTheme()
   const today = useToday()
@@ -79,6 +81,18 @@ export default function Habits() {
     if (wasRemaining.current != null && wasRemaining.current > 0 && remaining === 0) confetti.fire()
     wasRemaining.current = remaining
   }, [remaining]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A streak reaching a milestone gets its own moment.
+  const lastStreaks = useRef<Map<string, number> | null>(null)
+  useEffect(() => {
+    if (loading) return
+    const hit = stats.find((s) => {
+      const before = lastStreaks.current?.get(s.habit.id)
+      return before != null && s.current > before && STREAK_MILESTONES.includes(s.current)
+    })
+    if (hit) confetti.fire(`🔥 ${hit.current}${hit.unit} streak`)
+    lastStreaks.current = new Map(stats.map((s) => [s.habit.id, s.current]))
+  }, [stats, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = menu, h = m?.habit, mlog = m?.logs.find((l: any) => l.log_date === day)
   return (

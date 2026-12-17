@@ -16,6 +16,7 @@ import { GoalCard } from './GoalCard'
 import { goalItems } from './contextMenu'
 import { GoalDialog } from './GoalDialog'
 import { GoalStats } from './GoalStats'
+import { Item, Leaving } from '@/components/motion/primitives'
 
 const GoalsDashboard = lazy(() => import('./GoalsDashboard'))
 
@@ -102,15 +103,13 @@ export default function GoalsPage() {
             />
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-              {shown.map((row) => (
-                <GoalCard
-                  key={row.goal.id}
-                  row={row}
-                  today={today}
-                  cardProps={cardProps(row)}
-                  onEdit={(goal) => setDlg({ open: true, goal })}
-                />
-              ))}
+              <Leaving>
+                {shown.map((row) => (
+                  <Item key={row.goal.id} className="grid">
+                    <GoalCard row={row} today={today} cardProps={cardProps(row)} onEdit={(goal) => setDlg({ open: true, goal })} />
+                  </Item>
+                ))}
+              </Leaving>
             </div>
           )}
         </div>

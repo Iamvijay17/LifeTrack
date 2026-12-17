@@ -3,7 +3,7 @@ import { View, Text } from 'react-native'
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Polyline, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { useTheme } from '../providers/ThemeProvider'
 import { useAccent } from './accent'
-import { FadeIn } from './motion'
+import { FadeIn, GrowIn } from './motion'
 
 /** Simple vertical bar chart. `data`: [{ label, value }]. Accessible summary replaces per-bar tooltips. */
 export function BarChart({ data, height = 160, color, unit = '', summary, refLine, maxValue }: { data: { label: string; value: number | null }[]; height?: number; color?: string; unit?: string; summary: string; refLine?: number; maxValue?: number }) {
@@ -20,7 +20,7 @@ export function BarChart({ data, height = 160, color, unit = '', summary, refLin
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} accessible accessibilityRole="image" accessibilityLabel={summary}>
       {w > 0 ? (
-        <FadeIn y={8}>
+        <GrowIn>
         <Svg width={w} height={height}>
           <Defs><LinearGradient id="bar" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color ?? accent.from} /><Stop offset="1" stopColor={color ?? accent.to} stopOpacity={color ? 0.7 : 0.85} /></LinearGradient></Defs>
           <Line x1={0} x2={w} y1={height - padB} y2={height - padB} stroke={colors.border} strokeWidth={1} />
@@ -38,7 +38,7 @@ export function BarChart({ data, height = 160, color, unit = '', summary, refLin
             )
           })}
         </Svg>
-        </FadeIn>
+        </GrowIn>
       ) : <View style={{ height }} />}
       {data.every((d) => !d.value) ? <Text style={{ position: 'absolute', alignSelf: 'center', top: height / 2 - 12, color: colors.mutedForeground }}>No data yet</Text> : null}
     </View>
@@ -90,6 +90,7 @@ export function DonutChart({ slices, size = 180, thickness = 26, centerLabel, su
   let offset = 0
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={summary} style={{ alignItems: 'center', justifyContent: 'center' }}>
+      <GrowIn from="centre">
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: [{ rotate: '-90deg' }] }}>
         <Circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={colors.muted} strokeWidth={thickness} />
         {total > 0 ? slices.map((s) => {
@@ -99,6 +100,7 @@ export function DonutChart({ slices, size = 180, thickness = 26, centerLabel, su
           return el
         }) : null}
       </Svg>
+      </GrowIn>
       {centerLabel ? <Text style={{ position: 'absolute', color: colors.foreground, fontWeight: '600', fontSize: 15 }}>{centerLabel}</Text> : null}
     </View>
   )
@@ -117,6 +119,7 @@ export function GroupedBarChart({ data, series, height = 180, summary }: { data:
     <View accessible accessibilityRole="image" accessibilityLabel={summary}>
       <View onLayout={(e) => setW(e.nativeEvent.layout.width)}>
         {w > 0 ? (
+          <GrowIn>
           <Svg width={w} height={height}>
             <Line x1={0} x2={w} y1={height - padB} y2={height - padB} stroke={colors.border} strokeWidth={1} />
             {data.map((d, i) => (
@@ -130,6 +133,7 @@ export function GroupedBarChart({ data, series, height = 180, summary }: { data:
               </G>
             ))}
           </Svg>
+          </GrowIn>
         ) : <View style={{ height }} />}
       </View>
       <View style={{ flexDirection: 'row', gap: 14, justifyContent: 'center', marginTop: 4 }}>

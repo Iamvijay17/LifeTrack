@@ -24,6 +24,7 @@ import { ShowMore } from '@/components/shared/ShowMore'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { useAction } from '@/hooks/useAction'
+import { Item, Leaving } from '@/components/motion/primitives'
 
 const NotesDashboard = lazy(() => import('@/features/notes/NotesDashboard'))
 
@@ -184,20 +185,23 @@ export default function NotesPage() {
           ) : (
             <>
               <div className="columns-1 gap-3 sm:columns-2 lg:columns-3 [&>*]:mb-3 [&>*]:break-inside-avoid">
-                {page.visible.map((n) => (
-                  <NoteCard
-                    key={n.id}
-                    note={n}
-                    goalName={goalName(n.goal_id)}
-                    taskName={taskName(n.task_id)}
-                    onOpen={setView}
-                    onEdit={(note) => setDlg({ open: true, note })}
-                    onTogglePin={togglePin}
-                    onDelete={askDelete}
-                    onTag={setTag}
-                    ctxProps={cardProps(n)}
-                  />
-                ))}
+                <Leaving>
+                  {page.visible.map((n) => (
+                    <Item key={n.id}>
+                      <NoteCard
+                        note={n}
+                        goalName={goalName(n.goal_id)}
+                        taskName={taskName(n.task_id)}
+                        onOpen={setView}
+                        onEdit={(note) => setDlg({ open: true, note })}
+                        onTogglePin={togglePin}
+                        onDelete={askDelete}
+                        onTag={setTag}
+                        ctxProps={cardProps(n)}
+                      />
+                    </Item>
+                  ))}
+                </Leaving>
               </div>
               <ShowMore more={page.more} step={30} onClick={page.showMore} />
             </>

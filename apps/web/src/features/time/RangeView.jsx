@@ -10,6 +10,7 @@ import { periodFor, shiftAnchor } from '@lifetrack/core/insights'
 import { rangeSummary, trendBuckets } from '@lifetrack/core/timeAudit'
 import { fmtDay } from '@/lib/dates'
 import { hoursOf, mins } from './format'
+import { AnimatedValue } from '@/components/motion/primitives'
 
 const SERIES = [
   { key: 'productive', name: 'Productive', color: 'var(--c-success)' },
@@ -21,7 +22,9 @@ function Tile({ label, value, sub }) {
   return (
     <Card className="p-4">
       <div className="text-xs font-medium text-muted-foreground">{label}</div>
-      <div className="lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums">{value}</div>
+      <div className="lt-stat-value mt-1.5 text-[1.5rem] leading-tight tabular-nums">
+        {typeof value === 'string' || typeof value === 'number' ? <AnimatedValue value={value} /> : value}
+      </div>
       {sub && <div className="mt-1.5 text-xs text-muted-foreground">{sub}</div>}
     </Card>
   )
