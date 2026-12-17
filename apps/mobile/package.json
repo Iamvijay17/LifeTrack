@@ -1,6 +1,6 @@
 {
   "name": "@lifetrack/mobile",
-  "version": "2.9.30",
+  "version": "2.9.31",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
