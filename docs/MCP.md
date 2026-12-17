@@ -194,7 +194,7 @@ Without a container (`start` does not read `.env`; set the variables in the host
 node apps/mcp-server/dist/server.mjs
 ```
 
-With the [Dockerfile](../apps/mcp-server/Dockerfile), from the repository root. **The image has not been built or run**; only its install and build steps were reproduced outside Docker.
+With the [Dockerfile](../apps/mcp-server/Dockerfile), from the repository root. Render built and ran this image on 2026-12-17.
 
 ```bash
 docker build -f apps/mcp-server/Dockerfile -t lifetrack-mcp .
@@ -214,7 +214,7 @@ First turn on **MCP Server** in LifeTrack. The server must be at a public `https
 
 ### ChatGPT
 
-OpenAI [documents custom MCP servers](https://help.openai.com/en/articles/12584461) for **ChatGPT Business and Enterprise/Edu workspaces on the web**. Do not expect this on Free, Plus or Pro. A workspace admin may need to grant permission (Enterprise/Edu: **Create plugins with MCPs**), and only admins and owners publish to the workspace. OpenAI changes these screens; the steps below are as documented in December 2026 and have not been tried with this server.
+OpenAI [documents custom MCP servers](https://help.openai.com/en/articles/12584461) for **ChatGPT Business and Enterprise/Edu workspaces on the web**. A personal account shown as Free also offered **Add custom MCP server** and completed the connection on 2026-12-17; do not count on it for every account. A workspace admin may need to grant permission (Enterprise/Edu: **Create plugins with MCPs**), and only admins and owners publish to the workspace. OpenAI changes these screens; the steps below are as documented in December 2026 and the connection (steps 1–5) has been tried with this server.
 
 1. Open <https://chatgpt.com/plugins>, select the plus button, then **Add custom MCP server**.
 2. Name it. Under **Connection**, enter `https://<your server>/mcp` (include `/mcp`).
@@ -261,6 +261,7 @@ Each tool is allowed or not, per connection; changes apply from the next request
 | `update_learning_goal_progress` | W | `goal_id`*, `progress`* (0–100). Only for goals measured by hand |
 | `get_dsa_progress` | | none |
 | `get_revision_topics` | | `days` (1–90, default 7) |
+| `add_job_application` | W | `company`*, `job_title`*, `status` (default `interested`), `jd_url`, `location`, `salary_lpa`, `applied_date`, `followup_date`, `source`, `contact_person`, `resume_version`, `notes`, `add_another`. Needs Job Switch unlocked |
 
 ### Finance
 
@@ -290,6 +291,11 @@ All need Sleep & Health to be unlocked. Answers carry a note that this is self-r
 | `get_daily_health_log` | | `date` |
 | `add_sleep_log` | W | `bedtime`*, `wake_time`*, `date` (wake-up date, not future), `quality` (1–5), `note` (added to the day's note), `overwrite` (required to replace logged sleep) |
 | `get_activity_summary` | | `from`, `to` (default 7 days, at most 92). Workouts are left out if Gym & Fitness is locked |
+| `update_sleep_log` | W | `date`* (wake-up date of a logged night), `bedtime`, `wake_time`, `quality`, `note` |
+| `log_water` | W | `ml`* (1–5000, added to the day), `date`, `time`. Needs Nutrition unlocked |
+| `update_water_entry` | W | `entry_id`* (from `water_entries` in `get_daily_health_log`), `ml`*, `time` |
+| `update_daily_health` | W | `date`, `steps`, `weight_kg`, `mood`, `stress`, `motivation`, `wellbeing`, `energy` (1–5), `note`. Replaces only what is named |
+| `log_workout` | W | `name`*, `date`, `kind`, `duration_minutes`, `cardio_minutes`, `cardio_distance_km`, `exercises` (`name`, `sets` of `reps` and `weight_kg`), `notes`, `add_another`. Needs Gym & Fitness unlocked |
 
 ### Habits & Routine
 
@@ -300,6 +306,8 @@ All need Sleep & Health to be unlocked. Answers carry a note that this is self-r
 | `get_daily_routine` | | `date` |
 | `log_habit_completion` | W | `habit`* (name or id), `date` (not future), `status` (`done` default, `skipped`, `rest`) |
 | `get_habit_history` | | `habit`, `days` (1–366, default 30) |
+| `create_habit` | W | `name`*, `description`, `frequency` (`daily` default, `weekly`, `custom`), `days_of_week` (0 = Sunday), `weekly_target`, `start_date` |
+| `update_habit` | W | `habit`* (name or id), `name`, `description`, `frequency`, `days_of_week`, `weekly_target` |
 
 ### Goals & Tasks
 
@@ -309,8 +317,9 @@ All need Sleep & Health to be unlocked. Answers carry a note that this is self-r
 | `create_goal` | W | `title`*, `category` (`Learning`, `Career`, `Fitness`, `Health`, `Finance`, `Personal`), `period` (`daily`, `weekly`, `monthly`, `yearly`), `due_date`, `start_date`, `target_hours`, `notes` |
 | `update_goal_progress` | W | `goal_id`*, `progress` (0–100, hand-measured goals only), `status` (`active`, `completed`) |
 | `get_pending_tasks` | | `due` (`all`, `today`, `overdue`, `upcoming`), `limit` (1–100, default 50) |
-| `create_task` | W | `title`*, `due_date`, `priority` (`low`, `medium`, `high`, `urgent`), `category` (`Learning`, `Job Search`, `Gym`, `Health`, `Personal`, `Finance`, `Routine`, `Custom`), `notes`, `recurrence` (`none`, `daily`, `weekdays`, `weekly`, `monthly`, `yearly`), `recurrence_until`. Repeating needs `due_date` |
+| `create_task` | W | `title`*, `due_date`, `priority` (`low`, `medium`, `high`, `urgent`), `category` (`Learning`, `Job Search`, `Gym`, `Health`, `Personal`, `Finance`, `Routine`, `Custom`), `notes`, `recurrence` (`none`, `daily`, `weekdays`, `weekly`, `monthly`, `yearly`), `recurrence_until`, `start_time`, `end_time`. Repeating and timed tasks need `due_date` |
 | `complete_task` | W | `task_id`* |
+| `update_task` | W | `task_id`*, `title`, `due_date`, `start_time`, `end_time`, `remove_time`, `priority`, `category`, `notes`. Open tasks only |
 
 ### Analytics & Time Audit
 
@@ -322,7 +331,7 @@ All need Sleep & Health to be unlocked. Answers carry a note that this is self-r
 | `get_monthly_comparison` | | `month` |
 | `get_goal_completion_rate` | | none |
 
-There are no delete tools.
+There are no delete tools. The daily routine is what these records add up to: rearrange it with `update_task`, `create_habit` and `update_habit`. Calendar events and the weekly workout plan cannot be edited.
 
 ### Resources
 

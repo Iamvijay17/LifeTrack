@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (MCP server: more things a connected app can record)
+Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
+
 ### Added (MCP server: use your data from other AI apps)
 A separate Node server (`apps/mcp-server`) lets an AI client you choose (ChatGPT Business or Enterprise/Edu, Claude, MCP Inspector and others) read and, if you allow it, change your own data: 38 tools, 6 resources and 6 prompts over Streamable HTTP, with its own OAuth sign-in or an access token. **Settings → Integrations → MCP Server** (web) holds the off-by-default switch, per-tool permissions (read only at first), tokens and an activity log. Money changes are previewed and confirmed; locked modules stay closed. **Run `0040_mcp_server.sql`** and host the server separately. Not yet tried against a real Supabase project or ChatGPT. Setup: `docs/MCP.md`.
 

@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { blankTask, goalFormSchema, goalToPayload, PRIORITY_VALUES, TASK_CATEGORIES, TASK_RECURRENCES, taskFormSchema, taskFormToPayload } from '@lifetrack/schemas'
 import { daysLeft, GOAL_CATEGORIES, goalPercent, isOverdue, orderedMilestones } from '@lifetrack/core/goals'
 import { byPriority, isOpen } from '@lifetrack/core/tasks'
-import { day, id, text } from '../utils/validation'
+import { day, hhmm, id, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
 import type { Row } from '../services/data'
 import { defineTool, round, type ToolContext } from './shared'
@@ -29,7 +29,19 @@ export async function goalList(ctx: ToolContext, status: 'active' | 'completed' 
   }
 }
 
+const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
+const toClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+/** A time of day for a task, as the planner requires it: a date, and an end after the start. A missing end keeps the old length (or 30 minutes). */
+function timeBlock(due: string | null | undefined, start: string, end?: string, current?: Row) {
+  if (!due) throw new ToolError('A task needs a due date before it can have a time.')
+  const length = current?.start_time && current?.end_time ? toMinutes(current.end_time) - toMinutes(current.start_time) : 30
+  const finish = end ?? toClock(Math.min(23 * 60 + 59, toMinutes(start) + length))
+  if (finish <= start) throw new ToolError('The end time must be after the start time.')
+  return { start_time: start, end_time: finish }
+}
+
 const taskView = (t: Row, today: string) => ({
+  ...(t.start_time ? { start_time: t.start_time.slice(0, 5), end_time: t.end_time?.slice(0, 5) ?? null } : {}),
   task_id: t.id, title: t.title, status: t.status, priority: t.priority, category: t.category, due_date: t.due_date ?? null,
   overdue: !!t.due_date && t.due_date < today, repeats: t.recurrence && t.recurrence !== 'none' ? t.recurrence : null,
 })
@@ -112,11 +124,16 @@ export const goalTools = [
       notes: text(2000).optional(),
       recurrence: z.enum(TASK_RECURRENCES).optional(),
       recurrence_until: day.optional(),
+      start_time: hhmm.optional().describe('Time of day, to place it in the daily routine. Needs a due date.'),
+      end_time: hhmm.optional(),
     }),
     run: async (args, ctx) => {
-      const form = taskFormSchema.safeParse({ ...blankTask(), ...Object.fromEntries(Object.entries(args).filter(([, v]) => v !== undefined)) })
+      const { start_time, end_time, ...fields } = args
+      const form = taskFormSchema.safeParse({ ...blankTask(), ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined)) })
       if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
-      const row = (await ctx.data.api.createTask(taskFormToPayload(form.data))) as Row
+      if (end_time && !start_time) throw new ToolError('Give a start time as well as an end time.')
+      const time = start_time ? timeBlock(args.due_date, start_time, end_time) : {}
+      const row = (await ctx.data.api.createTask({ ...taskFormToPayload(form.data), ...time })) as Row
       return { saved: true, ...taskView(row, ctx.today) }
     },
   }),
@@ -133,6 +150,37 @@ export const goalTools = [
       if (task.series_id) ctx.data.preload('tasks', await ctx.data.query('tasks', (q) => q.eq('series_id', task.series_id)))
       const updated = (await ctx.data.api.setTaskStatus(task, 'done', ctx.today)) as Row
       return { saved: true, ...taskView(updated, ctx.today) }
+    },
+  }),
+
+  defineTool({
+    name: 'update_task',
+    input: z.object({
+      task_id: id,
+      title: text(200).min(1).optional(),
+      due_date: day.optional(),
+      start_time: hhmm.optional(),
+      end_time: hhmm.optional(),
+      remove_time: z.boolean().optional().describe('Take the time of day away.'),
+      priority: z.enum(PRIORITY_VALUES).optional(),
+      category: z.enum(TASK_CATEGORIES).optional(),
+      notes: text(2000).optional().describe('Replaces the notes.'),
+    }),
+    run: async (args, ctx) => {
+      const { task_id, start_time, end_time, remove_time, ...fields } = args
+      const task = await ctx.data.one('tasks', task_id)
+      if (!task) throw new ToolError('That task was not found.', 'not_found')
+      if (!isOpen(task)) throw new ToolError(`That task is ${task.status}. Reopen it in LifeTrack first.`, 'rejected')
+      const patch: Row = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+      if (remove_time) Object.assign(patch, { start_time: null, end_time: null })
+      else if (start_time || end_time) {
+        const start = start_time ?? task.start_time?.slice(0, 5)
+        if (!start) throw new ToolError('Give a start time as well as an end time.')
+        Object.assign(patch, timeBlock(patch.due_date ?? task.due_date, start, end_time, task))
+      }
+      if (!Object.keys(patch).length) throw new ToolError('Say what to change.')
+      await ctx.data.api.saveRow('tasks', task, patch)
+      return { saved: true, ...taskView({ ...task, ...patch }, ctx.today), previous: taskView(task, ctx.today) }
     },
   }),
 ]

@@ -29,6 +29,7 @@ vi.mock('@/lib/supabase', () => ({
 vi.mock('@/services/demo', () => ({ isDemo: () => h.demo }))
 
 const mcp = await import('@/services/mcp')
+const { toAppError } = await import('@/services/errors')
 const { PlatformUnavailable } = await import('@/services/platform')
 
 const ID = '0b8f6b1e-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
@@ -246,6 +247,9 @@ describe('changes go through the database functions', () => {
     h.rpcResult = boom({ code, message: 'Could not find it' })
     for (const call of everyCall().slice(2)) {
       await expect(call()).rejects.toMatchObject({ code, message: expect.stringMatching(/0040_mcp_server\.sql/) })
+      // The screens show errors through toAppError: it must not swap this for its own guess at the missing migration.
+      const thrown = await call().catch((e) => e)
+      expect(toAppError(thrown).message).toBe(thrown.message)
     }
   })
 

@@ -1,5 +1,6 @@
 // Habits and the daily routine.
 import { z } from 'zod'
+import { blankHabit, habitFormSchema, habitToForm } from '@lifetrack/schemas'
 import { habitStats, scheduleLabel } from '@lifetrack/core/habits'
 import { withPauses } from '@lifetrack/core/streaks'
 import { todayAgenda } from '@lifetrack/core/agenda'
@@ -27,6 +28,22 @@ export async function habitsToday(ctx: ToolContext) {
     })),
   }
 }
+
+// The web dialog's first colour.
+const HABIT_COLOR = '#8B5CF6'
+const weekdays = z.array(z.number().int().min(0).max(6)).max(7)
+const scheduleFields = {
+  description: text(300).optional(),
+  frequency: z.enum(['daily', 'weekly', 'custom']).optional(),
+  days_of_week: weekdays.optional().describe('For frequency "custom": 0 is Sunday, 6 is Saturday.'),
+  weekly_target: z.number().int().min(1).max(7).optional().describe('For frequency "weekly": times a week.'),
+}
+function habitPayload(form: unknown) {
+  const parsed = habitFormSchema.safeParse(form)
+  if (!parsed.success) throw new ToolError(parsed.error.issues.map((i) => i.message).join(' '))
+  return { ...parsed.data, days_of_week: parsed.data.frequency === 'custom' ? parsed.data.days_of_week : [] }
+}
+const defined = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
 export const habitTools = [
   defineTool({ name: 'get_habits', input: z.object({}), run: (_args, ctx) => habitsToday(ctx) }),
@@ -91,6 +108,32 @@ export const habitTools = [
           log: logs.filter((l) => l.habit_id === h.id && l.log_date >= from && l.log_date <= ctx.today).sort((a, b) => a.log_date.localeCompare(b.log_date)).map((l) => ({ date: l.log_date, status: l.status })),
         })),
       }
+    },
+  }),
+
+  defineTool({
+    name: 'create_habit',
+    input: z.object({ name: text(80).min(1), ...scheduleFields, start_date: day.optional().describe('Default: today.') }),
+    run: async (args, ctx) => {
+      const same = active(await ctx.data.rows('habits')).find((h) => h.name.toLowerCase() === args.name.toLowerCase())
+      if (same) throw new ToolError(`There is already a habit called "${same.name}". Use update_habit to change it.`, 'already_logged')
+      const payload = habitPayload({ ...blankHabit(ctx.today, HABIT_COLOR), ...defined(args) })
+      const row = (await ctx.data.api.saveRow('habits', null, payload)) as Row
+      return { saved: true, habit_id: row.id, name: row.name, schedule: scheduleLabel(row), starts: row.start_date }
+    },
+  }),
+
+  defineTool({
+    name: 'update_habit',
+    input: z.object({ habit: text(120).describe('Habit name or id.'), name: text(80).min(1).optional(), ...scheduleFields }),
+    run: async (args, ctx) => {
+      const { habit: ref, ...changes } = args
+      const habit = pick(active(await ctx.data.rows('habits')), ref, (h) => h.name, 'habit')
+      const patch = defined(changes)
+      if (!Object.keys(patch).length) throw new ToolError('Say what to change.')
+      const payload = habitPayload({ ...habitToForm(habit as never), ...patch })
+      await ctx.data.api.saveRow('habits', habit, payload)
+      return { saved: true, habit_id: habit.id, name: payload.name, schedule: scheduleLabel({ ...habit, ...payload }), previous_schedule: scheduleLabel(habit) }
     },
   }),
 ]

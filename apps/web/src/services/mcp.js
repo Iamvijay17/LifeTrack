@@ -1,7 +1,7 @@
 // The browser's side of MCP access (migration 0040): the switch, connections and their permissions, activity, and the consent step of an OAuth
 // sign-in. Reads go through row-level security and changes through the database's own functions, which decide who may do what.
 import { supabase } from '@/lib/supabase'
-import { toAppError } from './errors'
+import { AppError, toAppError } from './errors'
 import { isDemo } from './demo'
 import { PlatformUnavailable, platformAvailable } from './platform'
 
@@ -9,9 +9,10 @@ export { platformAvailable }
 
 const MIGRATION =
   'Your database does not have the MCP tables yet. In Supabase → SQL Editor, run supabase/migrations/0040_mcp_server.sql once, then reload.'
-// PGRST202: the function is missing; PGRST205 / 42P01: the table is.
+// PGRST202: the function is missing; PGRST205 / 42P01: the table is. An AppError, because useLoad and useAction pass errors through toAppError, which
+// would otherwise swap this message for its own guess at which migration is missing.
 const fail = (error) => {
-  if (['PGRST202', 'PGRST205', '42P01'].includes(error.code)) throw Object.assign(new Error(MIGRATION), { code: error.code })
+  if (['PGRST202', 'PGRST205', '42P01'].includes(error.code)) throw new AppError(MIGRATION, { code: error.code, cause: error })
   throw toAppError(error)
 }
 const sb = () => {

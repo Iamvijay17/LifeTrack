@@ -6,7 +6,7 @@ The full guide, including Supabase setup, deployment, ChatGPT, the tool referenc
 
 - Transport: Streamable HTTP at `/mcp`
 - Sign-in: its own OAuth 2.1 server (consent happens in the LifeTrack web app), or a personal access token
-- 38 tools (28 read, 10 write), 6 resources, 6 prompts
+- 47 tools (28 read, 19 write), 6 resources, 6 prompts
 - Runs as one long-lived Node process (Node 20 or newer). **Run one instance.**
 - Not yet proven against a real Supabase project or a real ChatGPT workspace
 

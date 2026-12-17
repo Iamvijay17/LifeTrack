@@ -27,6 +27,7 @@ export const MCP_TOOLS = [
   write('career', 'update_learning_goal_progress', 'Update learning goal progress', 'Set the manual progress of a learning goal that is not measured by study time or milestones.'),
   read('career', 'get_dsa_progress', 'DSA progress', 'Data structures and algorithms: problems solved and study time per topic.'),
   read('career', 'get_revision_topics', 'Revision topics', 'Topics due for revision today and in the coming days.'),
+  write('career', 'add_job_application', 'Add job application', 'Add a company and role to the job board.'),
 
   read('finance', 'get_finance_summary', 'Finance summary', 'A month’s income, spending, savings, budget and top categories, plus savings goals.'),
   read('finance', 'get_monthly_expenses', 'Monthly expenses', 'A month’s expenses by category and by day.'),
@@ -40,12 +41,19 @@ export const MCP_TOOLS = [
   read('health', 'get_daily_health_log', 'Daily health log', 'Everything logged for one day: sleep, water, steps, energy, weight and wellbeing.'),
   write('health', 'add_sleep_log', 'Add sleep log', 'Record bedtime and wake-up time for a night.'),
   read('health', 'get_activity_summary', 'Activity summary', 'Steps, water and workouts over a date range.'),
+  write('health', 'update_sleep_log', 'Update sleep log', 'Change the bedtime, wake-up time, quality or note of a night that is already logged.'),
+  write('health', 'log_water', 'Log water', 'Add a drink of water to a day.'),
+  write('health', 'update_water_entry', 'Update water entry', 'Change the amount or time of one logged drink.'),
+  write('health', 'update_daily_health', 'Update daily health', 'Set steps, weight, mood, stress, motivation, wellbeing or energy for a day.'),
+  write('health', 'log_workout', 'Log workout', 'Record a completed workout, with its exercises and sets.'),
 
   read('habits', 'get_habits', 'Habits', 'Habits with their schedule and today’s status.'),
   read('habits', 'get_habit_streaks', 'Habit streaks', 'Current and longest streaks and completion rates.'),
   read('habits', 'get_daily_routine', 'Daily routine', 'The routine for one day, in order: timed items, habits, workout and tasks.'),
   write('habits', 'log_habit_completion', 'Log habit completion', 'Mark a habit done, skipped or rest for a day.'),
   read('habits', 'get_habit_history', 'Habit history', 'Day-by-day log of one habit or all habits.'),
+  write('habits', 'create_habit', 'Create habit', 'Add a habit to the daily routine.'),
+  write('habits', 'update_habit', 'Update habit', 'Rename a habit or change its schedule.'),
 
   read('goals', 'get_goals', 'Goals', 'Goals with progress and milestones.'),
   write('goals', 'create_goal', 'Create goal', 'Add a new goal.'),
@@ -53,6 +61,7 @@ export const MCP_TOOLS = [
   read('goals', 'get_pending_tasks', 'Pending tasks', 'Open tasks, overdue first.'),
   write('goals', 'create_task', 'Create task', 'Add a task to the planner.'),
   write('goals', 'complete_task', 'Complete task', 'Mark a task done (a repeating task gets its next occurrence).'),
+  write('goals', 'update_task', 'Update task', 'Change an open task: title, date, time of day, priority or category. This is how the daily routine is rearranged.'),
 
   read('analytics', 'get_time_audit', 'Time audit', 'Where the logged time went, by day and category.'),
   read('analytics', 'get_productivity_trends', 'Productivity trends', 'Daily score, study, task and productive-time trend over recent days.'),

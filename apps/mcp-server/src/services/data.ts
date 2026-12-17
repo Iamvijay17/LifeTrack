@@ -91,7 +91,8 @@ export function createUserData(client: PostgrestClient) {
 
   // The store the shared domain operations expect, over the adapter. `peek` only sees what a tool loaded for it.
   const store = {
-    insert: async (table: string, row: Row) => (await adapter.insert(table, [row]))[0],
+    // As the web store does: one row gives back one row, a list gives back a list.
+    insert: async (table: string, row: Row | Row[]) => (Array.isArray(row) ? adapter.insert(table, row) : (await adapter.insert(table, [row]))[0]),
     update: (table: string, id: string, patch: Row) => adapter.update(table, id, patch),
     upsert: async (table: string, row: Row, opts?: { onConflict?: string }) => (await adapter.upsert(table, [row], opts))[0],
     remove: (table: string, id: string) => adapter.remove(table, id),
@@ -110,6 +111,8 @@ export function createUserData(client: PostgrestClient) {
     one,
     settings,
     isLocked,
+    /** Drink entries follow the nutrition lock, which is not one of the modules above. */
+    waterOpen: () => open(WATER_LOCK.key, WATER_LOCK.gatedByAppLock),
     lockedSeen,
     adapter,
     api: createApi(store) as Record<string, (...args: any[]) => any>,

@@ -1,11 +1,11 @@
 // Sleep & Health. Only what the person recorded; nothing here is a diagnosis.
 import { z } from 'zod'
-import { healthFormSchema, healthToForm } from '@lifetrack/schemas'
+import { healthFormSchema, healthToForm, workoutFormSchema, workoutFormToPayload } from '@lifetrack/schemas'
 import { sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
-import { stepsForDay } from '@lifetrack/core/fitness'
-import { eachDay, sleepMinutes } from '@lifetrack/utils'
-import { day, hhmm, text } from '../utils/validation'
+import { stepsForDay, workoutRows } from '@lifetrack/core/fitness'
+import { eachDay, sleepMinutes, timeStrInTz } from '@lifetrack/utils'
+import { day, hhmm, id, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
 import type { Row } from '../services/data'
 import { defineTool, period, round, type ToolContext } from './shared'
@@ -21,6 +21,21 @@ const logsBetween = (ctx: ToolContext, from: string, to: string) =>
   ctx.data.query('health_logs', (q) => q.gte('log_date', from).lte('log_date', to).order('log_date'))
 const waterBetween = (ctx: ToolContext, from: string, to: string) =>
   ctx.data.query('water_logs', (q) => q.gte('log_date', from).lte('log_date', to).order('log_date'))
+
+const notFuture = (ctx: ToolContext, date: string, what: string) => {
+  if (date > ctx.today) throw new ToolError(`${what} cannot be logged for a future date.`)
+}
+const scale = z.number().int().min(1).max(5).optional()
+/** The day's total as Sleep & Health shows it, after a drink was added or changed. */
+const waterTotal = async (ctx: ToolContext, date: string) => (await logsBetween(ctx, date, date))[0]?.water_ml ?? 0
+const requireWater = async (ctx: ToolContext) => {
+  if (!(await ctx.data.waterOpen())) throw new ToolError('Nutrition is locked in LifeTrack, so an AI client cannot log or change drinks.', 'module_locked', 'denied')
+}
+/** The web form's rules for a bedtime and wake-up pair. */
+const checkNight = (bedtime: string, wake_time: string) => {
+  const form = healthFormSchema.safeParse({ ...healthToForm(null), bedtime, wake_time })
+  if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
+}
 
 export async function sleepSummary(ctx: ToolContext, days = 7) {
   const range = period(ctx, {}, days)
@@ -80,6 +95,7 @@ export const sleepTools = [
         logsBetween(ctx, date, date), waterBetween(ctx, date, date), ctx.data.query('sleep_sessions', (q) => q.eq('log_date', date).order('start_time')),
       ])
       const log: Row | undefined = healthLogsWithDrinks(logs, water).find((l: Row) => l.log_date === date)
+      const drinks = water.map((w) => ({ entry_id: w.id, ml: w.amount_ml, time: clock(w.log_time) }))
       if (!log) return { date, logged: false, disclaimer: DISCLAIMER }
       return {
         logged: true,
@@ -88,6 +104,7 @@ export const sleepTools = [
         weight_kg: log.weight_kg == null ? null : Number(log.weight_kg), mood_1_to_5: log.mood ?? null, stress_1_to_5: log.stress ?? null,
         motivation_1_to_5: log.motivation ?? null, wellbeing_1_to_5: log.wellbeing ?? null, notes: log.notes || null,
         naps: naps.map((n) => ({ start: clock(n.start_time), end: clock(n.end_time), minutes: n.duration_minutes })),
+        water_entries: drinks,
         disclaimer: DISCLAIMER,
       }
     },
@@ -154,6 +171,136 @@ export const sleepTools = [
         workouts_completed: done.length,
         disclaimer: DISCLAIMER,
       }
+    },
+  }),
+
+  defineTool({
+    name: 'update_sleep_log',
+    lock: ['health'],
+    input: z.object({
+      date: day.describe('The wake-up date of the night to change.'),
+      bedtime: hhmm.optional(),
+      wake_time: hhmm.optional(),
+      quality: scale,
+      note: text(500).optional().describe('Added to the day\'s note.'),
+    }),
+    run: async (args, ctx) => {
+      if (args.bedtime === undefined && args.wake_time === undefined && args.quality === undefined && !args.note) throw new ToolError('Say what to change.')
+      const [existing] = await logsBetween(ctx, args.date, args.date)
+      if (!existing || !hasSleep(existing)) throw new ToolError(`No sleep is logged for ${args.date}. Use add_sleep_log to record it.`, 'not_found')
+      const before = night(existing)
+      const patch: Row = {}
+      if (args.bedtime !== undefined || args.wake_time !== undefined) {
+        const bedtime = args.bedtime ?? before.bedtime
+        const wake = args.wake_time ?? before.wake_time
+        if (!bedtime || !wake) throw new ToolError('That night has no bedtime or wake-up time yet: give both.')
+        checkNight(bedtime, wake)
+        Object.assign(patch, { bedtime, wake_time: wake, sleep_minutes: sleepMinutes(bedtime, wake) })
+      }
+      if (args.quality !== undefined) patch.sleep_quality = args.quality
+      if (args.note) patch.notes = [existing.notes, args.note].filter(Boolean).join('\n').slice(0, 1000)
+      await ctx.data.api.saveHealth(args.date, patch)
+      return { saved: true, ...night({ ...existing, ...patch }), previous: before }
+    },
+  }),
+
+  defineTool({
+    name: 'log_water',
+    lock: ['health'],
+    input: z.object({
+      ml: z.number().int().min(1).max(5000).describe('Millilitres in this drink. It is added to the day, not a new total.'),
+      date: day.optional().describe('Default: today.'),
+      time: hhmm.optional().describe('Default: now, for today.'),
+    }),
+    run: async (args, ctx) => {
+      await requireWater(ctx)
+      const date = args.date ?? ctx.today
+      notFuture(ctx, date, 'Water')
+      const time = args.time ?? (date === ctx.today ? timeStrInTz(new Date(ctx.now), ctx.tz).slice(0, 5) : null)
+      const entry = (await ctx.data.api.logWater(date, args.ml, time)) as Row
+      return { saved: true, entry_id: entry.id, date, ml: args.ml, day_total_ml: await waterTotal(ctx, date), goal_ml: ctx.settings.water_goal_ml }
+    },
+  }),
+
+  defineTool({
+    name: 'update_water_entry',
+    lock: ['health'],
+    input: z.object({
+      entry_id: id.describe('From water_entries in get_daily_health_log.'),
+      ml: z.number().int().min(1).max(5000).describe('The new amount for this drink.'),
+      time: hhmm.optional(),
+    }),
+    run: async (args, ctx) => {
+      await requireWater(ctx)
+      const entry = await ctx.data.one('water_logs', args.entry_id)
+      if (!entry) throw new ToolError('That drink was not found.', 'not_found')
+      await ctx.data.api.editWaterLog(entry, args.ml, args.time ?? clock(entry.log_time))
+      return { saved: true, entry_id: entry.id, date: entry.log_date, ml: args.ml, previous_ml: entry.amount_ml, day_total_ml: await waterTotal(ctx, entry.log_date) }
+    },
+  }),
+
+  defineTool({
+    name: 'update_daily_health',
+    lock: ['health'],
+    input: z.object({
+      date: day.optional().describe('Default: today.'),
+      steps: z.number().int().min(0).max(200000).optional().describe('The day\'s total, replacing what is there.'),
+      weight_kg: z.number().min(20).max(500).optional(),
+      mood: scale.describe('1 (low) to 5 (great).'),
+      stress: scale,
+      motivation: scale,
+      wellbeing: scale,
+      energy: scale,
+      note: text(500).optional().describe('Added to the day\'s note.'),
+    }),
+    run: async (args, ctx) => {
+      const date = args.date ?? ctx.today
+      notFuture(ctx, date, 'Health figures')
+      const columns = { steps: args.steps, weight_kg: args.weight_kg, mood: args.mood, stress: args.stress, motivation: args.motivation, wellbeing: args.wellbeing, energy_level: args.energy }
+      const patch: Row = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== undefined))
+      if (!Object.keys(patch).length && !args.note) throw new ToolError('Say what to record.')
+      const [existing] = await logsBetween(ctx, date, date)
+      if (args.note) patch.notes = [existing?.notes, args.note].filter(Boolean).join('\n').slice(0, 1000)
+      // Only the named columns are sent, so the rest of the day's log stays as it is.
+      await ctx.data.api.saveHealth(date, patch)
+      const previous = Object.fromEntries(Object.keys(patch).filter((k) => k !== 'notes').map((k) => [k, existing?.[k] ?? null]))
+      return { saved: true, date, recorded: patch, previous }
+    },
+  }),
+
+  defineTool({
+    name: 'log_workout',
+    lock: ['fitness'],
+    input: z.object({
+      name: text(80).min(1).describe('For example "Push day" or "Evening run".'),
+      date: day.optional().describe('Default: today.'),
+      kind: z.enum(['strength', 'cardio', 'mixed', 'other']).optional(),
+      duration_minutes: z.number().int().min(0).max(1440).optional(),
+      cardio_minutes: z.number().int().min(0).max(1440).optional(),
+      cardio_distance_km: z.number().min(0).max(1000).optional(),
+      exercises: z.array(z.object({
+        name: text(80).min(1),
+        sets: z.array(z.object({ reps: z.number().int().min(0).max(1000), weight_kg: z.number().min(0).max(1000).optional() })).min(1).max(20),
+      })).max(30).optional(),
+      notes: text(2000).optional(),
+      add_another: z.boolean().optional().describe('Set only after the person agreed to log a second workout with the same name that day.'),
+    }),
+    run: async (args, ctx) => {
+      const date = args.date ?? ctx.today
+      notFuture(ctx, date, 'A workout')
+      const form = workoutFormSchema.safeParse({
+        workout_date: date, routine_id: '', name: args.name, kind: args.kind ?? (args.exercises?.length ? 'strength' : args.cardio_minutes || args.cardio_distance_km ? 'cardio' : 'other'),
+        duration_minutes: args.duration_minutes ?? '', cardio_minutes: args.cardio_minutes ?? '', cardio_distance_km: args.cardio_distance_km ?? '', notes: args.notes ?? '',
+        exercises: (args.exercises ?? []).map((e) => ({ name: e.name, sets: e.sets.map((s) => ({ reps: s.reps, weight: s.weight_kg ?? 0 })) })),
+      })
+      if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
+      const same = await ctx.data.query('workouts', (q) => q.eq('workout_date', date).eq('status', 'completed'))
+      if (!args.add_another && same.some((w) => String(w.name).toLowerCase() === args.name.toLowerCase())) {
+        throw new ToolError(`A workout called "${args.name}" is already logged on ${date}. Ask the person, then call again with add_another: true to log a second one.`, 'already_logged')
+      }
+      const rows = workoutRows(form.data.exercises, await ctx.data.rows('exercises'))
+      const saved = (await ctx.data.api.saveWorkout(workoutFormToPayload(form.data), rows)) as Row | undefined
+      return { saved: true, workout_id: saved?.id ?? null, date, name: args.name, sets_logged: rows.length }
     },
   }),
 ]

@@ -1,6 +1,6 @@
 // Career & Learning and Job Switch: study sessions, learning goals, DSA, revision and applications.
 import { z } from 'zod'
-import { sessionFormSchema, sessionFormToPayload } from '@lifetrack/schemas'
+import { applicationFormSchema, applicationToPayload, blankApplication, sessionFormSchema, sessionFormToPayload } from '@lifetrack/schemas'
 import { countedMinutes, isStudyGoal, topicTotals } from '@lifetrack/core/learning'
 import { goalPercent } from '@lifetrack/core/goals'
 import { funnel, JOB_STATUSES } from '@lifetrack/core/jobs'
@@ -168,6 +168,43 @@ export const careerTools = [
       const scheduled = topics.flatMap((t) => (t.revision_dates ?? []).filter((d: string) => d >= ctx.today && d <= until).map((d: string) => ({ date: d, subject: t.name, category: t.group_name })))
       scheduled.sort((a, b) => a.date.localeCompare(b.date))
       return { today: ctx.today, until, due_today: scheduled.filter((s) => s.date === ctx.today), upcoming: scheduled.filter((s) => s.date > ctx.today) }
+    },
+  }),
+
+  defineTool({
+    name: 'add_job_application',
+    lock: ['jobs'],
+    input: z.object({
+      company: text(120).min(1),
+      job_title: text(120).min(1),
+      status: z.enum(JOB_STATUSES as [string, ...string[]]).optional().describe('Default: interested.'),
+      jd_url: text(2000).optional(),
+      location: text(120).optional(),
+      salary_lpa: z.number().min(0).max(100000).optional().describe('Lakhs per year.'),
+      applied_date: day.optional(),
+      followup_date: day.optional(),
+      source: text(60).optional(),
+      contact_person: text(120).optional(),
+      resume_version: text(80).optional(),
+      notes: text(4000).optional(),
+      add_another: z.boolean().optional().describe('Set only after the person agreed to add the same company and role again.'),
+    }),
+    run: async (args, ctx) => {
+      const { add_another, salary_lpa, ...fields } = args
+      const given = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+      const form = applicationFormSchema.safeParse({ ...blankApplication(), ...given, salary_lpa: salary_lpa === undefined ? '' : String(salary_lpa) })
+      if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
+      const same = (await ctx.data.rows('job_applications')).find(
+        (a) => a.company.toLowerCase() === args.company.toLowerCase() && a.job_title.toLowerCase() === args.job_title.toLowerCase(),
+      )
+      if (same && !add_another) {
+        throw new ToolError(`${same.company} (${same.job_title}) is already on the job board as "${same.status}". Ask the person, then call again with add_another: true to add a second one.`, 'already_logged')
+      }
+      const payload = applicationToPayload(form.data)
+      // The web form's rule: an application that is "applied" with no date was applied today.
+      if (payload.status === 'applied' && !payload.applied_date) payload.applied_date = ctx.today
+      const row = (await ctx.data.api.saveRow('job_applications', null, payload)) as Row
+      return { saved: true, application_id: row.id, company: row.company, job_title: row.job_title, status: row.status, applied_date: row.applied_date ?? null }
     },
   }),
 ]
