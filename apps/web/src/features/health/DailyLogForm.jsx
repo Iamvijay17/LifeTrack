@@ -9,13 +9,14 @@ import { RatingButtons } from './RatingButtons'
 import { SleepDetailsFields } from './SleepDetailsFields'
 import { validateMainSleep } from '@lifetrack/core/healthWellness'
 import { formToLog, logToForm } from '@/domain/health'
+import { assertWaterCoversDrinks, drinksStayNote, formWithDrinks } from '@/domain/nutrition'
 import { sleepMinutes } from '@/domain/sleep'
 import { numberInRange, optionalTime } from '@/lib/validation'
 import { fmtDay, fmtDuration } from '@/lib/dates'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useRecordForm } from '@/hooks/useRecordForm'
-import { saveHealth } from '@/services/api'
+import { addWater, saveHealth } from '@/services/api'
 
 const schema = z
   .object({
@@ -43,7 +44,7 @@ const schema = z
  * One day's health log. Keeps your unsaved text when the log changes elsewhere (another device, or the water dialog):
  * only fields you have not touched are refreshed.
  */
-export function DailyLogForm({ day, today, log, sessions = [], onDayChange }) {
+export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onDayChange }) {
   const {
     register,
     handleSubmit,
@@ -51,13 +52,19 @@ export function DailyLogForm({ day, today, log, sessions = [], onDayChange }) {
     watch,
     setValue,
     formState: { errors, isDirty },
-  } = useRecordForm({ schema, recordKey: day, version: `${log?.id}|${log?.updated_at}`, valuesFor: () => logToForm(log) })
+  } = useRecordForm({
+    schema,
+    recordKey: day,
+    version: `${log?.id}|${log?.updated_at}|${drinksMl}`,
+    valuesFor: () => formWithDrinks(logToForm(log), drinksMl),
+  })
 
   const energy = watch('energy_level')
   const liveSleep = sleepMinutes(watch('bedtime'), watch('wake_time'))
 
   const [save, saving] = useAction(
     async (v) => {
+      assertWaterCoversDrinks(v.water_ml, drinksMl)
       validateMainSleep({ log_date: day, ...v }, sessions, log)
       await saveHealth(day, formToLog(v, log))
       reset(v) // what was just saved is the new baseline
@@ -65,6 +72,7 @@ export function DailyLogForm({ day, today, log, sessions = [], onDayChange }) {
     { success: 'Health log saved' },
   )
   const removeLog = useConfirmedDelete('health_logs', 'Log deleted')
+  const [keepDrinks] = useAction((ml) => addWater(day, ml))
 
   return (
     <Card className="lg:col-span-2">
@@ -120,7 +128,14 @@ export function DailyLogForm({ day, today, log, sessions = [], onDayChange }) {
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => removeLog(log.id, { title: `Delete the log for ${fmtDay(day, 'd MMM')}?` })}
+                onClick={async () => {
+                  const gone = await removeLog(log.id, {
+                    title: `Delete the log for ${fmtDay(day, 'd MMM')}?`,
+                    description: drinksMl ? drinksStayNote(drinksMl) : undefined,
+                  })
+                  // The drinks outlive the log, so the day keeps their water.
+                  if (gone && drinksMl) await keepDrinks(drinksMl)
+                }}
               >
                 <Trash2 className="h-4 w-4" />
                 Delete

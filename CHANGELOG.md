@@ -6,5 +6,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 ## [Unreleased]
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
-### Added (health triggers in Automation Studio)
-- A routine can start from a short night ("sleep under N hours") or from water being below your goal by a chosen time, with two templates. Nothing starts from a value that was not logged, and nothing runs while Health is locked. No migration. **Redeploy `run-automations`** for these to run with the app closed.
+### Fixed (water total: Health and Nutrition agree)
+No migration.
+
+- The logged drinks now count on every day that has them: a day's water in Sleep & Health and in Food & Nutrition (web and phone) is never less than its drinks. A daily log that says less is refused with the way to fix it, and deleting a day's log keeps the drinks' water. Water typed on top of drinks, and days with only a typed total, are unchanged.
+
+### Fixed (December 2026 bug hunt)
+No migration. **Redeploy `run-automations`**, or the report fix below does not reach the server job.

@@ -5,7 +5,7 @@ import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { eachDay, fmtDay, monthEnd, monthStart, timeStrInTz } from '@lifetrack/utils'
 import {
   MEAL_LABEL, analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, frequentFoods, guessMeal, missingDays,
-  categoriesInUse, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, toggleFavorite as toggleFav, viewRange, waterDay, weeklyTrend,
+  categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, toggleFavorite as toggleFav, viewRange, waterDay, weeklyTrend,
 } from '@lifetrack/core/nutrition'
 import { foodLogDraftToForm, type FoodLogForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
@@ -219,7 +219,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
   const weeks = useMemo(() => (view === 'weekly' ? weeklyTrend(n.logs, today, 8, weekStartsOn) : []), [view, n.logs, today, weekStartsOn])
   const goal = n.goals.kcal
   const calorieData = view === 'weekly' ? weeks.map((w: any) => ({ label: w.label, value: w.kcal })) : a.series.map((p: any) => ({ label: view === 'monthly' ? String(p.day) : p.short, value: p.logged ? Math.round(p.kcal) : null }))
-  const waterByDay = new Map<string, number>(n.healthLogs.map((h: any) => [h.log_date, h.water_ml]))
+  const waterByDay = new Map<string, number>(healthLogsWithDrinks(n.healthLogs, n.waterLogs).map((h: any) => [h.log_date, h.water_ml]))
   const waterDays = eachDay(range.from, range.to).map((d) => waterByDay.get(d) || 0).filter(Boolean)
   const avgWater = waterDays.length ? Math.round(waterDays.reduce((s, v) => s + v, 0) / waterDays.length) : null
   const hasData = a.averages.loggedDays > 0

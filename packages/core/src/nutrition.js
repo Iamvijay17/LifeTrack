@@ -517,6 +517,33 @@ export function waterDay(waterLogs, healthLog, date) {
   const total = Math.max(num(healthLog?.water_ml), logged)
   return { entries, total, logged, other: total - logged, last: entries.at(-1) ?? null }
 }
+// The logged drinks are the truth on the days that have them: a day's total is never less than what its drinks add up to. A total above that
+// (water typed into the daily log, or added while the drinks were locked) stays, and so does the total of a day with no drinks.
+export const drinksTotal = (waterLogs, date) => waterLogs.reduce((a, w) => (w.log_date === date ? a + num(w.amount_ml) : a), 0)
+
+/** The health logs as Health and Nutrition show them (the same number as waterDay). A day with drinks but no daily log gets a water-only row. */
+export function healthLogsWithDrinks(healthLogs, waterLogs) {
+  const drinks = new Map()
+  for (const w of waterLogs) drinks.set(w.log_date, (drinks.get(w.log_date) ?? 0) + num(w.amount_ml))
+  const out = healthLogs.map((h) => {
+    const ml = drinks.get(h.log_date)
+    drinks.delete(h.log_date)
+    return ml > num(h.water_ml) ? { ...h, water_ml: ml } : h
+  })
+  for (const [date, ml] of drinks) out.push({ id: `drinks:${date}`, log_date: date, water_ml: ml })
+  return out
+}
+
+/** The daily-log form's values with the water raised to the day's drinks. */
+export const formWithDrinks = (form, drinksMl) => (drinksMl > num(form.water_ml) ? { ...form, water_ml: String(drinksMl) } : form)
+
+/** Throws, with the way to fix it, when a daily log would say less water than the day's drinks. */
+export function assertWaterCoversDrinks(waterMl, drinksMl) {
+  if (num(waterMl) < drinksMl)
+    throw new Error(`${drinksMl} ml of this day's water comes from drinks you logged, so the total can't be lower. To lower it, edit or delete those drinks in the Water tab.`)
+}
+export const drinksStayNote = (drinksMl) => `The ${drinksMl} ml from logged drinks stays. To remove it, delete those drinks in the Water tab.`
+
 export const isValidWaterAmount = (n) => Number.isFinite(n) && Number.isInteger(n) && n >= 1 && n <= MAX_WATER_ML
 
 // ----------------------------------------------------------------- series & analytics

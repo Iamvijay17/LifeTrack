@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Droplets } from 'lucide-react'
 import { lastWaterEntry } from '@lifetrack/core/healthTracking'
+import { waterDay } from '@lifetrack/core/nutrition'
 import { timeStrInTz } from '@lifetrack/utils'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,11 @@ export function WaterDialog({ open, onOpenChange, date }) {
   const [custom, setCustom] = useState('')
   const [added, setAdded] = useState([]) // amounts added here without entries, newest last
   useEffect(() => setAdded([]), [open, date])
-  const current = rows.find((h) => h.log_date === date)?.water_ml ?? 0
+  const current = waterDay(
+    water.rows,
+    rows.find((h) => h.log_date === date),
+    date,
+  ).total
   const lastEntry = keepsEntries ? lastWaterEntry(water.rows, date) : null
   const [log, logging] = useAction(
     (ml) => (keepsEntries ? logWater(date, ml, timeStrInTz(new Date(), settings.timezone)) : addWater(date, ml)),
