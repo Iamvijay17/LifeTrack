@@ -16,6 +16,7 @@ import { registerResources } from './resources/lifetrack.resources'
 import { registerPrompts } from './prompts/productivity.prompts'
 import { createLogger, type Logger } from './utils/logger'
 import { VERSION } from './version'
+import { ICON_PNG, ICON_SVG } from './branding'
 
 const MAX_BODY_BYTES = 64 * 1024
 
@@ -86,7 +87,15 @@ export function createApp(config: Config, options: AppOptions = {}) {
       const who = principals.get(ctx.authInfo as object)
       if (!who) throw new Error('MCP request reached the server factory without an authenticated person')
       const server = new McpServer(
-        { name: 'lifetrack', title: 'LifeTrack', version: VERSION },
+        {
+          name: 'lifetrack',
+          title: 'LifeTrack',
+          version: VERSION,
+          icons: [
+            { src: new URL('/icon.png', config.resource).href, mimeType: 'image/png', sizes: ['192x192'] },
+            { src: new URL('/icon.svg', config.resource).href, mimeType: 'image/svg+xml', sizes: ['any'] },
+          ],
+        },
         { instructions: INSTRUCTIONS },
       )
       const scope = scopeFor(who.principal, who.requestId)
@@ -152,6 +161,11 @@ export function createApp(config: Config, options: AppOptions = {}) {
     const method = request.method
 
     if (path === '/health' && method === 'GET') return json(200, { status: 'ok', version: VERSION, transport: 'streamable-http' })
+    // The logo clients show next to the app. Public, static, and answered before any host check so a browser can fetch it.
+    if (method === 'GET' && (path === '/favicon.ico' || path === '/icon.png' || path === '/apple-touch-icon.png'))
+      return new Response(ICON_PNG, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', ...OPEN_CORS } })
+    if (method === 'GET' && (path === '/icon.svg' || path === '/favicon.svg'))
+      return new Response(ICON_SVG, { headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400', ...OPEN_CORS } })
     // Behind a proxy that forwards a different Host, or a rebound DNS name: refuse.
     const badHost = hostHeaderValidationResponse(request, [hostname, 'localhost', '127.0.0.1', '[::1]'])
     if (badHost) return badHost

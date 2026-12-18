@@ -46,6 +46,18 @@ describe('startup and configuration', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ status: 'ok', transport: 'streamable-http' })
   })
+  it('serves the logo without a sign-in', async () => {
+    for (const path of ['/favicon.ico', '/icon.png']) {
+      const res = await fetch(`${h.url}${path}`)
+      expect(res.status).toBe(200)
+      expect(res.headers.get('content-type')).toBe('image/png')
+      const bytes = new Uint8Array(await res.arrayBuffer())
+      expect([...bytes.slice(1, 4)]).toEqual([0x50, 0x4e, 0x47])
+    }
+    const svg = await fetch(`${h.url}/icon.svg`)
+    expect(svg.headers.get('content-type')).toBe('image/svg+xml')
+    expect(await svg.text()).toContain('<svg')
+  })
   it('records a heartbeat the app can read', async () => {
     await h.app.store.heartbeat(h.url, VERSION)
     const me = await h.person()
