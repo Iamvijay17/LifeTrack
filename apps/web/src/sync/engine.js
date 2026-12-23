@@ -100,6 +100,12 @@ export function createEngine({ db, applied, now = Date.now, rand = Math.random }
       if (have.length !== rows.length) {
         const missing = rows.filter((r) => !have.some((h) => h.id === r.id))
         if (!missing.length) return
+        // A recurring charge that the poster or another device recorded while this one was offline: theirs stands, ours is dropped, never both.
+        const [own] = missing
+        if (op.table === 'transactions' && rows.length === 1 && own.recurring_rule_id) {
+          const [twin] = await db.find(op.table, { recurring_rule_id: own.recurring_rule_id, recurring_date: own.recurring_date })
+          if (twin) return void applied(op.table, { rows: [twin], removedIds: [own.id] })
+        }
         // Something else (a unique rule on other columns) is refusing the missing ones: that is a real rejection.
         throw e
       }

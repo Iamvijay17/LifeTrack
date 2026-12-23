@@ -397,6 +397,68 @@ describe('recurring transactions', () => {
     store.insert = insert
     expect(db('transactions').map((t) => t.note)).toEqual(['Netflix'])
   })
+  describe('marking a bill as paid', () => {
+    const AHEAD = { ...RULE, next_date: '2026-11-08', anchor_day: 8 }
+    const rule1 = () => db('recurring_rules')[0]
+    it('records the coming charge once, today, and the poster then leaves it alone on its due date', async () => {
+      const [r] = await store.insert('recurring_rules', [AHEAD])
+      expect(await api.payRecurring(r, TODAY)).toMatchObject({ posted: true, rule: { next_date: '2026-12-08' } })
+      expect(db('transactions')).toMatchObject([{ amount_paise: 2500000, txn_date: TODAY, recurring_date: '2026-11-08', recurring_rule_id: r.id }])
+      expect(await api.postDueRecurring('2026-11-08')).toBe(0)
+      expect(await api.postDueRecurring('2026-12-08')).toBe(1) // the next one still posts by itself
+      expect(db('transactions')).toHaveLength(2)
+    })
+    it('two devices marking it at the same moment add one transaction', async () => {
+      const [r] = await store.insert('recurring_rules', [AHEAD])
+      const a = device(), b = device()
+      const out = await Promise.all([a.api.payRecurring(r, TODAY), b.api.payRecurring(r, TODAY)])
+      expect(out.map((x) => x.posted).sort()).toEqual([false, true])
+      expect(db('transactions')).toHaveLength(1)
+      expect(rule1().next_date).toBe('2026-12-08')
+    })
+    it('racing the automatic poster on another device adds one transaction', async () => {
+      const [r] = await store.insert('recurring_rules', [RULE])
+      const other = device()
+      const [paid, n] = await Promise.all([api.payRecurring(r, TODAY), other.api.postDueRecurring(TODAY)])
+      expect(Number(paid.posted) + n).toBe(1)
+      expect(db('transactions')).toHaveLength(1)
+      expect(rule1().next_date).toBe('2026-12-01')
+    })
+    it('a device showing an old copy adds nothing: the charge it meant is already recorded', async () => {
+      const [r] = await store.insert('recurring_rules', [RULE])
+      await api.postDueRecurring(TODAY)
+      expect(await device().api.payRecurring(r, TODAY)).toMatchObject({ posted: false, rule: { next_date: '2026-12-01' } })
+      expect(db('transactions')).toHaveLength(1)
+    })
+    it('the unique index alone stops a double payment when the re-read returned old data, and the rule still moves on', async () => {
+      const [r] = await store.insert('recurring_rules', [AHEAD])
+      await store.insert('transactions', { type: 'expense', amount_paise: 1, txn_date: TODAY, recurring_rule_id: r.id, recurring_date: '2026-11-08' })
+      expect(await api.payRecurring(r, TODAY)).toMatchObject({ posted: false })
+      expect(db('transactions')).toHaveLength(1)
+      expect(rule1().next_date).toBe('2026-12-08')
+    })
+    it('refuses a charge that is too far off, a paused bill and a deleted one', async () => {
+      const [far, off, gone] = await store.insert('recurring_rules', [{ ...RULE, next_date: '2026-12-01' }, { ...AHEAD, active: false }, AHEAD])
+      await expect(api.payRecurring(far, TODAY)).rejects.toThrow('cannot be marked as paid yet')
+      await expect(api.payRecurring(off, TODAY)).rejects.toThrow('cannot be marked as paid yet')
+      await device().store.remove('recurring_rules', gone.id)
+      await expect(api.payRecurring(gone, TODAY)).rejects.toThrow('deleted on another device')
+      expect(db('transactions')).toEqual([])
+    })
+    it('the last payment before the end date finishes the bill', async () => {
+      const [r] = await store.insert('recurring_rules', [{ ...AHEAD, end_date: '2026-11-30' }])
+      await api.payRecurring(r, TODAY)
+      expect(rule1()).toMatchObject({ active: false, next_date: '2026-12-08' })
+    })
+    it('a cancelled bill posts nothing and can be restarted', async () => {
+      const [r] = await store.insert('recurring_rules', [AHEAD])
+      const ended = await api.cancelRecurringRule(r, TODAY)
+      expect(ended).toMatchObject({ active: false, end_date: TODAY })
+      expect(await api.postDueRecurring('2027-06-01')).toBe(0)
+      expect(await api.restartRecurringRule(ended, TODAY)).toMatchObject({ active: true, end_date: null, next_date: '2026-11-08' })
+      expect(await api.postDueRecurring('2026-11-08')).toBe(1)
+    })
+  })
   it('paused rules wait; resuming skips what fell due during the pause', async () => {
     const [r] = await store.insert('recurring_rules', [{ ...RULE, next_date: '2026-10-01' }])
     const paused = await api.toggleRecurringRule(r, TODAY)

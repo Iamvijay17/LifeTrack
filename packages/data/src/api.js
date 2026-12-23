@@ -3,6 +3,7 @@ import { nextOccurrence, nextDueDate } from '@lifetrack/core/recurrence'
 import { dueReminders, afterFire, reminderNotification, withAnchorDay } from '@lifetrack/core/reminders'
 import { dismissPatch, isUnread, readPatch, restorePatch, snoozePatch, unreadPatch, validateSnooze } from '@lifetrack/core/notifications'
 import { afterPost, dueOccurrences, dueRules, occurrenceRow, togglePatch as recurringTogglePatch } from '@lifetrack/core/recurring'
+import { cancelPatch, canMarkPaid, paymentRow, restartPatch } from '@lifetrack/core/bills'
 import { MIN_RECORD_SECONDS } from '@lifetrack/core/focus'
 import { DEFAULT_TOPICS, DEFAULT_EXERCISES } from '@lifetrack/constants/defaults'
 import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
@@ -341,6 +342,31 @@ export function createApi(store) {
     return posted
   }
   const toggleRecurringRule = (rule, today) => store.update('recurring_rules', rule.id, recurringTogglePatch(rule, today))
+  /**
+   * Marks a bill's next charge as paid: posts that occurrence now and moves the rule on. `rule` is the row the person was looking at, and its next_date
+   * says which charge they meant: if the automatic poster or another device recorded it first, nothing is added and `posted` is false. Two devices at the
+   * same instant are settled by the occurrence's unique index, exactly as in postDueRecurring; if the run dies between the two writes, the next one
+   * finds the occurrence taken and only advances the rule.
+   */
+  async function payRecurring(rule, today) {
+    await store.load('recurring_rules')
+    await store.refetch('recurring_rules')
+    const now = store.peek('recurring_rules').find((r) => r.id === rule.id)
+    if (!now) throw new AppError('This bill was deleted on another device.')
+    if (now.next_date !== rule.next_date) return { posted: false, rule: now }
+    if (!canMarkPaid(now, today)) throw new AppError('This bill cannot be marked as paid yet.')
+    let posted = true
+    try {
+      await store.insert('transactions', paymentRow(now, today))
+    } catch (e) {
+      if (e.code === '23503') throw new AppError('This bill was deleted on another device.')
+      if (e.code !== '23505') throw e
+      posted = false
+    }
+    return { posted, rule: await store.update('recurring_rules', now.id, afterPost(now, now.next_date)) }
+  }
+  const cancelRecurringRule = (rule, today) => store.update('recurring_rules', rule.id, cancelPatch(rule, today))
+  const restartRecurringRule = (rule, today) => store.update('recurring_rules', rule.id, restartPatch(rule, today))
 
   // ------------------------------------------------------------- reminders
   /**
@@ -687,5 +713,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

@@ -5,6 +5,7 @@ import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
+import { Segmented } from '@/components/ui/misc'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
@@ -33,6 +34,7 @@ import { FilteredSummary } from './FilteredSummary'
 import { CategoryBudgets } from './CategoryBudgets'
 import { EMPTY_FILTERS, toQuery } from './filterState'
 import { FinanceStats } from './FinanceStats'
+import { BillsView } from './BillsView'
 import { BudgetAlert } from './BudgetAlert'
 import { FinanceCharts } from './FinanceCharts'
 import { RecurringRules } from './RecurringRules'
@@ -40,6 +42,11 @@ import { SavingsGoals } from './SavingsGoals'
 import { TransactionList } from './TransactionList'
 import { TransactionDialog } from './TransactionDialog'
 import { BudgetDialog } from './BudgetDialog'
+
+const VIEWS = [
+  { value: 'overview', label: 'Overview' },
+  { value: 'bills', label: 'Bills & subscriptions' },
+]
 
 export default function FinancePage() {
   const today = useToday()
@@ -51,6 +58,7 @@ export default function FinancePage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [sort, setSort] = useState('newest')
   const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'bills' ? 'bills' : 'overview'
   // Deep link from global search: /finance?month=yyyy-MM-01. The filters are cleared so the linked transaction is not hidden.
   useEffect(() => {
     const target = params.get('month')
@@ -152,55 +160,66 @@ export default function FinancePage() {
           </>
         }
       />
+      <Segmented
+        aria-label="Finance view"
+        className="mb-5"
+        value={view}
+        onChange={(v) => setParams(v === 'bills' ? { view: v } : {}, { replace: true })}
+        options={VIEWS}
+      />
       <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
-        <div className="space-y-5">
-          <PeriodNav period={period} resolved={resolved} onChange={setPeriod} />
-          <FilterBar filters={filters} onChange={setFilters} onClear={clearFilters} categories={categories} />
-          {filtering && (
-            <FilteredSummary stats={stats} total={periodTx.length} periodLabel={resolved.label} money={money} onExport={exportFiltered} />
-          )}
-          <FinanceStats
-            sum={sum}
-            expenseCount={rows.filter((t) => t.type === 'expense').length}
-            isOverride={budget.isOverride}
-            money={money}
-            onEditBudget={() => setBudgetOpen(true)}
-            changes={changes}
-            previous={resolved.previous}
-            budgetNote={budgetNote}
-            noBudgetMonth={!budgetMonth}
-          />
-          {budgetMonth && <BudgetAlert sum={monthSum} money={money} onEdit={() => setBudgetOpen(true)} />}
-          <FinanceCharts
-            stats={stats}
-            rows={rows}
-            period={resolved}
-            trendRows={trendRows}
-            trend={trend}
-            today={today}
-            money={money}
-            weekStartsOn={weekStartsOn}
-          />
-          <CategoryBudgets budgets={data.budgets} transactions={all} month={budgetMonth} overallPaise={budget.paise} money={money} />
-          <SavingsGoals money={money} />
-          <RecurringRules money={money} transactions={data.transactions} today={today} />
-          <TransactionList
-            key={JSON.stringify([period, query, sort])} // a different view starts at its first page
-            rows={rows}
-            total={periodTx.length}
-            sort={sort}
-            onSort={setSort}
-            withYear={resolved.from.slice(0, 4) !== resolved.to.slice(0, 4)}
-            money={money}
-            onAdd={() => addTransaction()}
-            onClear={clearFilters}
-            onEdit={editTransaction}
-            onDuplicate={duplicateTransaction}
-            rowProps={rowProps}
-          />
-        </div>
+        {view === 'bills' ? (
+          <BillsView money={money} transactions={all} today={today} />
+        ) : (
+          <div className="space-y-5">
+            <PeriodNav period={period} resolved={resolved} onChange={setPeriod} />
+            <FilterBar filters={filters} onChange={setFilters} onClear={clearFilters} categories={categories} />
+            {filtering && (
+              <FilteredSummary stats={stats} total={periodTx.length} periodLabel={resolved.label} money={money} onExport={exportFiltered} />
+            )}
+            <FinanceStats
+              sum={sum}
+              expenseCount={rows.filter((t) => t.type === 'expense').length}
+              isOverride={budget.isOverride}
+              money={money}
+              onEditBudget={() => setBudgetOpen(true)}
+              changes={changes}
+              previous={resolved.previous}
+              budgetNote={budgetNote}
+              noBudgetMonth={!budgetMonth}
+            />
+            {budgetMonth && <BudgetAlert sum={monthSum} money={money} onEdit={() => setBudgetOpen(true)} />}
+            <FinanceCharts
+              stats={stats}
+              rows={rows}
+              period={resolved}
+              trendRows={trendRows}
+              trend={trend}
+              today={today}
+              money={money}
+              weekStartsOn={weekStartsOn}
+            />
+            <CategoryBudgets budgets={data.budgets} transactions={all} month={budgetMonth} overallPaise={budget.paise} money={money} />
+            <SavingsGoals money={money} />
+            <RecurringRules money={money} transactions={data.transactions} today={today} />
+            <TransactionList
+              key={JSON.stringify([period, query, sort])} // a different view starts at its first page
+              rows={rows}
+              total={periodTx.length}
+              sort={sort}
+              onSort={setSort}
+              withYear={resolved.from.slice(0, 4) !== resolved.to.slice(0, 4)}
+              money={money}
+              onAdd={() => addTransaction()}
+              onClear={clearFilters}
+              onEdit={editTransaction}
+              onDuplicate={duplicateTransaction}
+              rowProps={rowProps}
+            />
+          </div>
+        )}
       </DataGate>
-      <SelectionBar selection={sel} noun="transaction" build={() => bulk([...sel.selected])} />
+      {view === 'overview' && <SelectionBar selection={sel} noun="transaction" build={() => bulk([...sel.selected])} />}
       <TransactionDialog
         open={txnDialog.open}
         txn={txnDialog.txn}

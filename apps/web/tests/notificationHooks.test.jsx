@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   ready: new Set(),
   load: vi.fn(),
   settings: null,
+  locked: null,
 }))
 
 vi.mock('sonner', () => ({
@@ -43,6 +44,7 @@ vi.mock('@/services/api', () => ({
   markNotificationRead: (n) => mocks.read(n),
   refreshNotification: (n, patch) => mocks.refresh(n, patch),
 }))
+vi.mock('@/features/security/useModuleLocks', () => ({ useModuleLocks: () => ({ isLocked: (m) => mocks.locked === m }) }))
 vi.mock('@/features/notifications/useNotificationSettings', () => ({ useNotificationSettings: () => mocks.settings }))
 
 import { useNotificationDelivery } from '@/features/notifications/useNotificationDelivery'
@@ -387,6 +389,54 @@ describe('useSmartNotifications', () => {
     mocks.ready.add('habit_logs')
     await tick(60_000)
     expect(mocks.raise).toHaveBeenCalledWith(expect.objectContaining({ key: `src:habits:${D}`, title: '1 habit left today' }))
+  })
+
+  describe('bills', () => {
+    const bill = {
+      id: 'r1',
+      type: 'expense',
+      amount_paise: 1500000,
+      category: 'Bills',
+      note: 'Rent',
+      frequency: 'monthly',
+      anchor_day: 14,
+      next_date: '2026-11-14',
+      end_date: null,
+      active: true,
+    }
+    const KEY = 'src:bills-soon:2026-11-14'
+    const raised = { id: 'n1', dedupe_key: KEY, kind: 'bill', title: 'Rent is due on Sat, 14 Nov', body: '₹15,000', created_at: iso(NOW) }
+    beforeEach(() => {
+      mocks.tables = { tasks: [], recurring_rules: [bill], notifications: [] }
+    })
+    afterEach(() => (mocks.locked = null))
+
+    it('announces a bill due in three days, opening the bills list', async () => {
+      await run()
+      expect(mocks.raise).toHaveBeenCalledWith(expect.objectContaining({ key: KEY, kind: 'bill', link: '/finance?view=bills' }))
+    })
+    it('says nothing while Finance is locked or its notifications are off', async () => {
+      mocks.locked = 'finance'
+      const locked = await run()
+      expect(mocks.raise).not.toHaveBeenCalled()
+      locked.unmount()
+      mocks.locked = null
+      mocks.settings = settingsFor({ prefs: { bill: false } })
+      await run()
+      expect(mocks.raise).not.toHaveBeenCalled()
+    })
+    it('is marked read once the bill is paid, but not because Finance is locked', async () => {
+      mocks.tables.notifications = [raised]
+      mocks.tables.recurring_rules = []
+      mocks.locked = 'finance'
+      const locked = await run()
+      expect(mocks.read).not.toHaveBeenCalled()
+      locked.unmount()
+      mocks.locked = null
+      mocks.tables.recurring_rules = [{ ...bill, next_date: '2026-12-14' }]
+      await run()
+      expect(mocks.read).toHaveBeenCalledWith(raised)
+    })
   })
 
   describe('the "not logged today" nudge', () => {

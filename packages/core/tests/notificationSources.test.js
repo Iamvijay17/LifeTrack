@@ -169,6 +169,25 @@ describe('dueCandidates and sourceTables', () => {
   })
 })
 
+describe('bills coming up', () => {
+  const bill = (o) => ({ id: 'r', type: 'expense', amount_paise: 1500000, category: 'Bills', note: 'Rent', frequency: 'monthly', anchor_day: 14, next_date: '2026-11-14', end_date: null, active: true, ...o })
+  const soon = (rules, o) => run({ recurringRules: rules }, o).filter((c) => c.key.startsWith('src:bills-soon:'))
+  it('three days ahead, in the morning, once per due date, opening the bills list', () => {
+    expect(soon([bill()])).toEqual([{ key: 'src:bills-soon:2026-11-14', kind: 'bill', priority: 'normal', title: 'Rent is due on Sat, 14 Nov', body: '₹15,000', link: '/finance?view=bills', dueMs: at(D, '08:00'), expiresMs: at('2026-11-12', '00:00') }])
+    expect(soon([bill(), bill({ id: 'n', note: 'Netflix', amount_paise: 64900 })])[0]).toMatchObject({ title: '2 bills are due on Sat, 14 Nov', body: 'Rent ₹15,000 · Netflix ₹649' })
+  })
+  it('not for daily or weekly bills, income, paused or ended rules, other days, or with Finance notifications off', () => {
+    for (const o of [{ frequency: 'daily' }, { frequency: 'weekly' }, { type: 'income' }, { active: false }, { end_date: '2026-11-13' }, { next_date: '2026-11-15' }]) expect(soon([bill(o)])).toEqual([])
+    expect(soon([bill()], { prefs: { bill: false } })).toEqual([])
+  })
+  it('paying the bill takes its unread notices down; a category that was not checked leaves them', () => {
+    const rows = ['src:bills-soon:2026-11-14', 'src:bills-tomorrow:2026-11-12', 'src:bills-soon:2026-11-13'].map((dedupe_key, i) => ({ id: String(i), dedupe_key, title: 'x', body: '', read_at: null, dismissed_at: null, created_at: '2026-11-11T03:00:00Z' }))
+    const paid = run({ recurringRules: [bill({ next_date: '2026-12-14' })] })
+    expect(staleSources(rows, paid, { today: D, kinds: ['bill'] }).done.map((r) => r.id)).toEqual(['0', '1'])
+    expect(staleSources(rows, paid, { today: D, kinds: ['task'] }).done).toEqual([])
+  })
+})
+
 describe('staleSources', () => {
   const row = (o) => ({ id: 'n', dedupe_key: `src:tasks-overdue:${D}`, title: '3 overdue tasks', body: 'a · b · c', read_at: null, dismissed_at: null, created_at: '2026-11-11T02:30:00Z', ...o })
   const ctx = { today: D, kinds: ['task', 'habit', 'workout'] }

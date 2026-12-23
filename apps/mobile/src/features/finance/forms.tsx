@@ -63,10 +63,11 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
   )
 }
 
-export function RecurringRuleForm({ visible, rule, today, onClose }: { visible: boolean; rule: any | null; today: string; onClose: () => void }) {
+/** `bill` is the Bills view's wording of the same form: always an expense, starting in `category`. */
+export function RecurringRuleForm({ visible, rule, today, onClose, bill = false, category }: { visible: boolean; rule: any | null; today: string; onClose: () => void; bill?: boolean; category?: string }) {
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
-  const blank = () => blankRecurringRule(first('expense'), today)
+  const blank = () => blankRecurringRule(category ?? first('expense'), today)
   const { values, errors, set, reset, validate } = useZodForm(recurringRuleFormSchema, blank())
   useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank()) }, [visible, rule?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
@@ -78,16 +79,16 @@ export function RecurringRuleForm({ visible, rule, today, onClose }: { visible: 
   })
   const type = values.type as TxType
   return (
-    <Sheet visible={visible} title={rule ? 'Edit recurring rule' : 'New recurring rule'} onClose={onClose} footer={<Button title={rule ? 'Save changes' : 'Create rule'} onPress={save} loading={pending} />}>
-      <Segmented value={type} options={TX_TYPES as { value: TxType; label: string }[]} onChange={(v) => { set('type', v); if (!(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[v].includes(values.category)) set('category', first(v)) }} />
+    <Sheet visible={visible} title={`${rule ? 'Edit' : 'New'} ${bill ? 'bill' : 'recurring rule'}`} onClose={onClose} footer={<Button title={rule ? 'Save changes' : bill ? 'Add bill' : 'Create rule'} onPress={save} loading={pending} />}>
+      {bill ? null : <Segmented value={type} options={TX_TYPES as { value: TxType; label: string }[]} onChange={(v) => { set('type', v); if (!(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[v].includes(values.category)) set('category', first(v)) }} />}
       <Field label={`Amount (${CURRENCIES[settings.currency]?.symbol ?? '₹'})`} value={values.amount} onChangeText={(t) => set('amount', t)} error={errors.amount} keyboardType="decimal-pad" placeholder="0.00" autoFocus={!rule} />
       <ChipGroup label="Repeats" value={values.frequency} options={FREQUENCIES as { value: typeof values.frequency; label: string }[]} onChange={(v) => set('frequency', v)} />
-      <DateField label={rule ? 'Next date' : 'First date'} value={values.next_date} onChange={(v) => set('next_date', v)} error={errors.next_date} />
+      <DateField label={bill ? 'Due date' : rule ? 'Next date' : 'First date'} value={values.next_date} onChange={(v) => set('next_date', v)} error={errors.next_date} />
       {!rule && values.next_date < today ? <Txt variant="small" muted>Every charge from this date up to today is added when you save.</Txt> : null}
       <DateField label="End date (optional)" value={values.end_date} onChange={(v) => set('end_date', v)} error={errors.end_date} clearable />
       <CategoryPicker type={type} value={values.category} onChange={(v) => set('category', v)} />
       <ChipGroup label="Payment method" value={values.payment_method} options={(PAYMENT_METHODS as string[]).map((m) => ({ value: m as typeof values.payment_method, label: m }))} onChange={(v) => set('payment_method', v)} />
-      <Field label="Note" value={values.note} onChangeText={(t) => set('note', t)} error={errors.note} placeholder="e.g. Rent" maxLength={300} />
+      <Field label={bill ? 'Name' : 'Note'} value={values.note} onChangeText={(t) => set('note', t)} error={errors.note} placeholder="e.g. Rent" maxLength={300} />
     </Sheet>
   )
 }

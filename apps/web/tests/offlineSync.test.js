@@ -631,6 +631,49 @@ describe('upserts offline', () => {
   })
 })
 
+describe('a recurring charge recorded offline', () => {
+  const charge = { type: 'expense', amount_paise: 100, txn_date: '2026-11-01', recurring_rule_id: 'r1', recurring_date: '2026-11-01' }
+  // The occurrence's unique index, which the small server above does not have.
+  const uniqueOccurrence = () => {
+    const insert = server.current.insert
+    server.current.insert = async (t, rows) => {
+      if (
+        rows.some((r) =>
+          server.current
+            .rows(t)
+            .some((x) => x.recurring_rule_id && x.recurring_rule_id === r.recurring_rule_id && x.recurring_date === r.recurring_date),
+        )
+      )
+        throw new AppError('That record already exists.', { code: '23505' })
+      return insert(t, rows)
+    }
+  }
+  it('gives way to the one another device recorded meanwhile: one row, nothing left to sort out', async () => {
+    uniqueOccurrence()
+    await boot()
+    await loaded('transactions')
+    setOnline(false)
+    await store.insert('transactions', charge)
+    const theirs = server.current.other.add('transactions', charge)
+    setOnline(true)
+    await sync.syncNow()
+    expect(sync.entries()).toEqual([])
+    expect(server.current.rows('transactions').map((r) => r.id)).toEqual([theirs.id])
+    expect(store.peek('transactions').map((r) => r.id)).toEqual([theirs.id])
+  })
+  it('is sent as usual when nobody else recorded it', async () => {
+    uniqueOccurrence()
+    await boot()
+    await loaded('transactions')
+    setOnline(false)
+    await store.insert('transactions', charge)
+    setOnline(true)
+    await sync.syncNow()
+    expect(server.current.rows('transactions')).toHaveLength(1)
+    expect(sync.entries()).toEqual([])
+  })
+})
+
 describe('status for the UI', () => {
   it('moves through offline → waiting → synced', async () => {
     await boot()

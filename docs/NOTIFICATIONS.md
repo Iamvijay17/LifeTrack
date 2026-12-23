@@ -54,7 +54,7 @@ components only wire them up.
 | Tasks | smart | `src:tasks-today:<day>`, `src:tasks-overdue:<day>` | the morning time: "3 tasks due today", "2 overdue tasks" |
 | Habits | smart | `src:habits:<day>` | the evening time, only if some are left |
 | Fitness | smart | `src:workout:<day>` | the morning time, if today has a workout planned and not done |
-| Finance | smart | `src:bills-today:<day>`, `src:bills-tomorrow:<day>`, `src:budget:<month>:<level>` | bills: morning / evening; budget: as soon as 80 % or 100 % is passed |
+| Finance | smart | `src:bills-today:<day>`, `src:bills-tomorrow:<day>`, `src:bills-soon:<due day>`, `src:budget:<month>:<level>` | bills: today in the morning, tomorrow in the evening, monthly and yearly ones also three days ahead in the morning; silent while Finance is locked; budget: as soon as 80 % or 100 % is passed |
 | Jobs | smart | `src:interview:<id>:<lead>`, `src:followups:<day>` | an interview heads-up (15 min to 1 day before); follow-ups in the morning |
 | Learning | smart | `src:revision:<day>` | the morning time: topics to revise today |
 | Goals | smart | `src:goals:<day>` | the morning time: goals and milestones due today or tomorrow |

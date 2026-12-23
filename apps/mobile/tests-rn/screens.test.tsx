@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { addDays, todayStr } from '@lifetrack/utils'
 import { queryClient } from '../src/data/client'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Accent, moduleForSegment } from '../src/ui/accent'
@@ -186,5 +187,17 @@ describe('finance filters', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
     expect(await screen.findByText('1 of 2 transactions')).toBeTruthy()
     expect(screen.getByText('Filtered results')).toBeTruthy()
+  }, 20000)
+  it('the bills tab lists what is due with its totals, and offers to mark it as paid', async () => {
+    const day = todayStr('Asia/Kolkata')
+    const rule = (id: string, o: object) => ({ id, type: 'expense', amount_paise: 120000, category: 'Bills', payment_method: 'UPI', note: id, frequency: 'monthly', anchor_day: 1, next_date: addDays(day, 2), end_date: null, active: true, ...o })
+    mockTables = { recurring_rules: [rule('Rent', {}), rule('Netflix', { category: 'Subscriptions', frequency: 'yearly', next_date: addDays(day, 200) }), rule('Salary', { type: 'income' })] }
+    await show(Finance, 'finance')
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Bills & subscriptions' }))
+    expect(await screen.findByText('Due in 2 days', {}, { timeout: 8000 })).toBeTruthy()
+    expect(screen.getByText('₹1,300')).toBeTruthy() // 1,200 + 1,200 / 12
+    expect(screen.queryByText('Salary')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Mark Rent as paid' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Mark Netflix as paid' })).toBeNull()
   }, 20000)
 })

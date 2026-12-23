@@ -281,7 +281,7 @@ describe('savings goals', () => {
   })
   it('RecurringRules waits for the load too', () => {
     mocks.state.recurring_rules = { loading: true }
-    render(<RecurringRules money={money} transactions={[]} today={TODAY} />)
+    render(<RecurringRules money={money} transactions={[]} today={TODAY} />, { wrapper: MemoryRouter })
     expect(screen.queryByText('No recurring transactions')).toBeNull()
     expect(screen.getByRole('status')).toHaveTextContent('Loading')
   })

@@ -16,7 +16,16 @@ const TYPES = [
   { value: 'savings', label: 'Savings' },
 ]
 
-export function RecurringRuleDialog({ open, onOpenChange, rule, transactions, today }) {
+/** `bill` is the Bills view's wording of the same form: always an expense, starting in `category`. */
+export function RecurringRuleDialog({
+  open,
+  onOpenChange,
+  rule,
+  transactions,
+  today,
+  bill = false,
+  category = CATEGORIES_BY_TYPE.expense[0],
+}) {
   const { settings } = useSettings()
   const {
     register,
@@ -30,11 +39,11 @@ export function RecurringRuleDialog({ open, onOpenChange, rule, transactions, to
     open,
     entity: rule,
     schema: recurringRuleFormSchema,
-    blank: blankRecurringRule(CATEGORIES_BY_TYPE.expense[0], today),
+    blank: blankRecurringRule(category, today),
     table: 'recurring_rules',
     fromEntity: recurringRuleToForm,
     toRow: (v) => recurringRuleToPayload(v, rule),
-    success: rule ? 'Recurring rule updated' : 'Recurring rule added',
+    success: `${bill ? 'Bill' : 'Recurring rule'} ${rule ? 'updated' : 'added'}`,
     onDone: () => onOpenChange(false),
   })
   const type = watch('type')
@@ -43,27 +52,29 @@ export function RecurringRuleDialog({ open, onOpenChange, rule, transactions, to
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={rule ? 'Edit recurring rule' : 'New recurring rule'}
+      title={`${rule ? 'Edit' : 'New'} ${bill ? 'bill' : 'recurring rule'}`}
       pending={pending}
       onSubmit={onSubmit}
       dirty={isDirty}
     >
-      <Controller
-        control={control}
-        name="type"
-        render={({ field }) => (
-          <Segmented
-            aria-label="Transaction type"
-            className="w-full [&>button]:flex-1"
-            value={field.value}
-            options={TYPES}
-            onChange={(v) => {
-              field.onChange(v)
-              if (!categoryOptions(v, transactions).includes(watch('category'))) setValue('category', CATEGORIES_BY_TYPE[v][0])
-            }}
-          />
-        )}
-      />
+      {!bill && (
+        <Controller
+          control={control}
+          name="type"
+          render={({ field }) => (
+            <Segmented
+              aria-label="Transaction type"
+              className="w-full [&>button]:flex-1"
+              value={field.value}
+              options={TYPES}
+              onChange={(v) => {
+                field.onChange(v)
+                if (!categoryOptions(v, transactions).includes(watch('category'))) setValue('category', CATEGORIES_BY_TYPE[v][0])
+              }}
+            />
+          )}
+        />
+      )}
       <div className="grid grid-cols-2 gap-3">
         <Field label={`Amount (${CURRENCIES[settings.currency]?.symbol ?? '₹'})`} error={errors.amount?.message}>
           <Input autoFocus inputMode="decimal" placeholder="0.00" {...register('amount')} />
@@ -79,7 +90,7 @@ export function RecurringRuleDialog({ open, onOpenChange, rule, transactions, to
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={rule ? 'Next date' : 'First date'} error={errors.next_date?.message}>
+        <Field label={bill ? 'Due date' : rule ? 'Next date' : 'First date'} error={errors.next_date?.message}>
           <Input type="date" {...register('next_date')} />
         </Field>
         <Field label="End date (optional)" error={errors.end_date?.message}>
@@ -95,7 +106,7 @@ export function RecurringRuleDialog({ open, onOpenChange, rule, transactions, to
           ))}
         </Select>
       </Field>
-      <Field label="Note" error={errors.note?.message}>
+      <Field label={bill ? 'Name' : 'Note'} error={errors.note?.message}>
         <Input placeholder="e.g. Rent" {...register('note')} />
       </Field>
     </FormDialog>

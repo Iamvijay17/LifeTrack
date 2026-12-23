@@ -141,6 +141,9 @@ sequenceDiagram
 (`dueOccurrences`, capped by `MAX_CATCH_UP`), insert each as a `transactions` row **dated the day it fell due**, then advance `next_date`. The unique index
 `transactions_recurring_occurrence_uq` makes concurrent devices safe. Nothing posts while no device has the app open.
 
+**Mark as paid** (`payRecurring(rule, today)`) inserts the same row for the rule's next occurrence before its due date and advances the rule. If the rule has moved on
+since the person looked, or the index refuses the row, nothing is added. A queued offline insert that meets another device's row for the occurrence is dropped in favour of it.
+
 ## 8. Backup / restore flow
 
 Export reads every table straight from the database (not the cache) into `{app, version, exported_at, tables}`. Restore validates the envelope with Zod

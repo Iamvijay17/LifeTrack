@@ -20,7 +20,7 @@ const TICK_MS = 60_000
 const START_DELAY_MS = 2_000
 // Finishing a task or ticking a habit takes its notification down (or updates it) this long after the change, without waiting for the next tick.
 const SETTLE_DELAY_MS = 1_000
-const SETTLE_TABLES = new Set(['tasks', 'habits', 'habit_logs', 'habit_pauses', 'workouts', 'routines'])
+const SETTLE_TABLES = new Set(['tasks', 'habits', 'habit_logs', 'habit_pauses', 'workouts', 'routines', 'recurring_rules'])
 const DONE_MEMORY_MS = 7 * 86_400_000
 
 const memory = (uid) => `lifetrack:raised:${uid}`
@@ -71,6 +71,7 @@ export function useSmartNotifications() {
       const usable = { ...prefs }
       // The "not logged today" nudge checks each module on its own below, so one locked or slow table does not silence the rest.
       for (const kind of SOURCE_KINDS) if (kind !== 'log' && !SOURCE_TABLES[kind].every(store.isReady)) usable[kind] = false
+      if (locked.finance) usable.bill = false // a locked Finance says nothing: no bill names in a notification, and no rows is not "all paid"
       const peek = store.peek
       const rowsOf = (table, isLockedModule) => (isLockedModule || !store.isReady(table) ? null : peek(table))
       const nowMs = Date.now()
@@ -107,7 +108,13 @@ export function useSmartNotifications() {
     /** Updates, or marks read, the notifications that no longer say what is true. */
     const settle = async ({ candidates, nowMs, today, prefs }) => {
       if (stopped || !store.isFresh('notifications')) return
-      const kinds = SOURCE_KINDS.filter((k) => k !== 'log' && categoryEnabled(prefs, k) && SOURCE_TABLES[k].every(store.isFresh))
+      const kinds = SOURCE_KINDS.filter(
+        (k) =>
+          k !== 'log' &&
+          !(k === 'bill' && latest.current.locked.finance) &&
+          categoryEnabled(prefs, k) &&
+          SOURCE_TABLES[k].every(store.isFresh),
+      )
       const { done, changed } = staleSources(store.peek('notifications'), candidates, { today, kinds })
       const jobs = changed.map(({ row, patch }) => refreshNotification(row, patch))
       for (const row of done) {
