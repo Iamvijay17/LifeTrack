@@ -18,7 +18,8 @@ export function TaskForm({ visible, task, defaultDate, onClose }: { visible: boo
     const v = validate()
     if (!v) return
     const payload = taskFormToPayload(v)
-    if (task) await store.update('tasks', task.id, payload)
+    // A time of day (set in the calendar) needs a date, so clearing the date clears the time with it.
+    if (task) await store.update('tasks', task.id, payload.due_date ? payload : { ...payload, start_time: null, end_time: null })
     else await api.createTask(payload)
     onClose()
   })

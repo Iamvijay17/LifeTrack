@@ -2,7 +2,7 @@
 
 /** Web-style link paths (what the server stores in notifications.link) → mobile routes. Unknown links fall back to the dashboard. */
 const TABS = new Set(['/planner', '/habits', '/finance'])
-const MODULES = new Set(['learning', 'jobs', 'fitness', 'health', 'nutrition', 'focus', 'notes', 'goals', 'analytics', 'settings', 'notifications'])
+const MODULES = new Set(['calendar', 'learning', 'jobs', 'fitness', 'health', 'nutrition', 'focus', 'notes', 'goals', 'analytics', 'settings', 'notifications'])
 // Web pages that have no mobile screen yet map to the closest useful place.
 const FALLBACK: Record<string, string> = { '/reports': '/module/analytics', '/export': '/module/settings' }
 
@@ -11,6 +11,7 @@ export function webLinkToRoute(link: string | null | undefined): string {
   let path = link.trim()
   try { if (/^[a-z]+:\/\//i.test(path)) path = new URL(path).pathname } catch { return '/' }
   const tab = /\?(?:[^#]*&)?tab=([a-z]+)/.exec(link)?.[1]
+  const date = /\?(?:[^#]*&)?date=(\d{4}-\d{2}-\d{2})(?=[&#]|$)/.exec(link)?.[1]
   path = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/'
   if (path === '/') return '/'
   if (path === '/finance' && /\?(?:[^#]*&)?view=bills(?:[&#]|$)/.test(link)) return '/finance?view=bills'
@@ -18,6 +19,8 @@ export function webLinkToRoute(link: string | null | undefined): string {
   if (FALLBACK[path]) return FALLBACK[path]
   const m = /^\/(?:module\/)?([a-z]+)$/.exec(path)
   if (!m || !MODULES.has(m[1])) return '/'
+  // A calendar alert names the day it is about.
+  if (m[1] === 'calendar' && date) return `/module/calendar?date=${date}`
   // The health screen is the one that opens on a named section.
   return m[1] === 'health' && tab ? `/module/health?tab=${tab}` : `/module/${m[1]}`
 }

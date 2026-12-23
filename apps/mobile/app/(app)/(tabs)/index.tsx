@@ -38,7 +38,7 @@ const QUICK_LOOK: Record<string, { icon: IconName; module: any }> = {
   habit: { icon: 'checkmark-done-outline', module: 'habits' },
   application: { icon: 'briefcase-outline', module: 'jobs' },
 }
-const AGENDA_MODULE: Record<string, any> = { task: 'planner', habit: 'habits', workout: 'fitness', interview: 'jobs', reminder: 'notifications', revision: 'learning', followup: 'jobs', bill: 'finance' }
+const AGENDA_MODULE: Record<string, any> = { event: 'planner', task: 'planner', habit: 'habits', workout: 'fitness', interview: 'jobs', reminder: 'notifications', revision: 'learning', followup: 'jobs', bill: 'finance' }
 const ACTIVITY_MODULE: Record<string, any> = { task: 'planner', study: 'learning', workout: 'fitness', money: 'finance', job: 'jobs', habit: 'habits' }
 
 /** Ticks here and nowhere else, so a second passing re-renders only these few characters. */
@@ -53,9 +53,9 @@ const HeroChip = ({ children }: { children: ReactNode }) => {
 
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 const KIND_ICON: Record<string, IconName> = { task: 'checkmark-circle-outline', study: 'book-outline', workout: 'barbell-outline', money: 'wallet-outline', job: 'briefcase-outline', habit: 'repeat-outline' }
-const UPCOMING_ICON: Record<string, IconName> = { overdue: 'alert-circle-outline', task: 'checkbox-outline', interview: 'briefcase-outline', followup: 'send-outline', goal: 'flag-outline', milestone: 'flag-outline', reminder: 'notifications-outline', recurring: 'repeat-outline' }
+const UPCOMING_ICON: Record<string, IconName> = { event: 'calendar-outline', overdue: 'alert-circle-outline', task: 'checkbox-outline', interview: 'briefcase-outline', followup: 'send-outline', goal: 'flag-outline', milestone: 'flag-outline', reminder: 'notifications-outline', recurring: 'repeat-outline' }
 const UPCOMING_ROUTE: Record<string, string> = { overdue: '/planner', task: '/planner', interview: '/module/jobs', followup: '/module/jobs', goal: '/module/goals', milestone: '/module/goals', reminder: '/module/notifications', recurring: '/finance' }
-const AGENDA_ICON: Record<string, IconName> = { task: 'ellipse-outline', habit: 'repeat-outline', workout: 'barbell-outline', interview: 'briefcase-outline', reminder: 'notifications-outline', revision: 'school-outline', followup: 'send-outline', bill: 'wallet-outline' }
+const AGENDA_ICON: Record<string, IconName> = { event: 'calendar-outline', task: 'ellipse-outline', habit: 'repeat-outline', workout: 'barbell-outline', interview: 'briefcase-outline', reminder: 'notifications-outline', revision: 'school-outline', followup: 'send-outline', bill: 'wallet-outline' }
 const AGENDA_ROUTE: Record<string, string> = { task: '/planner', habit: '/habits', workout: '/module/fitness', interview: '/module/jobs', reminder: '/module/notifications', revision: '/module/learning', followup: '/module/jobs', bill: '/finance' }
 const GUIDE_ROUTE: Record<string, string> = { habit: '/habits', goal: '/module/goals', health: '/module/health' }
 const GUIDE_QUICK: Record<string, string> = { task: 'task', money: 'expense' }
@@ -75,7 +75,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
           ) : (
             <View style={{ width: 44, alignItems: 'center' }}><IconTile name={AGENDA_ICON[i.kind]} size={26} soft /></View>
           )}
-          <Pressable accessibilityRole="link" accessibilityLabel={i.title} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
+          <Pressable accessibilityRole="link" accessibilityLabel={i.kind === 'event' ? `Event: ${i.title}${i.time ? `, ${i.time}` : ''}` : i.title} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
             <StrikeText done={i.done} containerStyle={{ flex: 1 }} style={{ fontSize: 16, color: i.done ? colors.mutedForeground : colors.foreground }}>{i.title}</StrikeText>
             {i.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{signFor(i.txnType)}{money(i.amount_paise)}</Text> : null}
             {i.time ? <Text style={{ color: colors.mutedForeground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{i.time}</Text> : null}
@@ -91,7 +91,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
         <Txt variant="small" muted>{agenda.doneCount} of {agenda.total} done</Txt>
       </View>
       {agenda.total > 0 ? <View style={{ marginVertical: 6 }}><ProgressBar value={(agenda.doneCount / agenda.total) * 100} label="Today's agenda done" /></View> : null}
-      {agenda.total === 0 ? <Txt muted>Nothing planned for today. Add a task or check in a habit to start.</Txt> : null}
+      {agenda.total === 0 && !agenda.timed.length && !agenda.anytime.length ? <Txt muted>Nothing planned for today. Add a task or check in a habit to start.</Txt> : null}
       {agenda.timed.map(row)}
       {agenda.anytime.length > 0 && agenda.timed.length > 0 ? <Txt variant="small" muted>Anytime</Txt> : null}
       {agenda.anytime.map(row)}
@@ -101,7 +101,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
   )
 }
 
-const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], transactions: [], applications: [], history: [], interviews: [], goals: [], milestones: [], habits: [], habitLogs: [], budgets: [], reminders: [], recurringRules: [], routines: [], topics: [], foodLogs: [], nutritionSettings: null }
+const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], transactions: [], applications: [], history: [], interviews: [], goals: [], milestones: [], habits: [], habitLogs: [], budgets: [], reminders: [], recurringRules: [], routines: [], topics: [], foodLogs: [], nutritionSettings: null, events: [], exceptions: [] }
 
 export default function Dashboard() {
   const { colors } = useTheme()
@@ -116,6 +116,9 @@ export default function Dashboard() {
   // Same for the nutrition tables (migration 0009).
   const { rows: foodLogs } = useTable('food_logs')
   const { rows: nutritionSettings } = useTable('nutrition_settings')
+  // And the calendar's events (migration 0011).
+  const { rows: events } = useTable('calendar_events')
+  const { rows: exceptions } = useTable('calendar_event_exceptions')
   const { data, loading, refreshing, error, refetch } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
   const healthLogs = useHealthLogs(data.health_logs)
   const [complete] = useAction((t: any) => api.setTaskStatus(t, 'done', today))
@@ -130,9 +133,9 @@ export default function Dashboard() {
 
   // While the tables are still arriving the page shows its skeleton, so the score, streaks and agenda (a pass over every row of ~20 tables) are not worked
   // out on every partial arrival: that was one full recompute per table landing, on the phone's slow CPU. They run once, when everything is here.
-  const d: any = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null }, { settings, today }), [loading, data, healthLogs, recurringRules, foodLogs, nutritionSettings, settings, today])
+  const d: any = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null, events, exceptions }, { settings, today }), [loading, data, healthLogs, recurringRules, foodLogs, nutritionSettings, events, exceptions, settings, today])
   // A brand-new account sees the guide rather than rows of zeros; everything appears after the first real entry.
-  const fresh = isWidgetOn(settings.dashboard_widgets, 'getting_started') && isBrandNew(data.tasks, data.habits, data.goals, data.transactions, data.health_logs, data.study_sessions, data.workouts, data.job_applications)
+  const fresh = isWidgetOn(settings.dashboard_widgets, 'getting_started') && isBrandNew(data.tasks, data.habits, data.goals, data.transactions, data.health_logs, data.study_sessions, data.workouts, data.job_applications, events)
   const on = (k: string) => isWidgetOn(settings.dashboard_widgets, k) && !(fresh && WIDGETS_NEEDING_DATA.includes(k))
   const first = displayName.split(' ')[0]
   const h = d.health
@@ -176,7 +179,7 @@ export default function Dashboard() {
               ))}
             </Card>
           ) : null,
-    today: on('today') ? <TodayAgenda agenda={d.agenda} nowTime={timeStrInTz(new Date(), settings.timezone).slice(0, 5)} money={money} onToggle={toggleAgenda} onOpen={(i: any) => router.navigate(AGENDA_ROUTE[i.kind] as never)} /> : null,
+    today: on('today') ? <TodayAgenda agenda={d.agenda} nowTime={timeStrInTz(new Date(), settings.timezone).slice(0, 5)} money={money} onToggle={toggleAgenda} onOpen={(i: any) => router.navigate((i.kind === 'event' ? `/module/calendar?date=${today}` : AGENDA_ROUTE[i.kind]) as never)} /> : null,
     score: on('score') ? <ScoreCard result={d.score} weekAvg={d.weekAvg} /> : null,
     progress: on('progress') ? (
             <Card>
@@ -220,7 +223,7 @@ export default function Dashboard() {
                 <Txt variant="small" muted>next 7 days</Txt>
               </View>
               {d.upcoming.items.length === 0 ? <Txt muted>Nothing due. Interviews, deadlines and reminders will show up here.</Txt> : d.upcoming.items.map((u: any) => (
-                <Pressable key={u.id} accessibilityRole="link" onPress={() => router.navigate(UPCOMING_ROUTE[u.kind] as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+                <Pressable key={u.id} accessibilityRole="link" onPress={() => router.navigate((u.kind === 'event' ? `/module/calendar?date=${u.date}` : UPCOMING_ROUTE[u.kind]) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                   <Ionicons name={UPCOMING_ICON[u.kind]} size={18} color={u.overdue ? colors.danger : colors.mutedForeground} />
                   <Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{u.title}</Text>
                   {u.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{signFor(u.txnType)}{money(u.amount_paise)}</Text> : null}

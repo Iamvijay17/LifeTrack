@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Calendar on the phone)
+**More → Calendar**: a month with coloured dots and a list of the chosen day, with tasks, events, interviews, reminders and deadlines. Create, edit and delete events (all-day or timed, repeating, with alerts, colour, category, location, notes and a linked record) and dated tasks; a repeating event asks **this**, **this and following** or **all**, with the web's rules. Today's events now appear on the phone's home agenda and in Upcoming without counting towards "done". The form and label code moved from the web to shared packages; the web behaves as before. On the phone, clearing the date of a task that has a time of day now clears the time too. No migration, no new dependency.
+
 ### Added (Health Connect import, Android)
 The phone app can bring in **steps, sleep and weight** from Android's Health Connect, read only and off until you connect it: **Sleep & Health → Health Connect** (also in Settings). It imports when you open the app (at most every half hour) and with **Sync now**, starting with the last 30 days. Only empty values are filled in: anything you type, change or clear stays yours, and a day or nap you delete is not imported again. Imported values are labelled on the phone and the web, and the cardio step estimate is no longer added on top of imported steps. iPhone (HealthKit) is not included. See `docs/HEALTH_AUDIT.md`, P2.
 **Run `supabase/migrations/0042_health_import.sql` before connecting**; until then a sync says so and everything else works. Needs a new Android build. **The Android app now needs Android 8 or later** (it was Android 7), and Health Connect itself needs Android 9.

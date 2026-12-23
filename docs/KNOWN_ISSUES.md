@@ -40,7 +40,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |
 | B13 | Job Switch (mobile) | List instead of board; no month calendar | Low | deliberate |
 | B15 | Calendar alerts | Built: the `send-reminders` Edge Function raises and pushes event and timed-task alerts to a closed app. Needs migration 0041 and a redeploy, and is unproven live (U3). A push that Expo refuses is not retried (the alert is in the inbox) | Low | 🟡 not deployed |
-| B16 | Calendar | Web only (no mobile screen). The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
+| B16 | Calendar | The phone has a month and day list only (no week view, search, filters or drag), not yet run on a device. The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
 | B17 | Calendar | Repeating **tasks** keep the Planner's model (one open occurrence at a time): no "this and following", no custom schedules, no end-after-N | Low | by design |
 | B18 | Calendar | Moving a repeating event "this and following" is several writes with a compensating undo, not one database transaction; the stale-version check is made on the device, not by the database | Low | documented |
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |

@@ -96,6 +96,11 @@ Regenerate icons/splash from the brand mark: `cd apps/web && node scripts/genera
 - [ ] Type a different weight and sync: it stays. Take the permissions back in Health Connect: the screen says so. Disconnect: values stay and syncing stops.
 - [ ] With the app lock set to *When I leave the app*, tap Connect, answer the dialog, and unlock: the screen shows the connection as it is (connect again if the lock interrupted it).
 - [ ] A tapped notification while locked opens the lock screen, then its screen after the unlock (once, not after every unlock).
+- [ ] **Calendar** (More → Calendar): a full month fits a small phone without sideways scrolling, also with the largest text size; paging months and picking days is quick with a few hundred events; light and dark.
+- [ ] Calendar form: the keyboard does not cover the focused field; the date, time and list sheets open over the form and close back to it (iOS especially); Save on a repeating event opens the *this / following / all* question over the form, Android Back on it returns to the form with everything typed.
+- [ ] Calendar with TalkBack / VoiceOver: each day reads its date, "today", selected and the number of items; items read kind, title, time and "repeats"; the three choices read as radio buttons with their hint.
+- [ ] An event made on the phone shows on the web within a few seconds, and the reverse; airplane mode keeps the loaded month and a save reports the failure with the form still filled.
+- [ ] Tapping a calendar alert opens the calendar on that day (from a cold start, and while locked after the unlock).
 
 ## Building with EAS
 

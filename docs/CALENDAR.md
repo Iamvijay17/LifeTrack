@@ -1,8 +1,8 @@
-# Calendar & Timeline (web)
+# Calendar & Timeline
 
 One calendar for everything that has a date: **tasks**, **events**, **interviews**, **reminders** and **deadlines**. Day, Week, Month and Agenda views, drag and
 drop that is saved to the database, repeating events with per-occurrence exceptions, alerts, search, filters and settings.
-Route `/calendar`. Web only: the mobile app has no calendar screen yet.
+Web route `/calendar`; on the phone, **More → Calendar** (§9), a month with the chosen day listed under it.
 
 ## 1. How it fits the existing app
 
@@ -58,7 +58,9 @@ Everything is shown in the zone set in Settings. Month-end clamps (the 31st fall
 | View model | `packages/core/src/calendar.js`: items from all sources, filters, overlap layout, `planMove` / `planResize` / `planSchedule`, agenda, alert schedule |
 | Operations | `packages/data/src/api.js`: `createCalendarEvent`, `saveCalendarEvent`, `deleteCalendarEvent`, `applyCalendarChange`, `raiseCalendarAlert` |
 | Schemas | `packages/schemas/src/tables.ts` (`calendar_events`, `calendar_event_exceptions`, `rruleSchema`) |
-| UI | `apps/web/src/features/calendar/*` (page, `TimeGrid`, `MonthView`, `AgendaView`, `dnd.jsx`, `ItemDialog`, `ItemDetails`, `ScopePrompt`, settings, tray, alerts) |
+| Form and labels | `packages/core/src/calendarForm.js` (form ↔ rows), `calendarView.js` (ranges, labels, settings), `calendarItemFormSchema` in `@lifetrack/schemas`: shared by web and phone |
+| Phone UI | `apps/mobile/app/(app)/module/calendar.tsx`, `apps/mobile/src/features/calendar/*` |
+| Web UI | `apps/web/src/features/calendar/*` (page, `TimeGrid`, `MonthView`, `AgendaView`, `dnd.jsx`, `ItemDialog`, `ItemDetails`, `ScopePrompt`, settings, tray, alerts) |
 
 The drag engine (`dnd.jsx`) only works out *where the pointer is* (date and snapped minutes); what that means for the data is decided by the pure planners in core.
 
@@ -91,5 +93,25 @@ and `e2e/calendar-responsive.spec.js` (Pixel 7: no horizontal overflow, bottom s
 
 ## 8. Known limits
 
-See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) (Calendar). In short: closed-app alerts need the `send-reminders` job and a phone with the app; web only; the whole `calendar_events`
+See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) (Calendar). In short: closed-app alerts need the `send-reminders` job and a phone with the app; the whole `calendar_events`
 table is loaded and expanded on the device (paged 1000 rows at a time, fine for thousands of events, not tens of thousands); overlaps are shown side by side, not forbidden.
+
+## 9. On the phone
+
+**More → Calendar** (`/module/calendar`, and `?date=yyyy-MM-dd` opens on a day). A month of whole weeks from the week start in Settings, up to three coloured dots a
+day, and everything on the chosen day under it. There is no hour grid: a day list reads better on a narrow screen, and dragging is a poor fit for one hand.
+
+- **Same rules as web.** Items, repeat rules, the three scopes (**this**, **this and following**, **all**), validation and saving are the shared code above. New events and
+  tasks have the same fields, including alerts, colour, category, priority, location, notes and the linked record. Default length, default alert and 12/24-hour format come
+  from the web's Calendar settings.
+- **What is listed**: tasks with a date, events, interviews, reminders, goals, milestones, follow-ups, bills and revisions. Challenge days are web only (no phone screen).
+  Tasks and events are edited here; the rest open their own screen.
+- **Home**: today's events are in the Today list and the next ones in Upcoming. They are not work to finish, so they are never in "n of m done", progress or the score.
+- **Time zones**: an event is shown and edited in the zone it was planned in; the details name that zone when it is not the one in Settings.
+- **Locks**: the app lock covers the screen like any other. A locked module's rows never reach the phone (the server withholds them), so its items are simply absent.
+- **Offline**: like every phone screen, rows live in memory. What was loaded stays on screen with a note; a save that fails says so and keeps the form as typed. Nothing is queued.
+- **Alerts** are set here but not scheduled by the phone itself, so they cannot arrive twice; how they are raised is in §5.
+- **Not on the phone**: week and agenda views, search, filters, the unscheduled tray, moving by drag, Calendar settings.
+
+Tests: `packages/core/tests/calendarForm.test.js`, `calendarView.test.js`, `apps/mobile/tests/flowsCalendar.test.ts`, `apps/mobile/tests-rn/calendar.test.tsx`.
+Not yet run on a phone (see the checklist in [NATIVE.md](NATIVE.md)).

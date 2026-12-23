@@ -19,7 +19,7 @@ export function useAccent(override?: ModuleName) {
 }
 
 const ROUTE_MODULE: Record<string, ModuleName> = {
-  index: 'dashboard', planner: 'planner', habits: 'habits', finance: 'finance', more: 'settings',
+  index: 'dashboard', planner: 'planner', calendar: 'planner', habits: 'habits', finance: 'finance', more: 'settings',
   learning: 'learning', jobs: 'jobs', fitness: 'fitness', health: 'health', 'health-connect': 'health', nutrition: 'nutrition', focus: 'focus', time: 'focus', notes: 'notes', goals: 'goals',
   analytics: 'analytics', 'then-now': 'analytics', routines: 'notifications', notifications: 'notifications', settings: 'settings', help: 'settings', security: 'settings',
 }

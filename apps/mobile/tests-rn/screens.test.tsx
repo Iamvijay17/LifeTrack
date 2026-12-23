@@ -11,6 +11,7 @@ import Habits from '../app/(app)/(tabs)/habits'
 import Finance from '../app/(app)/(tabs)/finance'
 import Planner from '../app/(app)/(tabs)/planner'
 import More from '../app/(app)/(tabs)/more'
+import Calendar from '../app/(app)/module/calendar'
 import Fitness from '../app/(app)/module/fitness'
 import Health from '../app/(app)/module/health'
 import Nutrition from '../app/(app)/module/nutrition'
@@ -70,6 +71,7 @@ const SCREENS: [string, React.ComponentType, string, string][] = [
   ['Finance', Finance, 'finance', 'Finance'],
   ['Planner', Planner, 'planner', 'Planner'],
   ['More', More, 'more', 'More'],
+  ['Calendar', Calendar, 'calendar', 'Calendar'],
   ['Fitness', Fitness, 'fitness', 'Gym & Fitness'],
   ['Health', Health, 'health', 'Sleep & Health'],
   ['Nutrition', Nutrition, 'nutrition', 'Food & Nutrition'],

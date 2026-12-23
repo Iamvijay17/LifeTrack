@@ -2,7 +2,7 @@
 
 When tasks slip, Smart Recovery finds them, ranks them, and proposes a new time that fits around what is already booked. Nothing changes until you
 accept. Route `/recovery` (**Productivity → Smart Recovery**); the Daily Planner shows a banner when something has slipped.
-Web only for now: the mobile app has no calendar yet, and recovery builds on it.
+Web only for now: the mobile app has a calendar, but no recovery screen.
 
 No AI, no network calls, no paid service: a short, deterministic rule set (below) that a test pins down.
 

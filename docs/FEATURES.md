@@ -28,7 +28,7 @@ Every module below was checked against the source. Route paths are the web app (
 | 18 | Data Export / Backup / Erase | `/export` | — | ✅ web · ❌ mobile |
 | 19 | Help & Support | `/help` | More → Help & Support | ✅ |
 | 20 | Legal pages | `/privacy`, `/terms` | — (store listing links) | ✅ drafts (placeholders remain) |
-| 21 | Calendar & Timeline | `/calendar` | — | ✅ web · ❌ mobile; see [CALENDAR.md](CALENDAR.md) |
+| 21 | Calendar & Timeline | `/calendar` | More → Calendar | ✅ web · ✅ mobile (month and day list; not run on a device); see [CALENDAR.md](CALENDAR.md) |
 | 22 | Security & Privacy | `/security` | More → Security & Privacy | ✅ web (passkeys 🟡 need the Edge Function) · ✅ mobile (fingerprint / face 🟡 need migration 0014 and the `device-key` function; not run on a device) |
 | 23 | Smart Recovery & Rescheduling | `/recovery` | `task_reschedules` | ✅ web · ❌ mobile; see [SMART_RECOVERY.md](SMART_RECOVERY.md) |
 | 24 | Personal Automation Studio | `/automation` | `automation_workflows`, `automation_executions` | ✅ web · ❌ mobile; runs while the app is open; see [AUTOMATION_STUDIO.md](AUTOMATION_STUDIO.md) |
