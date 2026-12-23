@@ -111,6 +111,35 @@ describe('saved copy: privacy', () => {
     await settle()
     expect(s.get('tasks')?.rows).toEqual(T)
   })
+  // On a phone the first screen keeps JavaScript busy, so every step that waits for the one before costs far more than the step itself.
+  it('has the key ready before a screen asks, and reads the tables of a screen together', async () => {
+    for (const t of ['tasks', 'habits', 'goals']) await saveOnce(p, t)
+    const find = vi.spyOn(p.vault, 'find')
+    const s = start(p)
+    await settle()
+    expect(find).toHaveBeenCalledTimes(1)
+    expect(p.files.read).not.toHaveBeenCalled()
+    let started = 0
+    let release!: () => void
+    const gate = new Promise<void>((r) => { release = r })
+    p.files.read.mockImplementation(async (n) => { started++; await gate; return p.disk.get(n) ?? null })
+    for (const t of ['tasks', 'habits', 'goals']) s.want(t)
+    await settle()
+    expect(started).toBe(3)
+    release()
+    await settle()
+    for (const t of ['tasks', 'habits', 'goals']) expect(s.get(t)?.rows).toEqual(T)
+    expect(find).toHaveBeenCalledTimes(1)
+  })
+  it('a file that cannot be read does not keep the others from showing', async () => {
+    for (const t of ['tasks', 'habits']) await saveOnce(p, t)
+    p.files.read.mockImplementation(async (n) => { if (n.startsWith('habits')) throw new Error('disk'); return p.disk.get(n) ?? null })
+    const s = start(p)
+    s.want('tasks'); s.want('habits')
+    await settle()
+    expect(s.get('tasks')?.rows).toEqual(T)
+    expect(s.get('habits')).toBeUndefined()
+  })
   it('locking empties the memory; the encrypted file waits for the unlock', async () => {
     await saveOnce(p)
     const s = start(p)
