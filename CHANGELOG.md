@@ -7,6 +7,18 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (the phone app, after trying it on an Android emulator)
+- **Calendar events and repeating tasks can be saved from the phone.** Both failed before, because the app made an id the database refuses.
+- The keyboard no longer covers the field you are typing in or the button below it.
+- Text boxes with several lines have their border back and are readable in the dark theme. Success, warning and danger badges are readable. A long title no longer pushes Cancel off a sheet.
+- Undo and other short messages are drawn over the screen instead of behind it.
+- A lost connection no longer replaces lists that were already loaded with "Could not load". They stay, and a line at the bottom says when they were loaded.
+- Tapping "Rest over" returns to the workout you were filling in instead of opening a second Fitness screen over it.
+- Home shows your saved data sooner after a cold start.
+
+### Fixed (completing a repeating task)
+The next task is made from the task as it is now. Before, a page left open could bring back an old title, time or repeat rule that had been changed on another device.
+
 ### Added (search results open the record, phone)
 Tap a search result and the record itself opens: the note, the job application, the event, or the task, expense, habit and so on with its actions, on the right day, month or tab. Closing it leaves you in the module, and Back returns to your results. Notifications about one note or application open it too. If the record has been deleted, the app says so.
 

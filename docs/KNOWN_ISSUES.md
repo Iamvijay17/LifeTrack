@@ -47,7 +47,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders and calendar alerts do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
 | B22 | Notification Center | On the phone nothing pops up when a snooze ends (the notification is back in the inbox); a notification deleted from History can be made again today by a device that never saw it | Low | gap |
-| B23 | Phone, saved copy | The encryption, file and key-store calls have not run on a real phone (tests use stand-ins); if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Medium | unproven |
+| B23 | Phone, saved copy | The encryption, file and key-store calls have run on an Android emulator but not on a real phone yet (tests use stand-ins); if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Medium | unproven |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
 ## 3. Incomplete / unproven (written, never run live)

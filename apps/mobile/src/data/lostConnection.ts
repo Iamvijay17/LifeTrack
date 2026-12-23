@@ -8,11 +8,15 @@ import { refusedByServer } from './savedCopy'
 export const errorToShow = (q: { data: unknown; error: unknown }): Error | null =>
   q.error && (q.data === undefined || refusedByServer(q.error)) ? (q.error as Error) : null
 
-/** When the oldest rows were loaded that could not be refreshed since, null when everything loaded is up to date. */
+/**
+ * When the oldest rows were loaded that could not be refreshed since, null when everything in use is up to date. Only tables a screen is using count: the
+ * others are not asked for again until their screen opens, so one that failed before its screen was closed would never be over.
+ */
 export function staleSince(qc: QueryClient): number | null {
   let oldest: number | null = null
-  for (const { queryKey, state } of qc.getQueryCache().getAll()) {
-    if (queryKey[0] !== 'table' || !state.error || state.data === undefined || refusedByServer(state.error)) continue
+  for (const query of qc.getQueryCache().getAll()) {
+    const { queryKey, state } = query
+    if (queryKey[0] !== 'table' || !state.error || state.data === undefined || !query.isActive() || refusedByServer(state.error)) continue
     if (oldest === null || state.dataUpdatedAt < oldest) oldest = state.dataUpdatedAt
   }
   return oldest
