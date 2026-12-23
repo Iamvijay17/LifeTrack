@@ -63,5 +63,5 @@ Registered like every other table: `packages/constants` (TABLES, DEFAULTS, UNIQU
 - **The phone has no Compare tab and no category manager yet.** Its timer and entry sheet can use categories created on the web. Week is a card on the Day screen; Month is web only. No CSV/PDF export on the phone.
 - **Phone: no donut, no drag on the timeline.** Tapping a block edits it.
 - A timer running across several days is shown up to now on each day it touches; stopping it cuts it at 24 hours.
-- Times are shown in 24-hour form.
+- Times are shown in 24-hour form on the web; the phone follows the time format chosen in Settings.
 - Not verified on a real device or against a live Supabase project: the migration was exercised on PGlite (the same SQL engine family) and the screens through jsdom and jest-expo, not on hardware.

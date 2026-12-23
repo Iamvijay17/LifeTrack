@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { MAX_WATER_ML, WATER_PRESETS, fmtMl, isValidWaterAmount, percentOfGoal } from '@lifetrack/core/nutrition'
+import { fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -37,7 +38,7 @@ export function WaterCard({ day, goal, date, nowTime, isToday }: { day: any; goa
       {day.last ? <Button title={`Undo last (${day.last.amount_ml} ml)`} variant="ghost" disabled={busy} onPress={() => remove(day.last)} /> : null}
       {[...day.entries].reverse().slice(0, 5).map((w: any) => (
         <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
-          <Text style={{ color: colors.mutedForeground }}>{w.log_time ? w.log_time.slice(0, 5) : '—'}</Text>
+          <Text style={{ color: colors.mutedForeground }}>{fmtTimeOfDay(w.log_time) || '—'}</Text>
           <Text style={{ color: colors.foreground }}>{w.amount_ml} ml</Text>
           <Text accessibilityRole="button" accessibilityLabel={`Delete ${w.amount_ml} ml entry`} onPress={async () => { if (await confirm('Delete this water entry?', `${w.amount_ml} ml will come off the day's total.`)) remove(w) }} style={{ color: colors.danger, padding: 10 }}>Delete</Text>
         </View>

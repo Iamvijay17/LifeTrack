@@ -7,9 +7,10 @@ jest.mock('react-native-safe-area-context', () => {
   return { ...mock, useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }
 })
 
+import { setDisplayPrefs } from '@lifetrack/utils'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Button, Field, Txt } from '../src/ui'
-import { Badge, ChipGroup, ProgressBar } from '../src/ui/controls'
+import { Badge, ChipGroup, ProgressBar, TimeField } from '../src/ui/controls'
 import { Sheet } from '../src/ui/Sheet'
 
 const wrap = async (ui: React.ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>)
@@ -38,6 +39,19 @@ describe('ChipGroup', () => {
     expect(screen.getByRole('button', { name: 'Weekly' })).not.toBeSelected()
     await fireEvent.press(screen.getByRole('button', { name: 'Weekly' }))
     expect(onChange).toHaveBeenCalledWith('weekly')
+  })
+})
+
+describe('TimeField', () => {
+  afterEach(() => setDisplayPrefs({ time: 'auto' }))
+  it('is written on the 12-hour clock when chosen, and still gives a 24-hour value', async () => {
+    setDisplayPrefs({ time: '12h' })
+    const onChange = jest.fn()
+    await wrap(<TimeField label="Start" value="18:05" onChange={onChange} />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Start: 6:05 PM' }))
+    expect(screen.getByRole('button', { name: '6 PM' })).toBeSelected()
+    await fireEvent.press(screen.getByRole('button', { name: '12 AM' }))
+    expect(onChange).toHaveBeenCalledWith('00:05')
   })
 })
 

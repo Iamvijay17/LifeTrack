@@ -45,7 +45,8 @@ A result opens its module with that record's own sheet on it, the one a tap in t
 
 How it works, for any new kind or link:
 - The route carries the record: `?open=<kind>:<id>` (`withRecord` in `src/lib/deepLinks.ts`). Search adds it to every result; `webLinkToRoute` adds it for web links that name a record
-  (`/notes?note=`, `/jobs?app=`), so notifications and the calendar's "Open …" button get it too. An id that is not a UUID is ignored.
+  (`/notes?note=`, `/jobs?app=`), so notifications and the calendar's "Open …" button get it too. The Dashboard's Today and Upcoming rows use it as well (`src/features/dashboard/links.ts`),
+  also for bills and other repeating transactions, which the search does not cover, and with `on=<date>` for one day of a repeating event. An id that is not a UUID is ignored.
 - The screen calls `useOpenRecord` (`src/hooks/useOpenRecord.ts`) once, with its rows and what to do for each kind. The hook clears the parameter as it uses it, so nothing but a new tap opens the sheet again.
 - Only rows the server has confirmed are opened, never the copy saved on the phone (an edit form on it would put old values back). A record that is not in memory is looked for on the server before the module says it no longer exists.
 

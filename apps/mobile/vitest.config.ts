@@ -12,6 +12,8 @@ export default defineConfig({
         'src/features/notifications/index.ts', 'src/features/healthconnect/index.ts', 'src/features/healthconnect/native.ts', 'src/features/healthconnect/useHealthAccount.ts', 'src/features/quicklog/index.ts', 'src/features/quicklog/task.ts', 'src/features/widget/index.ts', 'src/features/widget/register.ts', 'src/hooks/useFocusTimer.ts', 'src/features/fitness/useRestTimer.ts', 'src/hooks/useNow.ts', 'src/hooks/useToday.ts', 'src/hooks/useAction.ts', 'src/hooks/useTables.ts', 'src/hooks/useSettings.ts',
         // Search: the storage instance and the React hook, exercised by tests-rn/search.
         'src/features/search/index.ts', 'src/features/search/useSearch.ts',
+        // React hooks around the router, the store and the toast, exercised with the real screens by tests-rn/openRecord and tests-rn/home.
+        'src/hooks/useOpenRecord.ts', 'src/features/planner/taskActions.ts',
         // Smart banners: React hooks and AsyncStorage/router glue, exercised by the component tests (tests-rn/smartUi); the rules they call live in @lifetrack/core.
         'src/features/smart/**',
       ],

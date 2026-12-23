@@ -7,8 +7,8 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 
 | Web route | Mobile screen | Status | Deliberate differences |
 |---|---|---|---|
-| `/` Dashboard | Dashboard tab | ✅ | Quick actions open the same forms in sheets; no global FAB. Upcoming links open the module rather than the exact record. No Undo toast after completing a task. The Today list is the same on both, calendar events included; on mobile a ticked task can be un-ticked in the list. |
-| `/planner` | Planner tab | ✅ | Sectioned list; actions via a sheet instead of a hover menu. "Move to today" and jump-to-date are web-only for now. |
+| `/` Dashboard | Dashboard tab | ✅ | Quick actions open the same forms in sheets; no global FAB. A row in Today or Upcoming opens the record itself; on the web most rows open its page or day. Completing a task offers Undo on both, except for a repeating task. The Today list is the same on both, calendar events included; on mobile a ticked task can be un-ticked in the list. |
+| `/planner` | Planner tab | ✅ | Sectioned list; actions via a sheet instead of a hover menu. Tap the day to go to any date. "Move to tomorrow" and "Move to next week" are web-only for now. |
 | `/calendar` | More → Calendar | ✅ | Month with a list of the chosen day; no week, hour-grid or agenda view, drag, search, filters, unscheduled tray or Calendar settings (the web's settings are respected). Challenge days are web-only. Creating, editing, repeat scopes and deleting use the same shared code ([CALENDAR.md](CALENDAR.md) §9). |
 | `/habits` | Habits tab | ✅ | Heatmap shows 20 weeks (web 26) to fit a phone; scrolls horizontally. |
 | `/focus` | More → Focus Timer | ✅ | Timer state is per device (as on web). The end of a timer also sends a local notification when the app is not open. |
@@ -20,7 +20,7 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 | `/finance` | Finance tab | ✅ | Filters are chips (no from/to date inputs); CSV download is web-only. Bills & subscriptions is a tab on both. |
 | `/notes` | More → Notes & Journal | ✅ | A note opened from search, or from a link that names it, opens on both; a journal entry opens on its day on the phone. |
 | `/analytics` | More → Analytics | ✅ | Charts have accessibility summaries instead of hover tooltips. |
-| `/settings` | More → Settings | ✅ | Includes in-app account deletion (App Store requirement). |
+| `/settings` | More → Settings | ✅ | Includes in-app account deletion (App Store requirement). The date and time format is chosen on the web; the phone and its home screen widget follow it. |
 | `/reports` | — | ⏸ not built | Planned as a light add-on (folded into Analytics). |
 | `/export` (JSON backup/restore, CSV) | — | ⏸ not built | Desktop-oriented; planned as a later add-on. |
 | `/notifications` (inbox, reminders, preferences) | More → Notifications & Reminders | ✅ | Inbox, snooze, dismiss, History with search, priorities, quiet hours, smart-notification times and categories on both ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). The phone adds a per-device **push** toggle (see `docs/NATIVE.md`). Web only: the drawer, priority and status filters, sorting, swipe, and making the nudges from other modules (they show on both). |

@@ -5,6 +5,7 @@ import { FreshOnly } from '../data/freshOnly'
 import { errorToShow } from '../data/lostConnection'
 import { savedCopy } from '../data/savedCopyDevice'
 import { tableKey, type Row } from '../data/queryStore'
+import { redated, useDisplayVersion } from '../lib/displayPrefs'
 
 /**
  * Load several tables at once. `data[table]` is always an array. `tables` must be a stable list per call site. Until the server has answered for a table, the
@@ -19,7 +20,8 @@ export function useTables<T extends string>(...tables: T[]) {
   const copies = results.map((r, i) => (freshOnly || r.data !== undefined ? undefined : savedCopy.get(tables[i]!)))
   const missing = freshOnly ? '' : tables.filter((_, i) => results[i]!.data === undefined).join()
   useEffect(() => { if (missing) for (const t of missing.split(',')) savedCopy.want(t) }, [missing])
-  const rowsOf = results.map((r, i) => r.data ?? copies[i]?.rows)
+  useDisplayVersion()
+  const rowsOf = results.map((r, i) => { const rows = r.data ?? copies[i]?.rows; return rows && redated(rows) })
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the rows themselves are the dependencies
   const data = useMemo(() => Object.fromEntries(tables.map((t, i) => [t, rowsOf[i] ?? EMPTY])) as Record<T, any[]>, rowsOf)
   return {

@@ -7,6 +7,14 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (everyday shortcuts on the phone)
+- **Home opens the record itself**: tap a task, event, interview, follow-up, goal, reminder, bill or topic under Today or Upcoming and its own sheet opens. For a repeating event it is the day you tapped.
+- **Undo after completing a task**, on Home and in the Planner. It puts back the status the task had. As on the web, a repeating task has no Undo, because its next one has already been made.
+- **Planner**: "Move to today" in a task's actions (with Undo), and a tap on the day's title opens the calendar to go to any date.
+
+### Fixed (dates and times on the phone)
+The phone and its home screen widget now follow the date format and the 12 or 24-hour clock chosen in Settings on the web. A change shows at once, also on a screen that is already open.
+
 ### Fixed (the phone app, after trying it on an Android emulator)
 - **Calendar events and repeating tasks can be saved from the phone.** Both failed before, because the app made an id the database refuses.
 - The keyboard no longer covers the field you are typing in or the button below it.
