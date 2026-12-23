@@ -4,7 +4,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 
 // The signed-in layout: everything that acts by itself is mounted where the saved copy does not count, and a lost connection is said out loud.
 const mockRefetch = jest.fn()
-const mockSince: { value: number | null; tell: () => void } = { value: null, tell: () => {} }
+const mockListeners = new Set<() => void>()
+const mockSince: { value: number | null; tell: () => void } = { value: null, tell: () => mockListeners.forEach((l) => l()) }
+const mockPages: { tabs?: any; other?: any } = {}
 // A function declaration: the mocks below are lifted above everything else in the file.
 function mockProbe(name: string) {
   return function Probe() {
@@ -13,13 +15,14 @@ function mockProbe(name: string) {
   }
 }
 jest.mock('expo-router', () => {
-  const Stack: any = ({ children }: any) => <>{children}</>
-  Stack.Screen = mockProbe('screens')
+  const Stack: any = ({ children, screenOptions }: any) => { mockPages.other = screenOptions.contentStyle; return <>{children}</> }
+  const Screens = mockProbe('screens')
+  Stack.Screen = ({ options }: any) => { mockPages.tabs = options.contentStyle; return <Screens /> }
   return { Stack, useSegments: () => [] }
 })
-jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
+jest.mock('react-native-safe-area-context', () => ({ ...require('react-native-safe-area-context/jest/mock').default, useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }))
 jest.mock('../src/data/client', () => ({ store: { refetchLoaded: () => mockRefetch() }, queryClient: { getQueryCache: () => ({ subscribe: () => () => {}, getAll: () => [] }) } }))
-jest.mock('../src/data/savedCopyDevice', () => ({ savedCopy: { subscribe: (l: () => void) => { mockSince.tell = l; return () => {} }, offlineSince: () => mockSince.value } }))
+jest.mock('../src/data/savedCopyDevice', () => ({ savedCopy: { subscribe: (l: () => void) => { mockListeners.add(l); return () => { mockListeners.delete(l) } }, offlineSince: () => mockSince.value } }))
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { timezone: 'Asia/Kolkata' } }) }))
 jest.mock('../src/providers/RealtimeSync', () => ({ RealtimeSync: () => null }))
 jest.mock('../src/providers/ThemeSync', () => ({ ThemeSync: () => null }))
@@ -57,4 +60,13 @@ it('a toast is drawn over the screens, not behind them', async () => {
   await act(async () => { showSmartToast({ title: 'Dismissed', action: { label: 'Undo', onPress: () => {} } }) })
   const order = screen.getAllByText(/^(true|Undo)$/).map((n) => n.props.testID ?? n.props.children)
   expect(order.indexOf('Undo')).toBeGreaterThan(order.indexOf('screens'))
+})
+
+it('pages end above the system navigation bar; the tabs leave that to their bar, and nothing is left free twice', async () => {
+  mockSince.value = null
+  await render(<AppLayout />)
+  expect(mockPages.other.paddingBottom).toBe(48)
+  expect(mockPages.tabs.paddingBottom).toBeUndefined()
+  await act(async () => { mockSince.value = Date.parse('2026-12-24T03:30:00Z'); mockSince.tell() }) // the offline line now sits under the pages
+  expect(mockPages.other.paddingBottom).toBe(0)
 })
