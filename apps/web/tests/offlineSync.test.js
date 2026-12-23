@@ -690,3 +690,174 @@ describe('status for the UI', () => {
     expect(sync.getStatus().lastSyncAt).toBeTruthy()
   })
 })
+
+describe('opening the app: the copy on the device first, then the server', () => {
+  /** A visit that leaves a copy behind, then a fresh page whose first request to the server hangs until `answer()`. */
+  async function reopen(rows, { allow = true, closed = () => false } = {}) {
+    for (const r of rows) server.current.other.add('tasks', r)
+    await boot()
+    await loaded('tasks')
+    await vi.waitFor(async () => expect((await sync.hydrate('tasks'))?.rows).toHaveLength(rows.length), { timeout: 5000 })
+    store.resetStore()
+    sync.setClosedTables(closed)
+    sync.allowCopies(allow)
+    const real = server.current.list
+    let answer, fail
+    const held = new Promise((res, rej) => ((answer = res), (fail = rej)))
+    held.catch(() => {})
+    server.current.list = vi.fn(async (t) => (await held, real(t)))
+    return { answer: () => answer(), fail: (e) => fail(e) }
+  }
+  const shown = () => store.peek('tasks').map((r) => r.title)
+  const settle = () => new Promise((r) => setTimeout(r, 60))
+
+  it('shows the copy while the server is still being asked, then what the server says', async () => {
+    const s = await reopen([{ title: 'old' }])
+    const done = store.load('tasks', { copyFirst: true })
+    await vi.waitFor(() => expect(shown()).toEqual(['old']))
+    expect(store.isReady('tasks')).toBe(false) // background jobs must not act on it
+    expect(store.isFresh('tasks')).toBe(false)
+    server.current.other.add('tasks', { title: 'new' })
+    s.answer()
+    await done
+    expect(shown()).toEqual(['old', 'new'])
+    expect(store.isFresh('tasks')).toBe(true)
+  })
+
+  it('load() waits for the server even when the copy is already on screen', async () => {
+    const s = await reopen([{ title: 'old' }])
+    void store.load('tasks', { copyFirst: true })
+    await vi.waitFor(() => expect(shown()).toEqual(['old']))
+    let resolved = false
+    const again = store.load('tasks').then(() => (resolved = true))
+    await settle()
+    expect(resolved).toBe(false)
+    s.answer()
+    await again
+    expect(store.isReady('tasks')).toBe(true)
+  })
+
+  it('shows nothing before the lock has been checked, and never a table of a closed module', async () => {
+    await reopen([{ title: 'secret' }], { allow: false })
+    void store.load('tasks', { copyFirst: true })
+    await settle()
+    expect(shown()).toEqual([])
+    store.resetStore()
+    sync.allowCopies(true)
+    sync.setClosedTables((t) => t === 'tasks')
+    void store.load('tasks', { copyFirst: true })
+    await settle()
+    expect(shown()).toEqual([])
+  })
+
+  it('a lock that lands while the copy is being read wins', async () => {
+    await reopen([{ title: 'secret' }])
+    void store.load('tasks', { copyFirst: true })
+    void sync.forgetCache()
+    await settle()
+    expect(shown()).toEqual([])
+    expect(sync.mayShowCopy('tasks')).toBe(false)
+  })
+
+  it('what the server hands a closed module (nothing) does not replace the copy', async () => {
+    const s = await reopen([{ title: 'kept' }], { closed: (t) => t === 'tasks' })
+    server.current.tables.tasks = []
+    s.answer()
+    await store.load('tasks')
+    await new Promise((r) => setTimeout(r, 700)) // copies are written half a second later
+    expect((await sync.hydrate('tasks')).rows).toHaveLength(1)
+  })
+
+  it('no connection: the copy stays, marked as a copy', async () => {
+    const s = await reopen([{ title: 'old' }])
+    const done = store.load('tasks', { copyFirst: true })
+    await vi.waitFor(() => expect(shown()).toEqual(['old']))
+    s.fail(new AppError("Can't reach the server.", { isNetwork: true }))
+    await done
+    expect(shown()).toEqual(['old'])
+    expect(store.isFresh('tasks')).toBe(false)
+  })
+
+  it('refused by the server: the copy is taken off the screen', async () => {
+    const s = await reopen([{ title: 'old' }])
+    const done = store.load('tasks', { copyFirst: true })
+    await vi.waitFor(() => expect(shown()).toEqual(['old']))
+    s.fail(new AppError('Not allowed.', { code: '42501' }))
+    await done
+    expect(shown()).toEqual([])
+  })
+
+  it('a change made while the copy is on screen survives the server answer', async () => {
+    const s = await reopen([{ title: 'old' }])
+    const done = store.load('tasks', { copyFirst: true })
+    await vi.waitFor(() => expect(shown()).toEqual(['old']))
+    await store.update('tasks', store.peek('tasks')[0].id, { title: 'edited' })
+    s.answer()
+    await done
+    expect(shown()).toEqual(['edited'])
+  })
+
+  it('shows no copy unless a page asks for it, also when something else asked for the table first', async () => {
+    const s = await reopen([{ title: 'old' }])
+    const done = store.load('tasks')
+    await settle()
+    expect(shown()).toEqual([])
+    void store.load('tasks', { copyFirst: true })
+    await vi.waitFor(() => expect(shown()).toEqual(['old']))
+    s.answer()
+    await done
+    expect(server.current.list).toHaveBeenCalledTimes(1)
+  })
+
+  it('only <CopyFirst> sees the copy: for everything else the table is loading and empty until the server has answered', async () => {
+    const s = await reopen([{ title: 'old' }])
+    const { createElement: h } = await import('react')
+    const { render, act } = await import('@testing-library/react')
+    const seen = {}
+    const Probe = ({ name }) => {
+      const t = store.useTable('tasks')
+      seen[name] = { titles: t.rows.map((r) => r.title), loading: t.loading, copy: store.useCopyOnScreen() }
+      return null
+    }
+    const view = render(
+      h('div', null, h(Probe, { name: 'job' }), h(store.CopyFirst.Provider, { value: true }, h(Probe, { name: 'dashboard' }))),
+    )
+    await vi.waitFor(() => expect(seen.dashboard).toEqual({ titles: ['old'], loading: false, copy: true }))
+    expect(seen.job).toMatchObject({ titles: [], loading: true })
+    await act(async () => {
+      s.answer()
+      await store.load('tasks')
+    })
+    expect(seen.job).toEqual({ titles: ['old'], loading: false, copy: false })
+    expect(seen.dashboard).toEqual({ titles: ['old'], loading: false, copy: false })
+    view.unmount()
+  })
+
+  it('a day the server says was finished elsewhere gets no confetti; clearing it here does', async () => {
+    const s = await reopen([{ title: 'old', status: 'pending' }])
+    const { createElement: h } = await import('react')
+    const { render, act } = await import('@testing-library/react')
+    const party = vi.spyOn(await import('@/lib/celebrate'), 'celebrate').mockImplementation(() => {})
+    const { DayCleared } = await import('@/features/overview/DayCleared')
+    let open
+    const Day = () => {
+      const { rows, loading } = store.useTable('tasks')
+      open = rows.filter((r) => r.status !== 'done').length
+      return loading ? null : h(DayCleared, { remaining: open, total: rows.length })
+    }
+    const { id } = server.current.rows('tasks')[0]
+    server.current.other.edit('tasks', id, { status: 'done' }) // ticked on the phone since the last visit
+    const view = render(h(store.CopyFirst.Provider, { value: true }, h(Day)))
+    await vi.waitFor(() => expect(open).toBe(1))
+    await act(async () => {
+      s.answer()
+      await store.load('tasks')
+    })
+    expect(open).toBe(0)
+    expect(party).not.toHaveBeenCalled()
+    await act(() => store.update('tasks', id, { status: 'pending' }))
+    await act(() => store.update('tasks', id, { status: 'done' }))
+    expect(party).toHaveBeenCalledTimes(1)
+    view.unmount()
+  })
+})
