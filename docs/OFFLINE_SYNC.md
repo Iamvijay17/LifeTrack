@@ -125,7 +125,9 @@ refreshes it in the background (`apps/mobile/src/data/savedCopy.ts`, device part
   `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
 - **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
   `useSettings().row` stays null until the server has confirmed it. A new background job belongs in there too.
-- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is. A refusal by the server removes it.
+- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is (the oldest table on it; the time follows the server's last answer, at
+  most an hour behind). A refusal by the server removes it. When the connection goes while the app is open, every screen keeps what it had loaded and the same line
+  says since when (`src/data/lostConnection.ts`); only a screen with nothing loaded shows the error.
 - **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
 - **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
   fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.

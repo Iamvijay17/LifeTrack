@@ -54,7 +54,7 @@ a module lock refuses it) the answer is kept and added the next time the app is 
 
 Logic and screens are covered by unit and component tests. **Not run on a real device:** the background task starting from a closed app, the button layout, the channel
 sound, and delivery on an **OPPO A9 2020**. OPPO (ColorOS) and similar stop apps in the background and can delay or drop alarms: in the phone's settings allow LifeTrack
-to run in the background and auto-start. Android may deliver an alarm a few minutes late (the app does not use exact alarms). Use **Send a test reminder** (edit a reminder) to check.
+to run in the background and auto-start. Android may deliver an alarm a few minutes late (the app does not use exact alarms; a one-minute timer came 45 s late on an emulator). Use **Send a test reminder** (edit a reminder) to check.
 
 ## Limits
 

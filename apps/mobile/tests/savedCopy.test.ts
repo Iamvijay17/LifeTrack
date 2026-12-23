@@ -35,7 +35,8 @@ function phone() {
     create: async (v, uid) => { const raw = webcrypto.getRandomValues(new Uint8Array(32)); keys.record = { v, uid, raw }; return cipherOf(raw) },
     destroy: async () => { keys.record = null },
   }
-  return { disk, keys, files, vault, open: () => createSavedCopy({ files, vault, delayMs: 1, now: () => 1000 }) }
+  const clock = { now: 1000 }
+  return { disk, keys, files, vault, clock, open: () => createSavedCopy({ files, vault, delayMs: 1, now: () => clock.now }) }
 }
 type Saved = ReturnType<typeof createSavedCopy>
 const T: Row[] = [{ id: 'a', title: 'Secret plan', updated_at: '1' }]
@@ -79,6 +80,20 @@ describe('saved copy: restore', () => {
     s.confirmed('tasks', T)
     await settle()
     expect(p.files.write).toHaveBeenCalledTimes(1)
+  })
+  it('rows the server confirms unchanged an hour later are saved with the new time, so "data saved ..." is not weeks old', async () => {
+    await saveOnce(p)
+    const s = start(p)
+    const copy = (await ask(s))!
+    p.clock.now += 59 * 60_000
+    s.confirmed('tasks', copy.rows)
+    await settle()
+    expect(p.files.write).toHaveBeenCalledTimes(1)
+    p.clock.now += 60_000
+    s.confirmed('tasks', copy.rows)
+    await settle()
+    expect(p.files.write).toHaveBeenCalledTimes(2)
+    expect(await ask(start(p))).toEqual({ rows: T, savedAt: p.clock.now })
   })
   it('steps aside when the server answers first or in between', async () => {
     await saveOnce(p)

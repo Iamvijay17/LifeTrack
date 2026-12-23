@@ -1,5 +1,5 @@
 import { Keyboard, StyleSheet } from 'react-native'
-import { act, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
 import { theme } from '@lifetrack/design-tokens'
 
 jest.mock('react-native-safe-area-context', () => {
@@ -10,7 +10,7 @@ jest.mock('react-native-safe-area-context', () => {
 import { setDisplayPrefs } from '@lifetrack/utils'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Button, Field, Txt } from '../src/ui'
-import { Badge, ChipGroup, ProgressBar, TimeField } from '../src/ui/controls'
+import { Badge, ChipGroup, DataGate, ProgressBar, TimeField } from '../src/ui/controls'
 import { Sheet } from '../src/ui/Sheet'
 
 const wrap = async (ui: React.ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>)
@@ -28,6 +28,21 @@ describe('Button', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Off' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Busy' }))
     expect(onPress).not.toHaveBeenCalled()
+  })
+})
+
+describe('DataGate', () => {
+  // As tall as its list, the wrapper leaves nothing to scroll and the rows below the edge of the screen cannot be reached (Planner, November to December 2026).
+  it('gives a list that scrolls by itself only the room left on the screen', async () => {
+    const gate = (loading: boolean, fill?: boolean) => wrap(<DataGate loading={loading} error={null} onRetry={() => {}} fill={fill}><Txt>Rows</Txt></DataGate>)
+    await gate(false, true)
+    expect(StyleSheet.flatten(screen.getByText('Rows').parent!.props.style).flex).toBe(1)
+    await cleanup()
+    await gate(false)
+    expect(StyleSheet.flatten(screen.getByText('Rows').parent!.props.style).flex).toBeUndefined() // inside a ScrollView it must be as tall as its content
+    await cleanup()
+    await gate(true, true)
+    expect(StyleSheet.flatten(screen.getByLabelText('Loading').props.style).paddingHorizontal).toBe(16)
   })
 })
 

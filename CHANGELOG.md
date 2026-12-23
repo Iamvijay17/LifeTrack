@@ -22,7 +22,9 @@ The phone and its home screen widget now follow the date format and the 12 or 24
 
 ### Fixed (the phone app, after trying it on an Android emulator)
 - **Calendar events and repeating tasks can be saved from the phone.** Both failed before, because the app made an id the database refuses.
+- **The Planner list scrolls to its end again.** With a long Overdue section, today's tasks could not be reached.
 - The keyboard no longer covers the field you are typing in or the button below it.
+- The end of every page is clear of Android's navigation bar.
 - Text boxes with several lines have their border back and are readable in the dark theme. Success, warning and danger badges are readable. A long title no longer pushes Cancel off a sheet.
 - Undo and other short messages are drawn over the screen instead of behind it.
 - A lost connection no longer replaces lists that were already loaded with "Could not load". They stay, and a line at the bottom says when they were loaded.

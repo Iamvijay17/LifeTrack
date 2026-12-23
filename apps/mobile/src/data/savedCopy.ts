@@ -23,6 +23,9 @@ export const HOME_TABLES: ReadonlySet<string> = new Set([
   'calendar_events', 'calendar_event_exceptions',
 ])
 
+/** Rows that did not change are written again after this long: the file also says when the server last gave them, which is what the offline line shows. */
+const SAME_ROWS_MS = 60 * 60_000
+
 export interface Cipher {
   seal(text: string, boundTo: string): Promise<Uint8Array>
   /** Rejects when the bytes were damaged, belong to something else or were sealed with another key. */
@@ -81,7 +84,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
   const wanted = new Set<string>() // tables a screen shows and the cache does not have
   const answered = new Set<string>() // tables the server has answered for (or refused): their copy is not shown again
   const unreachable = new Set<string>() // tables whose copy stays because the server could not be asked
-  const written = new Map<string, Row[]>() // the rows each file holds, to skip writing the same ones again
+  const written = new Map<string, { rows: Row[]; at: number }>() // the rows each file holds and the time in it, to skip writing the same ones again
   const pending = new Map<string, Row[]>()
   const writes = new Map<string, number>() // changes made in the app to a table whose first download had not finished
   const listeners = new Set<() => void>()
@@ -157,7 +160,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
         if (!copy || answered.has(t) || !mayUse(t)) return // the server was faster
         if (writes.get(t)) return // changed in the app since: the copy does not have that change
         shown.set(t, copy)
-        if (!pending.has(t)) written.set(t, copy.rows)
+        if (!pending.has(t)) written.set(t, { rows: copy.rows, at: copy.savedAt })
         any = true
       })
       if (any) emit()
@@ -267,9 +270,10 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
         if (shown.delete(table) || was) emit()
       }
       if (!mayUse(table) || pending.get(table) === rows) return
-      if (written.get(table) === rows) return void pending.delete(table)
+      const has = written.get(table)
+      if (has?.rows === rows && now() - has.at < SAME_ROWS_MS) return void pending.delete(table)
       pending.set(table, rows)
-      written.set(table, rows)
+      written.set(table, { rows, at: now() })
       timer ??= setTimeout(() => { void flush() }, delayMs)
     },
     /** A download failed. Without a connection the copy stays on screen; a refusal by the server takes it away. */

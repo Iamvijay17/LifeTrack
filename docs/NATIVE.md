@@ -77,7 +77,29 @@ No location, camera, contacts, microphone or tracking. Denied/blocked permission
 ## Assets
 Regenerate icons/splash from the brand mark: `cd apps/web && node scripts/generate-mobile-assets.mjs` (writes `apps/mobile/assets/`).
 
-## Device test checklist (nothing below has been run on a device)
+## Checked on an emulator (24 December 2026)
+A debug build for x86_64 on a Pixel 6 emulator with **Android 12 (API 31)**, buttons at the bottom, against a local stand-in for the server (PGlite with this repo's
+migrations and access rules) and sample data. The native part was built from 2.9.37 and the JavaScript came from Metro in production mode, on top of 2.9.40.
+
+| Area | Seen working | Not covered |
+|---|---|---|
+| Saved copy | Files are written and hold no readable text. Home shows them before a slow server answers, about 6 s after the app's code starts. Nothing shows while locked. The offline line appears, and a tap on it loads again. Sign-out removes files and key. Planner waits for the server, so a form opens with the newest values | Secure hardware of a real phone |
+| App lock | Turning on and off, PIN, locking on leaving the app, cold start while locked, no server | Fingerprint and face |
+| Notification Center | Tabs, snooze with date and time, Undo, quiet hours | Push; the permission question (Android 13+) |
+| Search | Keyboard opens by itself, a task and an event open, Back returns to the results | |
+| Gym | Rest footer on a 360 x 640 dp screen with the keyboard open, +15 s, Skip, the notification in the background and the way back to the form | |
+| Calendar | Adding, changing and deleting events; a repeating one with *this*, *this and following* and *all*, for changing and for deleting | A few hundred events, TalkBack |
+| Bills | Adding, marking paid, pausing | |
+| Widget | Placing it, water and ticking a task, opening the app, water after the app's process had ended, blank while a lock is on | After a restart of the phone; other launchers |
+
+**Still needs a real phone:** push, fingerprint and face, Health Connect (not part of Android 12), Android 13 and later, gesture navigation, makers that stop apps in the background,
+speed, and the signed release build. Nothing has been run on an iPhone.
+
+- **Timers ring late in the background.** A 60 s rest was announced after 104 and 106 s, because Android may delay an alarm that is not exact. The screen itself is on time.
+  Exact alarms need the `SCHEDULE_EXACT_ALARM` permission, which people must allow themselves from Android 14 on.
+- To repeat it: `expo prebuild -p android`, `gradlew assembleDebug -PreactNativeArchitectures=x86_64`, and an `EXPO_PUBLIC_SUPABASE_URL` that points at a local server.
+
+## Device test checklist (for a real phone)
 - [ ] Icon looks right on the home screen (iOS), in a circle and squircle launcher, and themed (Android 13+); splash dark/light.
 - [ ] Notifications → Preferences → **Enable push** shows the OS prompt; granting registers the device (row in `device_push_tokens`).
 - [ ] Create a reminder 2 minutes ahead; close the app; a push arrives at the right local time; tapping it opens the screen and marks it read.

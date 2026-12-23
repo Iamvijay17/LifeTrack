@@ -40,14 +40,15 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |
 | B13 | Job Switch (mobile) | List instead of board; no month calendar | Low | deliberate |
 | B15 | Calendar alerts | Built: the `send-reminders` Edge Function raises and pushes event and timed-task alerts to a closed app. Migration 0041 and the function are live since 23 Dec 2026; an alert reaching a closed phone is still unproven (U3). A push that Expo refuses is not retried (the alert is in the inbox) | Low | 🟡 live, unproven |
-| B16 | Calendar | The phone has a month and day list only (no week view, search, filters or drag), not yet run on a device. The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
+| B16 | Calendar | The phone has a month and day list only (no week view, search, filters or drag). Run on an Android 12 emulator, not on a real phone. The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
 | B17 | Calendar | Repeating **tasks** keep the Planner's model (one open occurrence at a time): no "this and following", no custom schedules, no end-after-N | Low | by design |
 | B18 | Calendar | Moving a repeating event "this and following" is several writes with a compensating undo, not one database transaction; the stale-version check is made on the device, not by the database | Low | documented |
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |
 | B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders and calendar alerts do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
 | B22 | Notification Center | On the phone nothing pops up when a snooze ends (the notification is back in the inbox); a notification deleted from History can be made again today by a device that never saw it | Low | gap |
-| B23 | Phone, saved copy | The encryption, file and key-store calls have run on an Android emulator but not on a real phone yet (tests use stand-ins); if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Medium | unproven |
+| B23 | Phone, saved copy | The encryption, files and key store work on an Android 12 emulator ([NATIVE.md](NATIVE.md)), not yet proven on a real phone; if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Low | emulator only |
+| B24 | Phone, timers | The notification at the end of a rest or focus timer can be about 45 s late while the app is in the background (Android delays inexact alarms; exact ones need a permission) | Low | open decision |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
 ## 3. Incomplete / unproven (written, never run live)
@@ -57,7 +58,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | U1 | ~~The GitHub Actions workflows~~ `ci.yml`, the version bump and the Android release run on every push to `main` | ✅ |
 | U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
 | U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders and calendar alerts |
-| U4 | EAS builds, Maestro device flows, native pickers/keyboard/deep links on devices | Medium |
+| U4 | Maestro device flows, and the native parts on a real phone. Pickers, keyboard and deep links were checked on an Android 12 emulator on 24 Dec 2026 ([NATIVE.md](NATIVE.md)) | Medium |
 | U5 | Screen-reader (VoiceOver/TalkBack) and dynamic-type behaviour | Medium |
 | U6 | `npx expo install --check` SDK alignment | Medium |
 | U7 | Hosted Supabase Auth hardening (confirmation, leaked-password protection, redirect list) | **High** before launch |
@@ -92,7 +93,7 @@ See [SECURITY.md §9](SECURITY.md): unbounded free-text/JSON columns, client-wri
 no external security review, placeholder `SECURITY.md` contact.
 
 The Security & Privacy work (migration 0012, [APP_SECURITY.md](APP_SECURITY.md)) adds these, all by design and documented there:
-- **The mobile app lock and its fingerprint / face unlock have not been run on a physical device** (nor the two Edge Functions under Deno or against a live Supabase project). The logic, the server rules and both Hermes bundles are tested here; the system prompts, the key store's behaviour, `AppState` and the native build are not ([APP_SECURITY.md §9.3](APP_SECURITY.md)). Walk through the smoke test in §7 on an Android phone and an iPhone before release.
+- **The mobile app lock and its fingerprint / face unlock have not been run on a physical device** (nor the two Edge Functions under Deno or against a live Supabase project). The logic, the server rules and both Hermes bundles are tested here; the system prompts, the key store's behaviour, `AppState` and the native build are not ([APP_SECURITY.md §9.3](APP_SECURITY.md)). The PIN lock was checked on an Android 12 emulator on 24 Dec 2026; fingerprint and face were not. Walk through the smoke test in §7 on an Android phone and an iPhone before release.
 - **Phone fingerprint / face unlock is inactive until `0014_device_keys.sql` is run and `supabase functions deploy device-key` is done.** Until then the phone's Security screen says so and only the PIN is offered. The phone also needs a new native build.
 - **The phone's biometric key is not in secure hardware for its whole life:** it is released into the app's memory to sign, in JavaScript. It still cannot be read without a fingerprint or face check, and a server-verified signature is the only thing that unlocks anything; a hardware-resident key would need a native module ([APP_SECURITY.md §9.2](APP_SECURITY.md)).
 - **After a phone unlocks, the app starts at the home tab,** and anything typed but not saved when it locked is gone: nothing is mounted behind the lock. The OS app-switcher snapshot of an unlocked app is not covered by a privacy screen.

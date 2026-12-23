@@ -102,7 +102,7 @@ export default function Planner() {
         <Segmented value={view} onChange={setView} options={[{ value: 'day', label: 'Day plan' }, { value: 'dashboard', label: 'Dashboard' }]} />
         {view === 'day' ? <DateNav date={day} today={today} onChange={goTo} pickTitle="Go to a date" /> : null}
       </View>
-      <DataGate loading={loading} error={error} onRetry={refetch}>
+      <DataGate loading={loading} error={error} onRetry={refetch} fill>
         {view === 'dashboard' ? (
           <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
             <PlannerDashboard tasks={data.tasks} today={today} settings={settings} onOpenDay={(d) => { goTo(d); setView('day') }} />
