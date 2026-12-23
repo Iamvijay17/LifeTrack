@@ -99,14 +99,15 @@ describe('search screen', () => {
     expect(screen.queryByLabelText('Transaction: Tea shop')).toBeNull()
   })
 
-  it('opens the right screen, and remembers what was searched', async () => {
-    mockRpc.mockResolvedValue(answer(row('event', 'e', 'Dentist', 100, { day: '2026-12-24' }), row('note', 'n', 'Dentist notes')))
+  it('opens the record on its screen, and remembers what was searched', async () => {
+    const id = (n: number) => `3f2a9c14-7d5e-4b1a-9c3d-0a1b2c3d4e5${n}`
+    mockRpc.mockResolvedValue(answer(row('event', id(1), 'Dentist', 100, { day: '2026-12-24' }), row('note', id(2), 'Dentist notes')))
     await show()
     await type('dentist')
     await fireEvent.press(await screen.findByLabelText('Event: Dentist, 24 Dec 2026'))
-    expect(mockPush).toHaveBeenLastCalledWith('/module/calendar?date=2026-12-24')
+    expect(mockPush).toHaveBeenLastCalledWith(`/module/calendar?date=2026-12-24&open=event:${id(1)}`)
     await fireEvent.press(screen.getByLabelText('Note: Dentist notes'))
-    expect(mockPush).toHaveBeenLastCalledWith('/module/notes')
+    expect(mockPush).toHaveBeenLastCalledWith(`/module/notes?open=note:${id(2)}`)
     await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }))
     expect(await screen.findByRole('button', { name: 'Search for dentist' })).toBeTruthy()
   })

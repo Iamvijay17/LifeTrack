@@ -113,6 +113,32 @@ describe('planUpdate (never overwrite newer server data silently)', () => {
   })
 })
 
+describe('planUpdate on JSON columns', () => {
+  const plan = (base, mine, theirs, updated_at = 'T2') =>
+    planUpdate({ base: { id: 'r', c: base, updated_at: 'T1' }, patch: { c: mine }, server: { id: 'r', c: theirs, updated_at }, merge: ['c'] })
+  it('the order of the keys is not a change', () => {
+    const server = { id: 'r', c: { b: 2, a: 1 }, updated_at: 'T2' }
+    const sent = planUpdate({ base: { id: 'r', c: { a: 1, b: 2 }, updated_at: 'T1' }, patch: { c: { a: 1, b: 3 } }, server })
+    expect(sent).toEqual({ action: 'apply', patch: { c: { a: 1, b: 3 } }, ifUpdatedAt: 'T2' })
+  })
+  it('merges changes to different keys, nested ones too, and a removed key', () => {
+    const sent = plan({ a: 1, gone: 1, q: { x: 1, y: 1 } }, { a: 2, q: { x: 2, y: 1 } }, { a: 1, gone: 1, new: 1, q: { x: 1, y: 2 } })
+    expect(sent).toEqual({ action: 'apply', patch: { c: { a: 2, new: 1, q: { x: 2, y: 2 } } }, ifUpdatedAt: 'T2' })
+  })
+  it('the same key changed on both sides is a conflict; choosing mine keeps their other keys', () => {
+    const { action, fields } = plan({ a: 1, b: 1 }, { a: 2, b: 1 }, { a: 3, b: 9 })
+    expect(action).toBe('conflict')
+    expect(fields).toEqual([{ key: 'c', mine: { a: 2, b: 9 }, theirs: { a: 3, b: 9 }, base: { a: 1, b: 1 } }])
+  })
+  it('sends only its own change when the row it was made on showed an earlier waiting change over a newer row', () => {
+    expect(plan({ a: 2, b: 1 }, { a: 2, b: 2 }, { a: 3, b: 1 }, 'T1')).toMatchObject({ action: 'apply', patch: { c: { a: 3, b: 2 } } })
+  })
+  it('columns that are not listed are still compared whole', () => {
+    const args = { base: { c: { a: 1, b: 1 }, updated_at: 'T1' }, patch: { c: { a: 2, b: 1 } }, server: { c: { a: 1, b: 2 }, updated_at: 'T2' } }
+    expect(planUpdate(args).action).toBe('conflict')
+  })
+})
+
 describe('planRemove', () => {
   const base = { id: 'r', title: 'a', updated_at: 'T1' }
   it('is done when the row is already gone', () => expect(planRemove({ base, server: null }).action).toBe('noop'))

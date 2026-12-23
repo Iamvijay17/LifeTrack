@@ -299,3 +299,25 @@ it('a setting changed on the saved copy keeps what another device changed since'
   await act(async () => { const saving = api!.save({ habit_prefs: { ...api!.settings.habit_prefs, b: 3 } }); release(); await saving })
   expect(mockWrites).toContainEqual(['upsert', 'user_settings', { habit_prefs: { a: 1, fromWeb: 2, b: 3 } }])
 })
+
+describe('a setting changed before the account\'s settings have arrived', () => {
+  let api: ReturnType<typeof useSettings>
+  const Grab = () => { api = useSettings(); return <Text testID="s">{api.loading ? 'loading' : 'here'}</Text> }
+  const flip = () => api.save({ notification_prefs: { ...api.settings.notification_prefs, sound: false } })
+
+  it('keeps every other preference of the account instead of putting the defaults over them', async () => {
+    holdServer()
+    mockServer.rows.user_settings = [{ ...SETTINGS[0], notification_prefs: { sound: true, tasks: false, fromWeb: 2 } }]
+    await open(<FreshOnly.Provider value><Grab /></FreshOnly.Provider>)
+    expect(text('s')).toBe('loading')
+    await act(async () => { const saving = flip(); release(); await saving })
+    const sent = (mockWrites as any[]).find((w) => w[1] === 'user_settings')![2]
+    expect(sent.notification_prefs).toMatchObject({ sound: false, tasks: false, fromWeb: 2 })
+  })
+  it('is not saved at all when they cannot be read', async () => {
+    mockServer.error = new Error('Network request failed')
+    await open(<FreshOnly.Provider value><Grab /></FreshOnly.Provider>)
+    await act(async () => { await expect(flip()).rejects.toThrow() })
+    expect(mockWrites).toEqual([])
+  })
+})

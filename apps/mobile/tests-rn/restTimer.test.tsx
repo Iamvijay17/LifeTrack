@@ -19,7 +19,7 @@ jest.mock('expo-notifications', () => ({
   getPermissionsAsync: async () => ({ granted: mocks.granted }),
   requestPermissionsAsync: () => mocks.ask(),
 }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}), useSegments: () => [] }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useLocalSearchParams: () => ({}), useSegments: () => [], useFocusEffect: () => {} }))
 
 const AsyncStorage = require('@react-native-async-storage/async-storage')
 const { WorkoutForm } = require('../src/features/fitness/forms')

@@ -46,7 +46,7 @@ export function SmartToastHost() {
   if (!toast) return null
   const tint = toast.tone === 'success' ? colors.success : toast.tone === 'warning' ? colors.warning : toast.tone === 'danger' ? colors.danger : colors.primary
   return (
-    <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 72, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
+    <Animated.View pointerEvents="box-none" style={{ position: 'absolute', zIndex: 1 /* it is mounted before the screens, which would otherwise be drawn over it */, left: 12, right: 12, bottom: insets.bottom + 72, opacity: fade, transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }] }}>
       <View accessibilityRole={toast.tone === 'danger' ? 'alert' : undefined} accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }}>
         <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: tint }} />
         <View style={{ flex: 1, gap: 2 }}>
