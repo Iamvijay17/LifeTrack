@@ -104,7 +104,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
 const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], transactions: [], applications: [], history: [], interviews: [], goals: [], milestones: [], habits: [], habitLogs: [], budgets: [], reminders: [], recurringRules: [], routines: [], topics: [], foodLogs: [], nutritionSettings: null, events: [], exceptions: [] }
 
 export default function Dashboard() {
-  const { colors } = useTheme()
+  const { colors, radius } = useTheme()
   const router = useRouter()
   const today = useToday()
   const { displayName } = useAuth()
@@ -342,6 +342,10 @@ export default function Dashboard() {
               {d.agenda.total > 0 ? <HeroChip><AnimatedNumber value={d.agenda.doneCount} style={{ color: colors.foreground, fontSize: 12, fontWeight: '600' }} /><Txt variant="small" style={{ fontSize: 12 }}>of {d.agenda.total} done today</Txt></HeroChip> : null}
               <HeroChip><Ionicons name="flame" size={13} color={d.streak > 0 ? colors.warning : colors.mutedForeground} /><Txt variant="small" style={{ fontSize: 12 }}>{d.streak > 0 ? `${d.streak}-day streak` : 'Start a streak today'}</Txt></HeroChip>
               <View style={{ flex: 1 }} />
+              <PressableScale accessibilityRole="button" accessibilityLabel="Search" onPress={() => router.push('/module/search' as never)}
+                style={{ width: 48, height: 48, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="search" size={20} color={colors.foreground} />
+              </PressableScale>
               <Button title="Customize" variant="ghost" onPress={() => setCustomize(true)} />
             </View>
           </Hero>

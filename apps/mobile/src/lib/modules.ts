@@ -2,8 +2,9 @@ import type { ComponentProps } from 'react'
 import type { Ionicons } from '@expo/vector-icons'
 
 export type IconName = ComponentProps<typeof Ionicons>['name']
-/** The 12 product areas (same set as the web app's navigation). Screens are built in Phase 4. */
+/** What the More list shows: search first, then the product areas (same set as the web app's navigation). */
 export const MODULES: { slug: string; title: string; icon: IconName; href: string }[] = [
+  { slug: 'search', title: 'Search', icon: 'search-outline', href: '/module/search' },
   { slug: 'planner', title: 'Daily Planner & Tasks', icon: 'calendar-outline', href: '/planner' },
   { slug: 'calendar', title: 'Calendar', icon: 'calendar-number-outline', href: '/module/calendar' },
   { slug: 'learning', title: 'Career & Learning', icon: 'school-outline', href: '/module/learning' },
