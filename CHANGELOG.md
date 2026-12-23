@@ -7,6 +7,19 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (the phone app opens with your data)
+Your data from last time appears as soon as the app opens and refreshes in the background, instead of every table being downloaded first. If the connection drops, the app keeps showing it and says how old it is. The copy is encrypted on the phone, never holds modules that have a lock of their own, and is removed when you sign out. With the app lock on it stays on the phone, encrypted, and is not opened until you unlock. See `docs/OFFLINE_SYNC.md`.
+
+### Added (search and notification center on the phone)
+- **Search everything**: tasks, notes, goals, habits, expenses, workouts, study sessions, events and more, from the Dashboard's search button or the More list. An event opens on its day; everything else opens its module.
+- **Notifications**: snooze, dismiss with undo, mark unread, and a searchable History. Every notification shows its priority, and quiet hours, smart notifications and categories can be changed on the phone. Reminders can have a priority and a note. "Clear read", which deleted for good, is now **Dismiss read**, which keeps them in History.
+
+### Added (Gym & Fitness: rest timer and estimated 1RM, web and phone)
+Start a rest between sets from the workout form (1:00 to 3:00), add 15 seconds or skip it; it keeps counting if you leave the form. Personal records now show an estimated one-rep max (Epley, sets of 1 to 12 reps), and the web Progress chart can plot it.
+
+### Added (food in Reports and Insights, web)
+Reports and Insights now include **Food & Nutrition**: average calories and protein on the days you logged, how many days you logged, days on your calorie target (within 10% either way), days your protein target and water goal were met, and calories by meal, also in the CSV, PDF and Excel exports. A day you did not log is left out, never counted as zero, and today joins the averages once it is over. Average water in Reports, Insights and Then vs Now also leaves out an unfinished today. No migration.
+
 ### Fixed (moving and editing calendar events)
 - Dragging a repeating event and choosing **This and following** no longer stops it repeating. Dragging a weekly event to another weekday now moves the series to that day instead of adding a stray first event, and keeps the last one.
 - An event planned in another timezone keeps its time when it is edited or dragged on the web.

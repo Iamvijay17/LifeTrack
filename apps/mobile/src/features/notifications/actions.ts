@@ -19,7 +19,8 @@ export function targetOf(n: { link?: string | null }): string | null {
 
 interface Deps {
   api: any
-  store: { peek(table: string): Row[]; patch(table: string, rows: Row[]): unknown }
+  /** `shown`, not `peek`: until the server has answered, what is on screen is the copy saved on this phone, and a failed change is put back there too. */
+  store: { shown(table: string): Row[]; patch(table: string, rows: Row[]): unknown }
   when: (ms: number) => string
   say: (toast: { id: string; title: string; description?: string; action?: { label: string; onPress: () => void } }) => void
   fail: (error: unknown) => void
@@ -30,7 +31,7 @@ interface Deps {
  * feels: a change shows at once and is put back, with the reason, if saving fails, and dismiss and snooze offer Undo. Each resolves to whether it was saved.
  */
 export function createNotificationActions({ api, store, when, say, fail }: Deps) {
-  const current = (id: string) => store.peek('notifications').find((r) => r.id === id)
+  const current = (id: string) => store.shown('notifications').find((r) => r.id === id)
   const attempt = async (n: Row, patch: Record<string, unknown>, call: () => Promise<unknown>) => {
     const before = current(n.id) ?? n
     store.patch('notifications', [{ ...before, ...patch }])

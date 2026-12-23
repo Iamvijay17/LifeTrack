@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { COPY_VERSION, createFirstLoad, createSavedCopy, rebase, refusedByServer, sameRows, type Cipher, type CopyVault } from '../src/data/savedCopy'
 import { createQueryStore, tableKey, type DbAdapter, type Row } from '../src/data/queryStore'
+import { createNotificationActions } from '../src/features/notifications/actions'
 
 // A phone: files and a key store that outlive the app's process. `open()` is the app being started on it.
 const { subtle } = webcrypto
@@ -304,6 +305,22 @@ describe('writes made on a saved copy', () => {
     await expect(store.load('tasks')).rejects.toThrow('Network')
     expect(store.peek('tasks')).toEqual([])
     expect(store.shown('tasks')).toHaveLength(2)
+  })
+  it('a notification that could not be dismissed is put back on the copy, with the reason', async () => {
+    const n = { id: 'n', title: 'Pay rent', read_at: null, dismissed_at: null, snoozed_until: null }
+    await saveOnce(p, 'notifications', [n])
+    const saved = start(p)
+    await ask(saved, 'notifications')
+    const store = createQueryStore({ list: () => new Promise(() => {}) } as unknown as DbAdapter, new QueryClient(), saved)
+    const fail = vi.fn()
+    let refuse: (e: Error) => void = () => {}
+    const api = { dismissNotification: () => new Promise((_, reject) => { refuse = reject }) }
+    const done = createNotificationActions({ api, store: store as any, when: String, say: vi.fn(), fail }).dismiss(n)
+    expect(store.shown('notifications')[0]!.dismissed_at).toBeTruthy()
+    refuse(new Error('No connection'))
+    expect(await done).toBe(false)
+    expect(store.shown('notifications')).toEqual([n])
+    expect(fail).toHaveBeenCalledTimes(1)
   })
   it('rows equal to the copy come back as the same array', async () => {
     const { store, saved } = await setup(async () => [{ id: 'a', title: 'old' }, { id: 'b', title: 'b' }])

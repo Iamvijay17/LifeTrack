@@ -6,6 +6,7 @@ import { queryClient } from '../src/data/client'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Accent } from '../src/ui/accent'
 import { SmartToastHost, resetSmartToasts } from '../src/features/smart/SmartToast'
+import { NotificationPreferences } from '../src/features/notifications/NotificationPreferences'
 import Notifications from '../app/(app)/module/notifications'
 
 // The Notifications screen on the same data path as the app, against a small in-memory database.
@@ -108,8 +109,8 @@ describe('the views', () => {
     await show()
     await tab('History')
     await press('Restore Old news')
+    expect(await screen.findByRole('button', { name: 'Dismiss Old news' })).toBeTruthy()
     await waitFor(() => expect(saved('gone').dismissed_at).toBeNull())
-    expect(button('Dismiss Old news')).toBeTruthy()
   })
   it('History: deletes a dismissed one, after a confirmation', async () => {
     await show()
@@ -187,6 +188,7 @@ describe('the actions', () => {
     await press('Mark all read')
     await waitFor(() => expect(saved('new').read_at && saved('back').read_at).toBeTruthy())
     expect(saved('asleep').read_at).toBeNull()
+    await screen.findByRole('tab', { name: 'Unread' }) // the screen has caught up: what is dismissed next is what it shows as read
     await press('Dismiss read')
     expect(await screen.findByText('Inbox zero')).toBeTruthy()
   })
@@ -195,7 +197,7 @@ describe('the actions', () => {
     mockFail.notifications = new Error('No connection')
     await press('Dismiss Pay rent')
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Could not save', expect.any(String)))
-    expect(screen.getByText('Pay rent')).toBeTruthy()
+    expect(await screen.findByText('Pay rent')).toBeTruthy()
     expect(screen.queryByText('Undo')).toBeNull()
   })
 })
@@ -226,6 +228,15 @@ describe('the settings', () => {
     await press('22')
     await waitFor(() => expect(stored()).toMatchObject({ morning: '21:00', evening: '22:00' }))
   })
+  it('sends only what was changed, so newer quiet hours set on another device are kept', async () => {
+    const onSettings = jest.fn(async () => {})
+    const settings = { quiet: { enabled: true, from: '22:00', to: '07:00', allow_urgent: true }, desktop: false, smart: true, morning: '08:00', evening: '20:00', lead_minutes: 60, log_nudge: true }
+    await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><Accent module="notifications"><NotificationPreferences settings={settings} prefs={{}} tz="Asia/Kolkata" now={Date.now()} when={() => ''} onSettings={onSettings} onCategory={onSettings} /></Accent></ThemeProvider></SafeAreaProvider>)
+    await flip('Let urgent notifications through', false)
+    await waitFor(() => expect(onSettings).toHaveBeenLastCalledWith({ quiet: { allow_urgent: false } }))
+    await flip('Remind me to log my day', false)
+    await waitFor(() => expect(onSettings).toHaveBeenLastCalledWith({ log_nudge: false, quiet: { allow_urgent: false } })) // the first is not confirmed yet
+  })
   it('switches a category off', async () => {
     await show()
     await tab('Settings')
@@ -238,7 +249,7 @@ describe('the settings', () => {
     mockFail.user_settings = new Error('No connection')
     await flip('Turn on quiet hours', true)
     await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Could not save your notification settings', expect.any(String)))
-    expect(screen.getByLabelText('Turn on quiet hours').props.value).toBe(false)
+    await waitFor(() => expect(screen.getByLabelText('Turn on quiet hours').props.value).toBe(false))
     expect(stored()).toEqual({ later: 'keep me' })
   })
 })

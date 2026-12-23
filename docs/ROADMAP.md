@@ -31,10 +31,10 @@ Ordered by how often the existing audits flagged them.
 | --- | --- | --- | --- |
 | High | Data export and restore on mobile | UX_AUDIT recommended; mobile-only users cannot export | New screens, share sheet |
 | High | Server-side posting of recurring transactions (or a clear "posts when opened" indicator) | Nothing posts while no device is open | Edge Function / cron |
-| High | Food in the rest of the app: global search, quick action "Log food", Reports and Analytics sections, optional score category | Food & Nutrition is an island ([KNOWN_ISSUES.md](KNOWN_ISSUES.md) B1–B2) | Core + UI, no schema |
-| Medium | Rest timer between sets, estimated 1RM, set types | Gym doc gaps | UI + small core logic |
+| Medium | Food in the rest of the app: quick action "Log food", an Analytics section, optional score category (Reports and Insights have it) | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) B1–B2 | Core + UI, no schema |
+| Medium | Set types and supersets | Gym doc gaps | UI + small core logic |
 | Medium | Per-category budgets UI | Table already supports it | UI only |
-| Medium | Reports and global search on mobile | PARITY.md | UI |
+| Medium | Reports on mobile | PARITY.md | UI |
 | Medium | Job follow-up/interview notifications and `.ics` export | UX_AUDIT | Reminder generation |
 | Medium | Job offer details (expected salary, offer deadline, rejection reason) | UX_AUDIT | Schema |
 | Medium | Courses, subtopics, skills in Learning | UX_AUDIT | Schema |
@@ -75,7 +75,7 @@ Ordered by how often the existing audits flagged them.
 ## 7. Suggested priority order
 
 1. **Release blockers** (not features): hosted Auth hardening, migrations 0009/0010 applied, legal placeholders, first live run of reminder push and EAS build, device test matrix.
-2. Close the Food & Nutrition integration gaps (search, quick action, reports) — no schema change.
+2. Close the remaining Food & Nutrition gaps (quick action, Analytics) — no schema change.
 3. Mobile export/restore and server-side recurring posting.
-4. Fitness depth: rest timer and progress parity on mobile.
+4. Fitness depth: set types, and progress parity on mobile.
 5. Technical debt T1/T2 before adding many more features, so each rule is written once.

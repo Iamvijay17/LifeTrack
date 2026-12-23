@@ -22,6 +22,8 @@ function Row({ title, desc, value, onChange }: { title: string; desc?: string; v
     </View>
   )
 }
+const changed = <T extends object>(next: T, was: T) =>
+  Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(was[k as keyof T]))) as Partial<T>
 const Times = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', gap: 10 }}>{children}</View>
 
 /**
@@ -40,19 +42,21 @@ export function NotificationPreferences({ settings, prefs, tz, now, when, onSett
   useEffect(() => { if (!saving.current) setDraft(settings) }, [settings])
   const errors: { quiet_from?: string; quiet_to?: string; morning?: string; evening?: string } = validateSettings(draft)
 
-  const edit = async (patch: SettingsPatch) => {
-    const next = { ...draft, ...patch }
+  const edit = async ({ quiet, ...patch }: SettingsPatch) => {
+    const next = { ...draft, ...patch, quiet: { ...draft.quiet, ...quiet } }
     setDraft(next)
     if (Object.keys(validateSettings(next)).length) return
     // Everything that differs, not only this field: an earlier edit may have waited for this one to make sense.
-    const changes = Object.fromEntries(Object.entries(next).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(settings[k as keyof NotificationSettings]))) as SettingsPatch
+    const { quiet: quietDiffers, ...changes } = changed(next, settings)
+    const toSave: SettingsPatch = { ...changes, ...patch }
+    if (quiet || quietDiffers) toSave.quiet = { ...changed(next.quiet, settings.quiet), ...quiet }
     saving.current++
     let error: unknown = null
-    try { await onSettings({ ...changes, ...patch }) } catch (e) { error = e }
+    try { await onSettings(toSave) } catch (e) { error = e }
     saving.current--
     if (error) { if (!saving.current) setDraft(saved.current); failed(error) }
   }
-  const editQuiet = (patch: Partial<NotificationSettings['quiet']>) => edit({ quiet: { ...draft.quiet, ...patch } })
+  const editQuiet = (quiet: Partial<NotificationSettings['quiet']>) => edit({ quiet })
   const quietUntil = inQuietHours(settings, now, tz) ? quietEndsAtMs(settings, now, tz) : null
 
   return (<>

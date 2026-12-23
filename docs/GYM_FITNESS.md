@@ -2,7 +2,7 @@
 
 Web `/fitness` (tabs **This week · Progress · Routines · History · Exercises · Body**) and `/fitness/exercises/:id`; mobile More → Gym & Fitness
 (**Week · Routines · History · Exercises · Body**). Logic: `packages/core/src/fitness.js`, `records.js`, `exerciseCatalog.js`. Status: ✅ Implemented on both
-platforms, with the differences listed in §9. **A rest timer between sets is ❌ not implemented** (verified: no rest-timer code in the repository; the Focus module's
+platforms, with the differences listed in §9. The rest timer between sets is `packages/core/src/restTimer.js` (the Focus module's
 Pomodoro breaks are a separate feature).
 
 ## 1. Data model
@@ -69,7 +69,7 @@ Flow: [DATA_FLOW.md §5](DATA_FLOW.md).
 | Today card | One-tap *log*, *rest day*, *skipped*, with Undo (`offDayWorkout` creates the marker row) |
 | Delete | Deleting a workout deletes its sets (cascade) |
 | Cardio → steps | `cardioSteps()` adds ≈ 1,300 steps per km, or ≈ 100 steps per minute (cardio minutes, or Duration for a `cardio` workout) to the day's steps shown in Sleep & Health and the score |
-| **Rest timer** | ❌ Not implemented |
+| **Rest timer** | In the workout form: 1:00 / 1:30 / 2:00 / 3:00 (remembered on the device), +15 s, skip. It runs from a saved end time outside the form, so it survives closing the form, changing page and a reload. The end is a message and a sound (web), a haptic and a message (phone), or a local notification when the phone app is not in front and notifications are already allowed |
 | Supersets, tempo, RPE, set types (warm-up/drop), plate calculator | ❌ Not implemented |
 
 ## 6. Workout history
@@ -84,6 +84,7 @@ All computed on read from logged sets of **completed** workouts (sets with no re
 | Metric | Definition |
 | --- | --- |
 | Personal record | Per exercise: heaviest set; at equal weight more reps win (so bodyweight exercises get a record). Sorted by most recent record. `recordText`: "60 kg × 8" or "12 reps" |
+| Estimated 1RM | Epley, `weight × (1 + reps / 30)`; one rep is the weight itself. None for bodyweight or above 12 reps. Beside personal records on both, and a metric of the **Progress** chart (web) |
 | Per-exercise progress | One point per training day: heaviest set, top reps, total volume (`exerciseProgress`) — chart on **Progress** (web) |
 | Weekly stats | Workouts this week, planned vs hit days, minutes, cardio minutes, volume (`fitnessWeek`) |
 | 8-week trend | Workouts and volume per week |
@@ -91,7 +92,7 @@ All computed on read from logged sets of **completed** workouts (sets with no re
 | Body measurements | One entry per day; `measurementLine` summarises Chest · Waist · Hips · Arm · Thigh · BF% |
 | Dashboard / Analytics | Workout state on the Dashboard (`gymState`), Fitness section on Analytics, Reports totals |
 
-Not implemented: estimated 1RM, muscle-group volume balance, goal-weight targets, progress photos.
+Not implemented: muscle-group volume balance, goal-weight targets, progress photos.
 
 ## 8. Related modules
 

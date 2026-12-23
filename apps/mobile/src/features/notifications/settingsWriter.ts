@@ -3,7 +3,8 @@ import { notificationSettings } from '@lifetrack/core/notifications'
 type Json = Record<string, any>
 export interface Quiet { enabled: boolean; from: string; to: string; allow_urgent: boolean }
 export interface NotificationSettings { quiet: Quiet; desktop: boolean; smart: boolean; morning: string; evening: string; lead_minutes: number; log_nudge: boolean }
-export type SettingsPatch = Partial<NotificationSettings>
+/** Only what changed, inside `quiet` too: the rest comes from the stored settings, which may be newer than what the form was showing. */
+export type SettingsPatch = Partial<Omit<NotificationSettings, 'quiet'>> & { quiet?: Partial<Quiet> }
 const plain = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
 
 /**
