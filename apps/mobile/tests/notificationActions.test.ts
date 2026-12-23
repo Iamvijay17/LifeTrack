@@ -112,6 +112,7 @@ describe('where a notification leads', () => {
   it('opens the phone screen of its link, and nothing for a link to the notifications themselves', () => {
     expect(targetOf({ link: '/planner' })).toBe('/planner')
     expect(targetOf({ link: '/calendar?view=day&date=2026-12-24' })).toBe('/module/calendar?date=2026-12-24')
+    expect(targetOf({ link: '/jobs?app=3f2a9c14-7d5e-4b1a-9c3d-0a1b2c3d4e5f' })).toBe('/module/jobs?open=application:3f2a9c14-7d5e-4b1a-9c3d-0a1b2c3d4e5f')
     expect([targetOf({ link: '' }), targetOf({ link: null }), targetOf({ link: '/notifications' })]).toEqual([null, null, null])
   })
   it('says a time in the chosen clock', () => {

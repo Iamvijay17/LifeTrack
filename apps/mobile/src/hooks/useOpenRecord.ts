@@ -38,10 +38,10 @@ export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, 
 
   const take = useRef(() => {})
   take.current = () => {
-    if (step === 'nothing' || step === 'wait') return
+    if (step === 'nothing') { setChecked(undefined); return } // the same link later on is a new question
+    if (step === 'wait') return
     if (step === 'check') { void refetch().catch(() => {}).then(() => setChecked(asked)); return }
     router.setParams({ open: undefined } as never)
-    setChecked(undefined)
     const name = (SOURCE_BY_KIND[record?.kind ?? '']?.label ?? 'record').toLowerCase()
     if (typeof kind === 'function') kind(isValidDay(params.date) ? params.date : undefined)
     else if (row) kind!.open(row)
@@ -49,5 +49,5 @@ export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, 
     else if (step === 'offline') showSmartToast({ title: `That ${name} is not saved on this phone`, description: 'Connect to the internet to open it.' })
   }
   // Only while this screen is the one in front: a sheet must not come up over another screen, and setParams writes to the one in front.
-  useFocusEffect(useCallback(() => { take.current() }, [asked, step])) // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { take.current() }, [asked, step, checked])) // eslint-disable-line react-hooks/exhaustive-deps
 }

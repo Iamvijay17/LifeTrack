@@ -25,8 +25,29 @@ account in this browser (`lifetrack:search:queries:<uid>`, `lifetrack:recents:<u
 
 ## Phone app
 `apps/mobile/src/features/search/` (screen `/module/search`, from the More list and the Dashboard header) calls the same `global_search` function and uses the same shared rules.
-It asks for the best 50 matches in one request and groups them by type; there are no filters, sorting or paging. A result opens through `webLinkToRoute` (`src/lib/deepLinks.ts`): the calendar opens on
-the event's day, everything else opens its module. Recent searches stay on the phone, per account (`lifetrack:search:queries:<uid>`), and are wiped on sign-out.
+It asks for the best 50 matches in one request and groups them by type; there are no filters, sorting or paging. Recent searches stay on the phone, per account (`lifetrack:search:queries:<uid>`), and are wiped on sign-out.
+
+A result opens its module with that record's own sheet on it, the one a tap in the module's list opens, so closing it leaves the person in the module, and Back returns to the results:
+
+| Kind | Opens | Under it |
+| --- | --- | --- |
+| Task, habit | its actions | Planner on its due date (today without one); Habits, with archived ones shown if it is archived |
+| Transaction | its actions | Finance overview on its month, filters cleared |
+| Goal | its actions | Active or History |
+| Note | the note | Notes |
+| Job application | its details | Pipeline |
+| Event | its details | Calendar on its local day; a repeating event on its first time that was not cancelled |
+| Workout | its actions | History, with its sets unfolded |
+| Study session, topic | its actions | Sessions, Topics |
+| Reminder, food log | its actions | Reminders; that day's meals |
+| Journal entry | no sheet: it is written on its day | Journal on that day |
+| Study session still running | no sheet: it is the timer | Learning overview |
+
+How it works, for any new kind or link:
+- The route carries the record: `?open=<kind>:<id>` (`withRecord` in `src/lib/deepLinks.ts`). Search adds it to every result; `webLinkToRoute` adds it for web links that name a record
+  (`/notes?note=`, `/jobs?app=`), so notifications and the calendar's "Open …" button get it too. An id that is not a UUID is ignored.
+- The screen calls `useOpenRecord` (`src/hooks/useOpenRecord.ts`) once, with its rows and what to do for each kind. The hook clears the parameter as it uses it, so nothing but a new tap opens the sheet again.
+- A record in the copy saved on the phone opens at once. One that is not in memory is looked for on the server before the module says it no longer exists; without a connection it says that instead.
 
 ## Not covered
-Exercise catalog, foods database, health logs and body measurements; opening a record straight to its row on pages that have no deep link for it.
+Exercise catalog, foods database, health logs and body measurements; opening a record straight to its row on web pages that have no deep link for it.
