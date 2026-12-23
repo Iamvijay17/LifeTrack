@@ -1,11 +1,24 @@
+import { useCallback, useContext, useEffect, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useListMotion } from '../ui/motion'
 import { listTable } from './client'
+import { FreshOnly } from './freshOnly'
 import { tableKey, type Row } from './queryStore'
+import { savedCopy } from './savedCopyDevice'
 
-/** Live rows of a table (RLS limits them to the signed-in user). */
+/**
+ * Live rows of a table (RLS limits them to the signed-in user). Until the server has answered these are the rows saved on this phone, if there are any:
+ * `unconfirmed` is then true. Show them; do not let anything act on them by itself (see FreshOnly).
+ */
 export function useTable<T extends Row = Row>(table: string) {
   const q = useQuery({ queryKey: tableKey(table), queryFn: () => listTable(table) as Promise<T[]> })
-  useListMotion(q.data?.length)
-  return { rows: (q.data ?? []) as T[], loading: q.isLoading, error: q.error as Error | null, refetch: q.refetch, fetching: q.isFetching }
+  const freshOnly = useContext(FreshOnly)
+  const saved = useSyncExternalStore(savedCopy.subscribe, useCallback(() => (freshOnly ? undefined : savedCopy.get(table)), [table, freshOnly]))
+  const missing = !freshOnly && q.data === undefined
+  useEffect(() => { if (missing) savedCopy.want(table) }, [missing, table])
+  const copy = q.data === undefined ? saved : undefined
+  const rows = (q.data ?? copy?.rows ?? EMPTY) as T[]
+  useListMotion(q.data === undefined && !copy ? undefined : rows.length)
+  return { rows, loading: q.isLoading && !copy, error: copy ? null : (q.error as Error | null), refetch: q.refetch, fetching: q.isFetching, unconfirmed: !!copy }
 }
+const EMPTY: Row[] = []

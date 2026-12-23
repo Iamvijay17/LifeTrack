@@ -58,7 +58,7 @@ export default function Habits() {
   const w = settings.week_starts_on
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
-  const { data, loading, refreshing, error, refetch } = useTables('habits', 'habit_logs')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('habits', 'habit_logs')
   const [form, setForm] = useState<{ open: boolean; habit: any | null }>({ open: false, habit: null })
   const [menu, setMenu] = useState<any | null>(null)
   const [focus, setFocus] = useState('all')
@@ -75,7 +75,7 @@ export default function Habits() {
 
   // Finishing the last habit of the day earns confetti, once, as it happens.
   const confetti = useConfetti()
-  const remaining = day === today && !loading ? summary.total - summary.doneToday : null
+  const remaining = day === today && !loading && !unconfirmed ? summary.total - summary.doneToday : null
   const wasRemaining = useRef<number | null>(null)
   useEffect(() => {
     if (wasRemaining.current != null && wasRemaining.current > 0 && remaining === 0) confetti.fire()
@@ -85,14 +85,14 @@ export default function Habits() {
   // A streak reaching a milestone gets its own moment.
   const lastStreaks = useRef<Map<string, number> | null>(null)
   useEffect(() => {
-    if (loading) return
+    if (loading || unconfirmed) return // what another device did since is not "as it happens"
     const hit = stats.find((s) => {
       const before = lastStreaks.current?.get(s.habit.id)
       return before != null && s.current > before && STREAK_MILESTONES.includes(s.current)
     })
     if (hit) confetti.fire(`🔥 ${hit.current}${hit.unit} streak`)
     lastStreaks.current = new Map(stats.map((s) => [s.habit.id, s.current]))
-  }, [stats, loading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stats, loading, unconfirmed]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = menu, h = m?.habit, mlog = m?.logs.find((l: any) => l.log_date === day)
   return (

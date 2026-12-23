@@ -1,6 +1,7 @@
 import { pushService } from '../features/notifications'
 import { quickLogs } from '../features/quicklog'
 import { forgetBannerState, stopBannerStore } from '../features/smart/state'
+import { savedCopy } from '../data/savedCopyDevice'
 import { authService } from './supabase'
 
 /** Sign out, first removing this device's push token from the account so the next user on a shared phone never receives it. */
@@ -12,5 +13,6 @@ export async function signOutCleanly() {
   const id = (await authService!.getSession().catch(() => null))?.user?.id
   stopBannerStore()
   if (id) await forgetBannerState(id)
+  await savedCopy.wipe() // the rows saved for a fast start, and their key
   await authService!.signOut()
 }
