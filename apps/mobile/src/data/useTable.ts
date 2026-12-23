@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useListMotion } from '../ui/motion'
 import { listTable } from './client'
 import { FreshOnly } from './freshOnly'
+import { errorToShow } from './lostConnection'
 import { tableKey, type Row } from './queryStore'
 import { savedCopy } from './savedCopyDevice'
 
@@ -19,6 +20,6 @@ export function useTable<T extends Row = Row>(table: string) {
   const copy = q.data === undefined ? saved : undefined
   const rows = (q.data ?? copy?.rows ?? EMPTY) as T[]
   useListMotion(q.data === undefined && !copy ? undefined : rows.length)
-  return { rows, loading: q.isLoading && !copy, error: copy ? null : (q.error as Error | null), refetch: q.refetch, fetching: q.isFetching, unconfirmed: !!copy }
+  return { rows, loading: q.isLoading && !copy, error: copy ? null : errorToShow(q), refetch: q.refetch, fetching: q.isFetching, unconfirmed: !!copy }
 }
 const EMPTY: Row[] = []

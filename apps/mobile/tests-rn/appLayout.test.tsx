@@ -18,7 +18,7 @@ jest.mock('expo-router', () => {
   return { Stack, useSegments: () => [] }
 })
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
-jest.mock('../src/data/client', () => ({ store: { refetchLoaded: () => mockRefetch() } }))
+jest.mock('../src/data/client', () => ({ store: { refetchLoaded: () => mockRefetch() }, queryClient: { getQueryCache: () => ({ subscribe: () => () => {}, getAll: () => [] }) } }))
 jest.mock('../src/data/savedCopyDevice', () => ({ savedCopy: { subscribe: (l: () => void) => { mockSince.tell = l; return () => {} }, offlineSince: () => mockSince.value } }))
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { timezone: 'Asia/Kolkata' } }) }))
 jest.mock('../src/providers/RealtimeSync', () => ({ RealtimeSync: () => null }))
