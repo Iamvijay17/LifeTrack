@@ -15,7 +15,7 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 | `/learning` | More → Career & Learning | ✅ | — |
 | `/goals` | More → Goals & Milestones | ✅ | — |
 | `/jobs` | More → Job Switch | ✅ | Pipeline list with status filter chips instead of a drag-and-drop board; interviews as an agenda list instead of a month calendar. |
-| `/fitness` | More → Gym & Fitness | ✅ | Personal records, with the estimated 1RM, sit at the top of History. Per-exercise chart (and the estimate over time) and month calendar are web-only for now. Both have the rest timer; on the phone its end is also a local notification when the app is not in front. |
+| `/fitness` | More → Gym & Fitness | ✅ | Personal records, with the estimated 1RM, sit at the top of History; tapping one (or Exercise progress) opens the per-exercise chart: top weight, volume, top reps and the estimate over time, as in the web's Progress tab. The month calendar is web-only for now. Both have the rest timer; on the phone its end is also a local notification when the app is not in front. |
 | `/health` | More → Sleep & Health | ✅ | Same sleep goal, regularity and energy numbers (shared logic). The Health Connect import runs on Android only; imported values show everywhere. |
 | `/finance` | Finance tab | ✅ | Filters are chips (no from/to date inputs); CSV download is web-only. Bills & subscriptions is a tab on both. |
 | `/notes` | More → Notes & Journal | ✅ | A note opened from search, or from a link that names it, opens on both; a journal entry opens on its day on the phone. |

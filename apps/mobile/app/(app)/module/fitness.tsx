@@ -12,6 +12,7 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { ExerciseDatabase } from '../../../src/features/fitness/ExerciseDatabase'
+import { ExerciseProgressSheet } from '../../../src/features/fitness/ExerciseProgressSheet'
 import { ExerciseForm, MeasurementForm, RoutineForm, WorkoutForm } from '../../../src/features/fitness/forms'
 import { BarChart, LineChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
@@ -34,6 +35,7 @@ export default function Fitness() {
   const [rForm, setRForm] = useState<{ open: boolean; routine: any | null }>({ open: false, routine: null })
   const [eForm, setEForm] = useState(false)
   const [mForm, setMForm] = useState(false)
+  const [progress, setProgress] = useState({ open: false, exercise: '' })
   const [openId, setOpenId] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ kind: 'workout' | 'routine' | 'exercise' | 'measurement'; item: any } | null>(null)
   const [del] = useAction((table: string, id: string) => store.remove(table, id))
@@ -140,7 +142,8 @@ export default function Fitness() {
             <Card>
               <Txt variant="heading">Personal records</Txt>
               {records.slice(0, 5).map((r) => (
-                <View key={r.name} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}>
+                <Pressable key={r.name} accessibilityRole="button" accessibilityLabel={[`Progress of ${r.name}: ${recordText(r)}`, estimates.has(r.name) && estimateText(estimates.get(r.name)), fmtDay(r.date, 'd MMM yyyy')].filter(Boolean).join(', ')} onPress={() => setProgress({ open: true, exercise: r.name })}
+                  style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 6, minHeight: 44 }}>
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{r.name}</Text>
                     <Txt variant="small" muted>{fmtDay(r.date, 'd MMM yyyy')}</Txt>
@@ -149,9 +152,10 @@ export default function Fitness() {
                     <Text style={{ color: colors.foreground, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{recordText(r)}</Text>
                     {estimates.has(r.name) ? <Txt variant="small" muted>{estimateText(estimates.get(r.name))}</Txt> : null}
                   </View>
-                </View>
+                </Pressable>
               ))}
               {records.slice(0, 5).some((r) => estimates.has(r.name)) ? <Txt variant="small" muted>{`Est. 1RM is an estimate of the most you could lift once (Epley formula, sets of 1–${MAX_ESTIMATE_REPS} reps), not a tested maximum.`}</Txt> : null}
+              <Button title="Exercise progress" variant="ghost" onPress={() => setProgress({ open: true, exercise: records[0].name })} />
             </Card>
           ) : null}
           {tab === 'history' ? (history.length === 0
@@ -227,6 +231,7 @@ export default function Fitness() {
         exercise: [{ label: 'Remove from library', destructive: true, onPress: async () => { if (await confirm(`Remove ${m.item.name} from the library?`, 'Past workouts keep the exercise name.')) del('exercises', m.item.id) } }],
         measurement: [{ label: 'Delete entry', destructive: true, onPress: async () => { if (await confirm('Delete this entry?')) del('body_measurements', m.item.id) } }],
       })[m.kind] : []} />
+      <ExerciseProgressSheet visible={progress.open} exercise={progress.exercise} records={records} logs={data.exercise_logs} workouts={data.workouts} onClose={() => setProgress((p) => ({ ...p, open: false }))} />
       <WorkoutForm visible={wForm.open} workout={wForm.workout} sets={wForm.workout ? byWorkout.get(wForm.workout.id) ?? [] : []} routines={routines} library={lib} today={today} date={wForm.date} routineId={wForm.routineId} onClose={() => setWForm((f) => ({ ...f, open: false }))} />
       <RoutineForm visible={rForm.open} routine={rForm.routine} library={lib} onClose={() => setRForm({ open: false, routine: null })} />
       <ExerciseForm visible={eForm} onClose={() => setEForm(false)} />

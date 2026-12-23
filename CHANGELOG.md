@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (exercise progress on the phone)
+In Gym & Fitness → History, tap a personal record or **Exercise progress** to see how an exercise has moved over your training days: top weight, volume, top reps and estimated one-rep max. Any exercise you have trained can be picked. The same numbers as the web's Progress tab.
+
 ### Added (everyday shortcuts on the phone)
 - **Home opens the record itself**: tap a task, event, interview, follow-up, goal, reminder, bill or topic under Today or Upcoming and its own sheet opens. For a repeating event it is the day you tapped.
 - **Undo after completing a task**, on Home and in the Planner. It puts back the status the task had. As on the web, a repeating task has no Undo, because its next one has already been made.
