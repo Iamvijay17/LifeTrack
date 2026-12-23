@@ -12,6 +12,11 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - **Undo after completing a task**, on Home and in the Planner. It puts back the status the task had. As on the web, a repeating task has no Undo, because its next one has already been made.
 - **Planner**: "Move to today" in a task's actions (with Undo), and a tap on the day's title opens the calendar to go to any date.
 
+### Fixed (settings changed on two devices)
+- Quick-log reminders, health reminders, calendar settings, the workout plan, focus breaks and saved reports no longer disappear or change back when you use LifeTrack on two devices or make quick changes.
+- A quick-log reminder added on the phone before your settings have loaded no longer replaces your existing ones.
+- A new look chosen offline on the website is kept and reaches your account, and a setting changed offline no longer appears to switch back before it is sent.
+
 ### Fixed (dates and times on the phone)
 The phone and its home screen widget now follow the date format and the 12 or 24-hour clock chosen in Settings on the web. A change shows at once, also on a screen that is already open.
 
