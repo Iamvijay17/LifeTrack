@@ -13,6 +13,10 @@ export const DAILY_COLUMNS = [
   { header: 'Sleep (h)', value: (r) => r.sleepHours ?? '' },
   // Stored in hundredths of the account's currency (paise, cents…), whatever that currency is.
   { header: 'Spent (minor units)', value: (r) => r.spentPaise },
+  // Blank = nothing logged that day, which is not the same as 0.
+  { header: 'Calories (kcal)', value: (r) => r.kcal ?? '' },
+  { header: 'Protein (g)', value: (r) => r.protein ?? '' },
+  { header: 'Water (ml)', value: (r) => r.waterMl ?? '' },
 ]
 
 /** A report as one CSV file: the summary metrics, a blank line, then the day-by-day table. */

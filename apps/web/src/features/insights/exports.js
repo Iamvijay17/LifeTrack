@@ -4,7 +4,7 @@ import { stampInTz } from '@/features/reports/pdf/buildReportPdf'
 import { fmtDay } from '@/lib/dates'
 import { formatChange, formatValue, KIND_NAME, periodLabel } from './format'
 
-const UNIT = { minutes: 'minutes', rate: '%', money: 'currency', kg: 'kg', count: 'count' }
+const UNIT = { minutes: 'minutes', rate: '%', money: 'currency', kg: 'kg', count: 'count', kcal: 'kcal', g: 'g', ml: 'ml' }
 /** Raw numbers for spreadsheets: rates as percentages, money in major units, blank for "no data". */
 const raw = (kind, v) => (v == null ? '' : kind === 'rate' ? Math.round(v * 1000) / 10 : kind === 'money' ? (v / 100).toFixed(2) : v)
 
@@ -67,6 +67,14 @@ export function insightsToCsv(report, { currency = 'INR' } = {}) {
       { header: 'Share %', value: (r) => Math.round(r.share * 1000) / 10 },
     ])
   }
+  if (c.food?.loggedDays) {
+    parts.push('Calories by meal')
+    table(c.food.meals, [
+      { header: 'Meal', value: (r) => r.label },
+      { header: 'Calories (kcal)', value: (r) => r.kcal },
+      { header: 'Share %', value: (r) => r.percent },
+    ])
+  }
   if (c.habits?.perHabit.length) {
     parts.push('Habits')
     table(c.habits.perHabit, [
@@ -96,6 +104,9 @@ export function insightsToCsv(report, { currency = 'INR' } = {}) {
     { header: 'Expenses', value: (r) => (r.expense / 100).toFixed(2) },
     { header: 'Saved', value: (r) => (r.savings / 100).toFixed(2) },
     { header: 'Sleep (min)', value: (r) => r.sleepMin ?? '' },
+    { header: 'Calories (kcal)', value: (r) => r.kcal ?? '' },
+    { header: 'Protein (g)', value: (r) => r.protein ?? '' },
+    { header: 'Water (ml)', value: (r) => r.waterMl ?? '' },
   ])
   return parts.join('\r\n')
 }
@@ -165,6 +176,17 @@ export function insightsPdfSpec(report, { money, currency = 'INR', timezone = 'A
         .map((x) => ({ label: x.category, value: x.share, text: `${money(x.paise)} (${Math.round(x.share * 100)}%)` })),
     })
   }
+  if (c.food?.loggedDays) {
+    blocks.push({ type: 'heading', text: 'Calories by meal' })
+    blocks.push({
+      type: 'bars',
+      items: c.food.meals.map((m) => ({
+        label: m.label,
+        value: m.percent / 100,
+        text: `${formatValue('kcal', m.kcal)} (${m.percent}%)`,
+      })),
+    })
+  }
   if (c.habits?.perHabit.length) {
     blocks.push({ type: 'heading', text: 'Habits' })
     blocks.push({
@@ -191,6 +213,14 @@ export function insightsPdfSpec(report, { money, currency = 'INR', timezone = 'A
         unit: currency,
         items: c.series.rows.map((r) => ({ label: r.label, value: r.expense == null ? null : r.expense / 100 })),
         format: (v) => (v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v))),
+      })
+    if (c.series.rows.some((r) => r.kcal != null))
+      blocks.push({
+        type: 'columns',
+        title: 'Average calories a day',
+        unit: 'kcal',
+        items: c.series.rows.map((r) => ({ label: r.label, value: r.kcal })),
+        format: (v) => `${v}`,
       })
     if (c.series.rows.some((r) => r.habitRate != null))
       blocks.push({

@@ -7,6 +7,8 @@ import { countedMinutes, topicTotals, sessionName } from '@lifetrack/core/learni
 import { goalPercent } from '@lifetrack/core/goals'
 import { funnel } from '@lifetrack/core/jobs'
 import { INSIGHT_NOTE, formatRecapValue, healthComparisons, insightGoals } from '@lifetrack/core/healthInsights'
+import { averageWater, CALORIE_TOLERANCE, foodBucket } from '@lifetrack/core/nutritionReport'
+import { fmtGrams, fmtKcal, fmtMl } from '@lifetrack/core/nutrition'
 import { fmtDateTime, fmtDay, fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 
@@ -16,6 +18,7 @@ export const MODULES = [
   { id: 'jobs', label: 'Job Switch', hint: 'Applications, statuses, interviews' },
   { id: 'fitness', label: 'Gym & Fitness', hint: 'Workouts, exercises, weight' },
   { id: 'health', label: 'Sleep & Health', hint: 'Sleep, water, steps, energy' },
+  { id: 'food', label: 'Food & Nutrition', hint: 'Calories, protein, days on target, water' },
   { id: 'finance', label: 'Finance & Expenses', hint: 'Income, spending, budgets, savings' },
   { id: 'habits', label: 'Routine & Habits', hint: 'Habit completion, streaks, tasks' },
   { id: 'calendar', label: 'Calendar & Timeline', hint: 'Scheduled tasks and interviews' },
@@ -28,6 +31,7 @@ export const MODULE_TABLES = {
   jobs: ['job_applications', 'application_history', 'interview_events'],
   fitness: ['workouts', 'exercise_logs', 'health_logs'],
   health: ['health_logs'],
+  food: ['food_logs', 'nutrition_settings', 'water_logs'],
   finance: ['transactions', 'budgets', 'savings_goals'],
   habits: ['habits', 'habit_logs', 'tasks'],
   calendar: ['tasks', 'interview_events', 'job_applications'],
@@ -456,7 +460,7 @@ T.fitness = ({ data, from, last, settings, report }) => {
   return blocks
 }
 
-T.health = ({ data, from, last, settings }) => {
+T.health = ({ data, from, last, today, settings }) => {
   const logs = data.health_logs.filter((h) => h.log_date >= from && h.log_date <= last).sort((a, b) => a.log_date.localeCompare(b.log_date))
   const any = logs.filter((h) => h.sleep_minutes != null || h.water_ml > 0 || h.steps > 0 || h.energy_level != null)
   if (!any.length) return []
@@ -488,7 +492,7 @@ T.health = ({ data, from, last, settings }) => {
           label: 'Best / shortest night',
           value: `${fmtDuration(Math.max(...sleep.map((h) => h.sleep_minutes)))} / ${fmtDuration(Math.min(...sleep.map((h) => h.sleep_minutes)))}`,
         },
-        water.length > 0 && { label: 'Average water', value: `${num(avg(water.map((h) => h.water_ml)), 0)} ml` },
+        water.length > 0 && { label: 'Average water', value: `${num(averageWater(water, today), 0)} ml` },
         steps.length > 0 && { label: 'Average steps', value: num(avg(steps.map((h) => h.steps)), 0) },
         energy.length > 0 && { label: 'Average energy', value: `${num(avg(energy.map((h) => h.energy_level)))}/5` },
         ...ratings,
@@ -562,6 +566,68 @@ T.health = ({ data, from, last, settings }) => {
       ]),
     },
   )
+  return blocks
+}
+
+T.food = ({ report, from, last, today, settings }) => {
+  const f = report.food
+  if (!f || (!f.loggedDays && f.waterAvgMl == null)) return []
+  const { goal } = f
+  const days = (x) => (x.of ? `${x.hit} of ${x.of} days` : DASH)
+  const show = (v, fmt) => (v == null ? DASH : fmt(v))
+  const blocks = [
+    { type: 'heading', text: 'Food & Nutrition' },
+    {
+      type: 'kpis',
+      items: [
+        { label: 'Average calories', value: show(f.kcalAvg, fmtKcal), sub: goal.kcal ? `Target ${fmtKcal(goal.kcal)}` : 'No target set' },
+        {
+          label: 'Average protein',
+          value: show(f.proteinAvg, fmtGrams),
+          sub: goal.protein ? `Target ${fmtGrams(goal.protein)}` : 'No target set',
+        },
+        { label: 'Days logged', value: `${f.loggedDays} of ${f.days}` },
+        f.calorieDays && { label: 'On calorie target', value: days(f.calorieDays) },
+        f.proteinDays && { label: 'Protein target met', value: days(f.proteinDays) },
+        f.waterAvgMl != null && {
+          label: 'Average water',
+          value: fmtMl(f.waterAvgMl),
+          sub: f.waterDays ? `Goal met ${days(f.waterDays)}` : 'No goal set',
+        },
+      ].filter(Boolean),
+    },
+    {
+      type: 'note',
+      text: `Averages use only the days with a record; other days are left out, not counted as zero. Today joins them once it is over.${
+        goal.kcal ? ` On target means within ${CALORIE_TOLERANCE * 100}% of the calorie target.` : ''
+      } Targets are the ones set now.`,
+    },
+  ]
+  const bks = buckets(from, last, settings.week_starts_on)
+  const points = bks.map((b) =>
+    foodBucket(
+      f.daily.filter((d) => within(d.date, b)),
+      today,
+    ),
+  )
+  const chart = (title, key, unit) =>
+    points.some((p) => p[key] != null) &&
+    blocks.push({
+      type: 'chart',
+      title: `${title}${unitWord(bks) === 'day' ? '' : `, average by ${unitWord(bks)}`}`,
+      unit,
+      labels: bks.map((b) => b.label),
+      series: [{ name: title, values: points.map((p) => p[key]) }],
+      format: (v) => num(v, 0),
+    })
+  chart('Calories per day', 'kcal', 'kcal')
+  chart('Water per day', 'waterMl', 'ml')
+  const eaten = f.meals.filter((m) => m.kcal > 0)
+  if (eaten.length)
+    blocks.push(
+      { type: 'heading', text: 'Calories by meal', level: 2 },
+      { type: 'bars', items: eaten.map((m) => ({ label: m.label, value: m.percent / 100, text: `${fmtKcal(m.kcal)} (${m.percent}%)` })) },
+    )
   return blocks
 }
 
@@ -890,6 +956,7 @@ T.daily = ({ report: r, money }) => {
     d.workout ||
     d.habitsDone ||
     d.sleepHours != null ||
+    d.kcal != null ||
     d.spentPaise
   if (!r.daily.some(active)) return []
   return [
@@ -907,6 +974,7 @@ T.daily = ({ report: r, money }) => {
         { header: 'Habits', width: 0.8, align: 'right' },
         { header: 'Sleep', width: 0.9, align: 'right' },
         { header: 'Spent', width: 1.5, align: 'right' },
+        { header: 'Calories', width: 1.1, align: 'right' },
       ],
       rows: r.daily.map((d) => [
         fmtDay(d.date, 'EEE, d MMM yyyy'),
@@ -918,6 +986,7 @@ T.daily = ({ report: r, money }) => {
         d.habitsDone || DASH,
         d.sleepHours != null ? `${d.sleepHours} h` : DASH,
         d.spentPaise ? money(d.spentPaise) : DASH,
+        num(d.kcal, 0),
       ]),
     },
   ]

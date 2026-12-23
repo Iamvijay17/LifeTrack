@@ -3,7 +3,7 @@
 import { buildXlsx } from '@/services/xlsx'
 import { KIND_NAME } from './format'
 
-const UNIT = { minutes: 'minutes', rate: '%', money: 'currency', kg: 'kg', count: 'count' }
+const UNIT = { minutes: 'minutes', rate: '%', money: 'currency', kg: 'kg', count: 'count', kcal: 'kcal', g: 'g', ml: 'ml' }
 const cell = (kind, v) => (v == null ? null : kind === 'rate' ? Math.round(v * 1000) / 10 : kind === 'money' ? Math.round(v) / 100 : v)
 const pct = (v) => (v == null ? null : Math.round(v * 1000) / 10)
 const minor = (v) => (v == null ? null : Math.round(v) / 100)
@@ -73,6 +73,9 @@ export function insightsToXlsx(report, { currency = 'INR', generated = new Date(
         `Expenses (${currency})`,
         `Saved (${currency})`,
         'Sleep (min)',
+        'Calories (kcal)',
+        'Protein (g)',
+        'Water (ml)',
       ],
       ...daily.map((r) => [
         r.date,
@@ -87,6 +90,9 @@ export function insightsToXlsx(report, { currency = 'INR', generated = new Date(
         minor(r.expense),
         minor(r.savings),
         r.sleepMin ?? null,
+        r.kcal ?? null,
+        r.protein ?? null,
+        r.waterMl ?? null,
       ]),
     ],
   })
@@ -98,6 +104,12 @@ export function insightsToXlsx(report, { currency = 'INR', generated = new Date(
         ['Category', `Amount (${currency})`, 'Share %'],
         ...c.finance.categories.map((r) => [r.category, minor(r.paise), pct(r.share)]),
       ],
+    })
+  if (c.food?.loggedDays)
+    sheets.push({
+      name: 'Calories by meal',
+      headerRows: 1,
+      rows: [['Meal', 'Calories (kcal)', 'Share %'], ...c.food.meals.map((r) => [r.label, r.kcal, r.percent])],
     })
   if (c.habits?.perHabit.length)
     sheets.push({
