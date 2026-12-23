@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useEffect } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Toaster } from 'sonner'
 import { isMisconfigured } from '@/lib/backend'
@@ -16,15 +16,17 @@ import { ModuleGate } from '@/features/security/ModuleUnlock'
 import { SecurityProvider } from '@/features/security/SecurityProvider'
 
 const page = (loader) => lazy(loader)
+const loadShell = () => import('@/components/layout/AppShell')
+const loadOverview = () => import('@/features/overview/OverviewPage')
 // Signed-out visitors download only the page they land on; the shell (sidebar, command palette, ...) loads once someone is signed in.
-const AppShell = page(() => import('@/components/layout/AppShell').then((m) => ({ default: m.AppShell })))
+const AppShell = page(() => loadShell().then((m) => ({ default: m.AppShell })))
 const LegalPage = page(() => import('@/features/legal/LegalPage'))
 const authPage = (name) => page(() => import('@/features/auth/AuthPages').then((m) => ({ default: m[name] })))
 const LoginPage = authPage('LoginPage')
 const RegisterPage = authPage('RegisterPage')
 const ForgotPasswordPage = authPage('ForgotPasswordPage')
 const ResetPasswordPage = authPage('ResetPasswordPage')
-const Overview = page(() => import('@/features/overview/OverviewPage'))
+const Overview = page(loadOverview)
 const GlobalSearchPage = page(() => import('@/features/search/SearchPage'))
 const Planner = page(() => import('@/features/planner/PlannerPage'))
 const Calendar = page(() => import('@/features/calendar/CalendarPage'))
@@ -69,6 +71,14 @@ const Security = page(() => import('@/features/security/SecurityPage'))
 function Protected({ children }) {
   const { session, loading } = useAuth()
   const loc = useLocation()
+  // Signed in: fetch the code of the shell (and the dashboard) while the server is asked about the lock, not after it has answered.
+  const signedIn = !!session
+  const home = loc.pathname === '/'
+  useEffect(() => {
+    if (!signedIn) return
+    loadShell().catch(() => {}) // the page itself reports a failed download
+    if (home) loadOverview().catch(() => {})
+  }, [signedIn]) // eslint-disable-line react-hooks/exhaustive-deps -- only the page the app was opened on
   if (loading) return <InitialAppLoader />
   // Keep the query and hash too: deep links such as /jobs?app=… or /fitness?tab=library should land where they pointed after signing in.
   if (!session) return <Navigate to="/login" replace state={{ from: `${loc.pathname}${loc.search}${loc.hash}` }} />

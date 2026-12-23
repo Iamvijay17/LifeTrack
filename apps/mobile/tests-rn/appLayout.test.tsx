@@ -37,16 +37,16 @@ import AppLayout from '../app/(app)/_layout'
 
 afterEach(() => cleanup())
 
-it('the background jobs wait for the server; the screens do not', async () => {
+it('the background jobs wait for the server, and so does every screen that does not ask for the copy', async () => {
   await render(<AppLayout />)
   for (const job of ['reminders', 'quick logs', 'bills', 'health connect', 'smart banners']) expect(screen.getByTestId(job).props.children).toBe('true')
-  expect(screen.getByTestId('screens').props.children).toBe('false')
+  expect(screen.getByTestId('screens').props.children).toBe('true')
 })
 
 it('says so while the copy on screen cannot be refreshed, and tries again on a tap', async () => {
   await render(<AppLayout />)
   expect(screen.queryByText(/Can’t reach the server/)).toBeNull()
   await act(async () => { mockSince.value = Date.parse('2026-12-24T03:30:00Z'); mockSince.tell() })
-  await fireEvent.press(screen.getByRole('button', { name: /Can’t reach the server. Showing data saved/ }))
+  await fireEvent.press(screen.getByRole('button', { name: /Can’t reach the server. Home shows data saved/ }))
   expect(mockRefetch).toHaveBeenCalledTimes(1)
 })

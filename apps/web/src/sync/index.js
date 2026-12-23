@@ -18,6 +18,9 @@ const NEVER_QUEUE = new Set(['notifications'])
 const UPDATE_ONLY = new Set(['automation_executions'])
 
 let uid = null
+let starting = Promise.resolve() // settles once the outbox and the vault are open
+let copiesAllowed = false // may the device's copy be shown before the server has answered?
+let isClosed = () => false // tables of a module that is locked right now: the server answers those with nothing
 let enabled = false
 let engine = null
 let bound = { applied: () => {}, reload: () => {} }
@@ -32,7 +35,9 @@ export const bindStore = (fns) => {
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
 
-export async function start(userId) {
+export const start = (userId) => (starting = begin(userId))
+
+async function begin(userId) {
   stop()
   uid = userId
   enabled = !!userId && available() && (await vaultReady())
@@ -111,10 +116,29 @@ export const hasQueued = (table, id) => outbox.hasQueued(table, id)
 export const rowState = (table, id) => outbox.stateOfRow(table, id)
 
 // ------------------------------------------------------------------ read cache
-export const persist = (table, rows) => enabled && saveSnapshot(uid, table, rows)
+export const persist = (table, rows) => enabled && !isClosed(table) && saveSnapshot(uid, table, rows) // "nothing, because it is locked" is not a copy
 export const hydrate = (table) => (enabled ? readSnapshot(uid, table) : Promise.resolve(null))
-/** Locked, module locks changed, signed out: nothing may stay readable on disk. */
-export const forgetCache = () => clearSnapshots(uid ?? undefined)
+/**
+ * Opening the app: may the device's copies be shown while the server is asked? Set by SecurityProvider from the server's first answer about locks,
+ * so a copy never appears before the lock has been checked. `setClosedTables` keeps out the modules that are locked, whatever this says.
+ */
+export const allowCopies = (yes) => {
+  copiesAllowed = yes
+}
+export const setClosedTables = (fn) => {
+  isClosed = fn
+}
+export const mayShowCopy = (table) => copiesAllowed && !isClosed(table)
+export const firstCopy = async (table) => {
+  await starting.catch(() => {})
+  const copy = mayShowCopy(table) ? await hydrate(table) : null
+  return mayShowCopy(table) ? copy : null // it may have been locked while the copy was read
+}
+/** Locked, module locks changed, signed out: nothing may stay readable on disk, or be shown from it until the next time the app is opened. */
+export const forgetCache = () => {
+  allowCopies(false)
+  return clearSnapshots(uid ?? undefined)
+}
 export const wipeAll = async (userId) => {
   await clearSnapshots(userId)
   await outbox.wipe(userId)

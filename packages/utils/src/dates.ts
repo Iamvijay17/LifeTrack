@@ -27,9 +27,13 @@ export function dateStrInTz(input: Date | string | number = new Date(), tz: stri
 }
 export const todayStr = (tz: string = DEFAULT_TZ, now: Date = new Date()): string => dateStrInTz(now, tz)
 
+// Making an Intl formatter costs far more than using one, most of all on a phone: each kind is made once and kept.
+const timeFormatters = new Map<string, Intl.DateTimeFormat>()
 export function timeStrInTz(input: Date | string | number = new Date(), tz: string = DEFAULT_TZ): string {
   const d = input instanceof Date ? input : new Date(input)
-  return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(d)
+  let f = timeFormatters.get(tz)
+  if (!f) timeFormatters.set(tz, (f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false })))
+  return f.format(d)
 }
 
 export const addDays = (s: string, n: number): string => fromUtc(utc(s) + n * DAY)
@@ -92,11 +96,15 @@ export function localizeDatePattern(pattern: string, style: DateStyle): string {
 
 export const fmtDay = (s: string | null | undefined, pattern = 'EEE, d MMM'): string =>
   s ? format(parseDay(s), localizeDatePattern(pattern, displayPrefs.date)) : ''
+const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
 export const fmtDateTime = (iso: string, tz: string = DEFAULT_TZ): string => {
   const hour12 = displayPrefs.time === 'auto' ? undefined : displayPrefs.time === '12h'
   const locale = { auto: 'en-IN', dmy: 'en-GB', mdy: 'en-US', ymd: 'sv-SE' }[displayPrefs.date]
   const day = displayPrefs.date === 'auto' ? ({ day: 'numeric', month: 'short' } as const) : ({ day: '2-digit', month: '2-digit' } as const)
-  return new Intl.DateTimeFormat(locale, { timeZone: tz, ...day, hour: 'numeric', minute: '2-digit', hour12 }).format(new Date(iso))
+  const key = `${tz}|${displayPrefs.date}|${displayPrefs.time}`
+  let f = dateTimeFormatters.get(key)
+  if (!f) dateTimeFormatters.set(key, (f = new Intl.DateTimeFormat(locale, { timeZone: tz, ...day, hour: 'numeric', minute: '2-digit', hour12 })))
+  return f.format(new Date(iso))
 }
 
 // ---- time-of-day helpers

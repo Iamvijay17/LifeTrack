@@ -3,7 +3,7 @@
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from 'expo-crypto'
 import { Directory, File, Paths } from 'expo-file-system'
 import * as SecureStore from 'expo-secure-store'
-import { createSavedCopy, type Cipher, type CopyFiles, type CopyVault } from './savedCopy'
+import { HOME_TABLES, createSavedCopy, type Cipher, type CopyFiles, type CopyVault } from './savedCopy'
 
 const KEY = 'lifetrack.saved-copy'
 const FOLDER = 'saved-copy'
@@ -56,4 +56,4 @@ const vault: CopyVault = {
   destroy: () => SecureStore.deleteItemAsync(KEY, options()),
 }
 
-export const savedCopy = createSavedCopy({ files, vault })
+export const savedCopy = createSavedCopy({ files, vault, tables: HOME_TABLES })

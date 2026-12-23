@@ -3,7 +3,7 @@
 // Realtime events, window focus, reconnects and a slow safety-net poll.
 // Offline (see src/sync): the last rows of each table are also kept encrypted on the device, and a write that cannot reach the server is queued
 // in an outbox instead of failing, then sent when the connection returns. With no IndexedDB / WebCrypto the store is online-only, as before.
-import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { db } from '@/services/db'
 import { AppError, toAppError } from '@/services/errors'
 import { handleExpiredSession, isSessionExpiredError } from '@/services/sessionGuard'
@@ -19,6 +19,14 @@ const inflight = new Map() // table -> Promise
 const timers = new Map()
 let epoch = 0 // bumps on sign-out so stale responses are dropped
 
+// The Dashboard shows the copy kept on this device at once, while the server is asked (see CopyFirst). Until it answers, the table is listed here
+// (with the time of the copy): those rows may be looked at, but nothing may ACT on them (see useTable, isReady and load). Kept outside `state` so
+// that an answer that brings nothing new re-renders nobody.
+const unconfirmed = new Map() // table -> when the copy was saved
+const copyAsked = new Set() // tables whose copy was already looked for on this visit
+const freshSubs = new Set()
+const confirmed = (t) => unconfirmed.delete(t) && freshSubs.forEach((f) => f())
+
 const changeListeners = new Set()
 /** Be told whenever the cached rows of a table change (a write, a Realtime event, a refetch). Used to invalidate paged-list caches. Returns the remover. */
 export const onTableChange = (fn) => (changeListeners.add(fn), () => changeListeners.delete(fn))
@@ -29,7 +37,7 @@ function set(t, patch) {
   if (patch.rows) emitChange(t)
   state.set(t, { ...get(t), ...patch })
   const now = get(t)
-  if (now.status === 'ready' && !now.cachedAt) sync.persist(t, now.rows) // the offline copy follows the live data (never a copy read from the offline copy)
+  if (now.status === 'ready' && !now.cachedAt && !unconfirmed.has(t)) sync.persist(t, now.rows) // the offline copy follows the live data (never a copy read from the offline copy)
   subs.get(t)?.forEach((f) => f())
 }
 
@@ -41,14 +49,38 @@ const ver = (t) => versions.get(t) ?? 0
 const bump = (t) => (versions.set(t, ver(t) + 1), emitChange(t))
 const MAX_ATTEMPTS = 3
 
-export function load(table, { force = false } = {}) {
+let copyQueue = null
+/** First load of a table: show the device's copy as soon as it is read. Tables asked for together are shown together, in one render. */
+function showCopy(table) {
+  if (copyAsked.has(table) || isDemo() || !sync.mayShowCopy(table)) return
+  copyAsked.add(table)
+  if (copyQueue) return void copyQueue.add(table)
+  copyQueue = new Set([table])
+  const queue = copyQueue
+  const my = epoch
+  queueMicrotask(async () => {
+    const tables = [...queue]
+    copyQueue = null
+    const copies = await Promise.all(tables.map((t) => sync.firstCopy(t)))
+    if (my !== epoch) return
+    tables.forEach((t, i) => {
+      if (get(t).status !== 'loading' || !copies[i]) return // the server was faster, or this page was never opened here
+      unconfirmed.set(t, copies[i].savedAt)
+      set(t, { rows: sync.overlay(t, copies[i].rows), status: 'ready', error: null })
+    })
+  })
+}
+
+/** Resolves once the server has answered (or could not be reached), also when `copyFirst` has put the device's copy on screen before that. */
+export function load(table, { force = false, copyFirst = false } = {}) {
   const cur = get(table)
+  if (copyFirst && (cur.status === 'idle' || cur.status === 'loading')) showCopy(table)
   if (inflight.has(table)) {
     if (force) dirty.add(table)
     return inflight.get(table)
   }
   // An errored table is retried only on request (Try again), focus/reconnect or the safety-net sync — never in a render-driven loop.
-  if (!force && (cur.status === 'ready' || cur.status === 'error')) return Promise.resolve()
+  if (!force && !unconfirmed.has(table) && (cur.status === 'ready' || cur.status === 'error')) return Promise.resolve()
   const my = epoch
   if (cur.status !== 'ready') set(table, { status: 'loading', error: null })
   const run = async () => {
@@ -61,9 +93,16 @@ export function load(table, { force = false } = {}) {
       } catch (e) {
         if (my !== epoch) return
         // A failed background refresh keeps the data already on screen; only a failed first load is an error state.
-        if (get(table).status === 'ready') return
+        const savedAt = unconfirmed.get(table)
+        if (get(table).status === 'ready' && savedAt === undefined) return
         const failure = toAppError(e)
         if (isSessionExpiredError(failure)) void handleExpiredSession()
+        if (savedAt !== undefined) {
+          // Only the device's copy is on screen. No connection: it stays, marked as such. Refused by the server: it must not stay.
+          if (failure.isNetwork) set(table, { cachedAt: savedAt })
+          else set(table, { rows: EMPTY.rows, status: 'error', error: failure.message })
+          return void confirmed(table)
+        }
         if (failure.isNetwork) {
           // No connection: show the copy kept from the last visit (with the changes still waiting to be sent laid over it).
           const copy = await sync.hydrate(table)
@@ -83,8 +122,11 @@ export function load(table, { force = false } = {}) {
       if (stale && attempt < MAX_ATTEMPTS) continue
       // A refresh that brought nothing new keeps the rows (and the snapshot) on screen, so subscribers do not all re-render for nothing.
       const now = get(table)
+      const wasCopy = unconfirmed.delete(table) // before set(), so that fresh rows are saved as the new copy
       if (now.status !== 'ready' || now.error || now.cachedAt || !sameRows(now.rows, rows))
         set(table, { rows, status: 'ready', error: null, cachedAt: null })
+      else if (wasCopy) sync.persist(table, now.rows) // keeps a change made in the meantime
+      if (wasCopy) freshSubs.forEach((f) => f())
       if (stale) scheduleRefetch(table)
       return
     }
@@ -110,7 +152,7 @@ export const refetch = (table) => load(table, { force: true })
 
 /** Re-pull every table that has been loaded (used on focus / reconnect / realtime reconnect). */
 export function refetchLoaded({ readyOnly = false } = {}) {
-  const wanted = (t) => (readyOnly ? get(t).status === 'ready' : get(t).status !== 'idle')
+  const wanted = (t) => (readyOnly ? isReady(t) : get(t).status !== 'idle')
   return Promise.all([...state.keys()].filter(wanted).map((t) => refetch(t)))
 }
 
@@ -134,6 +176,8 @@ export function resetStore() {
   dirty.clear()
   pending.clear()
   versions.clear()
+  unconfirmed.clear()
+  copyAsked.clear()
   timers.forEach(clearTimeout)
   const keys = [...state.keys()]
   state.clear()
@@ -493,7 +537,21 @@ export const removeMany = (table, ids) =>
   })
 
 // ---------------------------------------------------------------------- hooks
+/**
+ * Inside <CopyFirst.Provider value> the copy kept on this device is shown while the server is asked. Only the Dashboard asks for this: it is looked
+ * at, and its buttons change single fields. Everywhere else a table counts as loading until the server has answered, because pages and background
+ * jobs act on what they read (an edit form saves every field it was filled with, reminders fire, challenges close, a link opens the record it
+ * names), and yesterday's rows are not good enough for that. Before giving it to another page, check all of these there.
+ */
+export const CopyFirst = createContext(false)
+const NO_ROWS = Object.freeze([])
+const subscribeFresh = (f) => (freshSubs.add(f), () => freshSubs.delete(f))
+/** True while any of the rows on screen are the device's copy, so a change may be the server catching up and not something that just happened. */
+export const useCopyOnScreen = () => useSyncExternalStore(subscribeFresh, () => unconfirmed.size > 0)
+
 export function useTable(table) {
+  const copyFirst = useContext(CopyFirst)
+  const waiting = useSyncExternalStore(subscribeFresh, () => !copyFirst && unconfirmed.has(table))
   const snap = useSyncExternalStore(
     (f) => {
       let s = subs.get(table)
@@ -504,11 +562,11 @@ export function useTable(table) {
     () => get(table),
   )
   useEffect(() => {
-    load(table)
-  }, [table, snap.status])
+    load(table, { copyFirst })
+  }, [table, snap.status, copyFirst])
   return {
-    rows: snap.rows,
-    loading: snap.status === 'idle' || (snap.status === 'loading' && snap.rows.length === 0),
+    rows: waiting ? NO_ROWS : snap.rows,
+    loading: waiting || snap.status === 'idle' || (snap.status === 'loading' && snap.rows.length === 0),
     error: snap.error,
     /** When these rows are from the copy kept on this device (no connection), the time it was saved; otherwise null. */
     cachedAt: snap.cachedAt ?? null,
@@ -614,8 +672,8 @@ export const rpc = (name, args) => tracked(() => db.rpc(name, args))
 
 /** Synchronous read of the cached rows (for read-modify-write helpers). */
 export const peek = (table) => get(table).rows
-/** Whether a table has finished loading. A background job must not act on a table that has not (an unloaded list reads as empty, not as unknown). */
-export const isReady = (table) => get(table).status === 'ready'
+/** Whether the server's rows of a table are here (the device's copy, shown while it is asked, does not count). A background job must not act on a table that has not (an unloaded list reads as empty, not as unknown). */
+export const isReady = (table) => get(table).status === 'ready' && !unconfirmed.has(table)
 /** Loaded, and not the offline copy from an earlier visit: safe to say that something is no longer there. */
 export const isFresh = (table) => isReady(table) && !get(table).cachedAt
 

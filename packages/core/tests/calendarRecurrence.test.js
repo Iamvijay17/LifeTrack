@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { zonedToMs } from '@lifetrack/utils'
 import {
+  carryOccurrence,
   countBefore,
   describeRule,
   exceptionOverrides,
@@ -153,6 +154,36 @@ const ev = (o = {}) => ({
   ...o,
 })
 const day = (list) => list.map((o) => o.occurrenceDate)
+
+describe('carryOccurrence: the date an edit to one occurrence gets after its series changed', () => {
+  const mondays = { rule: { freq: 'weekly', byWeekday: [1] }, start: '2026-11-09' }
+  const second = { freq: 'monthly', monthlyBy: 'weekday' } // the second Monday, then the second Tuesday
+  const carry = (before, after, cut, ...list) => list.map((d) => carryOccurrence(before, after, cut, d))
+
+  it('moves along with the series, in order', () => {
+    const tuesdays = { rule: { freq: 'weekly', byWeekday: [2] }, start: '2026-11-24' }
+    expect(carry(mondays, tuesdays, '2026-11-23', '2026-11-30', '2026-12-07')).toEqual(['2026-12-01', '2026-12-08'])
+    expect(carry(mondays, { ...mondays, start: '2026-11-30' }, '2026-11-23', '2026-11-30')).toEqual(['2026-12-07']) // a week later, on the same weekday
+    expect(carry({ rule: second, start: '2026-11-09' }, { rule: second, start: '2026-11-10' }, '2026-11-09', '2026-12-14')).toEqual(['2026-12-08'])
+  })
+  it('counts from the real start of the series, so the end of a short month does not shift it', () => {
+    const last = { rule: { freq: 'monthly' }, start: '2027-01-31' }
+    expect(carry(last, { rule: { freq: 'monthly' }, start: '2027-02-27' }, '2027-02-28', '2027-03-31', '2027-04-30')).toEqual(['2027-03-27', '2027-04-27'])
+  })
+  it('stays on its own date after any other change, if the series still falls on it', () => {
+    expect(carry(mondays, { rule: { freq: 'daily' }, start: '2026-11-09' }, '2026-11-09', '2026-11-16')).toEqual(['2026-11-16'])
+    expect(carry(mondays, { rule: { freq: 'weekly', byWeekday: [2] }, start: '2026-11-09' }, '2026-11-09', '2026-11-16')).toEqual([null])
+    expect(carry(mondays, { rule: { freq: 'weekly', byWeekday: [1], interval: 2 }, start: '2026-11-09' }, '2026-11-09', '2026-11-16', '2026-11-23')).toEqual([null, '2026-11-23'])
+  })
+  it('does not care how the series ends', () => {
+    const ends = (o) => ({ ...mondays, rule: { ...mondays.rule, ...o } })
+    expect(carry(ends({ until: '2026-11-30' }), ends({ count: 2 }), '2026-11-09', '2026-11-23', '2026-12-07')).toEqual(['2026-11-23', '2026-12-07'])
+  })
+  it('is gone when the event no longer repeats, or was not on a day of the series to begin with', () => {
+    expect(carry(mondays, { rule: null, start: '2026-11-16' }, '2026-11-09', '2026-11-16')).toEqual([null])
+    expect(carry(mondays, mondays, '2026-11-09', '2026-11-17')).toEqual([null])
+  })
+})
 
 describe('expandEvent', () => {
   it('a one-off event appears only in windows that contain it', () => {

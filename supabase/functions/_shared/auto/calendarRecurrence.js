@@ -260,6 +260,27 @@ export function shiftRule(rule, days) {
   return out
 }
 
+/** The same rule without its end: only which days it falls on. */
+const endless = (rule) => ({ ...rule, until: null, count: null })
+
+/**
+ * The date an edit to ONE occurrence (an exception row) belongs to after its series changed, or null when that occurrence is gone.
+ * A series that only moved keeps its edits in order: when every Monday becomes every Tuesday, the edit on the third Monday goes to the third Tuesday. After any
+ * other change an edit stays on its own date, if the series still falls on it. How the series ends does not matter: an edit past the end does nothing.
+ * @param before {rule, start} of the series the edit was made in
+ * @param after {rule, start} of the series that takes over from `cut`, one of the dates of `before`
+ */
+export function carryOccurrence(before, after, cut, date) {
+  const was = endless(before.rule)
+  if (!after.rule || !isOccurrenceDate(was, before.start, date)) return null
+  const now = endless(after.rule)
+  const days = (rule) => JSON.stringify(normalizeRule(rule, after.start))
+  if (days(shiftRule(was, diffDays(after.start, cut))) !== days(now)) return isOccurrenceDate(now, after.start, date) ? date : null
+  let place = countBefore(was, before.start, date) - countBefore(was, before.start, cut)
+  for (const d of generate(now, after.start)) if (place-- === 0) return d
+  return null
+}
+
 // --------------------------------------------------------------------------- events
 const OVERRIDABLE = ['title', 'description', 'location', 'category', 'priority', 'color', 'all_day', 'alert_minutes']
 

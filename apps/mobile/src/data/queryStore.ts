@@ -53,6 +53,11 @@ export function createQueryStore(db: DbAdapter, qc: QueryClient, saved?: SavedCo
     /** The rows on screen: the server's or, until it has answered, the saved copy. For something the person asked for by tapping on what they see. */
     shown: (t: string) => qc.getQueryData<Row[]>(tableKey(t)) ?? saved?.get(t)?.rows ?? [],
     load: (t: string) => (qc.getQueryData(tableKey(t)) ? Promise.resolve() : fetchTable(t).then(() => undefined)),
+    /** The row as the server has it now, for an action that carries over more of it than the person changed. Waits for the first download. */
+    async current(t: string, row: Row) {
+      if (qc.getQueryData(tableKey(t)) === undefined) await fetchTable(t)
+      return rows(t).find((r) => r.id === row.id) ?? row
+    },
     refetch: (t: string) => fetchTable(t).then(() => undefined),
     async insert(t: string, input: Record<string, unknown> | Record<string, unknown>[]) {
       const out = await db.insert(t, Array.isArray(input) ? input : [input])

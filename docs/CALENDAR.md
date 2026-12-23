@@ -27,6 +27,8 @@ Nothing is duplicated: a task made in the calendar is a Planner task, and comple
 - **Plan a task**: drag it from **Unscheduled** (open tasks with no date) onto a day or time.
 - **Repeat**: every day, weekday, week, month, year, or custom (every N days/weeks/months/years, chosen weekdays, "the second Tuesday"), ending never, on a date, or after N times.
   Editing, moving or deleting a repeating event asks: **this event**, **this and following**, or **all events**.
+  Edits and cancellations of single days move along when the series moves to other days. After another change to how it repeats, they stay on their own date if
+  the series still falls on it, and are removed if it does not.
 - **Alerts**: up to five per item ("10 minutes before", "1 day before"…). Default alert and everything else are under **Calendar settings**.
 - **Find**: search (titles, notes, places, categories; a year either side of today), filters for category, priority and status, **Today**, jump to any date.
 - **Touch**: press and hold an item for about a third of a second, then drag. Scrolling is never hijacked. The resize grips start at once.

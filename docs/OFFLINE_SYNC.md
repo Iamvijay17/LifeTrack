@@ -57,12 +57,24 @@ Changed: `hooks/store.js` (queue instead of roll back on connection loss, overla
     - No sign-in token is ever written by this feature (a test scans every store for token patterns). The session stays where Supabase keeps it; the service worker never sees it (that is why Background Sync only wakes the page).
     - Cached rows and queued changes are **AES-GCM encrypted** with a non-extractable key; each blob is bound to its own key name (swapping or tampering fails to decrypt).
     - If WebCrypto or IndexedDB is missing, the feature **switches itself off** (online-only as before); nothing is ever stored in the clear.
-    - The cache is wiped on **sign-out, app lock, and any module-lock change** ("locked means gone" holds on disk too). Hydration happens only after the lock gate, and the lock itself needs the server, so a locked app cannot be opened offline.
+    - The cache is wiped on **sign-out, app lock, and any module-lock change** ("locked means gone" holds on disk too). Hydration, and the copy the Dashboard opens with, happen only after the lock gate, and the lock itself needs the server, so a locked app cannot be opened offline.
     - Unsent changes survive sign-out (so nothing is lost), stay encrypted, are tied to the user id, and never go out under another account.
     - Service worker never caches the database/auth API.
 12. **Loading / offline / error / recovery states** – existing skeletons unchanged; offline banner wording; Sync pill and Sync Center states; a table with no saved copy offline shows the existing error state with Try again; failures show the server's reason.
 13. **Performance** – snapshot writes are debounced (500 ms) and per table; the outbox writes only the changed entry; an empty sync round is never announced; the offline layer is a no-op when nothing is queued; no extra requests while online except a conflict check per queued edit.
-14. **Testing** – below.
+14. **Opening the Dashboard from the copy** (Dec 2026) – below.
+15. **Testing** – below.
+
+## The Dashboard opens from the copy
+
+Until December 2026 the copy was used only with no connection, so every online opening waited for every table. The Dashboard now shows the copy first and replaces it when the server answers.
+
+- **Opt-in, per page.** A table's copy is shown only inside `<CopyFirst.Provider value>` (`hooks/store.js`), and only `OverviewPage` has it. Anywhere else `useTable` reports the table as loading until the server has answered, because pages and background jobs act on what they read: an edit form saves every field it was filled with, reminders fire, challenges close, a link opens the record it names. Check all of that before giving it to another page.
+- **`unconfirmed`** lists the tables whose copy is on screen. `isReady`, `isFresh` and `await load()` all wait for the server, whatever is on screen.
+- **Locks.** `SecurityProvider` calls `allowCopies` with the server's first answer about the app lock, and `setClosedTables` for locked modules. Until then, and after a lock or sign-out, no copy is shown. Tables of a locked module are not saved either: the server returns no rows for them, and that must not replace the copy.
+- **When the server cannot be reached** the copy stays, marked as a copy (`cachedAt`). **When it refuses**, the rows are taken off the screen.
+- **A change made while the copy is on screen** is kept: the answer is fetched again after it (`versions`).
+- A day the server says was already finished elsewhere sets off no confetti (`DayCleared`).
 
 ## Testing
 
@@ -70,7 +82,7 @@ Automated (all run with `VITE_SUPABASE_URL=` blanked so nothing touches the real
 
 - `packages/core/tests/offlineSync.test.js` – 20 tests: error classes, backoff curve and jitter, queue merging, conflict planning for edits and deletes, per-field resolution.
 - `packages/data` adapter contract (now 3 more cases: `get`/`find`, guarded update, guarded remove) – runs against the Supabase adapter over the fake client and, in `apps/web`, against the dev adapter.
-- `apps/web/tests/offlineSync.test.js` – 35 tests against a shared in-memory "server" with a second device writing to it:
+- `apps/web/tests/offlineSync.test.js` – 50 tests against a shared in-memory "server" with a second device writing to it:
   - vault round trip, tamper/rebind refusal, non-extractable key, no tokens anywhere in IndexedDB;
   - create/edit/delete offline then sync; burst coalescing; create-then-delete cancels; refresh keeps waiting changes; real rejections still roll back immediately; database functions refuse offline honestly; online-only fallback without IndexedDB;
   - restart: queue read back after "closing the tab"; offline open from the encrypted copy; cache wipe; another account never sees or sends the queue;
@@ -103,14 +115,17 @@ Full-suite results: see the final message for the numbers and the failures that 
 
 ## The phone app
 
-The phone has no outbox: a write needs a connection. What it does keep is the last rows of each table, so that opening the app shows them at once and
-refreshes them in the background (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
+The phone has no outbox: a write needs a connection. What it does keep is the last rows of the tables Home reads, so that opening the app shows Home at once and
+refreshes it in the background (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
 
+- **Home only.** Edit forms fill once, when they open, and save every field. Opened on a saved copy, a form would put old values back over a change made on
+  another device. So every screen waits for the server unless it opts out with `<FreshOnly.Provider value={false}>`, and only Home does, because nothing on it
+  opens a form on a stored row. Completing a task there first waits for the task as it is now.
 - **Beside the cache, never in it.** `useTable` / `useTables` lay the copy under the screen and say `unconfirmed` until the server has answered.
   `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
-- **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>`, where a copy counts as "still loading", and
+- **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
   `useSettings().row` stays null until the server has confirmed it. A new background job belongs in there too.
-- **No connection:** the copy stays, with one line at the bottom saying how old it is. A refusal by the server removes it.
+- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is. A refusal by the server removes it.
 - **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
 - **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
   fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.
