@@ -7,11 +7,19 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (search results open the record, phone)
+Tap a search result and the record itself opens: the note, the job application, the event, or the task, expense, habit and so on with its actions, on the right day, month or tab. Closing it leaves you in the module, and Back returns to your results. Notifications about one note or application open it too. If the record has been deleted, the app says so.
+
+### Fixed (saving settings)
+- Settings changed offline on the web are now saved to your account when you are back online. Before, they stayed in the queue and failed.
+- Notification settings on the web: quick changes, and changes made on another device, no longer overwrite each other, and a time that had to wait for another one to be corrected is saved with it.
+- On the phone, a setting changed before your settings had loaded no longer resets the others to their defaults.
+
 ### Added (the phone app opens with your data)
 Home shows your data from last time as soon as the app opens and refreshes it in the background, instead of waiting for every table to download. Other screens wait for the server, so an edit form never starts from old values. If the connection drops, Home keeps showing the saved data and says how old it is. The copy is encrypted on the phone, never holds modules that have a lock of their own, and is removed when you sign out. With the app lock on it stays on the phone, encrypted, and is not opened until you unlock. See `docs/OFFLINE_SYNC.md`.
 
 ### Added (search and notification center on the phone)
-- **Search everything**: tasks, notes, goals, habits, expenses, workouts, study sessions, events and more, from the Dashboard's search button or the More list. An event opens on its day; everything else opens its module.
+- **Search everything**: tasks, notes, goals, habits, expenses, workouts, study sessions, events and more, from the Dashboard's search button or the More list.
 - **Notifications**: snooze, dismiss with undo, mark unread, and a searchable History. Every notification shows its priority, and quiet hours, smart notifications and categories can be changed on the phone. Reminders can have a priority and a note. "Clear read", which deleted for good, is now **Dismiss read**, which keeps them in History.
 
 ### Added (Gym & Fitness: rest timer and estimated 1RM, web and phone)
