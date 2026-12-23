@@ -1,9 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { isNotInstalled, isSessionEnded } from '@lifetrack/data'
-import { closedModules } from '@lifetrack/core/moduleLocks'
+import { closedModules, tableClosed } from '@lifetrack/core/moduleLocks'
 import { resetStore } from '@/hooks/store'
-import { forgetCache } from '@/sync'
+import { allowCopies, forgetCache, setClosedTables } from '@/sync'
 import { useAuth } from '@/hooks/useAuth'
 import { explainPasskeyError, getPasskey, passkeySupport } from '@/lib/webauthn'
 import { auth } from '@/services/auth'
@@ -41,6 +41,10 @@ export function SecurityProvider({ children }) {
   const channel = useRef(null)
 
   const apply = useCallback((s) => {
+    // The first answer: the copy kept on this device may be shown now, except when the app is locked and for modules that are closed.
+    const shut = closedModules(s)
+    setClosedTables((table) => tableClosed(shut, table))
+    if (!stateRef.current) allowCopies(!s.locked)
     stateRef.current = s
     setState(s)
     setStatus('ready')
@@ -69,6 +73,8 @@ export function SecurityProvider({ children }) {
         }
         if (isNotInstalled(e)) {
           stateRef.current = null
+          setClosedTables(() => false) // no locks exist in this database
+          allowCopies(true)
           setState(null)
           setStatus('unsupported')
           return null
@@ -84,9 +90,13 @@ export function SecurityProvider({ children }) {
     [userId, apply],
   )
 
+  // Signed out: the next person starts from "nothing may be shown" until the server has answered for them.
+  useEffect(() => () => allowCopies(false), [])
+
   // Who is signed in, and which session: a new sign-in (even by the same user) starts a fresh look.
   useEffect(() => {
     if (!userId) {
+      allowCopies(false)
       lastUser.current = null
       stateRef.current = null
       setState(null)
@@ -97,6 +107,7 @@ export function SecurityProvider({ children }) {
       // A different person: forget everything and show the loader. The same person with a new session object (a sign-in, a profile update)
       // is looked at again quietly, so the page they are on does not blink.
       lastUser.current = userId
+      allowCopies(false)
       stateRef.current = null
       setState(null)
       setStatus('loading')

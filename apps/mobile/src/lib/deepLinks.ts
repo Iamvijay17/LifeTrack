@@ -26,7 +26,7 @@ export function recordFromParam(open: unknown): { kind: string; id: string } | n
 export function webLinkToRoute(link: string | null | undefined): string {
   const screen = webLinkToScreen(link)
   const [param, kind] = NAMED[screen.replace('/module/', '')] ?? []
-  const id = param ? new RegExp(`\\?(?:[^#]*&)?${param}=([^&#]+)`).exec(link!)?.[1] : undefined
+  const id = param ? new RegExp(`^[^?#]*\\?(?:[^#]*&)?${param}=([^&#]+)`).exec(link!)?.[1] : undefined
   return kind ? withRecord(screen, kind, id) : screen
 }
 
