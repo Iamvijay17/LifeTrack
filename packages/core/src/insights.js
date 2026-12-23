@@ -8,6 +8,8 @@ import { addDays, addMonths, dateStrInTz, diffDays, eachDay, fmtDay, monthEnd, m
 import { goalPercent } from './goals'
 import { funnel } from './jobs'
 import { categoryBreakdown } from './finance'
+import { firstLogDate } from './nutrition'
+import { averageWater, foodBucket, foodPeriod } from './nutritionReport'
 import { completion, countsBy, streaks, withPauses } from './streaks'
 
 export const PERIOD_KINDS = ['day', 'week', 'month', 'quarter', 'year', 'custom']
@@ -151,6 +153,8 @@ export function cleanInsightsData(raw, today) {
         uniqueBy(rows('health_logs'), (h) => h.log_date, stats),
         (h) => h.log_date,
       ),
+      food_logs: notFuture(byId('food_logs'), (l) => l.log_date),
+      nutrition_settings: rows('nutrition_settings'),
       transactions: notFuture(byId('transactions'), (t) => t.txn_date),
       tasks: byId('tasks'),
     },
@@ -167,6 +171,7 @@ export function firstDates(d, tz) {
     career: minDate(d.job_applications.map((a) => a.applied_date ?? created(a))),
     fitness: minDate(d.workouts.map((w) => w.workout_date)),
     health: minDate(d.health_logs.map((h) => h.log_date)),
+    food: firstLogDate(d.food_logs ?? []),
     finance: minDate(d.transactions.map((t) => t.txn_date)),
     habits: minDate([...d.habits.map((h) => h.start_date), ...d.habit_logs.map((l) => l.log_date)]),
     tasks: minDate(d.tasks.map((t) => t.due_date)),
@@ -195,7 +200,7 @@ function groupBy(rows, keyOf) {
  * (cut) range ends has `available: false` and all its metrics are null: that period predates the data.
  */
 export function periodMetrics(d, range, ctx, { series = true } = {}) {
-  const { today, weekStartsOn = 1, plan = {}, tz } = ctx
+  const { today, weekStartsOn = 1, plan = {}, tz, waterGoalMl = null } = ctx
   const from = range.from
   const to = range.to > today ? today : range.to
   const days = to < from ? [] : eachDay(from, to)
@@ -208,6 +213,7 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
     career: ok('career'),
     fitness: ok('fitness'),
     health: ok('health'),
+    food: ok('food'),
     finance: ok('finance'),
     habits: ok('habits'),
     tasks: ok('tasks'),
@@ -363,12 +369,21 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
           avg(health.filter((h) => h.steps > 0).map((h) => h.steps)) == null
             ? null
             : round(avg(health.filter((h) => h.steps > 0).map((h) => h.steps)), 0),
-        waterAvgMl:
-          avg(health.filter((h) => h.water_ml > 0).map((h) => h.water_ml)) == null
-            ? null
-            : round(avg(health.filter((h) => h.water_ml > 0).map((h) => h.water_ml)), 0),
+        waterAvgMl: averageWater(health, today) == null ? null : round(averageWater(health, today), 0),
       }
     : null
+
+  // ---- food & nutrition (water comes from the health logs, which carry the logged drinks)
+  const food = avail.food
+    ? foodPeriod({ foodLogs: d.food_logs, healthLogs: health, nutritionSettings: d.nutrition_settings?.[0], waterGoalMl, from, to, today })
+    : null
+  const foodByDay = new Map((food?.daily ?? []).map((x) => [x.date, x]))
+  for (const row of daily) {
+    const x = foodByDay.get(row.date)
+    row.kcal = x?.kcal ?? null
+    row.protein = x?.protein ?? null
+    row.waterMl = x?.waterMl ?? null
+  }
 
   // ---- finance
   const income = sum(daily.map((x) => x.income))
@@ -496,6 +511,7 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
     career,
     fitness,
     health: healthM,
+    food,
     finance,
     habits,
     tasks,
@@ -552,6 +568,7 @@ function buildSeries(d, m, c) {
         const v = list.filter((x) => x.sleepMin != null).map((x) => x.sleepMin)
         return v.length ? round(avg(v) / 60, 1) : null
       })(),
+      ...foodBucket(list, c.today),
     }
   })
   return { unit, rows }
@@ -602,6 +619,35 @@ export const INSIGHT_METRICS = [
   { key: 'fitConsistency', group: 'Fitness', label: 'Plan consistency', kind: 'rate', good: 'up', get: (m) => m.fitness?.consistency },
   { key: 'volumeKg', group: 'Fitness', label: 'Training volume', kind: 'kg', good: 'up', get: (m) => m.fitness?.volumeKg },
   { key: 'sleep', group: 'Fitness', label: 'Average sleep', kind: 'minutes', good: 'up', get: (m) => m.health?.sleepAvgMinutes },
+  // Neither more nor fewer calories (or grams of protein) is "better" in itself: only the user's own targets say that.
+  { key: 'kcalAvg', group: 'Food & Nutrition', label: 'Average calories', kind: 'kcal', good: null, get: (m) => m.food?.kcalAvg },
+  { key: 'proteinAvg', group: 'Food & Nutrition', label: 'Average protein', kind: 'g', good: null, get: (m) => m.food?.proteinAvg },
+  { key: 'foodDays', group: 'Food & Nutrition', label: 'Days food logged', kind: 'count', good: 'up', get: (m) => m.food?.loggedDays },
+  {
+    key: 'calorieTarget',
+    group: 'Food & Nutrition',
+    label: 'Days on calorie target',
+    kind: 'rate',
+    good: 'up',
+    get: (m) => m.food?.calorieDays?.rate,
+  },
+  {
+    key: 'proteinTarget',
+    group: 'Food & Nutrition',
+    label: 'Days protein target met',
+    kind: 'rate',
+    good: 'up',
+    get: (m) => m.food?.proteinDays?.rate,
+  },
+  { key: 'waterAvg', group: 'Food & Nutrition', label: 'Average water', kind: 'ml', good: 'up', get: (m) => m.food?.waterAvgMl },
+  {
+    key: 'waterGoal',
+    group: 'Food & Nutrition',
+    label: 'Days water goal met',
+    kind: 'rate',
+    good: 'up',
+    get: (m) => m.food?.waterDays?.rate,
+  },
   { key: 'income', group: 'Finance', label: 'Income', kind: 'money', good: 'up', get: (m) => m.finance?.income },
   { key: 'expense', group: 'Finance', label: 'Expenses', kind: 'money', good: 'down', get: (m) => m.finance?.expense },
   { key: 'savings', group: 'Finance', label: 'Saved', kind: 'money', good: 'up', get: (m) => m.finance?.savings },
@@ -647,13 +693,13 @@ export function monthlyHistory(d, endDate, count, ctx) {
 
 /**
  * The whole report for the page and the exports.
- * `raw` is the loaded tables; `opts`: { kind, range, today, weekStartsOn, plan, tz, historyMonths }.
+ * `raw` is the loaded tables; `opts`: { kind, range, today, weekStartsOn, plan, tz, waterGoalMl, historyMonths }.
  */
 export function buildInsightsReport(raw, opts) {
-  const { kind, range, today, weekStartsOn = 1, plan = {}, tz, historyMonths = 6 } = opts
+  const { kind, range, today, weekStartsOn = 1, plan = {}, tz, waterGoalMl = null, historyMonths = 6 } = opts
   const { data, notes } = cleanInsightsData(raw, today)
   const first = firstDates(data, tz)
-  const ctx = { today, weekStartsOn, plan, tz, first }
+  const ctx = { today, weekStartsOn, plan, tz, first, waterGoalMl }
   const cmp = comparisonRanges(range, kind, today)
   const current = periodMetrics(data, { from: cmp.current.from, to: cmp.current.to }, ctx)
   const previous = periodMetrics(data, { from: cmp.previous.from, to: cmp.previous.upto }, ctx, { series: false })

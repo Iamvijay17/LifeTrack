@@ -4,7 +4,7 @@ import { useSettings } from './useSettings'
 export const REPORT_PREFS_LIMIT = 20
 
 const KINDS = ['day', 'week', 'month', 'quarter', 'year', 'custom']
-const TABS = ['overview', 'learning', 'fitness', 'finance', 'habits']
+const TABS = ['overview', 'learning', 'fitness', 'nutrition', 'finance', 'habits']
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /** Keeps only well-formed saved configurations (the account's copy may come from an older or newer app). */

@@ -46,6 +46,8 @@ const EMPTY = () =>
       'learning_topics',
       'budgets',
       'savings_goals',
+      'food_logs',
+      'nutrition_settings',
     ].map((t) => [t, []]),
   )
 
@@ -70,6 +72,7 @@ function dataset(days, { long = false } = {}) {
     },
     { id: 'g2', title: 'Ship the side project', category: 'Career', status: 'active', manual_progress: 40 },
   )
+  d.nutrition_settings.push({ id: 'ns', calorie_goal: 2000, protein_goal_g: 90 })
   d.habits.push(
     { id: 'h1', name: 'Read 30 minutes', frequency: 'daily', start_date: start, days_of_week: [], weekly_target: 3 },
     { id: 'h2', name: 'Meditate — 10 min ☀️', frequency: 'daily', start_date: start, days_of_week: [], weekly_target: 3 },
@@ -125,6 +128,15 @@ function dataset(days, { long = false } = {}) {
       energy_level: 1 + (i % 5),
       weight_kg: 78 - i * 0.02,
     })
+    if (i % 4)
+      d.food_logs.push({
+        id: `fd${i}`,
+        log_date: date,
+        meal_type: i % 2 ? 'lunch' : 'dinner',
+        name: 'Meal',
+        kcal: 1500 + (i % 7) * 120,
+        protein_g: 60 + (i % 50),
+      })
     d.transactions.push({
       id: `tx${i}`,
       txn_date: date,

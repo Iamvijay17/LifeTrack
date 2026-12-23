@@ -17,6 +17,7 @@ import { formatMoney } from '@/lib/money'
 import { download } from '@/services/csv'
 import { DailyActivityTable } from './DailyActivityTable'
 import { ReportCharts } from './ReportCharts'
+import { ReportFood } from './ReportFood'
 import { ReportSummary } from './ReportSummary'
 import { reportFilename, reportToCsv } from './reportCsv'
 import { ExportPdfDialog } from './pdf/ExportPdfDialog'
@@ -41,6 +42,8 @@ const TABLES = [
   'exercise_logs',
   'budgets',
   'savings_goals',
+  'food_logs',
+  'nutrition_settings',
 ]
 const LABELS = { week: 'This week', month: 'This month', year: 'This year', custom: 'Custom' }
 
@@ -99,6 +102,7 @@ export default function ReportsPage() {
         <div className="space-y-5">
           <ReportSummary s={report.summary} money={money} />
           <ReportCharts report={report} />
+          <ReportFood food={report.food} locked={tableClosed(closed, 'food_logs')} today={today} weekStartsOn={settings.week_starts_on} />
           <DailyActivityTable daily={report.daily} money={money} />
         </div>
       </DataGate>
