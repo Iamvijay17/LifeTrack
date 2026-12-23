@@ -1,7 +1,8 @@
-import { Bar, BarChart, Line, LineChart, ComposedChart, Area, AreaChart } from 'recharts'
-import { Briefcase, Dumbbell, GraduationCap, Repeat, Wallet } from 'lucide-react'
+import { Bar, BarChart, Line, LineChart, ComposedChart, Area, AreaChart, ReferenceLine } from 'recharts'
+import { Briefcase, Dumbbell, GraduationCap, Repeat, UtensilsCrossed, Wallet } from 'lucide-react'
 import { Chart, C, PALETTE, grid, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { AnimatedValue, Reveal } from '@/components/motion/primitives'
+import { CALORIE_TOLERANCE } from '@lifetrack/core/nutritionReport'
 import { fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 import { formatValue } from './format'
@@ -303,6 +304,111 @@ export function FitnessTab({ report, money, locked }) {
           )}
         </Panel>
       </Two>
+    </Reveal>
+  )
+}
+
+// ------------------------------------------------------------------ Food & Nutrition
+export function FoodTab({ report, money, locked }) {
+  const c = report.current
+  const f = c.food
+  if (!f)
+    return (
+      <Reveal>
+        <ModuleEmpty
+          module="nutrition"
+          label="food"
+          icon={UtensilsCrossed}
+          first={report.first.food}
+          locked={locked.nutrition}
+          to="/nutrition"
+          cta="Log a meal"
+        />
+      </Reveal>
+    )
+  const { goal } = f
+  const target = (x, none) => (!x ? none : x.of ? `${x.hit} of ${x.of} days` : 'counts once the day is over')
+  const line = (y) => y && <ReferenceLine y={y} stroke={C.success} strokeDasharray="4 4" ifOverflow="extendDomain" />
+  const chart = (title, key, unit, goalValue, empty) => (
+    <Panel title={title} hint={`Per ${c.series.unit}${goalValue ? '. Dashed line: your target' : ''}`}>
+      <Chart
+        height={220}
+        empty={!hasAny(c.series.rows, key)}
+        emptyText={empty}
+        summary={seriesSummary(title, c.series.rows, key, ` ${unit}`)}
+      >
+        <BarChart data={c.series.rows}>
+          {grid()}
+          {xAxis({ dataKey: 'label', minTickGap: 18 })}
+          {yAxis({ width: 44 })}
+          {tooltip({ formatter: (v) => [formatValue(unit, v), title] })}
+          {line(goalValue)}
+          <Bar dataKey={key} name={title} fill={C.mod} radius={[5, 5, 2, 2]} maxBarSize={28} />
+        </BarChart>
+      </Chart>
+    </Panel>
+  )
+  return (
+    <Reveal className="space-y-4">
+      <Grid>
+        <M
+          report={report}
+          k="kcalAvg"
+          label="Average calories"
+          money={money}
+          module="nutrition"
+          sub={`${f.loggedDays} of ${f.days} days logged`}
+        />
+        <M
+          report={report}
+          k="calorieTarget"
+          label="On calorie target"
+          money={money}
+          module="nutrition"
+          sub={target(f.calorieDays, 'no calorie target set')}
+        />
+        <M
+          report={report}
+          k="proteinAvg"
+          label="Average protein"
+          money={money}
+          module="nutrition"
+          sub={f.proteinDays ? `target met: ${target(f.proteinDays)}` : 'no protein target set'}
+        />
+        <M
+          report={report}
+          k="waterAvg"
+          label="Average water"
+          money={money}
+          module="nutrition"
+          sub={f.waterDays ? `goal met: ${target(f.waterDays)}` : 'no water goal set'}
+        />
+      </Grid>
+      <Two>
+        {chart('Average calories a day', 'kcal', 'kcal', goal.kcal, 'No food logged in this period.')}
+        {chart('Average protein a day', 'protein', 'g', goal.protein, 'No food logged in this period.')}
+        <Panel title="Calories by meal" hint="Share of everything logged in this period">
+          <BarList
+            empty="No food logged in this period."
+            items={
+              f.loggedDays
+                ? f.meals.map((m) => ({
+                    key: m.id,
+                    label: m.label,
+                    value: m.percent / 100,
+                    text: `${formatValue('kcal', m.kcal)} · ${m.percent}%`,
+                  }))
+                : []
+            }
+          />
+        </Panel>
+        {chart('Average water a day', 'waterMl', 'ml', goal.waterMl, 'No water logged in this period.')}
+      </Two>
+      <p className="text-xs text-muted-foreground">
+        Averages use only the days you logged; other days are left out, not counted as zero. Today joins them once it is over.
+        {goal.kcal ? ` On target means within ${CALORIE_TOLERANCE * 100}% of ${formatValue('kcal', goal.kcal)}.` : ''}
+        {goal.kcal || goal.protein || goal.waterMl ? ' Targets are the ones set now.' : ''}
+      </p>
     </Reveal>
   )
 }

@@ -6,6 +6,7 @@ import { completion, countsBy } from './streaks'
 import { funnel } from './jobs'
 import { goalPercent } from './goals'
 import { focusMinutes } from './focus'
+import { averageWater, foodPeriod } from './nutritionReport'
 
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
 
@@ -29,6 +30,17 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
   const first = firstActivityDate(d)
   const days = from <= last ? eachDay(from, last) : []
   const scoreDays = first ? days.filter((x) => x >= first) : []
+  // Food is reported next to the score, never in it. null = no food logged by the end of the period (or the module is locked).
+  const food = foodPeriod({
+    foodLogs: d.food_logs,
+    healthLogs: d.health_logs,
+    nutritionSettings: d.nutrition_settings?.[0],
+    waterGoalMl: settings.water_goal_ml,
+    from,
+    to,
+    today,
+  })
+  const foodByDay = new Map((food?.daily ?? []).map((x) => [x.date, x]))
 
   const daily = days.map((date) => {
     const sc = scoreDays.includes(date)
@@ -58,6 +70,9 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
       habitsDone: d.habit_logs.filter((l) => l.log_date === date && l.status === 'done').length,
       sleepHours: h?.sleep_minutes != null ? Math.round((h.sleep_minutes / 60) * 10) / 10 : null,
       spentPaise: d.transactions.filter((t) => t.type === 'expense' && t.txn_date === date).reduce((a, t) => a + t.amount_paise, 0),
+      kcal: foodByDay.get(date)?.kcal ?? null,
+      protein: foodByDay.get(date)?.protein ?? null,
+      waterMl: foodByDay.get(date)?.waterMl ?? null,
     }
   })
 
@@ -110,6 +125,7 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
     daily,
     weekly,
     monthly,
+    food,
     summary: {
       productivityScore: score.avg,
       scoredDays: score.scored,
@@ -120,7 +136,7 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
       fitnessConsistency: plannedDays.length ? planHit / plannedDays.length : null,
       habitRate: hExp ? hDone / hExp : null,
       sleepAvgHours: avg(health.filter((h) => h.sleep_minutes != null).map((h) => h.sleep_minutes / 60)),
-      waterAvgMl: avg(health.filter((h) => h.water_ml > 0).map((h) => h.water_ml)),
+      waterAvgMl: averageWater(health, today),
       stepsAvg: avg(health.filter((h) => h.steps > 0).map((h) => h.steps)),
       incomePaise: sum('income'),
       expensePaise: sum('expense'),
@@ -140,11 +156,13 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
 }
 
 const pct = (v) => (v == null ? '' : `${Math.round(v * 100)}%`)
+const daysOf = (x) => (x?.of ? `${x.hit} of ${x.of}` : '')
 const num = (v, dp = 1) => (v == null ? '' : Number(v.toFixed(dp)))
 
 /** Flat rows for CSV export: a summary section and the day-by-day table. */
 export function reportToRows(r, money) {
   const s = r.summary
+  const f = r.food
   const summary = [
     ['Average daily score', s.productivityScore ?? ''],
     ['Days scored', `${s.scoredDays} of ${s.days}`],
@@ -156,6 +174,12 @@ export function reportToRows(r, money) {
     ['Average sleep (h)', num(s.sleepAvgHours)],
     ['Average water (ml)', num(s.waterAvgMl, 0)],
     ['Average steps', num(s.stepsAvg, 0)],
+    ['Days food logged', f ? `${f.loggedDays} of ${f.days}` : ''],
+    ['Average calories (kcal)', num(f?.kcalAvg, 0)],
+    ['Average protein (g)', num(f?.proteinAvg)],
+    ['Days on calorie target', daysOf(f?.calorieDays)],
+    ['Days protein target met', daysOf(f?.proteinDays)],
+    ['Days water goal met', daysOf(f?.waterDays)],
     ['Income', money(s.incomePaise)],
     ['Expenses', money(s.expensePaise)],
     ['Savings', money(s.savingsPaise)],

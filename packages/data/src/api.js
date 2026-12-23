@@ -8,7 +8,7 @@ import { MIN_RECORD_SECONDS } from '@lifetrack/core/focus'
 import { DEFAULT_TOPICS, DEFAULT_EXERCISES } from '@lifetrack/constants/defaults'
 import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
 import { uid, localDayMinutes, isValidDay, zonedToMs, addDays, diffDays } from '@lifetrack/utils'
-import { exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftSeries } from '@lifetrack/core/calendarRecurrence'
+import { carryOccurrence, exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftRule, shiftSeries } from '@lifetrack/core/calendarRecurrence'
 import { checkPlacement, dismissKey, rescheduleKey, sameSlot } from '@lifetrack/core/recovery'
 import { isOpen } from '@lifetrack/core/tasks'
 import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
@@ -510,6 +510,23 @@ export function createApi(store) {
   }
 
   /**
+   * After a series changed, moves the edits made to single occurrences along with them (see carryOccurrence) and deletes the ones whose occurrence is gone:
+   * an exception is keyed by the date its series produced, so one left behind could change or hide the wrong day.
+   * @param before {rule, start}, @param after {id, rule, start}, @param cut the first occurrence that changed
+   */
+  async function carryExceptions(exceptions, before, after, cut) {
+    const moves = exceptions
+      .map((x) => ({ x, to: carryOccurrence(before, after, cut, x.occurrence_date) }))
+      .sort((a, b) => a.x.occurrence_date.localeCompare(b.x.occurrence_date))
+    const gone = moves.filter((m) => !m.to).map((m) => m.x.id)
+    if (gone.length) await store.removeMany('calendar_event_exceptions', gone)
+    // The database allows one edit per occurrence, so a day has to be free before the next edit takes it.
+    if (after.start > cut) moves.reverse()
+    for (const { x, to } of moves)
+      if (to && (to !== x.occurrence_date || after.id !== x.event_id)) await store.update('calendar_event_exceptions', x.id, { event_id: after.id, occurrence_date: to })
+  }
+
+  /**
    * Saves an edit to an event.
    * @param event the series row as the screen last saw it
    * @param values the edited fields of the OCCURRENCE being edited (starts_at/ends_at are that occurrence's times), plus the series `rrule`
@@ -523,19 +540,17 @@ export function createApi(store) {
     const repeats = !!event.rrule
     const date = occurrenceDate ?? first
     if (repeats && scope === 'following' && date <= first) scope = 'all' // from the very first occurrence on, that IS the whole series
+    // A drag says where the occurrence went but nothing about the rule: the series keeps repeating, on the days it was moved to.
+    if (repeats && scope !== 'this' && !('rrule' in values) && values.starts_at)
+      values = { ...values, rrule: shiftRule(event.rrule, diffDays(localDayMinutes(values.starts_at, event.timezone || 'Asia/Kolkata').date, date)) }
 
     if (!repeats || scope === 'all') {
       let patch = pickEvent(values)
       if (repeats && occurrenceDate && values.starts_at && values.ends_at)
         patch = { ...patch, ...shiftSeries(event, date, Date.parse(values.starts_at), Date.parse(values.ends_at), values.all_day ?? event.all_day) }
       const next = { ...event, ...patch }
-      const moved = repeats && (!sameJson(normalizeRule(event.rrule, first), normalizeRule(next.rrule, seriesDate(next))) || seriesDate(next) !== first)
       const row = await store.update('calendar_events', event.id, patch)
-      if (moved) {
-        // Overrides are keyed by the date the old rule produced; after the rule or start date changes they would attach to the wrong days.
-        const stale = exceptionsOf(event).map((x) => x.id)
-        if (stale.length) await store.removeMany('calendar_event_exceptions', stale)
-      }
+      if (repeats) await carryExceptions(exceptionsOf(event), { rule: event.rrule, start: first }, { id: event.id, rule: next.rrule, start: seriesDate(next) }, first)
       return row
     }
 
@@ -554,13 +569,16 @@ export function createApi(store) {
     }
 
     // 'following': cut the old series just before this occurrence and start a new one here
-    const unchangedRule = sameJson(normalizeRule(event.rrule, first), normalizeRule(values.rrule, first))
+    // Only what is left of a series that ends after a number of times, unless the person changed how it repeats. Moving "every week" to another weekday,
+    // or its last day along with it, is not such a change.
+    const pace = (rule) => { const r = normalizeRule(rule, first); return r && [r.freq, r.interval, r.count, r.monthlyBy, r.byWeekday?.length] }
+    const samePace = sameJson(pace(event.rrule), pace(values.rrule))
     const tail = {
       ...pickEvent(event),
       ...pickEvent(values),
       id: uid(),
       timezone: event.timezone,
-      rrule: values.rrule && unchangedRule ? ruleFrom(values.rrule, first, date) : values.rrule ?? null,
+      rrule: values.rrule && samePace && values.rrule.count ? { ...values.rrule, count: ruleFrom(event.rrule, first, date).count } : 'rrule' in values ? values.rrule : event.rrule,
     }
     const created = await store.insert('calendar_events', tail)
     try {
@@ -571,9 +589,9 @@ export function createApi(store) {
     }
     const later = exceptionsOf(event).filter((x) => x.occurrence_date >= date)
     const superseded = later.filter((x) => x.occurrence_date === date).map((x) => x.id) // the new series replaces this occurrence's own override
-    const carry = later.filter((x) => x.occurrence_date !== date)
     if (superseded.length) await store.removeMany('calendar_event_exceptions', superseded)
-    for (const x of carry) await store.update('calendar_event_exceptions', x.id, { event_id: created.id })
+    const carried = later.filter((x) => x.occurrence_date !== date)
+    await carryExceptions(carried, { rule: event.rrule, start: first }, { id: created.id, rule: tail.rrule, start: seriesDate(tail) }, date)
     return created
   }
 

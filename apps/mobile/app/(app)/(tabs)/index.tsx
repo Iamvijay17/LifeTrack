@@ -9,7 +9,8 @@ import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
 import { nextTimed } from '@lifetrack/core/agenda'
 import { timeStrInTz } from '@lifetrack/utils'
-import { api } from '../../../src/data/client'
+import { api, store } from '../../../src/data/client'
+import { FreshOnly } from '../../../src/data/freshOnly'
 import { useTable } from '../../../src/data/useTable'
 import { useTables } from '../../../src/hooks/useTables'
 import { useHealthLogs } from '../../../src/features/health/useHealthLogs'
@@ -103,8 +104,16 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
 
 const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], transactions: [], applications: [], history: [], interviews: [], goals: [], milestones: [], habits: [], habitLogs: [], budgets: [], reminders: [], recurringRules: [], routines: [], topics: [], foodLogs: [], nutritionSettings: null, events: [], exceptions: [] }
 
-export default function Dashboard() {
-  const { colors } = useTheme()
+/**
+ * Home opens from the rows saved on this phone while the server is asked. It may, because nothing on it opens an edit form on a stored row: keep it that way,
+ * or let that part wait (see freshOnly.ts).
+ */
+export default function Home() {
+  return <FreshOnly.Provider value={false}><Dashboard /></FreshOnly.Provider>
+}
+
+function Dashboard() {
+  const { colors, radius } = useTheme()
   const router = useRouter()
   const today = useToday()
   const { displayName } = useAuth()
@@ -119,12 +128,14 @@ export default function Dashboard() {
   // And the calendar's events (migration 0011).
   const { rows: events } = useTable('calendar_events')
   const { rows: exceptions } = useTable('calendar_event_exceptions')
-  const { data, loading, refreshing, error, refetch } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
   const healthLogs = useHealthLogs(data.health_logs)
-  const [complete] = useAction((t: any) => api.setTaskStatus(t, 'done', today))
+  // Completing a repeating task copies it to its next day, so it must be the task as it is now, not as it was saved on this phone.
+  const setTask = async (t: any, status: string) => api.setTaskStatus(await store.current('tasks', t), status, today)
+  const [complete] = useAction((t: any) => setTask(t, 'done'))
   // Ticking a row in Today: tasks and habits can be completed (and un-ticked) in place.
   const [toggleAgenda] = useAction(async (i: any) => {
-    if (i.kind === 'task') return api.setTaskStatus(i.source, i.done ? 'pending' : 'done', today)
+    if (i.kind === 'task') return setTask(i.source, i.done ? 'pending' : 'done')
     return api.setHabitStatus(i.refId, today, i.done ? null : 'done')
   })
   const [toggleWidget] = useAction((k: string, v: boolean) => save({ dashboard_widgets: { ...settings.dashboard_widgets, [k]: v } }))
@@ -141,7 +152,7 @@ export default function Dashboard() {
   const h = d.health
   // Clearing the whole day earns confetti, but only as it happens, not on every visit to a finished day.
   const confetti = useConfetti()
-  const remaining = loading ? null : d.agenda.total - d.agenda.doneCount
+  const remaining = loading || unconfirmed ? null : d.agenda.total - d.agenda.doneCount
   const lastRemaining = useRef<number | null>(null)
   useEffect(() => {
     if (lastRemaining.current != null && lastRemaining.current > 0 && remaining === 0 && d.agenda.total > 0) confetti.fire()
@@ -342,6 +353,10 @@ export default function Dashboard() {
               {d.agenda.total > 0 ? <HeroChip><AnimatedNumber value={d.agenda.doneCount} style={{ color: colors.foreground, fontSize: 12, fontWeight: '600' }} /><Txt variant="small" style={{ fontSize: 12 }}>of {d.agenda.total} done today</Txt></HeroChip> : null}
               <HeroChip><Ionicons name="flame" size={13} color={d.streak > 0 ? colors.warning : colors.mutedForeground} /><Txt variant="small" style={{ fontSize: 12 }}>{d.streak > 0 ? `${d.streak}-day streak` : 'Start a streak today'}</Txt></HeroChip>
               <View style={{ flex: 1 }} />
+              <PressableScale accessibilityRole="button" accessibilityLabel="Search" onPress={() => router.push('/module/search' as never)}
+                style={{ width: 48, height: 48, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="search" size={20} color={colors.foreground} />
+              </PressableScale>
               <Button title="Customize" variant="ghost" onPress={() => setCustomize(true)} />
             </View>
           </Hero>

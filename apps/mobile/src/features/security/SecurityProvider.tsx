@@ -5,7 +5,9 @@ import * as LocalAuthentication from 'expo-local-authentication'
 import * as SecureStore from 'expo-secure-store'
 import { getRandomBytes } from 'expo-crypto'
 import { isNotInstalled, isSessionEnded, toAppError } from '@lifetrack/data'
+import { normalizeModules, tableClosed, tablesOf } from '@lifetrack/core/moduleLocks'
 import { queryClient } from '../../data/client'
+import { savedCopy } from '../../data/savedCopyDevice'
 import { signOutCleanly } from '../../lib/signOut'
 import { security, type SecurityApi } from '../../lib/security'
 import { useAuth } from '../../providers/AuthProvider'
@@ -95,6 +97,15 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
 
   // Locked means gone: nothing sensitive stays in memory behind the lock screen. (The effect runs after the app has been unmounted, so nothing refetches.)
   useEffect(() => { if (snap.locked) queryClient.clear() }, [snap.locked])
+
+  // The rows saved on this phone are opened only once the lock has been passed. A module with a lock of its own is never saved, even while it is unlocked.
+  const open = !!userId && !snap.locked && (snap.status === 'ready' || snap.status === 'unsupported')
+  const lockedModules = snap.state?.appLockEnabled && snap.state.lockScope === 'modules' ? normalizeModules(snap.state.lockedModules).join() : ''
+  useEffect(() => {
+    const keys = lockedModules ? lockedModules.split(',') : []
+    savedCopy.setAccess({ open, closed: (table) => tableClosed(keys, table) })
+    if (keys.length) void savedCopy.forget(tablesOf(keys))
+  }, [open, lockedModules, userId])
 
   // Biometrics: what the sensor can do, and whether this phone holds a key for this account.
   const [bio, setBio] = useState<BiometricInfo>(NO_BIOMETRICS)

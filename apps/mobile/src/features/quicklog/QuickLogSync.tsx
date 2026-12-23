@@ -4,7 +4,7 @@ import * as Notifications from 'expo-notifications'
 import { useQuery } from '@tanstack/react-query'
 import { quickLogsOf } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
-import { store } from '../../data/client'
+import { listTable, store } from '../../data/client'
 import { tableKey, type Row } from '../../data/queryStore'
 import { db } from '../../lib/supabase'
 import { useSettings } from '../../hooks/useSettings'
@@ -13,7 +13,7 @@ import { quickLogs } from './index'
 
 /** The table's rows once the app has been asked for them (also true when the request failed), loaded only while `enabled`. */
 function useRowsWhen(table: string, enabled: boolean) {
-  const q = useQuery({ queryKey: tableKey(table), queryFn: () => db!.list(table) as Promise<Row[]>, enabled: enabled && !!db })
+  const q = useQuery({ queryKey: tableKey(table), queryFn: () => listTable(table) as Promise<Row[]>, enabled: enabled && !!db })
   return { rows: (q.data ?? []) as any[], ready: q.isFetched }
 }
 

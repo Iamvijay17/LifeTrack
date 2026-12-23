@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { fmtDay } from '@/lib/dates'
 
-const HEADERS = ['Date', 'Score', 'Tasks', 'Study', 'Focus', 'Workout', 'Habits', 'Sleep', 'Spent']
+const HEADERS = ['Date', 'Score', 'Tasks', 'Study', 'Focus', 'Workout', 'Habits', 'Sleep', 'Spent', 'Calories']
 
 /** One row per day of the range, newest first. `daily` is buildReport().daily (oldest first). */
 export function DailyActivityTable({ daily, money }) {
@@ -14,7 +14,7 @@ export function DailyActivityTable({ daily, money }) {
         {daily.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">No days in this range yet.</p>
         ) : (
-          <table className="lt-table min-w-[640px]">
+          <table className="lt-table min-w-[720px]">
             <thead>
               <tr>
                 {HEADERS.map((h) => (
@@ -25,7 +25,7 @@ export function DailyActivityTable({ daily, money }) {
             <tbody>
               {[...daily].reverse().map((d) => (
                 <tr key={d.date}>
-                  <td>{fmtDay(d.date, 'EEE, d MMM')}</td>
+                  <td className="whitespace-nowrap">{fmtDay(d.date, 'EEE, d MMM')}</td>
                   <td className="font-medium tabular-nums">{d.score ?? '—'}</td>
                   <td className="tabular-nums">
                     {d.tasksDone}/{d.tasksPlanned}
@@ -36,6 +36,7 @@ export function DailyActivityTable({ daily, money }) {
                   <td className="tabular-nums">{d.habitsDone}</td>
                   <td className="tabular-nums">{d.sleepHours ?? '—'}</td>
                   <td className="tabular-nums">{money(d.spentPaise)}</td>
+                  <td className="tabular-nums">{d.kcal == null ? '—' : Math.round(d.kcal).toLocaleString('en-IN')}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,6 +1,6 @@
 # Offline-first & smart sync (web)
 
-Implemented Nov 24 2026. Web app only; mobile is unchanged. No new services, no paid dependencies, no AI.
+Implemented Nov 24 2026. Web app only; the phone keeps a read-only saved copy, see [The phone app](#the-phone-app). No new services, no paid dependencies, no AI.
 The only new package is `fake-indexeddb` (dev dependency, tests only).
 
 ## What the person gets
@@ -111,3 +111,21 @@ Full-suite results: see the final message for the numbers and the failures that 
 - A person who signs out with unsent changes keeps them (encrypted) for their next sign-in on this device; a shared-computer user should sync before signing out. The sign-out dialog does not yet warn about this.
 - Safari/iOS has no Background Sync; everything else works the same.
 - Row-level "pending" badges are not on every list yet; the global pill and the Sync Center show them.
+
+## The phone app
+
+The phone has no outbox: a write needs a connection. What it does keep is the last rows of the tables Home reads, so that opening the app shows Home at once and
+refreshes it in the background (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
+
+- **Home only.** Edit forms fill once, when they open, and save every field. Opened on a saved copy, a form would put old values back over a change made on
+  another device. So every screen waits for the server unless it opts out with `<FreshOnly.Provider value={false}>`, and only Home does, because nothing on it
+  opens a form on a stored row. Completing a task there first waits for the task as it is now.
+- **Beside the cache, never in it.** `useTable` / `useTables` lay the copy under the screen and say `unconfirmed` until the server has answered.
+  `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
+- **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
+  `useSettings().row` stays null until the server has confirmed it. A new background job belongs in there too.
+- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is. A refusal by the server removes it.
+- **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
+- **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
+  fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.
+- **Limit:** the lock state always comes from the server, so starting the app with no connection at all still ends on "Can't check your security settings".

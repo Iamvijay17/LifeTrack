@@ -10,6 +10,7 @@ import { nonNegativeNumber, optionalNumber, optionalWholeNumber, requiredDay, wh
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { saveWorkout } from '@/services/api'
+import { RestTimer } from './RestTimer'
 import { WorkoutSets } from './WorkoutSets'
 
 // A cardio workout hides the exercise rows, so it neither checks nor saves them (a hidden empty row must not block Save).
@@ -164,6 +165,7 @@ export function WorkoutDialog({ open, onOpenChange, workout, sets = [], routines
       )}
       {kind !== 'cardio' && (
         <div className="space-y-3">
+          <RestTimer />
           {fields.map((f, i) => (
             <div key={f.id} className="space-y-2 rounded-md border border-border p-3">
               <div className="flex items-center gap-2">

@@ -27,9 +27,9 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | # | Area | Issue | Sev | Status |
 | --- | --- | --- | --- | --- |
 | B1 | Global search | Does not search foods, food logs, workouts or exercises; the command palette has no "Log food" action | Medium | 🟡 gap |
-| B2 | Reports / Analytics page | Neither includes nutrition (Reports `TABLES` list and Analytics sections have no food data); the daily score ignores food and water entries except through `health_logs.water_ml` | Medium | 🟡 gap |
+| B2 | Analytics page | Has no food section (Reports and Insights do since Dec 2026); the daily score ignores food and water entries except through `health_logs.water_ml` | Low | 🟡 partly closed |
 | B3 | Finance | `budgets.category` supports per-category budgets; only the overall monthly budget is editable | Low | 🟡 table-ready, UI missing |
-| B4 | Fitness | No rest timer between sets, no estimated 1RM, no set types/supersets | Medium | ❌ not built |
+| B4 | Fitness | No set types or supersets (the rest timer and the estimated 1RM exist since Dec 2026) | Low | 🟡 partly closed |
 | B5 | Fitness data | Sets reference exercises by *name*; renaming a library exercise does not rename past sets; `exercise_id` is null for names that were never added to "My exercises" | Low | by design |
 | B6 | Habits | Changing a habit's schedule re-judges past days against the new schedule | Low | documented limitation |
 | B7 | Focus / study | A running timer's length uses the device clock at stop (can only be corrected downward); focus timer state is per device | Low | documented |
@@ -46,7 +46,8 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |
 | B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders and calendar alerts do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
-| B22 | Notification Center | The mobile app has no priority picker, snooze or quiet-hours screen (quiet hours are applied by the server to its pushes); a notification deleted from History can be made again today by a device that never saw it | Low | gap |
+| B22 | Notification Center | On the phone nothing pops up when a snooze ends (the notification is back in the inbox); a notification deleted from History can be made again today by a device that never saw it | Low | gap |
+| B23 | Phone, saved copy | The encryption, file and key-store calls have not run on a real phone (tests use stand-ins); if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Medium | unproven |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
 ## 3. Incomplete / unproven (written, never run live)

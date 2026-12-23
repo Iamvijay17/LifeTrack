@@ -16,6 +16,7 @@ describe('webLinkToRoute (notification.link → mobile route)', () => {
     expect(webLinkToRoute('https://lifetrack.app/habits#x')).toBe('/habits')
     expect(webLinkToRoute('/reports')).toBe('/module/analytics')
     expect(webLinkToRoute('/module/jobs')).toBe('/module/jobs')
+    expect(webLinkToRoute('/search?q=tea')).toBe('/module/search')
   })
   it('a calendar alert opens the calendar on its day', () => {
     expect(webLinkToRoute('/calendar')).toBe('/module/calendar')

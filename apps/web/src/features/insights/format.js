@@ -8,7 +8,8 @@ export function formatValue(kind, v, money) {
   if (kind === 'minutes') return fmtDuration(Math.round(v))
   if (kind === 'rate') return `${Math.round(v * 100)}%`
   if (kind === 'money') return money(v)
-  if (kind === 'kg') return `${num(v)} kg`
+  if (kind === 'kg' || kind === 'g') return `${num(v)} ${kind}`
+  if (kind === 'kcal' || kind === 'ml') return `${num(Math.round(v))} ${kind}`
   return num(v)
 }
 

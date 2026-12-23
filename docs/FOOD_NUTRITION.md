@@ -146,7 +146,7 @@ Targets (all optional): calories 500–10000, protein, carbs, fat, fibre; the wa
 - JSON backup includes `foods`, `food_logs`, `water_logs`, `nutrition_settings`; restore merges custom copies by `base_key` and remaps `food_id`s
   ([BACKUP_RECOVERY.md](BACKUP_RECOVERY.md)). CSV export covers the same four tables with friendly names.
 - The built-in list is **not** in the backup (it ships with the app); only the user's copies and logs are.
-- Food data does not feed the daily score, Reports, the Analytics page, global search or Quick actions ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
+- Reports and Insights have a Food section (`packages/core/src/nutritionReport.js`: on target = within 10% of the calorie target, unlogged days left out). Food data does not feed the daily score, the older Analytics page or Quick actions ([KNOWN_ISSUES.md](KNOWN_ISSUES.md)).
 
 ## 10. Adding or changing a built-in food
 

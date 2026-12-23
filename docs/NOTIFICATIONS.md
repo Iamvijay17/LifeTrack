@@ -2,7 +2,7 @@
 
 The web app's notification centre: one inbox for reminders, calendar alerts and the nudges that come from your other modules, with priorities, snooze,
 dismiss, reschedule, search, quiet hours, browser notifications and a history. It extends the reminders and notifications that already existed (the same
-two tables, the same Edge Function, the same unique `dedupe_key`) and does not replace them. The mobile app keeps working unchanged. No paid service and
+two tables, the same Edge Function, the same unique `dedupe_key`) and does not replace them. The phone app has the inbox, snooze, history and settings too (§10). No paid service and
 no AI is involved.
 
 Everything below is for web (`/notifications` and the bell in the header) unless it says otherwise.
@@ -155,8 +155,7 @@ press while the drawer is open. It still closes on Escape or a click outside, re
   see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) U3).
 * Deleting a notification from History does not stop another device that has never seen it from making today's summary again. Dismiss is the normal way.
 * Desktop notifications need an open tab. No Web Push.
-* The mobile app shows the new columns' data (a `high` reminder arrives as a push as before) but has no priority picker, snooze or quiet-hours screen yet.
-  Quiet hours *are* honoured by the server for pushes. See [PARITY.md](PARITY.md).
+* On the phone nothing pops up when a snooze ends: the notification is back in the inbox and the icon badge while the app is open (see §10).
 * A reminder's time is a wall-clock time: changing the timezone in Settings moves it with the zone.
 * Search is substring search over the title, text, category and priority; it is not ranked.
 
@@ -173,3 +172,20 @@ press while the drawer is open. It still closes on Escape or a click outside, re
   centre through the real app.
 * `apps/web/e2e/notifications.spec.js`, `notifications-responsive.spec.js`: a real browser, including browser notifications (with a stand-in
   `Notification`), quiet hours, reload persistence, keyboard use, axe scans and phone layout with swipe.
+
+## 10. On the phone
+
+More → Notifications & Reminders (`apps/mobile/app/(app)/module/notifications.tsx`, parts in `apps/mobile/src/features/notifications`). The rules and the writes
+are the shared ones above; the phone adds only the screens.
+
+* **Inbox** (all, unread, snoozed), **History** (search, restore, delete for good), **Reminders** and **Settings**. Unread, in the tab and on the app icon, is
+  `countUnread`: a snoozed one counts again once it is due.
+* Snooze (the same choices, or a date and time), dismiss, mark read or unread, each shown at once and put back if saving fails. Dismiss and snooze offer Undo.
+  A snoozed notification that is opened stays unread.
+* Tapping a notification opens its screen through `src/lib/deepLinks.ts`. "Dismiss read" replaces the old "Clear read", which deleted for good.
+* Quiet hours, smart notifications and categories are the account's own settings, so a change reaches the website. A save is built on the newest stored value
+  and keeps keys the phone does not know. Desktop notifications are a browser matter and are not shown.
+* Reminders can be given a priority and a note, and are flagged Overdue.
+* Not on the phone: the priority and status filters, sorting, swipe to dismiss, a separate Reschedule for reminders (edit does it), and *making* smart
+  notifications from other modules (apart from Health).
+* Tests: `apps/mobile/tests/notificationActions.test.ts`, `notificationSettings.test.ts`, `apps/mobile/tests-rn/notifications.test.tsx`.

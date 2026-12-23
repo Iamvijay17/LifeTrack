@@ -25,7 +25,7 @@ import { insightsFilename, insightsToCsv, insightsToPdf } from './exports'
 import { KIND_NAME, periodLabel } from './format'
 import { SavedReports } from './SavedReports'
 import { insightsFilenameXlsx, insightsToXlsx } from './xlsxExport'
-import { FinanceTab, FitnessTab, HabitsTab, LearningTab } from './Modules'
+import { FinanceTab, FitnessTab, FoodTab, HabitsTab, LearningTab } from './Modules'
 import { Overview } from './Overview'
 import { usePeriod } from './usePeriod'
 
@@ -45,6 +45,8 @@ const TABLES = [
   'health_logs',
   'transactions',
   'tasks',
+  'food_logs',
+  'nutrition_settings',
 ]
 const NONE = []
 const KINDS = ['day', 'week', 'month', 'quarter', 'year', 'custom'].map((value) => ({
@@ -55,6 +57,7 @@ const TABS = [
   { value: 'overview', label: 'Overview' },
   { value: 'learning', label: 'Career & Learning' },
   { value: 'fitness', label: 'Fitness' },
+  { value: 'nutrition', label: 'Food' },
   { value: 'finance', label: 'Finance' },
   { value: 'habits', label: 'Habits & Routine' },
 ]
@@ -87,6 +90,7 @@ export default function InsightsPage() {
     fitness: tableClosed(closed, 'workouts'),
     health: tableClosed(closed, 'health_logs'),
     jobs: tableClosed(closed, 'job_applications'),
+    nutrition: tableClosed(closed, 'food_logs'),
   }
 
   const report = useMemo(
@@ -98,8 +102,9 @@ export default function InsightsPage() {
         weekStartsOn: settings.week_starts_on,
         plan: settings.workout_plan,
         tz: settings.timezone,
+        waterGoalMl: settings.water_goal_ml,
       }),
-    [data, period.kind, period.range, today, settings.week_starts_on, settings.workout_plan, settings.timezone],
+    [data, period.kind, period.range, today, settings.week_starts_on, settings.workout_plan, settings.timezone, settings.water_goal_ml],
   )
 
   const exportCsv = () => {
@@ -236,7 +241,7 @@ export default function InsightsPage() {
           <EmptyState
             icon={BarChart3}
             title="No history to analyse yet"
-            description="Insights are built only from what you record: study sessions, workouts, transactions, habits and tasks. Log a few days and the trends, comparisons and reports will appear here. Nothing is estimated in the meantime."
+            description="Insights are built only from what you record: study sessions, workouts, meals, transactions, habits and tasks. Log a few days and the trends, comparisons and reports will appear here. Nothing is estimated in the meantime."
           />
         ) : (
           <div className="space-y-4">
@@ -258,6 +263,8 @@ export default function InsightsPage() {
               <LearningTab report={report} money={money} locked={locked} />
             ) : tab === 'fitness' ? (
               <FitnessTab report={report} money={money} locked={locked} />
+            ) : tab === 'nutrition' ? (
+              <FoodTab report={report} money={money} locked={locked} />
             ) : tab === 'finance' ? (
               <FinanceTab report={report} money={money} locked={locked} />
             ) : (

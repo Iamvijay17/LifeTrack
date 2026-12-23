@@ -1,4 +1,6 @@
+import { View } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
+import { FreshOnly } from '../../src/data/freshOnly'
 import { useTheme } from '../../src/providers/ThemeProvider'
 import { RealtimeSync } from '../../src/providers/RealtimeSync'
 import { ThemeSync } from '../../src/providers/ThemeSync'
@@ -9,6 +11,7 @@ import { RecurringRunner } from '../../src/features/finance/RecurringRunner'
 import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
 import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
 import { SmartUiHost } from '../../src/features/smart/SmartUiHost'
+import { SavedCopyNotice } from '../../src/ui/SavedCopyNotice'
 import { Accent, moduleForSegment } from '../../src/ui/accent'
 
 // A deep link straight to a module still has the tabs underneath it, so Back always has somewhere to go.
@@ -24,16 +27,22 @@ export default function AppLayout() {
     <AppUpdateProvider>
     <QuickActionsProvider>
       <RealtimeSync />
-      <ThemeSync />
-      <NotificationsBootstrap />
-      <QuickLogSync />
-      <RecurringRunner />
-      <HealthConnectRunner />
-      <SmartUiHost />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Screen name="(tabs)" />
-        {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
-      </Stack>
+      <FreshOnly.Provider value={false}><ThemeSync /></FreshOnly.Provider>{/* only looks: the right colours from the start */}
+      {/* These act by themselves, so they wait for the server's rows and never run on the copy saved on this phone. */}
+      <FreshOnly.Provider value>
+        <NotificationsBootstrap />
+        <QuickLogSync />
+        <RecurringRunner />
+        <HealthConnectRunner />
+        <SmartUiHost />
+      </FreshOnly.Provider>
+      <View style={{ flex: 1 }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+          <Stack.Screen name="(tabs)" />
+          {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
+        </Stack>
+      </View>
+      <SavedCopyNotice />
     </QuickActionsProvider>
     </AppUpdateProvider>
     </Accent>

@@ -185,6 +185,7 @@ describe('system health authorisation', () => {
     await ctx.asService((q) => q(`select api_record(null, null, null, 'GET', '/v1/tasks', 401, 12, 'invalid_key')`))
     await ctx.asService((q) => q(`select api_record(null, null, null, 'GET', '/v1/tasks', 500, 1500, 'server_error')`))
     await ctx.asService((q) => q(`select record_job_run('webhook-dispatch', 'ok', 40)`))
+    await new Promise((r) => setTimeout(r, 5)) // the clock here counts milliseconds: two runs in the same one have no order
     await ctx.asService((q) => q(`select record_job_run('webhook-dispatch', 'error', 40, '', 'boom')`))
     const o = (await asB((q) => q(`select admin_system_overview() r`))).rows[0].r
     expect(o.api).toMatchObject({ requests: 2, errors_4xx: 1, errors_5xx: 1, auth_failures: 1, slow: 1 })

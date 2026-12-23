@@ -306,7 +306,7 @@ describe('report CSV', () => {
     expect(lines).toContain('Study hours,1')
     expect(lines).toContain('')
     const header = lines.indexOf(
-      'Date,Daily score,Tasks done,Tasks planned,Study (min),Focus (min),Workout,Habits done,Sleep (h),Spent (minor units)',
+      'Date,Daily score,Tasks done,Tasks planned,Study (min),Focus (min),Workout,Habits done,Sleep (h),Spent (minor units),Calories (kcal),Protein (g),Water (ml)',
     )
     expect(header).toBeGreaterThan(0)
     expect(lines.slice(header + 1)).toHaveLength(3)
@@ -314,7 +314,7 @@ describe('report CSV', () => {
   })
   it('names the file after the range and has a column for every daily field', () => {
     expect(reportFilename('2026-10-27', '2026-10-29')).toBe('lifetrack-report-2026-10-27_to_2026-10-29.csv')
-    expect(DAILY_COLUMNS).toHaveLength(10)
+    expect(DAILY_COLUMNS).toHaveLength(13)
   })
 })
 

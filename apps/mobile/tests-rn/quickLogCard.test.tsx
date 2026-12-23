@@ -9,7 +9,7 @@ const mockSendTest = jest.fn(async (..._a: unknown[]) => {})
 let mockSettings: any = { timezone: 'Asia/Kolkata', water_goal_ml: 3000, habit_prefs: { other: 1 } }
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: mockSettings, row: { id: 'r' }, save: (...a: unknown[]) => mockSave(...a) }) }))
 jest.mock('../src/hooks/useToday', () => ({ useToday: () => '2026-12-10' }))
-jest.mock('../src/data/client', () => ({ store: { peek: () => [] } }))
+jest.mock('../src/data/client', () => ({ store: { shown: () => [] } }))
 jest.mock('../src/features/quicklog/index', () => ({ ensureNotificationPermission: () => mockPermission(), quickLogs: { sendTest: (...a: unknown[]) => mockSendTest(...a) } }))
 jest.mock('../src/ui/confirm', () => ({ confirm: jest.fn(async () => true) }))
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)

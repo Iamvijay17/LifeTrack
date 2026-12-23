@@ -151,7 +151,7 @@ and days-left labels.
 
 Tabs **This week · Progress · Routines · History · Exercises · Body**. Weekly plan (routine / rest / flexible per weekday), one-tap today log/rest/skip with undo,
 routines, workout logging with sets (reps × kg), history with month calendar, personal records, per-exercise progress chart, body measurements, 876-exercise database
-with start/end photos. Cardio workouts add an estimated step count (≈1,300 steps/km or ≈100 steps/min). ❌ **No rest timer between sets.**
+with start/end photos. Cardio workouts add an estimated step count (≈1,300 steps/km or ≈100 steps/min). A **rest timer** in the workout form and an estimated one-rep max beside personal records.
 
 ## 11. Sleep & Health ✅
 
@@ -197,9 +197,9 @@ finance, jobs, learning and goals; an animated drawer from the bell; priorities 
 search and category/priority/status filters; **quiet hours**; browser (desktop) notifications asked for only when you turn them on; missed and overdue marking; a History of
 everything. Reminders have a kind, date, time, a note, a priority and repeat none/daily/weekdays/weekly/monthly/yearly, with pause/resume and reschedule. Preferences: desktop
 notifications, quiet hours, smart-notification times and one switch per category. Duplicates are prevented by the unique `dedupe_key` and by each device announcing an arrival once.
-**Mobile**: inbox, reminders and per-kind switches with a per-device push switch (no priority picker, snooze or quiet-hours screen yet). Reminders fire (a) from the server every
+**Mobile**: the same inbox, snooze, dismiss, History with search, reminders with priorities, quiet hours and category switches, plus a per-device push switch. Reminders fire (a) from the server every
 minute via the Edge Function (🟡 never run live; it applies quiet hours to pushes) and (b) as a fallback from any open app 2 minutes after their time. Nudges from the other modules
-and calendar alerts need an open app. Local notifications are used only for the focus timer (mobile).
+and calendar alerts need an open app. Local notifications are used only for the focus and rest timers and quick-log reminders (mobile).
 
 ## 17. Settings ✅
 
@@ -224,7 +224,7 @@ The root `SECURITY.md` still contains `[security contact email]`.
 
 | # | Capability | Status | Notes |
 | --- | --- | --- | --- |
-| 1 | Global search / command palette (Ctrl/Cmd + K): pages, tasks, notes, goals, job applications, habits, transactions, quick actions, theme, sign out | ✅ web · ❌ mobile | Searches the food log and workouts; **not the exercise catalog or foods database** 🟡 · see [COMMAND_CENTER.md](COMMAND_CENTER.md) |
+| 1 | Global search / command palette (Ctrl/Cmd + K): pages, tasks, notes, goals, job applications, habits, transactions, quick actions, theme, sign out | ✅ web · ✅ mobile (search only) | Searches the food log and workouts; **not the exercise catalog or foods database** 🟡 · see [COMMAND_CENTER.md](COMMAND_CENTER.md) |
 | 2 | Quick actions: Add task, Start study, Log workout, Add expense, Log water, Complete habit, Job application | ✅ | No "Log food" quick action 🟡 |
 | 3 | Live sync across devices (Realtime + refetch) with status dot | ✅ | |
 | 4 | Theme sync across devices (`user_settings.theme`) and system theme | ✅ | |
@@ -258,5 +258,5 @@ The root `SECURITY.md` still contains `[security contact email]`.
 
 ## Planned / not implemented (verified absent)
 
-Offline editing · rest timer between sets · barcode scanning or an external food API · meal plans/recipes · per-category budgets UI · mobile Reports and Export ·
+Offline editing on mobile · barcode scanning or an external food API · meal plans/recipes · per-category budgets UI · mobile Reports and Export ·
 data import from other apps · sharing/multi-user · web push notifications · calendar integrations · admin console. See [ROADMAP.md](ROADMAP.md) (those items are *suggestions*, not commitments).
