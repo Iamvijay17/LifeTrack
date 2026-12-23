@@ -7,8 +7,11 @@ import { recordFromParam } from '../lib/deepLinks'
 
 /** What the screen's own useTables gave. */
 interface Loaded { loading: boolean; unconfirmed: boolean; error: Error | null; refetch: () => Promise<unknown> }
-/** A kind of record the screen can open: its rows, and what a tap on one in the list does (after going to its tab, day or month). */
-interface Openable { rows: any[]; open: (row: any) => void }
+/**
+ * A kind of record the screen can open: its rows, and what a tap on one in the list does (after going to its tab, day or month). `from` when the rows were
+ * loaded apart from the screen's others; `name` for a kind the search does not know.
+ */
+interface Openable { rows: any[]; open: (row: any) => void; from?: Loaded; name?: string }
 /** For a kind with no sheet of its own: go to the day the link names. */
 type Place = (date: string | undefined) => void
 
@@ -19,13 +22,14 @@ type Place = (date: string | undefined) => void
  * Only rows the server has confirmed are opened: an edit form fills itself once and saves every field, so on the copy saved on this phone it would put old
  * values back over a newer change. A record that is not in memory is only called gone after the server has been asked again.
  */
-export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, kinds: Record<string, Openable | Place>) {
+export function useOpenRecord(screen: Loaded, kinds: Record<string, Openable | Place>) {
   const router = useRouter()
   const params = useLocalSearchParams<{ open?: string; date?: string }>()
   const asked = params.open
   const [checked, setChecked] = useState<string>() // the request the server was asked about again
   const record = recordFromParam(asked)
   const kind = record && Object.hasOwn(kinds, record.kind) ? kinds[record.kind] : undefined
+  const { loading, unconfirmed, error, refetch } = (typeof kind === 'object' && kind.from) || screen
   const row = typeof kind === 'object' ? kind.rows.find((r) => r.id === record!.id) : undefined
 
   const step = !asked ? 'nothing'
@@ -42,7 +46,7 @@ export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, 
     if (step === 'wait') return
     if (step === 'check') { void refetch().catch(() => {}).then(() => setChecked(asked)); return }
     router.setParams({ open: undefined } as never)
-    const name = (SOURCE_BY_KIND[record?.kind ?? '']?.label ?? 'record').toLowerCase()
+    const name = (typeof kind === 'object' && kind.name) || (SOURCE_BY_KIND[record?.kind ?? '']?.label ?? 'record').toLowerCase()
     if (typeof kind === 'function') kind(isValidDay(params.date) ? params.date : undefined)
     else if (row) kind!.open(row)
     else if (step === 'gone') showSmartToast({ title: `That ${name} no longer exists`, description: 'It may have been deleted.' })

@@ -13,6 +13,7 @@ import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { PlannerDashboard } from '../../../src/features/dashboards/PlannerDashboard'
 import { TaskForm } from '../../../src/features/planner/TaskForm'
+import { useCompleteTask, useMoveToToday } from '../../../src/features/planner/taskActions'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
@@ -25,19 +26,21 @@ const PRIORITY_TONE = { high: 'danger', medium: 'warning', low: 'neutral' } as c
 function TaskRow({ task, today, showDue, onMenu }: { task: any; today: string; showDue?: boolean; onMenu: (t: any) => void }) {
   const { colors } = useTheme()
   const { done, inactive, overdue } = taskFlags(task, today)
-  const [setStatus, pending] = useAction((s: string) => api.setTaskStatus(task, s, today))
+  const [complete, completing] = useCompleteTask(today)
+  const [reopen, reopening] = useAction(() => api.setTaskStatus(task, 'pending', today))
+  const pending = completing || reopening
   const mark = done ? '✓' : inactive ? '✕' : task.status === 'in_progress' ? '◐' : ''
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, opacity: pending ? 0.6 : 1 }}>
       {inactive || task.status === 'in_progress' ? (
-        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: false, busy: pending }} accessibilityLabel={`Complete ${task.title}`} disabled={pending} onPress={() => { haptics.success(); setStatus('done') }} hitSlop={8}
+        <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: false, busy: pending }} accessibilityLabel={`Complete ${task.title}`} disabled={pending} onPress={() => { haptics.success(); complete(task) }} hitSlop={8}
           style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.mutedForeground, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 14, fontWeight: '700' }}>{mark}</Text>
           </View>
         </Pressable>
       ) : (
-        <CheckCircle done={done} disabled={pending} onPress={() => setStatus(done ? 'pending' : 'done')} label={done ? `Mark ${task.title} as not done` : `Complete ${task.title}`} />
+        <CheckCircle done={done} disabled={pending} onPress={() => (done ? reopen() : complete(task))} label={done ? `Mark ${task.title} as not done` : `Complete ${task.title}`} />
       )}
       <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`} onPress={() => onMenu(task)} style={{ flex: 1, gap: 4 }}>
         <StrikeText done={done || inactive} numberOfLines={2} style={{ color: done || inactive ? colors.mutedForeground : colors.foreground, fontSize: 16 }}>{task.title}</StrikeText>
@@ -60,14 +63,16 @@ export default function Planner() {
   const today = useToday()
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
+  const goTo = (d: string | null | undefined) => setDate(d && d !== today ? d : null) // today moves on at midnight
   const { settings } = useSettings()
   const [view, setView] = useState<'day' | 'dashboard'>('day')
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks')
   const [form, setForm] = useState<{ open: boolean; task: any | null }>({ open: false, task: null })
   const [menuTask, setMenuTask] = useState<any | null>(null)
   const [setStatus] = useAction((t: any, s: string) => api.setTaskStatus(t, s, today))
+  const [moveToToday] = useMoveToToday(today)
   const [del] = useAction((id: string) => store.remove('tasks', id))
-  useOpenRecord({ loading, unconfirmed, error, refetch }, { task: { rows: data.tasks, open: (r) => { setView('day'); setDate(r.due_date ?? null); setMenuTask(r) } } })
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { task: { rows: data.tasks, open: (r) => { setView('day'); goTo(r.due_date); setMenuTask(r) } } })
 
   const sections = useMemo(() => {
     const g = groupTasksForDay(data.tasks, day, today)
@@ -95,12 +100,12 @@ export default function Planner() {
           <Button title="＋ New" onPress={() => setForm({ open: true, task: null })} />
         </View>
         <Segmented value={view} onChange={setView} options={[{ value: 'day', label: 'Day plan' }, { value: 'dashboard', label: 'Dashboard' }]} />
-        {view === 'day' ? <DateNav date={day} today={today} onChange={setDate} /> : null}
+        {view === 'day' ? <DateNav date={day} today={today} onChange={goTo} pickTitle="Go to a date" /> : null}
       </View>
       <DataGate loading={loading} error={error} onRetry={refetch}>
         {view === 'dashboard' ? (
           <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
-            <PlannerDashboard tasks={data.tasks} today={today} settings={settings} onOpenDay={(d) => { setDate(d); setView('day') }} />
+            <PlannerDashboard tasks={data.tasks} today={today} settings={settings} onOpenDay={(d) => { goTo(d); setView('day') }} />
           </ScrollView>
         ) : <SectionList
           sections={sections.list as any}
@@ -116,6 +121,7 @@ export default function Planner() {
         />}
       </DataGate>
       <ActionSheet visible={!!t} title={t?.title ?? ''} onClose={() => setMenuTask(null)} actions={t ? [
+        { label: 'Move to today', hidden: !open || t.due_date === today, onPress: () => moveToToday(t) },
         { label: 'Start', hidden: !open || t.status === 'in_progress', onPress: () => setStatus(t, 'in_progress') },
         { label: 'Skip', hidden: !open, onPress: () => setStatus(t, 'skipped') },
         { label: 'Cancel task', hidden: !open, onPress: () => setStatus(t, 'cancelled') },

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
-import { fmtDay, timeStrInTz } from '@lifetrack/utils'
+import { fmtDay, fmtTimeOfDay, timeStrInTz } from '@lifetrack/utils'
 import { isReminderOverdue, kindLabel, repeatLabel, sortReminders } from '@lifetrack/core/reminders'
 import { countUnread, isSnoozed, normalizePriority, priorityLabel } from '@lifetrack/core/notifications'
 import { api, store } from '../../../src/data/client'
@@ -75,7 +75,7 @@ export default function Notifications() {
                     <Switch accessibilityLabel={`${r.active ? 'Disable' : 'Enable'} ${r.title}`} value={r.active} onValueChange={() => { toggle(r) }} trackColor={{ true: colors.primary }} />
                     <Pressable accessibilityRole="button" accessibilityLabel={[`Options for ${r.title}`, priority !== 'normal' && `${priorityLabel(priority)} priority`, overdue && 'Overdue'].filter(Boolean).join(', ')} onPress={() => setMenu(r)} style={{ flex: 1, opacity: r.active ? 1 : 0.6, gap: 2 }}>
                       <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{r.title}</Text>
-                      <Txt variant="small" muted>{kindLabel(r.kind)} · {fmtDay(r.remind_date, 'EEE, d MMM yyyy')} · {r.remind_time.slice(0, 5)}{r.repeat !== 'none' ? ` · ${(repeatLabel(r.repeat) ?? r.repeat).toLowerCase()}` : ''}{!r.active ? ' · done' : ''}</Txt>
+                      <Txt variant="small" muted>{kindLabel(r.kind)} · {fmtDay(r.remind_date, 'EEE, d MMM yyyy')} · {fmtTimeOfDay(r.remind_time)}{r.repeat !== 'none' ? ` · ${(repeatLabel(r.repeat) ?? r.repeat).toLowerCase()}` : ''}{!r.active ? ' · done' : ''}</Txt>
                       {priority !== 'normal' || overdue ? (
                         <View style={{ flexDirection: 'row', gap: 8 }}>
                           {priority !== 'normal' ? <Badge tone={PRIORITY_TONE[priority]}>{`${priorityLabel(priority)} priority`}</Badge> : null}
