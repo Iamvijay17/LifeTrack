@@ -53,8 +53,11 @@ describe('Health insights tab', () => {
     expect(save).toBeDisabled()
     await userEvent.click(screen.getByRole('switch', { name: 'Weekly recap reminder' }))
     await userEvent.click(save)
-    expect(mocks.save).toHaveBeenCalledWith({
-      habit_prefs: { sleep_goal_minutes: 450, health_recap: { on: true, weekday: 1, time: '09:00' } },
-    })
+    expect(mocks.save).toHaveBeenCalledWith(
+      {
+        habit_prefs: { sleep_goal_minutes: 450, health_recap: { on: true, weekday: 1, time: '09:00' } },
+      },
+      expect.anything(),
+    )
   })
 })

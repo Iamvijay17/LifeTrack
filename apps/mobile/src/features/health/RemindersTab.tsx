@@ -22,11 +22,12 @@ export function RemindersTab() {
   const { settings, save } = useSettings()
   const [draft, setDraft] = useState<any>(null)
   const r: any = draft ?? healthReminders(settings)
-  const set = (name: string, patch: object) => setDraft({ ...r, [name]: { ...r[name], ...patch } })
+  const [before, setBefore] = useState<any>(null) // what the draft started from: only what differs from it is saved
+  const set = (name: string, patch: object) => { if (!draft) setBefore(r); setDraft({ ...r, [name]: { ...r[name], ...patch } }) }
   const [submit, saving] = useAction(async () => {
     const problem = healthRemindersProblem(r)
     if (problem) throw new Error(problem)
-    await save({ habit_prefs: { ...settings.habit_prefs, health_reminders: r } })
+    await save({ habit_prefs: { ...settings.habit_prefs, health_reminders: r } }, { ...settings, habit_prefs: { ...settings.habit_prefs, health_reminders: before ?? r } })
     setDraft(null)
   })
   return (
