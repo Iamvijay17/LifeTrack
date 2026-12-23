@@ -27,6 +27,8 @@ const SERVER_ONLY = new Set([
   // 0040 (MCP server): the app reads its own connections, activity and the server heartbeat and changes them only through functions; tokens, clients and
   // authorization requests are not readable at all.
   'mcp_settings', 'mcp_clients', 'mcp_connections', 'mcp_tokens', 'mcp_auth_requests', 'mcp_activity', 'mcp_server_status',
+  // 0041: which calendar alerts were already raised; only a trigger on notifications reads or writes it.
+  'calendar_alert_claims',
 ])
 let cols: Record<string, { name: string; nullable: boolean; hasDefault: boolean }[]> = {}
 

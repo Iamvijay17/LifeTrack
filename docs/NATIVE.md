@@ -13,6 +13,8 @@ reminders table ──(every minute)──▶ send-reminders Edge Function ─�
 * The same job raises the evening **"not logged today"** nudge (`src:log:<date>`, rules in `packages/core/src/logNudge.js`) for people with a phone
   registered, in the 15 minutes after their evening time. It reads only the last 9 days of transactions, food and health rows, and never a module that is
   behind a lock. Redeploy `send-reminders` after changing it.
+* The same job raises **calendar alerts** (`cal:…`, rules in `packages/core/src/calendarAlerts.js`) for events and timed tasks, up to 15 minutes late. It needs
+  migration `0041`; see [NOTIFICATIONS.md](NOTIFICATIONS.md) §7.
 * Local notifications are used for the focus-timer end and for the **quick-log reminders** (questions with answer buttons that log in the background, see [QUICK_LOG.md](QUICK_LOG.md)); both are device-local and work offline.
 
 ## One-time setup (needs your accounts — none of this is in the repo)

@@ -16,8 +16,11 @@ export const lockedModuleKeys = (sec) => (!sec?.app_lock_enabled ? [] : sec.lock
  *                  insertNotification returns the inserted row, or null when the dedupe key already exists.
  *                  Optional, for the "not logged today" nudge (it only runs when all four exist): listPushUserIds(), listSecurity(userIds),
  *                  notifiedKeys(userIds, keys) → Set of `${userId}|${key}`, listLogRows(userIds, fromDate) → { transactions, food, health } rows with user_id.
+ *                  Optional, for calendar alerts (they only run when both exist): listCalendarAlertRows(nowMs) → { tasks, events, exceptions } rows with
+ *                  user_id, of everyone, that could have an alert due now; notifiedKeys as above.
  * @param deps.push { send(messages) → Promise<Array<{status:'ok'|'error', details?:{error?:string}}>> } (same order as messages)
- * @param deps.core { dueReminders, afterFire, reminderNotification, notificationSettings, mayInterrupt, todayStr, timeStrInTz, loggingCandidates, logNudgeEnabled }
+ * @param deps.core { dueReminders, afterFire, reminderNotification, notificationSettings, mayInterrupt, todayStr, timeStrInTz, loggingCandidates, logNudgeEnabled,
+ *                    dueCalendarAlerts, alertNotification, categoryEnabled }
  */
 export async function runReminders({ db, push, core, nowMs = Date.now() }) {
   const now = new Date(nowMs)
@@ -62,6 +65,16 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     }
   }
 
+  // Alerts on calendar events and timed tasks: the same rules and keys as the web app (packages/core/src/calendarAlerts.js), so whichever raises one first wins.
+  if (db.listCalendarAlertRows && db.notifiedKeys) {
+    stats.calendarAlerts = 0
+    try {
+      await calendarAlerts({ db, core, settings, zoneOf, nowMs, stats, created })
+    } catch {
+      stats.failed++ // reminders above are already saved, and an alert can still be raised by the next runs (15 minutes)
+    }
+  }
+
   // "You have not logged today": the same rule the web app uses (see packages/core/src/logNudge.js), worked out here too so it reaches the phone
   // when the app is closed. Both use the key `src:log:<day>`, so whichever comes first wins and nobody is told twice.
   if (db.listPushUserIds && db.listSecurity && db.notifiedKeys && db.listLogRows) {
@@ -102,6 +115,52 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     if (dead.size) { await db.deleteTokens([...dead]); stats.tokensRemoved = dead.size }
   }
   return stats
+}
+
+/** How many alerts are looked up at once: their keys go in the URL. */
+const KEY_SLICE = 40
+
+/**
+ * Raises the calendar alerts that are due. The notification row is the claim: only the run (or app) whose insert succeeds goes on to push, so overlapping
+ * runs and a later run send nothing twice. Nothing is remembered between runs: rows are read fresh, so a moved, cancelled or deleted event is right at once.
+ * Locks: events and tasks belong to no lockable module and stay readable while the app or a module is locked (like reminders), and nothing else is read.
+ */
+async function calendarAlerts({ db, core, settings, zoneOf, nowMs, stats, created }) {
+  const rows = await db.listCalendarAlertRows(nowMs)
+  const people = new Map()
+  for (const table of ['tasks', 'events', 'exceptions'])
+    for (const r of rows[table] ?? []) {
+      if (!people.has(r.user_id)) people.set(r.user_id, { tasks: [], events: [], exceptions: [] })
+      // A zone the runtime does not know would throw for everything this person has; it is read as the default instead.
+      people.get(r.user_id)[table].push(table === 'events' ? { ...r, timezone: zoneOf(r) } : r)
+    }
+  const unknown = [...people.keys()].filter((id) => !settings.has(id))
+  if (unknown.length) for (const [id, row] of await db.listSettings(unknown)) settings.set(id, row)
+
+  const due = []
+  for (const [id, data] of people) {
+    const s = settings.get(id)
+    if (!core.categoryEnabled(s?.notification_prefs, 'event')) continue
+    try {
+      for (const a of core.dueCalendarAlerts(data, { tz: zoneOf(s), nowMs })) due.push({ id, row: { user_id: id, ...core.alertNotification(a, nowMs) } })
+    } catch {
+      stats.failed++ // one person's unreadable event never stops the others
+    }
+  }
+  for (let i = 0; i < due.length; i += KEY_SLICE) {
+    const part = due.slice(i, i + KEY_SLICE)
+    // An alert stays "due" for 15 minutes; this avoids a pointless insert in each of those runs. The insert is still what decides.
+    const done = await db.notifiedKeys([...new Set(part.map((d) => d.id))], part.map((d) => d.row.dedupe_key))
+    for (const { id, row } of part) {
+      if (done.has(`${id}|${row.dedupe_key}`)) continue
+      try {
+        const saved = await db.insertNotification(row)
+        if (saved) { created.push(saved); stats.calendarAlerts++ } else stats.duplicates++
+      } catch {
+        stats.failed++ // tried again next minute, while the alert is still due
+      }
+    }
+  }
 }
 
 /** Raises the "not logged today" notification for people with a phone registered, in the first minutes after their evening time. */

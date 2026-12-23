@@ -19,7 +19,8 @@ from (values
   ('0032_restore_webhook_guard',exists (select 1 from pg_proc where proname = '_emit_restored' and pronamespace = 'public'::regnamespace)),
   ('0033_sleep_quality',        exists (select 1 from information_schema.columns
                                         where table_schema = 'public' and table_name = 'health_logs' and column_name = 'sleep_quality')),
-  ('0034_health_wellness',      to_regclass('public.sleep_sessions') is not null)
+  ('0034_health_wellness',      to_regclass('public.sleep_sessions') is not null),
+  ('0041_calendar_alert_claims', to_regclass('public.calendar_alert_claims') is not null)
 ) as m(migration, ok)
 order by m.migration;
 ```
@@ -32,7 +33,7 @@ Redeploy after the migrations above, and deploy the web app **before** `google-o
 
 | Function | Why |
 | --- | --- |
-| `send-reminders` | Shared reminder and date code changed (0029 anchor day, health reminders, unknown time zones). |
+| `send-reminders` | Shared reminder and date code changed (0029 anchor day, health reminders, unknown time zones). Now also sends calendar alerts (0041). |
 | `api` | REST gateway from 0027. |
 | `webhook-dispatch` | Signed, retried webhooks from 0027. |
 | `google-oauth-callback`, `google-integration` | Signed OAuth state fix (report item F3). Connect one real Google account afterwards to confirm. |

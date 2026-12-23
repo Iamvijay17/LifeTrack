@@ -510,7 +510,8 @@ export const alertLabel = (m) => ALERT_CHOICES.find((c) => c.value === m)?.label
 
 /**
  * The alerts that exist for a list of items, one per (item, offset). Items that are done, or that have no alerts, produce none.
- * `key` is stable for the same occurrence and offset, and is what keeps one alert from being raised twice across devices.
+ * `key` names the item, the occurrence, the offset and the time it is for, and is what keeps one alert from being raised twice across devices.
+ * The time is part of it so that something moved after its alert went off is announced again at its new time.
  */
 export function alertSchedule(items, { tz }) {
   const out = []
@@ -518,13 +519,16 @@ export function alertSchedule(items, { tz }) {
     if (i.done || !i.alertMinutes?.length || (i.kind !== 'event' && i.kind !== 'task')) continue
     const ref = isLaneItem(i) ? zonedToMs(i.date, ALL_DAY_ALERT_TIME, tz) : i.startMs
     for (const m of new Set(i.alertMinutes))
-      out.push({ key: `cal:${i.kind}:${i.id}:${i.kind === 'event' ? i.occurrenceDate : i.date}:${m}`, item: i, offset: m, fireAtMs: ref - m * 60000, startMs: ref })
+      out.push({ key: `cal:${i.kind}:${i.id}:${i.kind === 'event' ? i.occurrenceDate : i.date}:${m}@${new Date(ref).toISOString().slice(0, 16)}Z`, item: i, offset: m, fireAtMs: ref - m * 60000, startMs: ref })
   }
   return out.sort((a, b) => a.fireAtMs - b.fireAtMs)
 }
 
-/** Alerts that should be raised now: their time has come and passed no longer than `catchUpMs` ago (so a long-asleep tab doesn't replay history). */
-export const dueAlerts = (schedule, nowMs, catchUpMs = 15 * 60000) => schedule.filter((a) => a.fireAtMs <= nowMs && a.fireAtMs > nowMs - catchUpMs && a.startMs + 60 * 60000 > nowMs)
+/**
+ * Alerts that should be raised now: their time has come and passed no longer than `catchUpMs` ago (so a long-asleep tab doesn't replay history).
+ * `graceMs` makes a fallback runner wait that long after the alert's time.
+ */
+export const dueAlerts = (schedule, nowMs, catchUpMs = 15 * 60000, graceMs = 0) => schedule.filter((a) => a.fireAtMs <= nowMs - graceMs && a.fireAtMs > nowMs - catchUpMs && a.startMs + 60 * 60000 > nowMs)
 
 /** "Standup starts in 10 minutes" / "starts now" / "was due". */
 export function alertText(alert, nowMs) {

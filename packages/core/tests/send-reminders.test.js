@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { afterFire, dueReminders, reminderNotification } from '../src/reminders'
-import { mayInterrupt, notificationSettings } from '../src/notifications'
+import { alertNotification, dueCalendarAlerts } from '../src/calendarAlerts'
+import { LOCKABLE_MODULES } from '../src/moduleLocks'
+import { categoryEnabled, mayInterrupt, notificationSettings } from '../src/notifications'
 import { loggingCandidates, logNudgeEnabled } from '../src/logNudge'
 import { runReminders } from '../../../supabase/functions/send-reminders/logic.js'
 import { expected } from '../../../scripts/sync-function-core.mjs'
 
-const core = { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled }
+const core = { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled, dueCalendarAlerts, alertNotification, categoryEnabled }
 const U1 = 'user-1', U2 = 'user-2'
 
 /** In-memory stand-in for the service-role database, enforcing the notification dedupe key like Postgres does. */
@@ -303,5 +305,157 @@ describe('send-reminders: the "not logged today" nudge', () => {
     expect(stats).toMatchObject({ fired: 1, pushed: 1, failed: 1, logNudges: 0 })
     expect(state.notifications).toHaveLength(1)
     expect(sent.flat()).toHaveLength(1)
+  })
+})
+
+describe('send-reminders: calendar alerts', () => {
+  const START = Date.parse('2026-11-10T04:30:00Z') // 10:00 in Kolkata
+  const T = START - 10 * 60_000 // when a "10 minutes before" alert goes off
+  const MIN = 60_000
+  const event = (o = {}) => ({ id: 'e1', user_id: U1, title: 'Standup', category: 'personal', priority: 'medium', all_day: false, starts_at: new Date(START).toISOString(), ends_at: new Date(START + 30 * MIN).toISOString(), timezone: 'Asia/Kolkata', rrule: null, alert_minutes: [10], ...o })
+  const task = (o = {}) => ({ id: 't1', user_id: U1, title: 'Call bank', category: 'Finance', priority: 'high', status: 'pending', due_date: '2026-11-10', start_time: '10:00:00', end_time: '10:30:00', alert_minutes: [10], ...o })
+
+  /** fakeDb plus the calendar rows (live: change `rows` between runs) and, like migration 0041, a claim that outlives the notification. */
+  function calDb({ tasks = [], events = [], exceptions = [], settings = { [U1]: IST }, tokens = [tok('a')], reminders = [] } = {}) {
+    const { state, db } = fakeDb({ reminders, settings, tokens })
+    const rows = { tasks, events, exceptions }
+    const claims = new Set()
+    const insert = db.insertNotification
+    const calls = { inserts: 0 }
+    Object.assign(db, {
+      insertNotification: async (row) => {
+        calls.inserts++
+        const claim = `${row.user_id}|${row.dedupe_key}`
+        if (claims.has(claim)) return null
+        const saved = await insert(row)
+        if (saved) claims.add(claim)
+        return saved
+      },
+      listCalendarAlertRows: async () => structuredClone(rows),
+      notifiedKeys: async (ids, keys) => new Set(state.notifications.filter((n) => ids.includes(n.user_id) && keys.includes(n.dedupe_key)).map((n) => `${n.user_id}|${n.dedupe_key}`)),
+    })
+    return { state, db, rows, calls }
+  }
+  const run = async (db, nowMs = T) => { const p = okPush(); const stats = await runReminders({ db, push: p.push, core, nowMs }); return { stats, sent: p.sent.flat() } }
+
+  it('raises an event alert and a timed task alert, and pushes both to the phone', async () => {
+    const { state, db } = calDb({ events: [event()], tasks: [task()] })
+    const { stats, sent } = await run(db)
+    expect(stats).toMatchObject({ calendarAlerts: 2, pushed: 2, failed: 0 })
+    expect(state.notifications).toEqual([
+      expect.objectContaining({ user_id: U1, kind: 'event', title: expect.any(String), due_at: new Date(T).toISOString() }),
+      expect.objectContaining({ user_id: U1, kind: 'event' }),
+    ])
+    expect(sent.map((m) => m.title).sort()).toEqual(['Call bank is due in 10 minutes', 'Standup starts in 10 minutes'])
+    expect(sent[0]).toMatchObject({ to: 'ExpoPushToken[a]', data: { kind: 'event', link: '/calendar?view=day&date=2026-11-10' } })
+  })
+  it('sends each alert once over every run of the job', async () => {
+    const { state, db, calls } = calDb({ events: [event({ alert_minutes: [0, 10] })] })
+    const titles = []
+    for (let m = -5; m <= 40; m++) titles.push(...(await run(db, T + m * MIN)).sent.map((x) => x.title))
+    expect(titles).toEqual(['Standup starts in 10 minutes', 'Standup starts now'])
+    expect(state.notifications).toHaveLength(2)
+    expect(calls.inserts).toBe(2) // later runs see the notification and do not even try
+  })
+  it('two runs at the same moment push once', async () => {
+    const { state, db } = calDb({ events: [event()] })
+    const both = await Promise.all([run(db), run(db)])
+    expect(both.flatMap((r) => r.sent)).toHaveLength(1)
+    expect(state.notifications).toHaveLength(1)
+  })
+  it('an alert an open app already raised is not pushed again', async () => {
+    const { state, db } = calDb({ events: [event()] })
+    const [a] = dueCalendarAlerts({ events: [event()] }, { tz: 'Asia/Kolkata', nowMs: T })
+    await db.insertNotification({ user_id: U1, ...alertNotification(a, T) }) // what useCalendarAlerts saves
+    expect((await run(db)).sent).toEqual([])
+    expect(state.notifications).toHaveLength(1)
+  })
+  it('a notification the person deleted does not come back a minute later', async () => {
+    const { state, db } = calDb({ events: [event()] })
+    await run(db)
+    state.notifications.length = 0
+    const again = await run(db, T + MIN)
+    expect(again.sent).toEqual([])
+    expect(state.notifications).toEqual([])
+  })
+  it('after an outage it still sends an alert up to 15 minutes late, and drops older ones', async () => {
+    expect((await run(calDb({ events: [event()] }).db, T + 14 * MIN)).sent.map((m) => m.title)).toEqual(['Standup starts now'])
+    expect((await run(calDb({ events: [event()] }).db, T + 15 * MIN)).sent).toEqual([])
+  })
+  it('a save that failed is retried next minute; a failed push is not, so it can never arrive twice', async () => {
+    const a = calDb({ events: [event()] })
+    const insert = a.db.insertNotification
+    a.db.insertNotification = async () => { throw new Error('db down') }
+    expect((await run(a.db)).stats).toMatchObject({ calendarAlerts: 0, failed: 1 })
+    a.db.insertNotification = insert
+    expect((await run(a.db, T + MIN)).sent).toHaveLength(1)
+
+    const b = calDb({ events: [event()] })
+    const down = await runReminders({ db: b.db, push: { send: async () => { throw new Error('timeout') } }, core, nowMs: T })
+    expect(down).toMatchObject({ calendarAlerts: 1, pushErrors: 1 })
+    expect((await run(b.db, T + MIN)).sent).toEqual([])
+    expect(b.state.notifications).toHaveLength(1) // it is in the inbox
+  })
+  it('moved: silent at the old time, sent at the new one, also when the first alert had already gone out', async () => {
+    const { db, rows } = calDb({ events: [event()] })
+    expect((await run(db)).sent).toHaveLength(1)
+    const later = START + 5 * 60 * MIN
+    Object.assign(rows.events[0], { starts_at: new Date(later).toISOString(), ends_at: new Date(later + 30 * MIN).toISOString() })
+    expect((await run(db, T + MIN)).sent).toEqual([])
+    expect((await run(db, later - 10 * MIN)).sent.map((m) => m.title)).toEqual(['Standup starts in 10 minutes'])
+  })
+  it('deleted events, finished tasks and cancelled occurrences say nothing', async () => {
+    const gone = calDb({ events: [event()], tasks: [task()] })
+    gone.rows.events.length = 0
+    gone.rows.tasks[0].status = 'done'
+    expect((await run(gone.db)).sent).toEqual([])
+    const daily = event({ rrule: { freq: 'daily' }, starts_at: new Date(START - 5 * 86_400_000).toISOString(), ends_at: new Date(START - 5 * 86_400_000 + 30 * MIN).toISOString() })
+    const cancelled = { id: 'x', user_id: U1, event_id: 'e1', occurrence_date: '2026-11-10', status: 'cancelled' }
+    expect((await run(calDb({ events: [daily] }).db)).sent).toHaveLength(1)
+    expect((await run(calDb({ events: [daily], exceptions: [cancelled] }).db)).sent).toEqual([])
+  })
+  it('quiet hours: in the inbox, not pushed, unless it is urgent and that is allowed', async () => {
+    const quiet = (extra) => ({ [U1]: { ...IST, notification_settings: { quiet: { enabled: true, from: '09:00', to: '11:00', ...extra } } } })
+    const a = calDb({ events: [event()], settings: quiet() })
+    expect(await run(a.db)).toMatchObject({ stats: { calendarAlerts: 1, quietHeld: 1 }, sent: [] })
+    expect(a.state.notifications).toHaveLength(1)
+    expect((await run(calDb({ events: [event({ priority: 'urgent' })], settings: quiet() }).db)).sent).toHaveLength(1)
+    expect((await run(calDb({ events: [event({ priority: 'urgent' })], settings: quiet({ allow_urgent: false }) }).db)).sent).toEqual([])
+  })
+  it('the Calendar category switched off means no notification at all; other categories do not matter', async () => {
+    const off = calDb({ events: [event()], tasks: [task()], settings: { [U1]: { ...IST, notification_prefs: { event: false } } } })
+    expect((await run(off.db)).sent).toEqual([])
+    expect(off.state.notifications).toEqual([])
+    expect((await run(calDb({ events: [event()], settings: { [U1]: { ...IST, notification_prefs: { custom: false } } } }).db)).sent).toHaveLength(1)
+  })
+  it('uses each person’s own timezone, and never mixes people up', async () => {
+    const settings = { [U1]: IST, [U2]: { timezone: 'America/New_York', notification_prefs: {} } }
+    const { db } = calDb({ tasks: [task(), task({ id: 't2', user_id: U2, title: 'Theirs' })], settings, tokens: [tok('a'), tok('b', U2)] })
+    expect((await run(db)).sent).toEqual([expect.objectContaining({ to: 'ExpoPushToken[a]', title: 'Call bank is due in 10 minutes' })])
+    expect((await run(db, Date.parse('2026-11-10T14:50:00Z'))).sent).toEqual([expect.objectContaining({ to: 'ExpoPushToken[b]', title: 'Theirs is due in 10 minutes' })])
+  })
+  it('one person’s broken rows or unknown time zone do not stop anyone else', async () => {
+    const { db } = calDb({
+      events: [event({ id: 'bad', user_id: U2, starts_at: 'not a date' }), event()], settings: { [U1]: IST, [U2]: IST }, tokens: [tok('a')],
+    })
+    expect(await run(db)).toMatchObject({ stats: { calendarAlerts: 1, failed: 1 }, sent: [{ title: 'Standup starts in 10 minutes' }] })
+    expect((await run(calDb({ events: [event({ timezone: 'Mars/Base' })], settings: { [U1]: { ...IST, timezone: 'Mars/Base' } } }).db)).sent).toHaveLength(1)
+  })
+  it('a failure to read the calendar never loses the reminders', async () => {
+    const { db } = calDb({ reminders: [R({ remind_date: '2026-11-10' })] })
+    db.listCalendarAlertRows = async () => { throw new Error('boom') }
+    expect((await run(db)).stats).toMatchObject({ fired: 1, pushed: 1, failed: 1, calendarAlerts: 0 })
+  })
+  it('works for a person with no phone: the alert waits in the inbox', async () => {
+    const { state, db } = calDb({ events: [event()], tokens: [] })
+    expect((await run(db)).stats).toMatchObject({ calendarAlerts: 1, pushed: 0 })
+    expect(state.notifications).toHaveLength(1)
+  })
+  it('locks: the job reads no table that an app or module lock closes', () => {
+    const src = readFileSync(new URL('../../../supabase/functions/send-reminders/index.ts', import.meta.url), 'utf8')
+    const part = src.slice(src.indexOf('listCalendarAlertRows'), src.indexOf('listPushUserIds'))
+    const read = [...part.matchAll(/from\('(\w+)'\)/g)].map((m) => m[1])
+    expect([...new Set(read)].sort()).toEqual(['calendar_event_exceptions', 'calendar_events', 'tasks'])
+    expect(read.filter((t) => LOCKABLE_MODULES.some((m) => m.tables.includes(t)))).toEqual([])
   })
 })
