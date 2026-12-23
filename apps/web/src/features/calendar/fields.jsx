@@ -29,7 +29,7 @@ export const TimeSelect = forwardRef(function TimeSelect({ prefs, current, ...pr
 export function AlertsField({ value, onChange, error }) {
   const free = ALERT_CHOICES.filter((c) => !value.includes(c.value))
   return (
-    <Field label="Alerts" error={error} hint="They arrive in your notifications while LifeTrack is open on any of your devices.">
+    <Field label="Alerts" error={error} hint="They arrive in your notifications, and on a phone with the LifeTrack app even when it is closed.">
       <div className="space-y-2">
         {value.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
