@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useContextMenu, usePageContextMenu } from '@/components/context-menu'
 import { DataGate } from '@/components/shared/states'
 import { useQuick } from '@/features/quick/QuickActions'
 import { useHabits } from '@/features/habits/useHabits'
-import { refetchLoaded, useTable, useTables } from '@/hooks/store'
+import { CopyFirst, refetchLoaded, useTable, useTables } from '@/hooks/store'
 import { useAction } from '@/hooks/useAction'
 import { useAuth } from '@/hooks/useAuth'
 import { useSettings } from '@/hooks/useSettings'
@@ -37,12 +37,12 @@ import { todayAgenda } from '@lifetrack/core/agenda'
 import { activePipelineCount } from '@/domain/jobs'
 import { addDays, eachDay, fmtDay, startOfWeek, timeStrInTz } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
-import { celebrate } from '@/lib/celebrate'
 import { healthWeek } from '@/domain/health'
 import { LockedCard, LockedModulesNotice } from '@/features/security/ModuleUnlock'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { dashboardPageMenu, dashboardWidgetMenu } from './contextMenu'
 import { DashboardHero } from './DashboardHero'
+import { DayCleared } from './DayCleared'
 import { ActivityCard } from './ActivityCard'
 import { GettingStartedCard } from './GettingStartedCard'
 import { ProfileCompletionWidget } from '@/features/smart/ProfileCompletionWidget'
@@ -97,7 +97,7 @@ const TABLES = [
 
 const NO_ROWS = Object.freeze([])
 
-export default function OverviewPage() {
+function Overview() {
   const today = useToday()
   const { displayName } = useAuth()
   const { settings, save: saveSettings } = useSettings()
@@ -404,15 +404,6 @@ export default function OverviewPage() {
     }
   }, [today, healthLogs, workouts, data.transactions])
 
-  // Clearing the whole day is worth a moment of confetti, but only when it just happened, not on every visit to a finished day.
-  const remaining = agenda.total - agenda.doneCount
-  const lastRemaining = useRef(null)
-  useEffect(() => {
-    if (loading || habitsLoading) return
-    if (lastRemaining.current > 0 && remaining === 0 && agenda.total > 0) celebrate()
-    lastRemaining.current = remaining
-  }, [remaining, agenda.total, loading, habitsLoading])
-
   // A brand-new account sees the guide rather than rows of zeros; everything appears after the first real entry.
   const guideOn = hasWidget('getting_started')
   const fresh = guideOn && isBrandNew(tasks, habits, data.goals, data.transactions, healthLogs, sessions, workouts, applications, events)
@@ -531,6 +522,7 @@ export default function OverviewPage() {
         onCustomize={startEditing}
       />
       <DataGate loading={loading || habitsLoading} error={error || habitsError} onRetry={refetch} skeleton="dashboard">
+        <DayCleared remaining={agenda.total - agenda.doneCount} total={agenda.total} />
         <LockedModulesNotice className="mb-4" />
         {!fresh && <ProfileCompletionWidget className="mb-4" />}
         {!fresh && <KpiStrip kpis={kpis} />}
@@ -616,5 +608,14 @@ export default function OverviewPage() {
       <WidgetSettings widget={configuring} onClose={() => setConfiguring(null)} onSave={ops.updateWidget} />
       <ConflictDialog conflict={builder.conflict} onResolve={builder.resolveConflict} />
     </>
+  )
+}
+
+/** The Dashboard: opens with the copy kept on this device, then brings itself up to date (see CopyFirst). */
+export default function OverviewPage() {
+  return (
+    <CopyFirst.Provider value>
+      <Overview />
+    </CopyFirst.Provider>
   )
 }

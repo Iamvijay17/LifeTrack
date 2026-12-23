@@ -5,6 +5,7 @@ import { createLocalSecurity } from '@/services/localSecurity'
 import { security } from '@/services/security'
 import { getUserId, setUserId } from '@/services/session'
 import { auth } from '@/services/auth'
+import { mayShowCopy } from '@/sync'
 import { db, freshBackend, renderApp, signedInUser } from './components/helpers'
 
 const PIN = '2486'
@@ -385,5 +386,27 @@ describe('choosing what to lock (Security & Privacy)', () => {
     await screen.findByText('App lock is on')
     expect(screen.queryByTestId('module-lock-settings')).toBeNull()
     void getUserId
+  })
+})
+
+describe('the copy kept on the device', () => {
+  beforeEach(async () => {
+    vi.restoreAllMocks() // an earlier test replaces security.getState
+    await freshBackend()
+    await signedInUser('ann@example.com', 'Ann')
+  })
+  it('may be shown for open modules only, and not at all behind the app lock', async () => {
+    await usedAccount()
+    await lockedModules(['finance'])
+    renderApp('/planner')
+    await waitFor(() => expect(mayShowCopy('tasks')).toBe(true))
+    expect(mayShowCopy('transactions')).toBe(false)
+  })
+  it('is not shown while the whole app is locked', async () => {
+    await security.setPin(PIN)
+    await security.lock()
+    renderApp('/planner')
+    await waitFor(() => expect(lockScreen()).toBeTruthy())
+    expect(mayShowCopy('tasks')).toBe(false)
   })
 })

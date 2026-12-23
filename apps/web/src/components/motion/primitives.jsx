@@ -120,7 +120,7 @@ export const AnimatedValue = memo(function AnimatedValue({ value, className, ...
     const started = performance.now()
     let frame = 0
     const step = (now) => {
-      const t = Math.min(1, (now - started) / (duration.count * 1000))
+      const t = Math.min(1, Math.max(0, now - started) / (duration.count * 1000)) // a frame's time can lie just before `started`
       el.textContent = t < 1 ? drawCountable(parts, prev, 1 - (1 - t) ** 3) : text
       if (t < 1) frame = requestAnimationFrame(step)
     }

@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Changed (the Dashboard opens faster, web)
+Opening the web app no longer waits for every table to download: the Dashboard shows the encrypted copy kept on the device from the last visit, then updates itself when the server answers. Page code downloads while the app lock is being checked, and dates, times and amounts are formatted with far less work (on the phone too).
+Nothing from the copy is shown before the lock check, and never for a locked module. Every other page, and everything that acts by itself (reminders, recurring charges, automations, challenges), still waits for the server. No migration. See `docs/OFFLINE_SYNC.md`.
+
 ### Added (Android home screen widget)
 *LifeTrack today* shows today's tasks and habits, water, the 7-day Life Score and the streak on the Android home screen. Tick a task or habit, or add 250 ml of water, without opening the app; tapping anywhere else opens the matching
 screen. It follows light and dark, says when it is offline or a tap was not saved, and is blank when signed out or while an app or module lock is switched on. Needs a new build of the phone app; no migration. See `docs/ANDROID_WIDGET.md`.

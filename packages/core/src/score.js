@@ -6,7 +6,7 @@
 //  2. The score is the weighted average of the APPLICABLE categories only — their weights are re-normalised, so a rest
 //     day, a day with no job-search plan, or missing sleep data is never counted as a zero.
 //  3. null (shown as "—") means nothing at all was applicable; a number is never invented.
-import { addDays, weekday } from '@lifetrack/utils'
+import { addDays, dateStrInTz, weekday } from '@lifetrack/utils'
 import { countedMinutes, isStudying } from './learning'
 import { habitDay } from './progress'
 import { stepsForDay } from './fitness'
@@ -138,11 +138,7 @@ export function dailyScore({
   return { date, score, categories }
 }
 
-function dateOf(iso, tz) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(
-    new Date(iso),
-  )
-}
+const dateOf = (iso, tz) => dateStrInTz(iso, tz || undefined)
 
 /**
  * The rows ({ date, score }) an average is made of: scored days that are over. Today is still open, so averaging it in would count
