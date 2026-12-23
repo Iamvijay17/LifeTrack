@@ -40,8 +40,8 @@ describe('buildSnapshot', () => {
       habit_logs: [{ habit_id: 'read', log_date: '2026-12-22', status: 'done' }, { habit_id: 'read', log_date: D, status: 'done' }],
     }), NOW)
     expect(s).toMatchObject({ score: 100, streak: 2 })
-    // One perfect day and one empty day: the 7-day average, not today's score.
-    expect(buildSnapshot(rows({ habits: [habit('read', { start_date: '2026-12-22' })], habit_logs: [{ habit_id: 'read', log_date: '2026-12-22', status: 'done' }] }), NOW).score).toBe(50)
+    // One perfect and one missed finished day average 50. Today is still open, so it is not a miss (the progress rule in core/lifeScore).
+    expect(buildSnapshot(rows({ habits: [habit('read', { start_date: '2026-12-21' })], habit_logs: [{ habit_id: 'read', log_date: '2026-12-21', status: 'done' }] }), NOW).score).toBe(50)
   })
   it('follows the theme chosen in settings', () => {
     expect(['light', 'dark', 'system'].map((theme) => buildSnapshot(rows({ user_settings: [{ theme }] }), NOW).theme)).toEqual(['light', 'dark', 'system'])
