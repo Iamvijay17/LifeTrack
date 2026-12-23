@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (calendar alerts reach the phone when LifeTrack is closed)
+Alerts on events and timed tasks are now also raised by the `send-reminders` job and pushed to the phone, with the same rules as the web app: time zones, all-day and repeating events, moved, cancelled or deleted occurrences, quiet hours and the Calendar category switch. Each alert arrives once, at most 15 minutes late, and does not come back if you delete it. An event moved after its alert went off now alerts again at its new time. An open web app waits two minutes so that the server goes first. **Run `0041_calendar_alert_claims.sql`, then redeploy `send-reminders`.** Not yet tried on a live project or a real phone.
+
 ### Added (MCP server: more things a connected app can record)
 Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
 

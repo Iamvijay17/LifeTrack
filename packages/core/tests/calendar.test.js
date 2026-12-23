@@ -311,12 +311,12 @@ describe('alerts', () => {
 
   it('one alert per item and offset; done items and items without alerts make none', () => {
     expect(schedule.map((s) => s.key).sort()).toEqual([
-      'cal:event:ea:2026-11-10:10',
-      'cal:event:ea:2026-11-10:60',
-      'cal:event:eb:2026-11-10:15',
-      'cal:event:eb:2026-11-11:15',
-      'cal:event:eb:2026-11-12:15',
-      'cal:task:ta:2026-11-11:1440',
+      'cal:event:ea:2026-11-10:10@2026-11-10T05:00Z',
+      'cal:event:ea:2026-11-10:60@2026-11-10T05:00Z',
+      'cal:event:eb:2026-11-10:15@2026-11-10T12:30Z',
+      'cal:event:eb:2026-11-11:15@2026-11-11T12:30Z',
+      'cal:event:eb:2026-11-12:15@2026-11-12T12:30Z',
+      'cal:task:ta:2026-11-11:1440@2026-11-11T03:30Z',
     ])
   })
   it('the key names the occurrence, so each repeat of a daily event alerts on its own', () => {
@@ -329,16 +329,16 @@ describe('alerts', () => {
   })
   it('due alerts: time has come, not too long ago, and the item has not long since started', () => {
     const at = (t) => dueAlerts(schedule, zonedToMs(TODAY, t, TZ)).map((s) => s.key)
-    expect(at('10:19')).not.toContain('cal:event:ea:2026-11-10:10') // fires at 10:20
-    expect(at('10:21')).toContain('cal:event:ea:2026-11-10:10')
-    expect(at('10:21')).not.toContain('cal:event:ea:2026-11-10:60') // was due at 09:30, 51 minutes ago: past the catch-up window
-    expect(at('09:35')).toContain('cal:event:ea:2026-11-10:60')
+    expect(at('10:19')).not.toContain('cal:event:ea:2026-11-10:10@2026-11-10T05:00Z') // fires at 10:20
+    expect(at('10:21')).toContain('cal:event:ea:2026-11-10:10@2026-11-10T05:00Z')
+    expect(at('10:21')).not.toContain('cal:event:ea:2026-11-10:60@2026-11-10T05:00Z') // was due at 09:30, 51 minutes ago: past the catch-up window
+    expect(at('09:35')).toContain('cal:event:ea:2026-11-10:60@2026-11-10T05:00Z')
   })
   it('a tab that was asleep does not replay old alerts', () => {
     expect(dueAlerts(schedule, zonedToMs(TODAY, '10:45', TZ))).toEqual([])
   })
   it('alert text reads naturally', () => {
-    const s = schedule.find((x) => x.key === 'cal:event:ea:2026-11-10:10')
+    const s = schedule.find((x) => x.key === 'cal:event:ea:2026-11-10:10@2026-11-10T05:00Z')
     expect(alertText(s, s.fireAtMs)).toBe('Standup starts in 10 minutes')
     expect(alertText(s, s.startMs)).toBe('Standup starts now')
     const t = schedule.find((x) => x.item.id === 'ta')

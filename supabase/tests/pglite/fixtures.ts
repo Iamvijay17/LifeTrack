@@ -20,6 +20,7 @@ export const FIXTURES: Record<string, Fixture> = {
   user_settings: { kind: 'singleton' },
   device_push_tokens: { kind: 'rpc' },
   push_token_claims: { kind: 'rpc' }, // 0039: hashes only, no client access at all (rls.test.ts)
+  calendar_alert_claims: { kind: 'rpc' }, // 0041: written by a trigger on notifications, no client access at all (pglite/calendarAlerts.test.ts)
   // 0012: no client policies at all; reached only through functions (see pglite/security.test.ts for their isolation tests).
   user_security: { kind: 'rpc' },
   app_unlocks: { kind: 'rpc' },

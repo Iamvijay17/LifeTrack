@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { fromItemPriority } from '@lifetrack/core/notifications'
-import { addDays } from '@/lib/dates'
-import { alertSchedule, alertText, buildCalendarItems, dueAlerts } from '@/domain/calendar'
+import { ALERT_CLIENT_GRACE_MS, ALERT_LATE_MS, alertNotification, calendarAlertSchedule } from '@lifetrack/core/calendarAlerts'
+import { dueAlerts } from '@/domain/calendar'
 import { isKindEnabled } from '@/domain/reminders'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
@@ -11,7 +10,6 @@ import { raiseCalendarAlert } from '@/services/api'
 // Calendar settings used to define this; it now lives with the rest of the notification centre. Kept here so the calendar's settings keep importing it.
 export { useBrowserNotifications } from '@/features/notifications/browserNotifications'
 
-const HORIZON_DAYS = 29 // the longest alert offset is four weeks
 const TICK_MS = 30_000
 
 /**
@@ -21,7 +19,8 @@ const TICK_MS = 30_000
  *  - Showing it (a toast in the app, a browser notification when the page is in the background) is not done here: the notification centre announces
  *    every new notification the same way, so quiet hours, priority and the browser-notification switch apply to calendar alerts too.
  *  - An alert that is more than 15 minutes late (a laptop that was asleep) is skipped rather than replayed.
- *  - Alerts for events do not reach a closed app: there is no server job for them (the reminders list has one; see docs/KNOWN_ISSUES.md).
+ *  - The send-reminders Edge Function raises the same alerts with the same keys, and pushes them to the phone. It goes first: this waits two minutes
+ *    after an alert's time and is only the fallback for when the server job is not running.
  */
 export function useCalendarAlerts() {
   const { settings, row } = useSettings()
@@ -36,11 +35,10 @@ export function useCalendarAlerts() {
   const day = useToday()
   useEffect(() => {
     if (!row) return
-    const items = buildCalendarItems(
+    schedule.current = calendarAlertSchedule(
       { tasks: data.tasks, events: data.calendar_events, exceptions: data.calendar_event_exceptions },
-      { from: addDays(day, -1), to: addDays(day, HORIZON_DAYS), tz, today: day, nowMs: Date.now() },
+      { tz, nowMs: Date.now() },
     )
-    schedule.current = alertSchedule(items, { tz })
   }, [row, data.tasks, data.calendar_events, data.calendar_event_exceptions, tz, day])
 
   useEffect(() => {
@@ -51,17 +49,12 @@ export function useCalendarAlerts() {
       busy = true
       try {
         const now = Date.now()
-        for (const a of dueAlerts(schedule.current, now)) {
+        for (const a of dueAlerts(schedule.current, now, ALERT_LATE_MS, ALERT_CLIENT_GRACE_MS)) {
           if (raised.current.has(a.key)) continue
           raised.current.add(a.key)
           try {
-            await raiseCalendarAlert({
-              key: a.key,
-              title: alertText(a, now),
-              body: '',
-              link: `/calendar?view=day&date=${a.item.date}`,
-              priority: fromItemPriority(a.item.priority),
-            })
+            const { dedupe_key: key, due_at: dueAt, title, body, link, priority } = alertNotification(a, now)
+            await raiseCalendarAlert({ key, title, body, link, priority, dueAt })
           } catch {
             raised.current.delete(a.key) // a failed save is retried on the next tick
           }

@@ -78,6 +78,7 @@ Legend: **PK** primary key · **FK** foreign key · **U** unique · defaults in 
 | `user_settings` | 0001, 0003 | One row per user (`user_id` U). |
 | `device_push_tokens` | 0006 | Expo push tokens per device. |
 | `push_token_claims` | 0039 | Hashes tying a push token to the install that registered it. No client access. |
+| `calendar_alert_claims` | 0041 | Which calendar alerts were already raised, kept two days. Written by a trigger on `notifications`. No client access. |
 
 `user_settings` columns: `timezone` ('Asia/Kolkata'), `currency` ('INR'), `theme` ('dark'; `dark|light|system`), `daily_study_target_minutes` (120; 0–1440),
 `monthly_budget_paise` (0), `water_goal_ml` (3000; 0–20000), `steps_goal` (8000; 0–200000), `week_starts_on` (1; `0|1`), `habit_prefs` jsonb (`{}`; also holds the
@@ -264,6 +265,7 @@ All RPCs: `revoke all … from public, anon; grant execute … to authenticated`
 | `0020_life_map.sql` | `life_map_nodes`, `life_map_links`, `life_map_positions`; `life_map_forget()` triggers on goals, habits, tasks, milestones and custom nodes | **Life Map** (see [LIFE_MAP.md](LIFE_MAP.md)). Additive; numbered 0020 because `0019` is Automation |
 | `0014_device_keys.sql` | `device_keys`, `device_key_challenges`; the `dk_*` and phone-key list / rename / remove functions; `app_unlocks.method` accepts `device`; a trigger on `user_security` | **Fingerprint / face unlock on phones** (see [APP_SECURITY.md §9](APP_SECURITY.md)). Needs `0012` first. Without it the phone offers the PIN only |
 | `0039_push_token_proof_and_test_limit.sql` | `push_token_claims`, four-argument `register_push_token`, limit in `queue_webhook_test` | Push token takeover, webhook test flood |
+| `0041_calendar_alert_claims.sql` | `calendar_alert_claims`, trigger `claim_calendar_alert`, four partial indexes | An alert raised twice after its notification was deleted |
 
 Operational notes:
 

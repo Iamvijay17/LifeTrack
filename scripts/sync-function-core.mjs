@@ -17,7 +17,8 @@ const FILES = [
 // ---- the routine automation job (supabase/functions/run-automations): the SAME executor, rules and report builders the apps use.
 // Their imports are written for a bundler (`./goals`, `@lifetrack/core/automation`); Deno wants real file names, so each copy gets its imports
 // rewritten, and everything lands flat in _shared/auto/. The people-facing code is never edited there: change the source and re-run this script.
-const AUTO_ENTRIES = ['packages/data/src/serverAutomation.js', 'packages/data/src/serverDb.js']
+// send-reminders takes the calendar alert rules (calendarAlerts.js and what it imports) from the same folder.
+const AUTO_ENTRIES = ['packages/data/src/serverAutomation.js', 'packages/data/src/serverDb.js', 'packages/core/src/calendarAlerts.js']
 const AUTO_DIR = 'supabase/functions/_shared/auto/'
 const AUTO_RENAME = { 'packages/data/src/automation.js': 'executor.js' } // core/automation.js already owns that name
 const destName = (rel) => AUTO_RENAME[rel] ?? basename(rel)

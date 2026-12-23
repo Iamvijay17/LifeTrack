@@ -69,23 +69,27 @@ The drag engine (`dnd.jsx`) only works out *where the pointer is* (date and snap
 - **No duplicates**: events are created with an id made when the form opens, so a retry or double submit cannot create two (the database's primary key refuses the second).
   Exceptions are unique per occurrence, so two devices editing the same occurrence update one row.
 - **Multi-row scopes** (this and following) write the new series first, then cut the old one, and delete the new one again if the cut fails.
-- **Alerts** are notifications with `dedupe_key = cal:<event|task>:<id>:<occurrence date>:<offset>` (unique per user). With the app open on several devices only the
-  first insert wins, and only that device shows the browser notification. An alert more than 15 minutes late is skipped, not replayed.
+- **Alerts** are notifications with `dedupe_key = cal:<event|task>:<id>:<occurrence date>:<offset>@<start, UTC>` (unique per user). The `send-reminders` Edge
+  Function raises them every minute and pushes them to the phone, so they arrive with the app closed; an open web app does the same two minutes later as a
+  fallback. Both use `packages/core/src/calendarAlerts.js`, and only the first insert wins. An alert more than 15 minutes late is skipped, not replayed.
+  The start is part of the key, so an item moved after its alert went off alerts again at its new time. A deleted alert does not come back: migration 0041 keeps
+  a claim for each alert raised. Details: [NOTIFICATIONS.md](NOTIFICATIONS.md) §7.
   The browser is asked for notification permission only when you press the button in Calendar settings.
 
 ## 6. Setup
 
 Run `supabase/migrations/0011_calendar.sql` once (or paste the regenerated `supabase/setup-all.sql` into a new project). It is additive and safe to re-run.
-No new dependencies, environment variables or Edge Function changes.
+No new dependencies or environment variables. For alerts on a closed phone also run `0041_calendar_alert_claims.sql` and deploy `send-reminders` ([NATIVE.md](NATIVE.md)).
 
 ## 7. Tests
 
 `packages/utils/tests/zoned.test.ts` (daylight saving), `packages/core/tests/calendarRecurrence.test.js` and `calendar.test.js`, `packages/data/tests/calendar.test.js`,
+alerts in `packages/core/tests/calendarAlerts.test.js`, `send-reminders.test.js` and `supabase/tests/pglite/calendarAlerts.test.ts`,
 `supabase/tests/pglite/calendar.test.ts` (constraints on the real schema; RLS and ownership come from the generic suite and `fixtures.ts`),
 `apps/web/tests/calendarForm.test.js`, `calendarDnd.test.jsx`, `calendarPage.test.jsx`, and Playwright `e2e/calendar.spec.js` (real mouse drags that are checked after a reload)
 and `e2e/calendar-responsive.spec.js` (Pixel 7: no horizontal overflow, bottom sheet, real touch long-press drag, scrolling does not drag).
 
 ## 8. Known limits
 
-See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) (Calendar). In short: alerts only fire while LifeTrack is open (no server push for events); web only; the whole `calendar_events`
+See [KNOWN_ISSUES.md](KNOWN_ISSUES.md) (Calendar). In short: closed-app alerts need the `send-reminders` job and a phone with the app; web only; the whole `calendar_events`
 table is loaded and expanded on the device (paged 1000 rows at a time, fine for thousands of events, not tens of thousands); overlaps are shown side by side, not forbidden.

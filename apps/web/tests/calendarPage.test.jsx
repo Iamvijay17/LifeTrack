@@ -323,8 +323,8 @@ describe('settings', () => {
 })
 
 describe('alerts', () => {
-  it('an event that starts in ten minutes with a ten-minute alert raises one notification, however many times it is checked', async () => {
-    const soon = new Date(Date.now() + 10 * 60000)
+  it('an alert whose time came (and that the server did not raise) raises one notification, however many times it is checked', async () => {
+    const soon = new Date(Date.now() + 7 * 60000) // the ten-minute alert went off three minutes ago
     await db.insert('calendar_events', [
       {
         title: 'Standup',
@@ -337,16 +337,36 @@ describe('alerts', () => {
     const first = await open('/calendar?view=week')
     await waitFor(async () => expect(await db.list('notifications')).toHaveLength(1), { timeout: 30_000 })
     const [n] = await db.list('notifications')
-    expect(n).toMatchObject({ kind: 'event', dedupe_key: expect.stringMatching(/^cal:event:.+:\d{4}-\d{2}-\d{2}:10$/) })
-    expect(n.title).toMatch(/Standup starts in (9|10) minutes?/)
+    expect(n).toMatchObject({
+      kind: 'event',
+      dedupe_key: expect.stringMatching(/^cal:event:.+:\d{4}-\d{2}-\d{2}:10@.+Z$/),
+      due_at: expect.any(String),
+    })
+    expect(n.title).toMatch(/Standup starts in (6|7) minutes/)
     first.unmount()
     await open('/calendar?view=week') // a second tab or device opening the app
     await act(() => new Promise((r) => setTimeout(r, 400)))
     expect(await db.list('notifications')).toHaveLength(1)
   })
 
+  it('leaves an alert to the server for the first two minutes, so that it is the one that pushes to the phone', async () => {
+    const soon = new Date(Date.now() + 9.5 * 60000)
+    await db.insert('calendar_events', [
+      {
+        title: 'Just now',
+        starts_at: soon.toISOString(),
+        ends_at: new Date(soon.getTime() + 1800000).toISOString(),
+        timezone: TZ,
+        alert_minutes: [10],
+      },
+    ])
+    await open('/calendar?view=week')
+    await act(() => new Promise((r) => setTimeout(r, 600)))
+    expect(await db.list('notifications')).toHaveLength(0)
+  })
+
   it('alerts are not raised when calendar alerts are switched off in notification preferences', async () => {
-    const soon = new Date(Date.now() + 10 * 60000)
+    const soon = new Date(Date.now() + 7 * 60000)
     await db.upsert('user_settings', [{ notification_prefs: { event: false } }], { onConflict: 'user_id' })
     await db.insert('calendar_events', [
       {

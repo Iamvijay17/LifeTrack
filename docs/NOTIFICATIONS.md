@@ -50,7 +50,7 @@ components only wire them up.
 | Source | Created by | Key (`dedupe_key`) | When |
 |---|---|---|---|
 | Your reminders | `fireDueReminders` (open app) and the `send-reminders` Edge Function | `reminder:<id>:<day>` | at the reminder's time; late ones when something next runs |
-| Calendar alerts | `useCalendarAlerts` | `cal:<kind>:<id>:<occurrence>:<minutes>` | the chosen time before an event or timed task |
+| Calendar alerts | the `send-reminders` Edge Function, or `useCalendarAlerts` (open app) two minutes later | `cal:<kind>:<id>:<occurrence>:<minutes>@<start>` | the chosen time before an event or timed task |
 | Tasks | smart | `src:tasks-today:<day>`, `src:tasks-overdue:<day>` | the morning time: "3 tasks due today", "2 overdue tasks" |
 | Habits | smart | `src:habits:<day>` | the evening time, only if some are left |
 | Fitness | smart | `src:workout:<day>` | the morning time, if today has a workout planned and not done |
@@ -90,7 +90,7 @@ LifeTrack is open on some device; see §8.
 * **Quiet hours** (default off, 22:00 to 07:00 when turned on, overnight windows supported) hold the *interruption*, not the notification: it is in the inbox
   at once. When the window ends, what was held is **summed up in one message** ("3 notifications while you were away"). Urgent notifications still come
   through unless you switch that off. The server job applies the same rule to **phone pushes**: during quiet hours only an urgent reminder is pushed, the
-  rest wait in the inbox.
+  rest wait in the inbox. An event or task with the priority urgent counts as urgent.
 * **Desktop notifications** are the browser's own pop-ups and need its permission, which is asked **only when you turn the switch on**. They are shown when
   your attention is elsewhere (the page is in the background, or the window is not focused); a page you can see gets a toast instead. Each is tagged with
   the notification's id so two tabs never stack duplicates. "Send a test notification" shows what one looks like. If the browser blocks them the page says
@@ -111,6 +111,7 @@ phone) are described in [QUICK_LOG.md](QUICK_LOG.md).
 | Piece | File |
 |---|---|
 | Rules: priorities, categories, settings, quiet hours, snooze, filters, search, grouping, delivery plan | `packages/core/src/notifications.js` (copied to `supabase/functions/_shared/` by `scripts/sync-function-core.mjs`) |
+| Which calendar alerts are due, and what they say (web and server) | `packages/core/src/calendarAlerts.js` (copied to `supabase/functions/_shared/auto/`) |
 | Sources for the other modules | `packages/core/src/notificationSources.js` |
 | Reminder rules (repeats, due time, the notification a reminder becomes) | `packages/core/src/reminders.js` |
 | Actions: `snoozeNotification`, `dismissNotification(s)`, `restoreNotification`, `markNotificationUnread`, `deleteNotifications`, `raiseNotification`, `rescheduleReminder` | `packages/data/src/api.js` |
@@ -125,8 +126,20 @@ phone) are described in [QUICK_LOG.md](QUICK_LOG.md).
 the owner trigger and the realtime publication already cover everything. Old app versions keep working: every new column has a default.
 
 **Edge Function (`send-reminders`).** Copies the reminder's priority, note and `due_at` into the notification it creates, and skips the push (not the inbox
-row) during quiet hours unless the reminder is urgent. It reads `notification_settings` with the user's other settings. It still creates rows only for
-**reminders**; smart notifications and calendar alerts are made by an open app.
+row) during quiet hours unless the reminder is urgent. It reads `notification_settings` with the user's other settings. It creates rows for **reminders**,
+**calendar alerts** and the "not logged today" nudge; the other smart notifications are made by an open app.
+
+**Calendar alerts on the server.** Every minute the function reads the open tasks and events that have an alert, and the changed or cancelled occurrences, two
+days back to thirty ahead, and asks the shared rules (`packages/core/src/calendarAlerts.js`) what is due in each person's timezone.
+* *Once.* The notification row is the claim: only the run or app whose insert succeeds announces or pushes. `calendar_alert_claims` (0041) remembers it for two
+  days, written by a trigger on `notifications`, so deleting the notification does not let the next run raise it again. A repeat fails with `23505`, like a
+  duplicate key. For half an hour the trigger also treats the key of web pages opened before this release (without `@<start>`) as the same alert.
+* *Late.* An alert is raised at most 15 minutes after its time, then never. A save that failed is tried again by the next run within that time. A push that
+  failed is **not** sent again, because it may have arrived; the alert is in the inbox.
+* *Changes.* Rows are read fresh each run: a moved item alerts at its new time (also if the old alert already went out), a deleted, finished or cancelled one does not.
+* *Preferences.* The Calendar category (`event`) switches off alerts for events and tasks alike. Quiet hours hold the push, not the inbox row.
+* *Locks.* Tasks and events belong to no lockable module, so the app lock and module locks do not hold their alerts back, as with reminders. The alert shows
+  the item's own title; the job reads no table that a lock closes.
 
 **Motion.** `motion/react` with the app's tokens: the drawer slides in with a spring (from the right on a computer, up from the bottom on a phone, drag the
 handle to close), cards rise in, leave to the right and the list closes the gap, the unread dot pulses, the bell rings when a new one arrives. A card can be
@@ -137,8 +150,8 @@ press while the drawer is open. It still closes on Escape or a click outside, re
 
 ## 8. Limits (deliberate or known)
 
-* Smart notifications and calendar alerts are made **only while LifeTrack is open** on a device. Closed everywhere, nothing is made until the next open, and
-  then only today's summaries (and the one for any interview still ahead) are. Reminders are the exception: the Edge Function makes those (still unproven live,
+* Smart notifications are made **only while LifeTrack is open** on a device. Closed everywhere, nothing is made until the next open, and
+  then only today's summaries (and the one for any interview still ahead) are. Reminders and calendar alerts are the exception: the Edge Function makes those (still unproven live,
   see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) U3).
 * Deleting a notification from History does not stop another device that has never seen it from making today's summary again. Dismiss is the normal way.
 * Desktop notifications need an open tab. No Web Push.
@@ -151,7 +164,9 @@ press while the drawer is open. It still closes on Escape or a click outside, re
 
 * `packages/core/tests/notifications.test.js`, `notificationSources.test.js`: every rule above, including quiet-hour windows across midnight and daylight saving,
   snooze choices from any weekday, delivery planning, and each source.
-* `packages/core/tests/send-reminders.test.js`: the server pipeline with priority, `due_at` and quiet hours.
+* `packages/core/tests/calendarAlerts.test.js`: when an event or task alert is due (time zones, all-day, repeats, exceptions, moves, lateness).
+* `packages/core/tests/send-reminders.test.js`: the server pipeline with priority, `due_at` and quiet hours, and calendar alerts end to end.
+* `supabase/tests/pglite/calendarAlerts.test.ts`: one alert, once, in the real schema (0041).
 * `packages/data/tests/notificationCenter.test.js`: the actions against the table schemas, including racing devices.
 * `supabase/tests/pglite/notifications.test.ts`: the migration (constraints, defaults, indexes, isolation).
 * `apps/web/tests/notifications.test.jsx`, `notificationHooks.test.jsx`, `notificationCenter.test.jsx`: components, the delivery and smart hooks, and the whole

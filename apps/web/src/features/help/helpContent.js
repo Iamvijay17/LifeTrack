@@ -336,7 +336,7 @@ export const GUIDES = [
       'Use Preferences for quiet hours, desktop notifications, the times of the daily summaries, and to turn off categories you do not want.',
     ],
     tips: [
-      'Reminders fire while LifeTrack is open on any of your devices, and from the server to the phone app. Summaries from your other modules need an open app.',
+      'Reminders and calendar alerts fire while LifeTrack is open on any of your devices, and from the server to the phone app. Summaries from your other modules need an open app.',
       'Urgent reminders come through quiet hours; everything else waits in your inbox and is summed up when they end.',
     ],
   },

@@ -39,12 +39,12 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B11 | Mobile exercise database | Depends on the web deployment (`EXPO_PUBLIC_WEB_URL`) being up and serving `/exercises/` | Medium | by design |
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |
 | B13 | Job Switch (mobile) | List instead of board; no month calendar | Low | deliberate |
-| B15 | Calendar alerts | Events and tasks alert only while LifeTrack is open on some device; the `send-reminders` Edge Function does not read `calendar_events`, so there is no push to a closed app | Medium | 🟡 gap |
+| B15 | Calendar alerts | Built: the `send-reminders` Edge Function raises and pushes event and timed-task alerts to a closed app. Needs migration 0041 and a redeploy, and is unproven live (U3). A push that Expo refuses is not retried (the alert is in the inbox) | Low | 🟡 not deployed |
 | B16 | Calendar | Web only (no mobile screen). The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
 | B17 | Calendar | Repeating **tasks** keep the Planner's model (one open occurrence at a time): no "this and following", no custom schedules, no end-after-N | Low | by design |
 | B18 | Calendar | Moving a repeating event "this and following" is several writes with a compensating undo, not one database transaction; the stale-version check is made on the device, not by the database | Low | documented |
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |
-| B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) and calendar alerts are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
+| B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders and calendar alerts do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
 | B22 | Notification Center | The mobile app has no priority picker, snooze or quiet-hours screen (quiet hours are applied by the server to its pushes); a notification deleted from History can be made again today by a device that never saw it | Low | gap |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
@@ -55,7 +55,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | --- | --- | --- |
 | U1 | The GitHub Actions workflows (`ci.yml`, …) | Medium |
 | U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
-| U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders |
+| U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders and calendar alerts |
 | U4 | EAS builds, Maestro device flows, native pickers/keyboard/deep links on devices | Medium |
 | U5 | Screen-reader (VoiceOver/TalkBack) and dynamic-type behaviour | Medium |
 | U6 | `npx expo install --check` SDK alignment | Medium |

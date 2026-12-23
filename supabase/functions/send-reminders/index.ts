@@ -1,11 +1,12 @@
-// Supabase Edge Function (Deno). Runs every minute (see docs/NATIVE.md): turns due reminders into notifications, adds the evening
-// "you have not logged today" nudge, and pushes them to the user's devices via Expo. Deploy with:  supabase functions deploy send-reminders --no-verify-jwt
+// Supabase Edge Function (Deno). Runs every minute (see docs/NATIVE.md): turns due reminders and calendar alerts into notifications, adds
+// the evening "you have not logged today" nudge, and pushes them to the user's devices via Expo. Deploy with:  supabase functions deploy send-reminders --no-verify-jwt
 // Required secrets (supabase secrets set …): CRON_SECRET. Optional: EXPO_ACCESS_TOKEN (if "enhanced push security" is on).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided to Edge Functions by Supabase itself and never leave the server.
 import { createClient } from '@supabase/supabase-js'
 import { runReminders } from './logic.js'
 import { afterFire, dueReminders, reminderNotification } from '../_shared/reminders.js'
-import { mayInterrupt, notificationSettings } from '../_shared/notifications.js'
+import { alertNotification, dueCalendarAlerts } from '../_shared/auto/calendarAlerts.js'
+import { categoryEnabled, mayInterrupt, notificationSettings } from '../_shared/notifications.js'
 import { loggingCandidates, logNudgeEnabled } from '../_shared/logNudge.js'
 import { timeStrInTz, todayStr } from '../_shared/dates.ts'
 
@@ -55,6 +56,36 @@ Deno.serve(async (req) => {
       return rows
     },
     deleteTokens: async (tokens: string[]) => { must(await sb.from('device_push_tokens').delete().in('token', tokens).select('id')) },
+
+    // --- calendar alerts (see packages/core/src/calendarAlerts.js): the rows that could have an alert due now. This only narrows the read; whether one is
+    // really due is decided by the shared rules. The longest alert is four weeks before, and a date can be a day or two off in another time zone.
+    listCalendarAlertRows: async (nowMs: number) => {
+      const iso = (days: number) => new Date(nowMs + days * 86_400_000).toISOString()
+      const from = iso(-2), to = iso(30), fromDay = from.slice(0, 10), toDay = to.slice(0, 10)
+      const all = async (query: () => any) => {
+        const rows: any[] = []
+        for (let at = 0; ; at += PAGE) {
+          const page = must(await query().order('id').range(at, at + PAGE - 1)) as any[]
+          rows.push(...page)
+          if (page.length < PAGE) return rows
+        }
+      }
+      const eventColumns = 'id,user_id,title,category,priority,all_day,starts_at,ends_at,timezone,rrule,alert_minutes'
+      const [tasks, single, series, exceptions] = await Promise.all([
+        all(() => sb.from('tasks').select('id,user_id,title,category,priority,status,due_date,start_time,end_time,recurrence,alert_minutes')
+          .neq('alert_minutes', '{}').in('status', ['pending', 'in_progress']).gte('due_date', fromDay).lte('due_date', toDay)),
+        all(() => sb.from('calendar_events').select(eventColumns).neq('alert_minutes', '{}').is('rrule', null).gte('starts_at', from).lte('starts_at', to)),
+        all(() => sb.from('calendar_events').select(eventColumns).neq('alert_minutes', '{}').not('rrule', 'is', null).lte('starts_at', to)),
+        all(() => sb.from('calendar_event_exceptions').select('id,user_id,event_id,occurrence_date,status,title,category,priority,all_day,starts_at,ends_at,alert_minutes')
+          .or(`and(occurrence_date.gte.${fromDay},occurrence_date.lte.${toDay}),and(starts_at.gte.${from},starts_at.lte.${to})`)),
+      ])
+      // An occurrence can have an alert that its series does not have: those series are read by id.
+      const events = [...single, ...series]
+      const have = new Set(events.map((e) => e.id))
+      const missing = [...new Set(exceptions.filter((x) => x.status === 'modified' && !have.has(x.event_id)).map((x) => x.event_id))] as string[]
+      for (const part of slices(missing)) events.push(...(must(await sb.from('calendar_events').select(eventColumns).in('id', part)) as any[]))
+      return { tasks, events, exceptions }
+    },
 
     // --- the "not logged today" nudge (see logNudge.js). Only people with a phone registered, only the columns it needs.
     listPushUserIds: async () => {
@@ -119,7 +150,7 @@ Deno.serve(async (req) => {
     try { await sb.rpc('record_job_run', { p_job: 'send-reminders', p_status: status, p_duration_ms: Date.now() - t0, p_detail: detail, p_error: error }) } catch { /* the migration may not be applied yet */ }
   }
   try {
-    const stats = await runReminders({ db, push, core: { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled } })
+    const stats = await runReminders({ db, push, core: { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled, dueCalendarAlerts, alertNotification, categoryEnabled } })
     await report('ok', JSON.stringify(stats).slice(0, 280), '')
     return new Response(JSON.stringify(stats), { headers: { 'Content-Type': 'application/json' } })
   } catch (e) {
