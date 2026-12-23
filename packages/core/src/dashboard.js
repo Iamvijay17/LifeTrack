@@ -8,6 +8,7 @@ import { goalPercent } from './goals'
 import { budgetForMonth, summarize } from './finance'
 import { upcomingItems } from './upcoming'
 import { todayAgenda } from './agenda'
+import { eventsNear } from './calendarView'
 import { activeDayStreak } from './streaks'
 import { countedMinutes } from './learning'
 import { byPriority, isOpen } from './tasks'
@@ -122,11 +123,13 @@ export function recentActivity({ tasks, sessions, workouts, transactions, histor
 }
 
 /**
- * @param d { tasks, studySessions, workouts, healthLogs, transactions, applications, history, interviews, goals, milestones, habits, habitLogs, foodLogs?, nutritionSettings? }
+ * @param d { tasks, studySessions, workouts, healthLogs, transactions, applications, history, interviews, goals, milestones, habits, habitLogs, foodLogs?, nutritionSettings?, events?, exceptions? }
+ * Calendar events (`events` + `exceptions`) are listed in the agenda and in Upcoming; they never count as work done or left.
  */
 export function dashboardData(d, { settings, today, tz = settings.timezone, nowMs = Date.now() }) {
   const w = settings.week_starts_on
   const stats = habitStats(d.habits, d.habitLogs, today, w)
+  const events = eventsNear(d.events, d.exceptions, today, addDays(today, 7)) // the week Upcoming looks ahead
   const healthOn = (date) => d.healthLogs.find((h) => h.log_date === date) ?? null
   const progressFor = (date) => dailyProgress({ date, tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, sessions: d.studySessions, workouts: d.workouts, health: healthOn(date) ?? undefined, settings })
   const scoreFor = (date) => dailyScore({ date, tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, sessions: d.studySessions, workouts: d.workouts, health: healthOn(date), applications: d.applications, interviews: d.interviews, settings, tz })
@@ -150,8 +153,8 @@ export function dashboardData(d, { settings, today, tz = settings.timezone, nowM
       .sort((a, b) => (a.g.due_date ?? '9999').localeCompare(b.g.due_date ?? '9999')).slice(0, 4),
     nutrition: dayStatus(d.foodLogs ?? [], d.nutritionSettings ?? null, today),
     month: summarize(d.transactions, monthKey(today), budgetForMonth(d.budgets, monthStart(today), settings.monthly_budget_paise)),
-    agenda: todayAgenda({ tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, workouts: d.workouts, routines: d.routines, interviews: d.interviews, applications: d.applications, reminders: d.reminders, topics: d.topics, recurringRules: d.recurringRules }, { today, tz, weekStartsOn: w, workoutPlan: settings.workout_plan }),
-    upcoming: upcomingItems({ tasks: d.tasks, interviews: d.interviews, applications: d.applications, goals: d.goals, milestones: d.milestones, reminders: d.reminders, recurring: d.recurringRules }, { today, tz, nowMs }),
+    agenda: todayAgenda({ tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, workouts: d.workouts, routines: d.routines, interviews: d.interviews, applications: d.applications, reminders: d.reminders, topics: d.topics, recurringRules: d.recurringRules, events, exceptions: d.exceptions }, { today, tz, weekStartsOn: w, workoutPlan: settings.workout_plan }),
+    upcoming: upcomingItems({ tasks: d.tasks, interviews: d.interviews, applications: d.applications, goals: d.goals, milestones: d.milestones, reminders: d.reminders, recurring: d.recurringRules, events, exceptions: d.exceptions }, { today, tz, nowMs }),
     gettingStarted: gettingStartedSteps({ tasks: d.tasks, habits: d.habits, goals: d.goals, transactions: d.transactions, healthLogs: d.healthLogs }),
     openToday: todayTasks.filter(isOpen).length,
     doneTodayTasks: todayTasks.filter((t) => t.status === 'done').length,

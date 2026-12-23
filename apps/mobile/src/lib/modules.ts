@@ -5,6 +5,7 @@ export type IconName = ComponentProps<typeof Ionicons>['name']
 /** The 12 product areas (same set as the web app's navigation). Screens are built in Phase 4. */
 export const MODULES: { slug: string; title: string; icon: IconName; href: string }[] = [
   { slug: 'planner', title: 'Daily Planner & Tasks', icon: 'calendar-outline', href: '/planner' },
+  { slug: 'calendar', title: 'Calendar', icon: 'calendar-number-outline', href: '/module/calendar' },
   { slug: 'learning', title: 'Career & Learning', icon: 'school-outline', href: '/module/learning' },
   { slug: 'jobs', title: 'Job Switch Tracker', icon: 'briefcase-outline', href: '/module/jobs' },
   { slug: 'fitness', title: 'Fitness', icon: 'barbell-outline', href: '/module/fitness' },

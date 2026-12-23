@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { CALENDAR_CATEGORIES, EVENT_COLORS, PRIORITY_META, REPEAT_PRESETS, describeRule, normalizeRule } from '@/domain/calendar'
+import { CALENDAR_CATEGORIES, EVENT_COLORS, PRIORITY_META, REPEAT_PRESETS, describeRule } from '@/domain/calendar'
 import { RECURRENCES } from '@/domain/recurrence'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
@@ -13,7 +13,7 @@ import { addDays, diffDays, fmtDay, uid, weekday } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { createCalendarEvent, createTask, saveCalendarEvent } from '@/services/api'
 import { AlertsField, TimeSelect } from './fields'
-import { LINK_TYPES, blankValues, ruleFromValues, schema, toPayload, valuesFromItem } from './itemForm'
+import { LINK_TYPES, blankValues, ruleChanged, ruleFromValues, schema, toPayload, valuesFromItem } from './itemForm'
 
 const WEEKDAYS = [
   [1, 'Mon'],
@@ -285,9 +285,7 @@ export function ItemDialog({ open, onOpenChange, state, prefs, today, askScope, 
     const { kind: k, values: row } = toPayload(values, { tz: prefs.timezone })
     let scope = 'all'
     if (editing && k !== 'task' && item.row.rrule) {
-      const before = JSON.stringify(normalizeRule(item.row.rrule, item.occurrenceDate))
-      const changed = before !== JSON.stringify(normalizeRule(row.rrule, item.occurrenceDate))
-      scope = await askScope('edit', { title: item.title, disableThis: changed })
+      scope = await askScope('edit', { title: item.title, disableThis: ruleChanged(item, row.rrule) })
       if (!scope) return undefined // cancelled: leave the form open
     }
     return persist(k, row, scope)

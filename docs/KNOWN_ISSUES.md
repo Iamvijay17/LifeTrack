@@ -40,7 +40,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |
 | B13 | Job Switch (mobile) | List instead of board; no month calendar | Low | deliberate |
 | B15 | Calendar alerts | Events and tasks alert only while LifeTrack is open on some device; the `send-reminders` Edge Function does not read `calendar_events`, so there is no push to a closed app | Medium | 🟡 gap |
-| B16 | Calendar | Web only (no mobile screen). The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
+| B16 | Calendar | The phone has a month and day list only (no week view, search, filters or drag), not yet run on a device. The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
 | B17 | Calendar | Repeating **tasks** keep the Planner's model (one open occurrence at a time): no "this and following", no custom schedules, no end-after-N | Low | by design |
 | B18 | Calendar | Moving a repeating event "this and following" is several writes with a compensating undo, not one database transaction; the stale-version check is made on the device, not by the database | Low | documented |
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |

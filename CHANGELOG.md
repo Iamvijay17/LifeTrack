@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Calendar on the phone)
+**More → Calendar**: a month with coloured dots and a list of the chosen day, with tasks, events, interviews, reminders and deadlines. Create, edit and delete events (all-day or timed, repeating, with alerts, colour, category, location, notes and a linked record) and dated tasks; a repeating event asks **this**, **this and following** or **all**, with the web's rules. Today's events now appear on the phone's home agenda and in Upcoming without counting towards "done". The form and label code moved from the web to shared packages; the web behaves as before. On the phone, clearing the date of a task that has a time of day now clears the time too. No migration, no new dependency.
+
 ### Added (MCP server: more things a connected app can record)
 Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
 

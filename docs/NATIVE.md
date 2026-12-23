@@ -84,6 +84,11 @@ Regenerate icons/splash from the brand mark: `cd apps/web && node scripts/genera
 - [ ] Auto-lock: *When I leave the app* locks as soon as you switch away (the app switcher should not show Finance: known gap, no privacy cover); *5 minutes* does not lock after 30 seconds away but does after 6 minutes; typing in a note for longer than the idle time does not lock; the biometric sheet itself does not lock the app.
 - [ ] **Fingerprint / face** (Android with a fingerprint, iPhone with Face ID, and an iPhone with Touch ID if available): Turn on shows the system prompt once; the lock screen offers the sensor by itself and a cancelled prompt leaves the PIN pad; unlocking works; adding a fingerprint in the phone's settings turns it off with a clear message; turning the app lock off and on again requires setting it up again; removing the phone from the web (or another phone) makes the next try say so and fall back to the PIN.
 - [ ] A tapped notification while locked opens the lock screen, then its screen after the unlock (once, not after every unlock).
+- [ ] **Calendar** (More → Calendar): a full month fits a small phone without sideways scrolling, also with the largest text size; paging months and picking days is quick with a few hundred events; light and dark.
+- [ ] Calendar form: the keyboard does not cover the focused field; the date, time and list sheets open over the form and close back to it (iOS especially); Save on a repeating event opens the *this / following / all* question over the form, Android Back on it returns to the form with everything typed.
+- [ ] Calendar with TalkBack / VoiceOver: each day reads its date, "today", selected and the number of items; items read kind, title, time and "repeats"; the three choices read as radio buttons with their hint.
+- [ ] An event made on the phone shows on the web within a few seconds, and the reverse; airplane mode keeps the loaded month and a save reports the failure with the form still filled.
+- [ ] Tapping a calendar alert opens the calendar on that day (from a cold start, and while locked after the unlock).
 
 ## Building with EAS
 

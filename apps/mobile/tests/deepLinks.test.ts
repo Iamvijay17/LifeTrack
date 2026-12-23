@@ -15,6 +15,12 @@ describe('webLinkToRoute (notification.link → mobile route)', () => {
     expect(webLinkToRoute('/reports')).toBe('/module/analytics')
     expect(webLinkToRoute('/module/jobs')).toBe('/module/jobs')
   })
+  it('a calendar alert opens the calendar on its day', () => {
+    expect(webLinkToRoute('/calendar')).toBe('/module/calendar')
+    expect(webLinkToRoute('/calendar?view=day&date=2026-12-24')).toBe('/module/calendar?date=2026-12-24')
+    expect(webLinkToRoute('/calendar?date=2026-12-24x')).toBe('/module/calendar')
+    expect(webLinkToRoute('/planner?date=2026-12-24')).toBe('/planner')
+  })
   it('keeps the named section of the health screen (the weekly recap notification)', () => {
     expect(webLinkToRoute('/health?tab=insights')).toBe('/module/health?tab=insights')
     expect(webLinkToRoute('/health?x=1&tab=insights#y')).toBe('/module/health?tab=insights')
