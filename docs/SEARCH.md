@@ -23,5 +23,10 @@ job applications, reminders, food log and learning topics. The list lives in `pa
 (`/notes?note=<id>`, `/jobs?app=<id>`, planner and calendar by date, finance by month, otherwise the module's page). Recent searches and recently viewed records are kept per
 account in this browser (`lifetrack:search:queries:<uid>`, `lifetrack:recents:<uid>`, shared with the command palette). Locked modules are left out and the page says so.
 
+## Phone app
+`apps/mobile/src/features/search/` (screen `/module/search`, from the More list and the Dashboard header) calls the same `global_search` function and uses the same shared rules.
+It asks for the best 50 matches in one request and groups them by type; there are no filters, sorting or paging. A result opens through `webLinkToRoute` (`src/lib/deepLinks.ts`): the calendar opens on
+the event's day, everything else opens its module. Recent searches stay on the phone, per account (`lifetrack:search:queries:<uid>`), and are wiped on sign-out.
+
 ## Not covered
-Exercise catalog, foods database, health logs and body measurements; the mobile app; opening a record straight to its row on pages that have no deep link for it.
+Exercise catalog, foods database, health logs and body measurements; opening a record straight to its row on pages that have no deep link for it.
