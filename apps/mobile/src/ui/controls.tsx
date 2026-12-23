@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, Easing, Pressable, RefreshControl, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import type { ModuleName } from '@lifetrack/design-tokens'
+import { withAlpha, type ModuleName } from '@lifetrack/design-tokens'
 import { addDays, addMonths, fmtDay, isValidDay, parseDay } from '@lifetrack/utils'
 import { useTheme } from '../providers/ThemeProvider'
 import { useSettings } from '../hooks/useSettings'
@@ -18,7 +18,7 @@ export function Chip({ label, selected, onPress, color }: { label: string; selec
   const tint = color ?? accent.from
   return (
     <PressableScale accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress} hitSlop={4}
-      style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: selected ? tint : colors.border, backgroundColor: selected ? tint + '26' : 'transparent', justifyContent: 'center' }}>
+      style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: selected ? tint : colors.border, backgroundColor: selected ? withAlpha(tint, 0.15) : 'transparent', justifyContent: 'center' }}>
       <Text style={{ color: selected ? colors.foreground : colors.mutedForeground, fontWeight: selected ? '600' : '400' }}>{label}</Text>
     </PressableScale>
   )
@@ -39,7 +39,7 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
   const { colors } = useTheme()
   const accent = useAccent()
   const c = tone === 'neutral' ? colors.mutedForeground : tone === 'primary' ? accent.text : colors[tone]
-  return <Text style={{ color: c, backgroundColor: c + '22', fontSize: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }}>{children}</Text>
+  return <Text style={{ color: c, backgroundColor: withAlpha(c, 0.13), fontSize: 12, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' }}>{children}</Text>
 }
 
 const BAR_EASE = Easing.bezier(0.22, 1, 0.36, 1)

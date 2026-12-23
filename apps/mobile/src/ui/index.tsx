@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTheme } from '../providers/ThemeProvider'
 import { FadeIn, Gradient, PressableScale, useEntrance } from './motion'
 
-/** Safe-area aware screen. `scroll` + keyboard avoidance keep inputs visible on both platforms. */
+/** Safe-area aware screen. `scroll` + keyboard avoidance keep inputs visible on both platforms (Android draws edge to edge, so the system no longer makes room by itself). */
 export function Screen({ children, scroll = true, edges = ['top', 'left', 'right'] as const, style }: { children: ReactNode; scroll?: boolean; edges?: readonly ('top' | 'bottom' | 'left' | 'right')[]; style?: ViewStyle }) {
   const { colors, spacing } = useTheme()
   const inner = scroll
@@ -12,7 +12,7 @@ export function Screen({ children, scroll = true, edges = ['top', 'left', 'right
     : <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md }}>{children}</View>
   return (
     <SafeAreaView edges={[...edges]} style={[{ flex: 1, backgroundColor: colors.background }, style]}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>{inner}</KeyboardAvoidingView>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">{inner}</KeyboardAvoidingView>
     </SafeAreaView>
   )
 }
@@ -36,14 +36,14 @@ export function Button({ title, onPress, loading, variant = 'primary', disabled,
 
 /** Ref type for a Field's input (use with `inputRef` to move focus with the return key). */
 export type InputRef = React.ComponentRef<typeof TextInput>
-export function Field({ label, error, inputRef, ...input }: { label: string; error?: string; inputRef?: React.Ref<InputRef> } & TextInputProps) {
+export function Field({ label, error, inputRef, style, ...input }: { label: string; error?: string; inputRef?: React.Ref<InputRef> } & TextInputProps) {
   const { colors, radius } = useTheme()
   const [focus, setFocus] = useState(false)
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>{label}</Text>
       <TextInput ref={inputRef} accessibilityLabel={label} placeholderTextColor={colors.mutedForeground} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-        style={{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : focus ? colors.primary : colors.border, backgroundColor: colors.surface2, color: colors.foreground, paddingHorizontal: 12, fontSize: 16 }} {...input} />
+        style={[{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : focus ? colors.primary : colors.border, backgroundColor: colors.surface2, color: colors.foreground, paddingHorizontal: 12, fontSize: 16 }, style]} {...input} />
       {error ? <FadeIn y={-4}><Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text></FadeIn> : null}
     </View>
   )

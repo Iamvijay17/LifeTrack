@@ -111,23 +111,31 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
     }).then((c) => c ?? null))
   }
 
-  async function readCopy(table: string): Promise<Copy | null> {
+  /**
+   * The copies of these tables, null where there is none. The files are read in one turn and opened together: one after the other, each step waited for the
+   * JavaScript thread, which is at its busiest while the first screen is drawn, and the copy came seconds late.
+   */
+  async function readCopies(tables: string[]): Promise<(Copy | null)[]> {
     const uid = owner!
     const mine = epoch
-    const waiting = pending.get(table)
-    if (waiting) return { rows: waiting, savedAt: now() } // newer than the file
+    const waiting = tables.map((t) => { const rows = pending.get(t); return rows ? { rows, savedAt: now() } : null }) // newer than the file
     const c = await key()
-    if (!c || mine !== epoch) return null
-    const bytes = await onDisk(() => files.read(file(table))) // in turn, so a file is never read while it is being written
-    if (!bytes || mine !== epoch) return null
-    try {
-      const saved = JSON.parse(await c.open(bytes, boundTo(uid, table)))
-      if (!Array.isArray(saved.rows) || typeof saved.savedAt !== 'number') throw new Error('not a copy')
-      return { rows: saved.rows, savedAt: saved.savedAt }
-    } catch {
-      if (mine === epoch) void onDisk(() => files.remove(file(table)))
-      return null
-    }
+    if (!c || mine !== epoch) return waiting
+    // In turn with the writes, so a file is never read while it is being written.
+    const found = await onDisk(() => Promise.all(tables.map((t, i) => (waiting[i] ? null : files.read(file(t)).catch(() => null)))))
+    if (!found || mine !== epoch) return waiting
+    return Promise.all(tables.map(async (table, i) => {
+      const bytes = found[i]
+      if (!bytes) return waiting[i] ?? null
+      try {
+        const saved = JSON.parse(await c.open(bytes, boundTo(uid, table)))
+        if (!Array.isArray(saved.rows) || typeof saved.savedAt !== 'number') throw new Error('not a copy')
+        return { rows: saved.rows, savedAt: saved.savedAt }
+      } catch {
+        if (mine === epoch) void onDisk(() => files.remove(file(table)))
+        return null
+      }
+    }))
   }
 
   let reading = false
@@ -141,7 +149,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
       const tables = [...wanted].filter(mayUse)
       tables.forEach((t) => wanted.delete(t))
       if (!tables.length) return
-      const copies = await Promise.all(tables.map(readCopy))
+      const copies = await readCopies(tables)
       if (mine !== epoch) return
       let any = false
       tables.forEach((t, i) => {
@@ -214,6 +222,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
         return
       }
       access = { open, closed }
+      void key() // ready by the time the first screen asks
       let hidden = false
       for (const t of [...shown.keys()]) if (closed(t)) { shown.delete(t); hidden = true }
       for (const t of [...pending.keys()]) if (closed(t)) pending.delete(t)

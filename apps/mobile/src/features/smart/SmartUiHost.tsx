@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { MissingInfoSheet } from './MissingInfoSheet'
 import { SetupChecklistSheet } from './SetupChecklist'
-import { SmartToastHost } from './SmartToast'
 import { WhatsNewSheet } from './WhatsNewSheet'
 import { useBannerSync } from './state'
 import { useBannerSource } from './useBannerSource'
@@ -26,7 +25,6 @@ export function SmartUiHost({ delayMs = 2000 }: { delayMs?: number }) {
       <MissingInfoSheet />
       <SetupChecklistSheet />
       {ready && accountKnown ? <WhatsNewSheet /> : null}
-      <SmartToastHost />
     </>
   )
 }

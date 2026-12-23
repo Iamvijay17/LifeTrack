@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import { withAlpha } from '@lifetrack/design-tokens'
 import { fmtDay } from '@lifetrack/utils'
 import { TREND_WORD, VERDICT_WORD, changeText, formatThenNowValue } from '@lifetrack/core/thenNow'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -40,7 +41,7 @@ export function Change({ m, money }: { m: Metric; money: Money }) {
   const color = tone === 'good' ? colors.success : tone === 'bad' ? colors.danger : colors.mutedForeground
   const arrow = m.verdict === 'unavailable' || m.verdict === 'same' ? '–' : m.diff > 0 ? '↑' : '↓'
   return (
-    <Text testID={`change-${m.key ?? 'row'}`} style={{ color, backgroundColor: color + '22', fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' }}>
+    <Text testID={`change-${m.key ?? 'row'}`} style={{ color, backgroundColor: withAlpha(color, 0.13), fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' }}>
       {arrow} {c.text}{m.verdict === 'unavailable' ? '' : ` · ${VERDICT_WORD[m.verdict as keyof typeof VERDICT_WORD]}`}
     </Text>
   )
