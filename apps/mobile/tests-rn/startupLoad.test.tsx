@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { Text } from 'react-native'
 import { useEffect, useState } from 'react'
 import { queryClient } from '../src/data/client'
+import { HOME_TABLES } from '../src/data/savedCopy'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Accent, moduleForSegment } from '../src/ui/accent'
 import { useTables } from '../src/hooks/useTables'
@@ -49,6 +50,7 @@ describe('home tab startup', () => {
     const tables = [...new Set(mockListed)]
     expect(tables.length).toBeGreaterThanOrEqual(19) // the dashboard really does read about twenty tables
     for (const t of tables) expect(count(t)).toBe(1)
+    expect([...HOME_TABLES].sort()).toEqual(tables.sort()) // exactly these are saved for the next start
   }, 20000)
 
   it('asks for a table the database lacks once, however many screens want it', async () => {

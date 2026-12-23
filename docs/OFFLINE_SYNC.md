@@ -114,14 +114,17 @@ Full-suite results: see the final message for the numbers and the failures that 
 
 ## The phone app
 
-The phone has no outbox: a write needs a connection. What it does keep is the last rows of each table, so that opening the app shows them at once and
-refreshes them in the background (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
+The phone has no outbox: a write needs a connection. What it does keep is the last rows of the tables Home reads, so that opening the app shows Home at once and
+refreshes it in the background (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
 
+- **Home only.** Edit forms fill once, when they open, and save every field. Opened on a saved copy, a form would put old values back over a change made on
+  another device. So every screen waits for the server unless it opts out with `<FreshOnly.Provider value={false}>`, and only Home does, because nothing on it
+  opens a form on a stored row. Completing a task there first waits for the task as it is now.
 - **Beside the cache, never in it.** `useTable` / `useTables` lay the copy under the screen and say `unconfirmed` until the server has answered.
   `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
-- **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>`, where a copy counts as "still loading", and
+- **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
   `useSettings().row` stays null until the server has confirmed it. A new background job belongs in there too.
-- **No connection:** the copy stays, with one line at the bottom saying how old it is. A refusal by the server removes it.
+- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is. A refusal by the server removes it.
 - **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
 - **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
   fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.

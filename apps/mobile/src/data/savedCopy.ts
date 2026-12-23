@@ -6,13 +6,22 @@ import type { Row } from './queryStore'
 //
 // A copy is something to LOOK at, never something to ACT on. It is therefore kept here, beside the query cache and never inside it: whatever reads the cache
 // (the store, the widget, the reminder and bill runners) sees only what the server has said since the app was opened. Screens lay the copy underneath
-// (useTable, useTables), and the background jobs are mounted inside <FreshOnly>, where even that is off.
+// (useTable, useTables) that asked for it.
+//
+// Only Home shows it (see freshOnly.ts for why), so only the tables Home reads are saved.
 //
 // Privacy: nothing is read or decrypted until `setAccess` says the app lock has been passed, nothing of a locked module is written or read, and `wipe`
 // removes the files AND the key. Any failure (no key, a damaged file, a full disk) means "no copy": the app then opens as it did before.
 
 /** Raise it when the meaning of what is saved changes: copies of another version are thrown away. */
 export const COPY_VERSION = 1
+
+/** What Home reads. tests-rn/startupLoad.test.tsx fails when Home starts reading a table that is missing here (it would then never open from the copy). */
+export const HOME_TABLES: ReadonlySet<string> = new Set([
+  'user_settings', 'tasks', 'study_sessions', 'workouts', 'health_logs', 'water_logs', 'transactions', 'job_applications', 'application_history', 'interview_events',
+  'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics', 'recurring_rules', 'food_logs', 'nutrition_settings',
+  'calendar_events', 'calendar_event_exceptions',
+])
 
 export interface Cipher {
   seal(text: string, boundTo: string): Promise<Uint8Array>
@@ -34,6 +43,8 @@ export interface CopyVault {
 export interface SavedCopyDeps {
   files: CopyFiles
   vault: CopyVault
+  /** The only tables that are saved. All of them when left out. */
+  tables?: ReadonlySet<string>
   now?: () => number
   /** Changes are gathered for a moment before they are written. */
   delayMs?: number
@@ -61,7 +72,7 @@ export function sameRows(a: Row[], b: Row[]): boolean {
 
 const NONE_CLOSED = () => false
 
-export function createSavedCopy({ files, vault, now = Date.now, delayMs = 1500 }: SavedCopyDeps) {
+export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs = 1500 }: SavedCopyDeps) {
   let owner: string | null = null
   let access: Required<Access> = { open: false, closed: NONE_CLOSED }
   let epoch = 0 // changes whenever what was allowed before may no longer be: a read that started earlier is dropped
@@ -87,7 +98,7 @@ export function createSavedCopy({ files, vault, now = Date.now, delayMs = 1500 }
   const emit = () => { version++; listeners.forEach((l) => l()) }
   const file = (table: string) => `${table}.copy`
   const boundTo = (uid: string, table: string) => `${COPY_VERSION}:${uid}:${table}`
-  const mayUse = (table: string) => owner !== null && access.open && !access.closed(table)
+  const mayUse = (table: string) => owner !== null && access.open && !access.closed(table) && (!tables || tables.has(table))
 
   /** The owner's key. Someone else's copy, or one made by another version of the app, is removed first. */
   const key = () => {
@@ -301,12 +312,13 @@ export const createFirstLoad = (list: (table: string) => Promise<Row[]>, saved: 
 const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 /**
  * A change worked out from an old row, moved onto the current one. Settings are saved as whole objects ({ ...old, one: changed }), so sending one built from
- * the saved copy would undo what another device changed since. Only the keys that differ from the old row are taken over; plain values are kept as they are.
+ * the saved copy would undo what another device changed since. Only what differs from the old row is taken over: a form sends every field, also the ones nobody touched.
  */
 export function rebase(patch: Record<string, unknown>, old: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(patch).map(([k, v]) => {
     const was = old[k]
     const is = current[k]
+    if (k in old && k in current && JSON.stringify(v) === JSON.stringify(was)) return [k, is]
     if (!isPlain(v) || !isPlain(is)) return [k, v]
     const base = isPlain(was) ? was : {}
     const next: Record<string, unknown> = { ...is }

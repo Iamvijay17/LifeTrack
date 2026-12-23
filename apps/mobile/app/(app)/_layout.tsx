@@ -27,7 +27,7 @@ export default function AppLayout() {
     <AppUpdateProvider>
     <QuickActionsProvider>
       <RealtimeSync />
-      <ThemeSync />
+      <FreshOnly.Provider value={false}><ThemeSync /></FreshOnly.Provider>{/* only looks: the right colours from the start */}
       {/* These act by themselves, so they wait for the server's rows and never run on the copy saved on this phone. */}
       <FreshOnly.Provider value>
         <NotificationsBootstrap />
