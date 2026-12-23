@@ -1,4 +1,4 @@
-import { notificationSettings } from '@lifetrack/core/notifications'
+import { mergeNotificationSettings } from '@lifetrack/core/notifications'
 
 type Json = Record<string, any>
 export interface Quiet { enabled: boolean; from: string; to: string; allow_urgent: boolean }
@@ -6,16 +6,6 @@ export interface NotificationSettings { quiet: Quiet; desktop: boolean; smart: b
 /** Only what changed, inside `quiet` too: the rest comes from the stored settings, which may be newer than what the form was showing. */
 export type SettingsPatch = Partial<Omit<NotificationSettings, 'quiet'>> & { quiet?: Partial<Quiet> }
 const plain = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
-
-/**
- * What to store in `user_settings.notification_settings` after a change: the complete settings, as the web app writes them, on top of whatever is stored
- * now, so a key this version of the app does not know (written by a newer one) is kept.
- */
-export function mergeNotificationSettings(stored: unknown, patch: SettingsPatch): Json {
-  const raw = plain(stored)
-  const known = notificationSettings(raw)
-  return { ...raw, ...known, ...patch, quiet: { ...plain(raw.quiet), ...known.quiet, ...patch.quiet } }
-}
 
 interface SettingsStore {
   load(table: string): Promise<unknown>

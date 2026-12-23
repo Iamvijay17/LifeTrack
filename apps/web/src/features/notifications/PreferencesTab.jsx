@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { BellRing, Moon, Sparkles, SlidersHorizontal } from 'lucide-react'
 import { CATEGORIES, LEAD_CHOICES, inQuietHours, quietEndsAtMs, validateSettings } from '@lifetrack/core/notifications'
@@ -12,6 +11,7 @@ import { showSystemNotification, useBrowserNotifications } from './browserNotifi
 import { formatWhen } from './notificationFormat'
 import { categoryStyle } from './notificationTheme'
 import { QuickLogSettings } from './QuickLogSettings'
+import { useUnsaved } from './useUnsaved'
 import { BannerPreferences } from '@/features/smart/BannerPreferences'
 
 /** What each category switch covers. A reminder's type is its category, so these switches govern reminders and the nudges from that module together. */
@@ -45,6 +45,20 @@ const Row = ({ title, desc, children }) => (
   </div>
 )
 
+/** Edits (`quiet.from` is the field `from` inside `quiet`) as the change to save. */
+function toPatch(edits) {
+  const patch = {}
+  for (const [field, { value }] of Object.entries(edits)) {
+    if (field.startsWith('quiet.')) patch.quiet = { ...patch.quiet, [field.slice(6)]: value }
+    else patch[field] = value
+  }
+  return patch
+}
+const withEdits = (settings, edits) => {
+  const patch = toPatch(edits)
+  return { ...settings, ...patch, quiet: { ...settings.quiet, ...patch.quiet } }
+}
+
 /**
  * Everything the person can tune. `settings` is notificationSettings(), `prefs` the per-category switches. Changes save as they are made; a value
  * that fails validation (quiet hours that start and end together, an evening nudge before the morning one) is explained and not saved.
@@ -53,32 +67,38 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
   const browser = useBrowserNotifications()
   const status = STATUS[browser.permission] ?? STATUS.default
 
-  // Times are edited in a draft and saved once they are valid, so a half-finished edit never reaches the account.
-  const [draft, setDraft] = useState(settings)
-  useEffect(() => setDraft(settings), [settings])
+  // Changes are shown at once and saved when they make sense together, so a half-finished edit never reaches the account.
+  const unsaved = useUnsaved()
+  const unsavedCategories = useUnsaved()
+  const draft = withEdits(settings, unsaved.edits)
   const errors = validateSettings(draft)
   // A save that fails is said, and the form goes back to what is really saved (never an unhandled rejection).
-  const failed = (e) => {
-    setDraft(settings)
-    toast.error(`Couldn't save your notification settings: ${toAppError(e).message}`)
+  const failed = (e) => void toast.error(`Couldn't save your notification settings: ${toAppError(e).message}`)
+  const saveSettings = (edits) =>
+    Promise.resolve(onSettings(toPatch(edits)))
+      .catch(failed)
+      .finally(() => unsaved.settle(edits))
+  const saveCategory = (kind, on) => {
+    const { [kind]: edit } = unsavedCategories.add({ [kind]: on })
+    return Promise.resolve(onCategory(kind, on))
+      .catch(failed)
+      .finally(() => unsavedCategories.settle({ [kind]: edit }))
   }
-  const saveSettings = (patch) => Promise.resolve(onSettings(patch)).catch(failed)
-  const saveCategory = (kind, on) => Promise.resolve(onCategory(kind, on)).catch(failed)
-  const edit = (patch) => {
-    const next = { ...draft, ...patch }
-    setDraft(next)
-    const problems = validateSettings(next)
-    if (!Object.keys(problems).length) saveSettings(patch)
+  const edit = (changes) => {
+    // Everything that is waiting, not only this change: an earlier one may have needed this one to make sense.
+    const edits = unsaved.add(changes)
+    if (!Object.keys(validateSettings(withEdits(settings, edits))).length) saveSettings(edits)
+    else if ('desktop' in changes) saveSettings({ desktop: edits.desktop }) // has nothing to do with the times that are wrong
   }
-  const editQuiet = (patch) => edit({ quiet: { ...draft.quiet, ...patch } })
+  const editQuiet = (changes) => edit(Object.fromEntries(Object.entries(changes).map(([k, v]) => [`quiet.${k}`, v])))
 
   const setDesktop = async (on) => {
-    if (!on) return saveSettings({ desktop: false })
+    if (!on) return edit({ desktop: false })
     if (!browser.supported) return toast.error('This browser can’t show desktop notifications.')
     if (browser.permission === 'denied')
       return toast.error('Notifications are blocked for this site. Allow them in your browser’s site settings, then turn this on again.')
     const result = browser.permission === 'granted' ? 'granted' : await browser.request()
-    if (result === 'granted') saveSettings({ desktop: true })
+    if (result === 'granted') edit({ desktop: true })
     else toast.error('Permission wasn’t granted, so desktop notifications stay off.')
   }
   const sendTest = async () => {
@@ -90,6 +110,7 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
     if (!shown) toast.error('The browser didn’t show it. Check that notifications are allowed for this site.')
   }
 
+  const categories = { ...prefs, ...toPatch(unsavedCategories.edits) }
   const now = Date.now()
   const quietNow = inQuietHours(settings, now, tz)
   const quietUntil = quietNow ? quietEndsAtMs(settings, now, tz) : null
@@ -101,16 +122,16 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
           title="Show desktop notifications"
           desc="They appear while LifeTrack is open in a browser tab, even a background one. A closed browser can’t receive them."
         >
-          <Switch checked={settings.desktop && browser.permission === 'granted'} onChange={setDesktop} label="Show desktop notifications" />
+          <Switch checked={draft.desktop && browser.permission === 'granted'} onChange={setDesktop} label="Show desktop notifications" />
         </Row>
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={status.tone}>{status.text}</Badge>
-          {settings.desktop && browser.permission !== 'granted' && browser.supported && (
+          {draft.desktop && browser.permission !== 'granted' && browser.supported && (
             <span className="text-xs text-warning">
               Turned on, but this browser isn’t allowing them. Allow notifications for this site to receive them.
             </span>
           )}
-          {settings.desktop && browser.permission === 'granted' && (
+          {draft.desktop && browser.permission === 'granted' && (
             <Button variant="outline" size="sm" onClick={sendTest}>
               Send a test notification
             </Button>
@@ -207,7 +228,7 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
                     <p className="truncate text-xs text-muted-foreground">{COVERS[c.value]}</p>
                   </div>
                 </div>
-                <Switch checked={isKindEnabled(prefs, c.value)} onChange={(v) => saveCategory(c.value, v)} label={c.label} />
+                <Switch checked={isKindEnabled(categories, c.value)} onChange={(v) => saveCategory(c.value, v)} label={c.label} />
               </div>
             )
           })}

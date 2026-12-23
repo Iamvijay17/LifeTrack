@@ -3,6 +3,7 @@
 //   queueing    a write that fails because the server cannot be reached is kept in the outbox instead of being rolled back.
 //   read cache  the last rows of each table, so a page opened before still opens offline.
 import { useSyncExternalStore } from 'react'
+import { MERGE_COLUMNS } from '@lifetrack/core/offlineSync'
 import { db } from '@/services/db'
 import * as outbox from './outbox'
 import { createEngine } from './engine'
@@ -90,6 +91,8 @@ export const shouldQueue = (table, error, kind) =>
   enabled && !NEVER_QUEUE.has(table) && (kind === 'update' || !UPDATE_ONLY.has(table)) && (error ? !!error.isNetwork : !online())
 /** Offline right now: skip the request instead of waiting for it to time out. */
 export const knownOffline = () => enabled && !online()
+/** Settings changed offline are still to be sent: a newer change to them goes behind those, or they would undo it when they arrive. */
+export const mustWait = (table) => enabled && !!MERGE_COLUMNS[table] && outbox.forTable(table).some((o) => o.status === 'pending')
 
 const kick = () => {
   if (!enabled) return
