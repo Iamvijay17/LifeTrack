@@ -193,6 +193,14 @@ describe('saved copy: privacy', () => {
   })
 })
 
+it('only the listed tables are saved', async () => {
+  const s = createSavedCopy({ files: p.files, vault: p.vault, tables: new Set(['tasks']) })
+  s.setOwner('u1'); s.setAccess({ open: true })
+  s.confirmed('tasks', T); s.confirmed('journal_entries', T)
+  await s.flush()
+  expect([...p.disk.keys()]).toEqual(['tasks.copy'])
+})
+
 describe('saved copy: damaged or old', () => {
   it('a damaged file is discarded quietly and does not affect the others', async () => {
     await saveOnce(p); await saveOnce(p, 'notes')
@@ -305,6 +313,11 @@ describe('writes made on a saved copy', () => {
     expect(store.peek('tasks')).toEqual([])
     expect(store.shown('tasks')).toHaveLength(2)
   })
+  it('`current` waits for the server and hands back the row as it is now', async () => {
+    const { store } = await setup(async () => [{ id: 'a', title: 'from the web' }])
+    expect(await store.current('tasks', { id: 'a', title: 'old' })).toEqual({ id: 'a', title: 'from the web' })
+    expect(await store.current('tasks', { id: 'gone' })).toEqual({ id: 'gone' })
+  })
   it('rows equal to the copy come back as the same array', async () => {
     const { store, saved } = await setup(async () => [{ id: 'a', title: 'old' }, { id: 'b', title: 'b' }])
     const before = saved.get('tasks')!.rows
@@ -326,6 +339,7 @@ describe('helpers', () => {
     const current = { prefs: { a: 2, b: { x: 1, y: 9 }, gone: 1, added: 3 }, theme: 'light' }
     expect(rebase({ prefs: { a: 1, b: { x: 5, y: 1 } }, theme: 'system' }, old, current))
       .toEqual({ prefs: { a: 2, b: { x: 5, y: 9 }, added: 3 }, theme: 'system' })
+    expect(rebase({ theme: 'dark', other: 1 }, old, current)).toEqual({ theme: 'light', other: 1 }) // a form sends untouched fields too
     expect(rebase({ prefs: { a: 1 }, list: [1] }, {}, { prefs: { z: 1 }, list: [2] })).toEqual({ prefs: { z: 1, a: 1 }, list: [1] })
   })
 })

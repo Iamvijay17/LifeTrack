@@ -48,6 +48,8 @@ jest.mock('../src/lib/supabase', () => ({
 jest.mock('../src/lib/security', () => ({
   security: { getState: async () => mockLockState.value, unlockAfterLogin: async () => mockLockState.value, touch: async () => true, lock: async () => {}, verifyPin: async () => ({}), deviceKeys: {} },
 }))
+// The real provider renders nothing until the native side reports the insets.
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
 jest.mock('../src/features/security/deviceKey', () => ({ createDeviceKeys: () => ({ support: async () => null, localState: async () => ({ enrolled: false, broken: false, keyId: null }) }) }))
 
@@ -60,6 +62,8 @@ import { useSecurity, SecurityProvider } from '../src/features/security/Security
 import { useHealthAccount } from '../src/features/healthconnect/useHealthAccount'
 import { useSettings } from '../src/hooks/useSettings'
 import { useTables } from '../src/hooks/useTables'
+import { TaskForm } from '../src/features/planner/TaskForm'
+import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { AuthProvider } from '../src/providers/AuthProvider'
 
 const UNLOCKED = { appLockEnabled: false, locked: false, lockScope: 'app', lockedModules: [], sessionUnlocked: true, autoLockSeconds: 300 }
@@ -86,8 +90,10 @@ function Gate({ children }: { children: React.ReactNode }) {
   const sec = useSecurity()
   return sec.status === 'ready' && !sec.locked ? <>{children}</> : <Text>closed</Text>
 }
+/** As Home does. */
+const Copy = ({ children }: { children: React.ReactNode }) => <FreshOnly.Provider value={false}>{children}</FreshOnly.Provider>
 const open = (children: React.ReactNode) => render(
-  <QueryClientProvider client={queryClient}><AuthProvider><SecurityProvider><Gate>{children}</Gate></SecurityProvider></AuthProvider></QueryClientProvider>,
+  <ThemeProvider><QueryClientProvider client={queryClient}><AuthProvider><SecurityProvider><Gate><Copy>{children}</Copy></Gate></SecurityProvider></AuthProvider></QueryClientProvider></ThemeProvider>,
 )
 const text = (id: string) => String(screen.getByTestId(id).props.children)
 
@@ -140,7 +146,7 @@ describe('privacy', () => {
     mockLockState.value = { ...UNLOCKED, appLockEnabled: true, locked: true, sessionUnlocked: false }
     let sec: ReturnType<typeof useSecurity>
     const Grab = () => { sec = useSecurity(); return null }
-    await render(<QueryClientProvider client={queryClient}><AuthProvider><SecurityProvider><Grab /><Gate><Tasks /></Gate></SecurityProvider></AuthProvider></QueryClientProvider>)
+    await render(<ThemeProvider><QueryClientProvider client={queryClient}><AuthProvider><SecurityProvider><Grab /><Gate><Copy><Tasks /></Copy></Gate></SecurityProvider></AuthProvider></QueryClientProvider></ThemeProvider>)
     await settle()
     expect(screen.getByText('closed')).toBeTruthy()
     savedCopy.want('tasks')
@@ -197,6 +203,29 @@ describe('privacy', () => {
     expect(mockDisk.size).toBe(0)
     await act(async () => release())
     await waitFor(() => expect(text('tasks')).toBe('New title'))
+  })
+})
+
+describe('editing', () => {
+  const task = (over: object) => ({ id: 't1', title: 'Old title', status: 'pending', priority: 'medium', description: '', due_date: null, recurrence: 'none', recurrence_until: null, updated_at: '1', ...over })
+  function EditScreen() { // what Planner does
+    const { rows } = useTable<any>('tasks')
+    return <>{rows.map((t) => <Text key={t.id} testID="row">{t.title}</Text>)}<TaskForm visible={!!rows[0]} task={rows[0] ?? null} defaultDate="2026-12-24" onClose={() => {}} {...({} as any)} /></>
+  }
+  it('a screen with an edit form gets no saved rows, so the form can only open on what the server has', async () => {
+    save('u1', 'tasks', [task({})]); holdServer()
+    mockServer.rows.tasks = [task({ title: 'Changed on the web', updated_at: '2' })]
+    await open(<><Tasks /><FreshOnly.Provider value><EditScreen /></FreshOnly.Provider></>)
+    await waitFor(() => expect(text('tasks')).toBe('Old title (saved)'))
+    expect(screen.queryByTestId('row')).toBeNull()
+    expect(screen.queryByDisplayValue('Old title')).toBeNull()
+    await act(async () => release())
+    await waitFor(() => expect(screen.getByDisplayValue('Changed on the web')).toBeTruthy())
+  })
+  it('waiting is the default: a screen has to ask for the copy', () => {
+    let value: boolean | undefined
+    const Read = () => { value = useContext(FreshOnly); return null }
+    return render(<Read />).then(() => expect(value).toBe(true))
   })
 })
 

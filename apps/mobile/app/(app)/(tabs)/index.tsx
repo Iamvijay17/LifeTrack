@@ -9,7 +9,8 @@ import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
 import { nextTimed } from '@lifetrack/core/agenda'
 import { timeStrInTz } from '@lifetrack/utils'
-import { api } from '../../../src/data/client'
+import { api, store } from '../../../src/data/client'
+import { FreshOnly } from '../../../src/data/freshOnly'
 import { useTable } from '../../../src/data/useTable'
 import { useTables } from '../../../src/hooks/useTables'
 import { useHealthLogs } from '../../../src/features/health/useHealthLogs'
@@ -103,7 +104,15 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
 
 const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], transactions: [], applications: [], history: [], interviews: [], goals: [], milestones: [], habits: [], habitLogs: [], budgets: [], reminders: [], recurringRules: [], routines: [], topics: [], foodLogs: [], nutritionSettings: null, events: [], exceptions: [] }
 
-export default function Dashboard() {
+/**
+ * Home opens from the rows saved on this phone while the server is asked. It may, because nothing on it opens an edit form on a stored row: keep it that way,
+ * or let that part wait (see freshOnly.ts).
+ */
+export default function Home() {
+  return <FreshOnly.Provider value={false}><Dashboard /></FreshOnly.Provider>
+}
+
+function Dashboard() {
   const { colors } = useTheme()
   const router = useRouter()
   const today = useToday()
@@ -121,10 +130,12 @@ export default function Dashboard() {
   const { rows: exceptions } = useTable('calendar_event_exceptions')
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
   const healthLogs = useHealthLogs(data.health_logs)
-  const [complete] = useAction((t: any) => api.setTaskStatus(t, 'done', today))
+  // Completing a repeating task copies it to its next day, so it must be the task as it is now, not as it was saved on this phone.
+  const setTask = async (t: any, status: string) => api.setTaskStatus(await store.current('tasks', t), status, today)
+  const [complete] = useAction((t: any) => setTask(t, 'done'))
   // Ticking a row in Today: tasks and habits can be completed (and un-ticked) in place.
   const [toggleAgenda] = useAction(async (i: any) => {
-    if (i.kind === 'task') return api.setTaskStatus(i.source, i.done ? 'pending' : 'done', today)
+    if (i.kind === 'task') return setTask(i.source, i.done ? 'pending' : 'done')
     return api.setHabitStatus(i.refId, today, i.done ? null : 'done')
   })
   const [toggleWidget] = useAction((k: string, v: boolean) => save({ dashboard_widgets: { ...settings.dashboard_widgets, [k]: v } }))
