@@ -32,7 +32,7 @@ export function LearningSection({ learning: l }) {
         </Panel>
         <Panel title="Learning goals">
           {l.goals.length === 0 ? (
-            <EmptyNote>No goals yet.</EmptyNote>
+            <EmptyNote>No learning goals yet.</EmptyNote>
           ) : (
             <ul className="space-y-3">
               {l.goals.map(({ goal, progress }) => (

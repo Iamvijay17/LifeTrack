@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { addDays, formatMoney } from '@lifetrack/utils'
 import { PRESETS, buildThenNow } from '@lifetrack/core/thenNow'
 import { useTables } from '../../../src/hooks/useTables'
+import { useHealthLogs } from '../../../src/features/health/useHealthLogs'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useTheme } from '../../../src/providers/ThemeProvider'
@@ -26,6 +27,7 @@ export default function ThenNow() {
   const { settings } = useSettings()
   const money = (p: number) => formatMoney(p, settings.currency)
   const { data, loading, refreshing, error, refetch } = useTables(...CORE)
+  const healthLogs = useHealthLogs(data.health_logs)
   const pauses = useTables('habit_pauses').data.habit_pauses
   const time = useTables('time_entries', 'time_categories').data
   const [preset, setPreset] = useState('month')
@@ -33,10 +35,10 @@ export default function ThenNow() {
   const [open, setOpen] = useState<string | null>(null)
 
   const result: any = useMemo(
-    () => buildThenNow({ ...data, habit_pauses: pauses ?? NONE, time_entries: time.time_entries ?? NONE, time_categories: time.time_categories ?? NONE },
+    () => buildThenNow({ ...data, health_logs: healthLogs, habit_pauses: pauses ?? NONE, time_entries: time.time_entries ?? NONE, time_categories: time.time_categories ?? NONE },
       { preset, custom, today, tz: settings.timezone, nowMs: Date.now(), weekStartsOn: settings.week_starts_on, plan: settings.workout_plan ?? {} }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is a new object every render; its arrays are what change
-    [...CORE.map((t) => data[t]), pauses, time.time_entries, time.time_categories, preset, custom, today, settings.timezone, settings.week_starts_on, settings.workout_plan],
+    [...CORE.map((t) => data[t]), healthLogs, pauses, time.time_entries, time.time_categories, preset, custom, today, settings.timezone, settings.week_starts_on, settings.workout_plan],
   )
   const periods = describePeriods(result)
   const s = result.summary

@@ -9,6 +9,7 @@ import { dueCandidates } from '@lifetrack/core/notificationSources'
 import { categoryEnabled } from '@lifetrack/core/notifications'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
+import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { useTable } from '../../data/useTable'
 import type { Row } from '../../data/queryStore'
 import { useSettings } from '../../hooks/useSettings'
@@ -90,11 +91,11 @@ export function NotificationsBootstrap() {
       if (busy || !categoryEnabled(prefs.current, 'health')) return
       busy = true
       try {
-        await Promise.all([store.load('health_logs'), store.load('notifications')])
+        await Promise.all([store.load('health_logs'), store.load('notifications'), store.load('water_logs').catch(() => {})]) // drinks are optional (migration 0009)
         const nowMs = Date.now()
         const existing = new Set(store.peek('notifications').map((n: any) => n.dedupe_key))
         const ctx = { nowMs, tz: latest.current.timezone, user: latest.current }
-        const data = { healthLogs: store.peek('health_logs') }
+        const data = { healthLogs: healthLogsWithDrinks(store.peek('health_logs'), store.peek('water_logs')) }
         const all = [...healthCandidates(data, ctx), ...healthRecapCandidates(data, ctx)]
         for (const c of dueCandidates(all, nowMs) as any[]) {
           if (tried.has(c.key) || existing.has(c.key)) continue

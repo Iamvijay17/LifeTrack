@@ -68,7 +68,7 @@ test.describe('life command center', () => {
     await page.goto('/')
     const card = page.getByTestId('score-card')
     await expect(card.getByTestId('score-value')).toHaveText('100') // only one day has anything, and it was done: others are not counted as zero
-    await expect(card.getByText(/Average of 1 day with something planned or logged \(of 7\)/)).toBeVisible()
+    await expect(card.getByText(/Today so far\. The average starts once a day is over\./)).toBeVisible()
     await card.getByRole('tab', { name: '30 days' }).click()
     await expect(card.getByTestId('score-value')).toHaveText('100')
     await card.getByRole('tab', { name: 'Today' }).click()

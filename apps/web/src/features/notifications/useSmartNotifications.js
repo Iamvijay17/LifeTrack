@@ -1,3 +1,4 @@
+import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { useEffect, useRef } from 'react'
 import {
   dueCandidates,
@@ -89,7 +90,9 @@ export function useSmartNotifications() {
           milestones: peek('milestones'),
           transactions: peek('transactions'),
           budgets: peek('budgets'),
-          healthLogs: healthLocked ? null : peek('health_logs'),
+          healthLogs: healthLocked
+            ? null
+            : healthLogsWithDrinks(peek('health_logs'), locked.nutrition || !store.isReady('water_logs') ? [] : peek('water_logs')),
           logData: {
             transactions: rowsOf('transactions', locked.finance),
             food: rowsOf('food_logs', locked.nutrition),
@@ -129,7 +132,9 @@ export function useSmartNotifications() {
         const wanted = sourceTables(latest.current.prefs, latest.current.settings)
         // Habit pauses are optional (migration 0018): a missing table means "never paused", it must not hold back the habit nudge.
         const pausesToo = wanted.includes('habits') ? ['habit_pauses'] : []
-        await Promise.all([...wanted, ...pausesToo, 'notifications'].map((t) => store.load(t)))
+        // So are the drinks (migration 0009): without them the water reminder goes by the daily log alone.
+        const drinksToo = wanted.includes('health_logs') ? ['water_logs'] : []
+        await Promise.all([...wanted, ...pausesToo, ...drinksToo, 'notifications'].map((t) => store.load(t)))
         if (stopped || !store.isReady('notifications')) return
         const now = survey()
         const { candidates, nowMs } = now

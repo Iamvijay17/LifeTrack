@@ -50,7 +50,7 @@ This pass builds on three earlier records and does not repeat them: [LIFETRACK_C
 | F7 | Low | Accessibility | Calendar: the now-line was a `div` with a forbidden `aria-label`, and the hour grid could not be scrolled by keyboard on an empty day. Recovery: an inline link was marked out by colour only. Legal pages had no `h1` and no `main` landmark. The a11y spec only covered the 17 oldest pages | **Fixed**: the spec now covers every route (§4.4) |
 | F8 | Low | Deploy | `deploy-functions.yml` deployed only `send-reminders`; the other six functions had no deploy path in CI | **Fixed**: all seven, with each one's JWT setting |
 | F9 | Low | API | `_emit_restored(uuid, text)` is callable by signed-in users, because `audit_restore` (SECURITY INVOKER) needs it. A person can queue a `data.restored` webhook to their own endpoint for one of their own audit events, once per event, without restoring anything. No other user is affected | **Fixed** by migration 0032: `_emit_restored` now needs the audit row that a real restore writes (`restored_from`), and a mode that `audit_restore` produces |
-| F10 | Info | Webhooks | SSRF protection resolves DNS and checks every address before the call, but `fetch` resolves again, so a fast DNS-rebinding host could still land on a private address. Closing it needs pinning the connection to the checked IP, which Deno's `fetch` doesn't offer directly | Documented (§9) |
+| F10 | Info | Webhooks | SSRF protection resolves DNS and checks every address before the call, but `fetch` resolves again, so a fast DNS-rebinding host could still land on a private address. Closing it needs pinning the connection to the checked IP, which Deno's `fetch` doesn't offer directly | Fixed 16 Dec 2026 (6379080): `webhook-dispatch/pinnedPost.js` connects to the checked address |
 
 Known items carried over (still open, unchanged): Realtime DELETE events reveal deleted row ids to other subscribers; whole-table loading on both apps; reminders and smart notifications only run while an app is open (B15, B20); migrations from 0012 on are unverified on the hosted project. See `docs/KNOWN_ISSUES.md` and the earlier report's §11–§12.
 
@@ -232,7 +232,7 @@ The production build succeeds. The initial download is 259.8 KB gzipped, the sam
   - Nothing ran against the hosted Supabase project or real Google.
 - **Cosmetic, PDF:** money columns mix `₹1,690` and `₹1,963.50` (§4.6). CJK and Tamil text prints as `?` because only Latin fonts are embedded.
 - **F3** is fixed in code, but not yet run against real Google (no credentials here).
-- **F10, DNS rebinding:** pin the resolved address (connect by IP with a `Host` header and SNI), or route webhooks through an egress proxy.
+- **F10, DNS rebinding:** fixed on 16 Dec 2026 (6379080). The connection goes to the address that was checked, with the host name used only for SNI and the `Host` header.
 - **Carried over:** Realtime DELETE id exposure; whole-table loading and incremental sync; server-side jobs for smart notifications and calendar alerts; `parseMoney` with comma-decimal locales; restore into a different account; the OS app-switcher snapshot on mobile.
 - **Flaky tests:** heavy jsdom interaction tests (`contextMenu/modules`, `moduleLocks`, `recovery`) and one axe scan time out under CPU load; each passes alone. The fix is splitting the long scenario tests, or running web tests with fewer workers on CI.
 

@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Changed (one rule for progress, and one water total)
+A planned task, habit or workout now counts in an average once it is done, or once its day is over. Until now the 7 and 30 day Life Score, the week average, the Reports score and workout plan consistency counted today's open items as missed. Period scores cover finished days; on a first day they show "today so far". Existing averages will change slightly.
+The Dashboard, Reports, Analytics, Insights, Then vs Now (web and phone), the water reminder and the MCP trends tool now read a day's water the way Health and Nutrition do: never below its logged drinks. **Automation water triggers and server reports still use the daily log's figure.**
+Analytics lists only learning goals under "Learning goals". No migration. **Redeploy `run-automations`** and the MCP server to bring the rule there.
+
 ### Added (MCP server: more things a connected app can record)
 Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
 

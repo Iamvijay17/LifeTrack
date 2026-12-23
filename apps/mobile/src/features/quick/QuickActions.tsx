@@ -6,6 +6,7 @@ import { parseStudyTarget } from '@lifetrack/core/learning'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useTables } from '../../hooks/useTables'
+import { useHealthLogs } from '../health/useHealthLogs'
 import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
 import { useToday } from '../../hooks/useToday'
@@ -62,7 +63,8 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
 function WaterQuick({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const { settings } = useSettings()
-  const { rows } = useTable<any>('health_logs')
+  const { rows: loaded } = useTable<any>('health_logs')
+  const rows = useHealthLogs(loaded)
   return <WaterSheet visible onClose={onClose} date={today} current={rows.find((h) => h.log_date === today)?.water_ml ?? 0} goal={settings.water_goal_ml} />
 }
 function WorkoutQuick({ onClose }: { onClose: () => void }) {

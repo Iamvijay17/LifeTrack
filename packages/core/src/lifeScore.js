@@ -7,8 +7,10 @@
 //  2. A day's score is the sum over its categories of (fraction done × share of the score). `points` below is that product, averaged
 //     over the counted days, so the category points always add up to the period score.
 //  3. A category that was not planned or logged on a day has no share that day, so a category you do not track never lowers the score.
+//  4. A period is made of finished days. Today is still open, so it is shown on its own and joins the average tomorrow; it stands in only
+//     when no finished day in the period has a score.
 import { addDays, addMonths, eachDay, fmtDay, monthStart, startOfWeek } from '@lifetrack/utils'
-import { SCORE_CATEGORIES } from './score'
+import { SCORE_CATEGORIES, settledScores } from './score'
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length
 
@@ -44,22 +46,26 @@ export function summarizeScores(results) {
   return { score, days: results.length, scoredDays: scored.length, categories }
 }
 
-/** The dates a period covers, ending today. */
+/** The periods the Life Score card offers. */
 export const PERIODS = [
   { key: 'today', label: 'Today', days: 1 },
   { key: '7d', label: '7 days', days: 7 },
   { key: '30d', label: '30 days', days: 30 },
 ]
+/** The dates of the `days` days ending on `today`. */
 export const periodDates = (today, days) => eachDay(addDays(today, -(days - 1)), today)
 
 /**
- * The Life Score for the last `days` days (ending today) and the same-length period before it, so the change can be shown.
- * `change` is null unless both periods have a score.
+ * The Life Score for the last `days` finished days and the same-length period before it, so the change can be shown.
+ * `change` is null unless both periods have finished days with a score. `soFar` is true when only today has a score, so that is what is shown.
  */
 export function lifeScore(scoreFor, today, days = 7) {
-  const current = summarizeScores(periodDates(today, days).map(scoreFor))
-  const previous = summarizeScores(periodDates(addDays(today, -days), days).map(scoreFor))
-  return { ...current, previous: previous.score, change: current.score != null && previous.score != null ? current.score - previous.score : null }
+  const yesterday = addDays(today, -1)
+  const finished = summarizeScores(periodDates(yesterday, days).map(scoreFor))
+  const soFar = finished.score == null && scoreFor(today).score != null
+  const current = soFar ? summarizeScores([scoreFor(today)]) : finished
+  const previous = summarizeScores(periodDates(addDays(yesterday, -days), days).map(scoreFor))
+  return { ...current, soFar, previous: previous.score, change: !soFar && current.score != null && previous.score != null ? current.score - previous.score : null }
 }
 
 /** The trend charts: `daily` (last 14 days), `weekly` (last 8 weeks) and `monthly` (last 6 months). */
@@ -71,7 +77,8 @@ export const TREND_RANGES = [
 
 /**
  * Buckets for a trend chart, oldest first. Each is { key, label, from, to, score, scoredDays, days, partial }. A bucket with no scored
- * day has score null so the chart leaves a gap instead of drawing a zero. The current week or month is `partial`: it only has the days so far.
+ * day has score null so the chart leaves a gap instead of drawing a zero. The current day, week or month is `partial`: it is not over
+ * yet. A week or month averages its finished days (rule 4).
  */
 export function scoreTrend(scoreFor, today, range = 'daily', weekStartsOn = 1) {
   const count = TREND_RANGES.find((r) => r.key === range)?.count ?? 14
@@ -96,8 +103,9 @@ export function scoreTrend(scoreFor, today, range = 'daily', weekStartsOn = 1) {
   }
   return buckets.map((b) => {
     const to = b.to > today ? today : b.to
-    const s = summarizeScores(eachDay(b.from, to).map(scoreFor))
-    return { ...b, to, score: s.score, scoredDays: s.scoredDays, days: s.days, partial: b.to > today }
+    const rows = eachDay(b.from, to).map((date) => ({ ...scoreFor(date), date }))
+    const s = summarizeScores(settledScores(rows, today))
+    return { ...b, to, score: s.score, scoredDays: s.scoredDays, days: rows.length, partial: b.to >= today }
   })
 }
 

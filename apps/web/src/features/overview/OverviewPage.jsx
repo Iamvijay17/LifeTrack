@@ -74,6 +74,7 @@ import { useDashboardBuilder } from './builder/useDashboardBuilder'
 import { widgetMenu } from './builder/widgetMenu'
 import { ConflictDialog, EmptyWorkspace } from './builder/Dialogs'
 import { widgetDef } from '@lifetrack/core/dashboardBuilder'
+import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { useConfirm } from '@/components/shared/Confirm'
 
 const TABLES = [
@@ -189,14 +190,8 @@ export default function OverviewPage() {
   })
   const money = (paise) => formatMoney(paise, currency)
 
-  const {
-    tasks,
-    study_sessions: sessions,
-    workouts,
-    health_logs: healthLogs,
-    job_applications: applications,
-    interview_events: interviews,
-  } = data
+  const { tasks, study_sessions: sessions, workouts, job_applications: applications, interview_events: interviews } = data
+  const healthLogs = useHealthLogs(loaded.health_logs) // a day's water includes its logged drinks, as on the Health page
   const weekStart = startOfWeek(today, weekStartsOn)
 
   const progress = useMemo(

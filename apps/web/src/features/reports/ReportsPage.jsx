@@ -11,6 +11,7 @@ import { useToday } from '@/hooks/useToday'
 import { buildReport } from '@/domain/report'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
+import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { fmtDay } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { download } from '@/services/csv'
@@ -48,11 +49,15 @@ export default function ReportsPage() {
   const { settings } = useSettings()
   const { closed } = useModuleLocks()
   const { data: loaded, loading, error, refetch } = useTables(...TABLES)
+  const healthLogs = useHealthLogs(loaded.health_logs)
   // A locked module's tables are treated as empty, so nothing from it reaches the page or an export.
   const closedKey = closed.join()
   const data = useMemo(
-    () => Object.fromEntries(Object.entries(loaded).map(([t, rows]) => [t, tableClosed(closed, t) ? [] : rows])),
-    [loaded, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
+    () => ({
+      ...Object.fromEntries(Object.entries(loaded).map(([t, rows]) => [t, tableClosed(closed, t) ? [] : rows])),
+      health_logs: healthLogs,
+    }),
+    [loaded, healthLogs, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
   )
   const [pdfOpen, setPdfOpen] = useState(false)
   const available = Object.keys(MODULE_TABLES).filter((id) => !tableClosed(closed, MODULE_TABLES[id][0]))
@@ -88,6 +93,7 @@ export default function ReportsPage() {
       <p className="mb-4 text-sm text-muted-foreground">
         {fmtDay(from, 'd MMM yyyy')} – {fmtDay(to, 'd MMM yyyy')}
         {to > today ? ' (future days are not counted)' : ''}
+        {from <= today && to >= today ? '. What is still open today counts once the day is over.' : ''}
       </p>
       <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
         <div className="space-y-5">

@@ -38,7 +38,7 @@ export function ScoreCard({ result, weekAvg }: { result: any; weekAvg: number | 
             <Txt variant="small" muted>/ 100</Txt>
           </View>
         </ProgressRing>
-        {weekAvg != null ? <Txt variant="small" muted>week avg {weekAvg}</Txt> : null}
+        {weekAvg != null ? <Txt variant="small" muted>week avg {weekAvg} (finished days)</Txt> : null}
       </View>
       {s == null ? <Txt variant="small" muted>Nothing planned or logged yet — rest days and empty categories are never counted as zero.</Txt> : null}
       {result.categories.map((c: any) => (

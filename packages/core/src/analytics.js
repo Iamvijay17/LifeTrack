@@ -1,7 +1,7 @@
 import { addDays, diffDays, eachDay, fmtDay, inRange, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
-import { counted, countedMinutes, goalProgress, problemsSolved } from './learning'
+import { counted, countedMinutes, goalProgress, isStudyGoal, problemsSolved } from './learning'
 import { funnel } from './jobs'
-import { completion, streaks } from './streaks'
+import { completion, countsBy, streaks } from './streaks'
 import { categoryBreakdown } from './finance'
 
 /** Group dated values into day / week / month buckets depending on the range length. */
@@ -56,8 +56,9 @@ export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, wor
   const jobBuckets = bucketize(apps, (x) => x.applied_date, () => 1, from, to, w)
   const done = d.workouts.filter((x) => x.status === 'completed' && inRange(x.workout_date, from, to))
   const days = eachDay(from, upto > from ? upto : from).filter((day) => day <= today)
-  const plannedDays = days.filter((day) => { const p = workoutPlan[String(weekday(day))]; return p && p !== 'rest' })
-  const hit = plannedDays.filter((day) => done.some((x) => x.workout_date === day))
+  const trained = new Set(done.map((x) => x.workout_date))
+  const plannedDays = days.filter((day) => { const p = workoutPlan[String(weekday(day))]; return p && p !== 'rest' && countsBy(day, today, trained.has(day)) })
+  const hit = plannedDays.filter((day) => trained.has(day))
   const wBuckets = bucketize(done, (x) => x.workout_date, () => 1, from, to, w)
   const weights = d.healthLogs.filter((h) => h.weight_kg != null && inRange(h.log_date, from, to)).sort((x, y) => x.log_date.localeCompare(y.log_date)).map((h) => ({ label: fmtDay(h.log_date, 'd MMM'), kg: Number(h.weight_kg) }))
   const hl = d.healthLogs.filter((h) => inRange(h.log_date, from, to))
@@ -72,7 +73,7 @@ export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, wor
   const habits = d.habits.map((h) => { const logs = d.habitLogs.filter((l) => l.habit_id === h.id); return { h, ...completion(h, logs, from, to, today, w), ...streaks(h, logs, today, w) } })
   const ranked = habits.filter((x) => x.expected > 0).sort((x, y) => y.rate - x.rate || y.done - x.done)
   const totalDone = habits.reduce((s, x) => s + x.done, 0), totalExp = habits.reduce((s, x) => s + x.expected, 0)
-  const goals = d.goals.filter((g) => g.status !== 'archived')
+  const goals = d.goals.filter((g) => g.status !== 'archived' && isStudyGoal(g))
   return {
     sessions, study, apps, jobs, jobBuckets, done, plannedDays, hit, wBuckets, weights, hl, sleepSeries, tx, sum, spend, habits, ranked,
     habitRate: totalExp ? totalDone / totalExp : null,

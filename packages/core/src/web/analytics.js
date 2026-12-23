@@ -1,7 +1,8 @@
 import { addDays, dateStrInTz, diffDays, eachDay, fmtDay, inRange, monthKey, startOfWeek, monthStart, weekday } from '@lifetrack/utils'
 import { counted, countedMinutes, problemsSolved } from './learning'
+import { isStudyGoal } from '../learning'
 import { funnel, salaryProgression } from './jobs'
-import { completion, streaks, withPauses } from './streaks'
+import { completion, countsBy, streaks, withPauses } from './streaks'
 import { categoryBreakdown } from './finance'
 import { goalPercent } from './goals'
 
@@ -71,7 +72,7 @@ export function buildAnalytics(data, { from, to, today, weekStartsOn, plan = {},
     unit: study.unit,
     chart: study.data.map((d) => ({ ...d, value: round(d.value, 2) })),
     goals: data.goals
-      .filter((g) => g.status !== 'archived')
+      .filter((g) => g.status !== 'archived' && isStudyGoal(g))
       .map((goal) => ({ goal, progress: goalPercent(goal, data.milestones ?? [], data.study_sessions) })),
   }
 
@@ -100,11 +101,12 @@ export function buildAnalytics(data, { from, to, today, weekStartsOn, plan = {},
   // fitness
   const done = data.workouts.filter((x) => x.status === 'completed' && inRange(x.workout_date, from, to))
   const days = eachDay(from, to).filter((d) => d <= today) // never count the future
+  const trained = new Set(done.map((x) => x.workout_date))
   const plannedDays = days.filter((d) => {
     const p = plan[String(weekday(d))]
-    return p && p !== 'rest'
+    return p && p !== 'rest' && countsBy(d, today, trained.has(d))
   })
-  const hit = plannedDays.filter((d) => done.some((x) => x.workout_date === d)).length
+  const hit = plannedDays.filter((d) => trained.has(d)).length
   const wBuckets = bucket(
     done,
     (x) => x.workout_date,

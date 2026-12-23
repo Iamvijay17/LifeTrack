@@ -28,7 +28,7 @@ export function ProgressCard({ progress, className }) {
             <p className="text-sm font-semibold tracking-tight">Today's progress</p>
             <p className="text-xs text-muted-foreground">
               {progress.total
-                ? `${Number(progress.done.toFixed(1))} of ${progress.total} planned activities`
+                ? `${Number(progress.done.toFixed(1))} of ${progress.total} planned activities so far`
                 : 'Nothing planned yet — add a task or habit to start.'}
             </p>
           </div>

@@ -8,7 +8,7 @@ import { addDays, addMonths, dateStrInTz, diffDays, eachDay, fmtDay, monthEnd, m
 import { goalPercent } from './goals'
 import { funnel } from './jobs'
 import { categoryBreakdown } from './finance'
-import { completion, streaks, withPauses } from './streaks'
+import { completion, countsBy, streaks, withPauses } from './streaks'
 
 export const PERIOD_KINDS = ['day', 'week', 'month', 'quarter', 'year', 'custom']
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -231,7 +231,7 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
   )
   const tasksDue = d.tasks.filter((t) => inR(t.due_date) && t.status !== 'cancelled' && t.status !== 'skipped')
   // A task due today that is still open has not been missed yet (same rule as habits), so it is not counted against you.
-  const tasksCounted = tasksDue.filter((t) => t.status === 'done' || t.due_date < today)
+  const tasksCounted = tasksDue.filter((t) => countsBy(t.due_date, today, t.status === 'done'))
   const tasksByDay = groupBy(tasksCounted, (t) => t.due_date)
 
   const dayRow = (date) => {
@@ -311,11 +311,11 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
       : null
 
   // ---- fitness
+  const workoutDates = new Set(doneWorkouts.map((w) => w.workout_date))
   const plannedDays = days.filter((x) => {
     const p = plan[String(weekday(x))]
-    return p && p !== 'rest'
+    return p && p !== 'rest' && countsBy(x, today, workoutDates.has(x))
   })
-  const workoutDates = new Set(doneWorkouts.map((w) => w.workout_date))
   const hit = plannedDays.filter((x) => workoutDates.has(x)).length
   const doneIds = new Set(doneWorkouts.map((w) => w.id))
   const sets = d.exercise_logs.filter((e) => doneIds.has(e.workout_id))

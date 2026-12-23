@@ -13,6 +13,7 @@ import { useTable, useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
+import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { usePdfExport } from '@/features/reports/pdf/usePdfExport'
 import { addDays } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
@@ -62,6 +63,7 @@ export default function ThenNowPage() {
   const { closed } = useModuleLocks()
   const closedKey = closed.join()
   const { data: loaded, loading, error, refetch } = useTables(...TABLES)
+  const healthLogs = useHealthLogs(loaded.health_logs)
   const { rows: habitPauses } = useTable('habit_pauses')
   const { rows: timeEntries } = useTable('time_entries')
   const { rows: timeCategories } = useTable('time_categories')
@@ -76,11 +78,12 @@ export default function ThenNowPage() {
   const raw = useMemo(
     () => ({
       ...Object.fromEntries(Object.entries(loaded).map(([t, rows]) => [t, tableClosed(closed, t) ? NONE : rows])),
+      health_logs: healthLogs,
       habit_pauses: habitPauses,
       time_entries: timeEntries,
       time_categories: timeCategories,
     }),
-    [loaded, habitPauses, timeEntries, timeCategories, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
+    [loaded, healthLogs, habitPauses, timeEntries, timeCategories, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
   )
   const lockedBy = (m) => {
     const key = lockModuleOf(m)

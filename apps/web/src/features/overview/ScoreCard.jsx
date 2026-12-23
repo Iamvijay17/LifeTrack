@@ -41,7 +41,7 @@ function Change({ value, days }) {
 }
 
 /**
- * The Life Score: today's daily score, or its average over 7 or 30 days, with what each category added.
+ * The Life Score: today's daily score so far, or its average over the last 7 or 30 finished days, with what each category added.
  * `daily` is dailyScore() for today; `week` and `month` are lifeScore() results. Days with nothing planned or recorded are not counted.
  */
 export function ScoreCard({ daily, week, month, className }) {
@@ -84,8 +84,9 @@ export function ScoreCard({ daily, week, month, className }) {
           <Change value={summary.change} days={days} />
           {s != null && period !== 'today' && (
             <p className="text-center text-xs text-muted-foreground">
-              Average of {plural(summary.scoredDays, 'day')} with something planned or logged
-              {summary.scoredDays < summary.days ? ` (of ${summary.days})` : ''}
+              {summary.soFar
+                ? 'Today so far. The average starts once a day is over.'
+                : `Average of ${plural(summary.scoredDays, 'finished day')} with something planned or logged${summary.scoredDays < summary.days ? ` (of ${summary.days})` : ''}`}
             </p>
           )}
         </div>

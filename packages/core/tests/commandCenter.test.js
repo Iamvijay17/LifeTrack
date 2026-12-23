@@ -14,7 +14,7 @@ import {
   withVisibility,
 } from '../src/commandCenter'
 import { explainLifeScore, lifeScore, scoreTrend, summarizeScores } from '../src/lifeScore'
-import { SCORE_CATEGORIES, dailyScore } from '../src/score'
+import { SCORE_CATEGORIES, averageScore, dailyScore } from '../src/score'
 import {
   financeSnapshot,
   fitnessSnapshot,
@@ -152,17 +152,33 @@ describe('Life Score', () => {
   })
   it('lifeScore compares the period with the one before it', () => {
     const r = lifeScore(scoreFor, TODAY, 3)
-    expect(r.score).toBe(75)
+    expect(r.score).toBe(63) // 11-09: 25 and 11-08: 100. Today (100 so far) is not averaged until it is over
+    expect(r.scoredDays).toBe(2)
     expect(r.previous).toBeNull() // nothing at all in the three days before: no comparison rather than a fake drop
     expect(r.change).toBeNull()
     const fake = (score) => ({
       score,
       categories: SCORE_CATEGORIES.map((c) => ({ key: c.key, applicable: c.key === 'learning', fraction: score / 100, effectiveWeight: c.key === 'learning' ? 100 : 0 })),
     })
-    const r2 = lifeScore((d) => fake(d >= '2026-11-08' ? 80 : 60), TODAY, 3)
+    const r2 = lifeScore((d) => fake(d >= '2026-11-07' ? 80 : 60), TODAY, 3)
     expect(r2.score).toBe(80)
     expect(r2.previous).toBe(60)
     expect(r2.change).toBe(20)
+  })
+  it('what is still open today never lowers the average, and today stands in when no other day has a score', () => {
+    const openToday = (date) => dailyScore({ ...base, date, health: null, habitLogs: [hlog('2026-11-08')], sessions: [study('2026-11-08', 60), study('2026-11-09', 60)] })
+    expect(openToday(TODAY).score).toBeLessThan(50)
+    expect(lifeScore(openToday, TODAY, 7)).toMatchObject({ score: 75, scoredDays: 2, soFar: false })
+    const firstDay = (date) => (date === TODAY ? scoreFor(TODAY) : { score: null, categories: [] })
+    expect(lifeScore(firstDay, TODAY, 7)).toMatchObject({ score: 100, scoredDays: 1, soFar: true, change: null })
+    const backAfterABreak = (date) => (date === TODAY || date === '2026-11-01' ? scoreFor(TODAY) : { score: null, categories: [] })
+    expect(lifeScore(backAfterABreak, TODAY, 7)).toMatchObject({ soFar: true, previous: 100, change: null }) // today so far is not compared with a finished week
+    expect(lifeScore(() => ({ score: null, categories: [] }), TODAY, 7)).toMatchObject({ score: null, soFar: false })
+  })
+  it('averageScore follows the same rule', () => {
+    const rows = [{ date: '2026-11-08', score: 80 }, { date: '2026-11-09', score: null }, { date: TODAY, score: 10 }]
+    expect(averageScore(rows, TODAY)).toEqual({ avg: 80, days: 3, scored: 1 })
+    expect(averageScore(rows.slice(1), TODAY)).toEqual({ avg: 10, days: 2, scored: 1 })
   })
   it('explainLifeScore names each category and says which ones did not count', () => {
     const text = explainLifeScore(summarizeScores([scoreFor('2026-11-10')]))
@@ -175,7 +191,7 @@ describe('Life Score', () => {
     it('daily: 14 buckets ending today, a day with no score is null (a gap) not zero', () => {
       const t = scoreTrend(scoreFor, TODAY, 'daily')
       expect(t).toHaveLength(14)
-      expect(t.at(-1)).toMatchObject({ from: TODAY, to: TODAY, score: 100, partial: false })
+      expect(t.at(-1)).toMatchObject({ from: TODAY, to: TODAY, score: 100, partial: true })
       expect(t[0].score).toBeNull()
     })
     it('weekly: the current week only covers the days so far and is flagged partial', () => {
@@ -197,8 +213,8 @@ describe('Life Score', () => {
       const t = scoreTrend(scoreFor, TODAY, 'monthly')
       expect(t.map((b) => b.from)).toEqual(['2026-06-01', '2026-07-01', '2026-08-01', '2026-09-01', '2026-10-01', '2026-11-01'])
       expect(t[3].to).toBe('2026-09-30')
-      expect(t[5]).toMatchObject({ to: TODAY, partial: true, scoredDays: 3 })
-      expect(t[5].score).toBe(75)
+      expect(t[5]).toMatchObject({ to: TODAY, partial: true, scoredDays: 2 })
+      expect(t[5].score).toBe(63)
     })
     it('an unknown range falls back to daily', () => {
       expect(scoreTrend(scoreFor, TODAY, 'nope')).toHaveLength(14)
