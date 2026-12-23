@@ -28,7 +28,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | --- | --- | --- | --- | --- |
 | B1 | Global search | Does not search foods, food logs, workouts or exercises; the command palette has no "Log food" action | Medium | 🟡 gap |
 | B2 | Analytics page | Has no food section (Reports and Insights do since Dec 2026); the daily score ignores food and water entries except through `health_logs.water_ml` | Low | 🟡 partly closed |
-| B3 | Finance | `budgets.category` supports per-category budgets; only the overall monthly budget is editable | Low | 🟡 table-ready, UI missing |
+| B3 | Finance | ~~Only the overall monthly budget is editable~~ Category budgets can be set, edited and copied from last month on the web and the phone | Low | ✅ closed |
 | B4 | Fitness | No set types or supersets (the rest timer and the estimated 1RM exist since Dec 2026) | Low | 🟡 partly closed |
 | B5 | Fitness data | Sets reference exercises by *name*; renaming a library exercise does not rename past sets; `exercise_id` is null for names that were never added to "My exercises" | Low | by design |
 | B6 | Habits | Changing a habit's schedule re-judges past days against the new schedule | Low | documented limitation |
@@ -39,7 +39,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B11 | Mobile exercise database | Depends on the web deployment (`EXPO_PUBLIC_WEB_URL`) being up and serving `/exercises/` | Medium | by design |
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |
 | B13 | Job Switch (mobile) | List instead of board; no month calendar | Low | deliberate |
-| B15 | Calendar alerts | Built: the `send-reminders` Edge Function raises and pushes event and timed-task alerts to a closed app. Needs migration 0041 and a redeploy, and is unproven live (U3). A push that Expo refuses is not retried (the alert is in the inbox) | Low | 🟡 not deployed |
+| B15 | Calendar alerts | Built: the `send-reminders` Edge Function raises and pushes event and timed-task alerts to a closed app. Migration 0041 and the function are live since 23 Dec 2026; an alert reaching a closed phone is still unproven (U3). A push that Expo refuses is not retried (the alert is in the inbox) | Low | 🟡 live, unproven |
 | B16 | Calendar | The phone has a month and day list only (no week view, search, filters or drag), not yet run on a device. The whole `calendar_events` table is loaded and expanded on the device | Medium | by design |
 | B17 | Calendar | Repeating **tasks** keep the Planner's model (one open occurrence at a time): no "this and following", no custom schedules, no end-after-N | Low | by design |
 | B18 | Calendar | Moving a repeating event "this and following" is several writes with a compensating undo, not one database transaction; the stale-version check is made on the device, not by the database | Low | documented |
@@ -54,7 +54,7 @@ Each item states how it was verified. Severity: **High** (can break a release or
 
 | # | Item | Sev |
 | --- | --- | --- |
-| U1 | The GitHub Actions workflows (`ci.yml`, …) | Medium |
+| U1 | ~~The GitHub Actions workflows~~ `ci.yml`, the version bump and the Android release run on every push to `main` | ✅ |
 | U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
 | U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders and calendar alerts |
 | U4 | EAS builds, Maestro device flows, native pickers/keyboard/deep links on devices | Medium |
