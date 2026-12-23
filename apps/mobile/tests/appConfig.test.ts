@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { IMPORT_TYPES } from '@lifetrack/core/healthImport'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const load = async () => { vi.resetModules(); return (await import('../app.config')).default }
@@ -14,8 +16,21 @@ describe('app.config.ts', () => {
   })
   it('lets the Android app open the installer for the in-app update, and keeps iOS out of it', async () => {
     const c: any = await load()
-    expect(c.android.permissions).toEqual(['REQUEST_INSTALL_PACKAGES'])
+    expect(c.android.permissions).toContain('REQUEST_INSTALL_PACKAGES')
     expect(c.ios.infoPlist).not.toHaveProperty('REQUEST_INSTALL_PACKAGES')
+  })
+  it('may read steps, sleep and weight from Health Connect, and nothing else: no writing, no background or older history', async () => {
+    const c: any = await load()
+    expect(c.android.permissions.filter((p: string) => p.includes('health'))).toEqual(IMPORT_TYPES.map((t) => `android.permission.health.READ_${t.recordType.replace('Session', '').toUpperCase()}`))
+    expect(c.plugins).toContainEqual(['expo-build-properties', { android: { minSdkVersion: 26 } }]) // what the Health Connect library needs
+  })
+  it('explains the health permissions on a page that both ways Android has of asking can open', () => {
+    const module = (f: string) => readFileSync(new URL(`../modules/health-rationale/android/src/main/${f}`, import.meta.url), 'utf8')
+    const manifest = module('AndroidManifest.xml')
+    for (const name of ['androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE', 'android.intent.action.VIEW_PERMISSION_USAGE', 'android.intent.category.HEALTH_PERMISSIONS', 'android.permission.START_VIEW_PERMISSION_USAGE'])
+      expect(manifest).toContain(`"${name}"`)
+    const text = module('res/values/strings.xml')
+    for (const t of IMPORT_TYPES) expect(text).toContain(`${t.label}:`)
   })
   it('only ever reads PUBLIC values into the bundle', async () => {
     vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'anon'); vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'SERVICE-SECRET')

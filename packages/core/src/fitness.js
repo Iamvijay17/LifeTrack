@@ -1,5 +1,6 @@
 // Fitness logic shared by web and mobile.
 import { addDays, eachDay, fmtDay, startOfWeek, weekday } from '@lifetrack/utils'
+import { isImported } from './healthImport'
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const STEPS_PER_KM = 1300
@@ -19,8 +20,10 @@ export function cardioSteps(workouts, date) {
   }
   return Math.round(n)
 }
-/** Steps for a day: what was logged in Health plus the estimate from cardio workouts. */
-export const stepsForDay = (health, workouts, date) => (health?.steps ?? 0) + cardioSteps(workouts, date)
+/** The cardio estimate to add to a day's logged steps. None when the steps were imported from the phone: it already counted the walk or run. */
+export const addedCardioSteps = (health, workouts, date) => (isImported(health, 'steps') ? 0 : cardioSteps(workouts, date))
+/** Steps for a day: what was logged in Health plus the estimate from cardio workouts (typed steps only, see addedCardioSteps). */
+export const stepsForDay = (health, workouts, date) => (health?.steps ?? 0) + addedCardioSteps(health, workouts, date)
 
 /** Total volume = Σ reps × weight. */
 export const volume = (sets) => sets.reduce((a, s) => a + s.reps * Number(s.weight_kg), 0)

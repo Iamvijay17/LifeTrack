@@ -19,7 +19,8 @@ from (values
   ('0032_restore_webhook_guard',exists (select 1 from pg_proc where proname = '_emit_restored' and pronamespace = 'public'::regnamespace)),
   ('0033_sleep_quality',        exists (select 1 from information_schema.columns
                                         where table_schema = 'public' and table_name = 'health_logs' and column_name = 'sleep_quality')),
-  ('0034_health_wellness',      to_regclass('public.sleep_sessions') is not null)
+  ('0034_health_wellness',      to_regclass('public.sleep_sessions') is not null),
+  ('0042_health_import',        exists (select 1 from pg_proc where proname = 'import_health' and pronamespace = 'public'::regnamespace))
 ) as m(migration, ok)
 order by m.migration;
 ```

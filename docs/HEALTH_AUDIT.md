@@ -79,4 +79,40 @@ Not built: health triggers and conditions in the Automation Studio, sleep qualit
 
 Limits: comparisons are differences of averages, not statistical tests; with many comparisons some differences will be chance, which the screen says. Figures use the night's main sleep, not naps.
 
-P2 and P3 are still pending.
+P3 is still pending.
+
+## P2: Health Connect import (Android, 23 December 2026)
+
+Run `supabase/migrations/0042_health_import.sql`. Not on iPhone (HealthKit is not built), and not yet tried on a real phone.
+
+| Part | Where |
+| --- | --- |
+| Rules (what may be written, sleep, naps, weight, days) | `core/healthImport.js` |
+| The same rule on the locked rows | `import_health()` in 0042 |
+| Reading the phone, timing, connection state | `apps/mobile/src/features/healthconnect/` |
+| Screen | `apps/mobile/app/(app)/module/health-connect.tsx` |
+| The page Android shows for "why does this app want this" | `apps/mobile/modules/health-rationale` (native, works signed out and never opens the app behind its lock) |
+
+**Who wins.** `health_logs.imported` remembers what the last import wrote. An import may write a value only if nothing is there and nothing was imported before, or if what is there is exactly what the last import wrote. Everything else was typed, changed or cleared by the person and stays. An import never erases a value. A day or nap the person deletes stays deleted on that phone.
+
+| Topic | Rule |
+| --- | --- |
+| When | On opening the app or returning to it, at most every 30 minutes, and on Sync now. Never in the background |
+| How far back | 30 days the first time per type (Health Connect shows an app no more than the 30 days before permission was given), then the last 7 days again, because watches deliver late |
+| Days | The account's time zone, with real day limits (23 and 25 hour days included) |
+| Steps | Health Connect's own daily total, which does not count two apps twice. Imported steps only go up. The cardio estimate is not added to them |
+| Sleep | Filed under the day it ended. Where several apps recorded the same night, one is used: with sleep stages first, then the one that covers most. Breaks up to 60 minutes are joined. The length is the time that really passed, also when the clocks change |
+| Main sleep or nap | Main: the longest of at least 3 hours, or 90 minutes at night. Everything else goes to `sleep_sessions` |
+| Weight | The last weigh-in of the day, in kilograms with two decimals |
+| Locks | Nothing is read or written while the app or the Health module is locked; the database refuses it too |
+| On the phone | Dates, record ids and counts only, never the values themselves |
+
+Limits:
+
+- A correction downwards in Health Connect (fewer steps) is not followed.
+- Once a person changes an imported value, that value is theirs; there is no button to go back to the imported one.
+- After disconnecting, the phone forgets what was deleted, so connecting again can bring deleted days of the last 30 days back.
+- Two phones with different sleep data for the same night take turns; hand-entered sleep is still safe.
+- Sleep is placed on the account's time zone, not the one the person was in while travelling.
+- Each sync that changes a day adds one entry to the audit history.
+- Android 7 phones can no longer install the app: the Health Connect library needs Android 8.

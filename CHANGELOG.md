@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Health Connect import, Android)
+The phone app can bring in **steps, sleep and weight** from Android's Health Connect, read only and off until you connect it: **Sleep & Health → Health Connect** (also in Settings). It imports when you open the app (at most every half hour) and with **Sync now**, starting with the last 30 days. Only empty values are filled in: anything you type, change or clear stays yours, and a day or nap you delete is not imported again. Imported values are labelled on the phone and the web, and the cardio step estimate is no longer added on top of imported steps. iPhone (HealthKit) is not included. See `docs/HEALTH_AUDIT.md`, P2.
+**Run `supabase/migrations/0042_health_import.sql` before connecting**; until then a sync says so and everything else works. Needs a new Android build. **The Android app now needs Android 8 or later** (it was Android 7), and Health Connect itself needs Android 9.
+
 ### Added (MCP server: more things a connected app can record)
 Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
 

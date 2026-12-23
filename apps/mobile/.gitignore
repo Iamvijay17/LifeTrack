@@ -3,6 +3,9 @@ dist/
 expo-env.d.ts
 ios/
 android/
+# Native code of our own local Expo modules is source, unlike the generated project above.
+!modules/*/android/
+modules/*/android/build/
 .env*.local
 
 # Push / signing credentials: supplied through EAS secrets, never committed

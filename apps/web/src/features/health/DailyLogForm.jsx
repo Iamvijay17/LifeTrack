@@ -7,6 +7,7 @@ import { Field, Input, Textarea } from '@/components/ui/form'
 import { SLEEP_NUMBER_FIELDS, SLEEP_QUALITY_LABELS } from '@lifetrack/utils'
 import { RatingButtons } from './RatingButtons'
 import { SleepDetailsFields } from './SleepDetailsFields'
+import { importedNote } from '@lifetrack/core/healthImport'
 import { validateMainSleep } from '@lifetrack/core/healthWellness'
 import { formToLog, logToForm } from '@/domain/health'
 import { assertWaterCoversDrinks, drinksStayNote, formWithDrinks } from '@/domain/nutrition'
@@ -79,6 +80,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
       <CardHeader>
         <CardTitle>Daily log</CardTitle>
         <DateNav date={day} onChange={onDayChange} today={today} />
+        {importedNote(log) && <p className="text-xs text-muted-foreground">{importedNote(log)}</p>}
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(save)} noValidate className="space-y-3">

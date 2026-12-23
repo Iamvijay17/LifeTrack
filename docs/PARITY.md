@@ -15,7 +15,7 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 | `/goals` | More → Goals & Milestones | ✅ | — |
 | `/jobs` | More → Job Switch | ✅ | Pipeline list with status filter chips instead of a drag-and-drop board; interviews as an agenda list instead of a month calendar. |
 | `/fitness` | More → Gym & Fitness | ✅ | Personal records sit at the top of History. Per-exercise chart and month calendar are web-only for now. |
-| `/health` | More → Sleep & Health | ✅ | Same sleep goal, regularity and energy numbers (shared logic). |
+| `/health` | More → Sleep & Health | ✅ | Same sleep goal, regularity and energy numbers (shared logic). The Health Connect import runs on Android only; imported values show everywhere. |
 | `/finance` | Finance tab | ✅ | Filters are chips (no from/to date inputs); CSV download and Duplicate are web-only. |
 | `/notes` | More → Notes & Journal | ✅ | No `?note=` deep link from global search. |
 | `/analytics` | More → Analytics | ✅ | Charts have accessibility summaries instead of hover tooltips. |

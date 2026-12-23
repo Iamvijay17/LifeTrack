@@ -1,0 +1,25 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Health Connect refuses to show its permission dialog to an app without this page. Android 13 and below open it with the androidx action. -->
+    <activity
+      android:name=".HealthRationaleActivity"
+      android:exported="true"
+      android:label="@string/health_rationale_title"
+      android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+      <intent-filter>
+        <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+      </intent-filter>
+    </activity>
+    <!-- Android 14 and later: the same page, which only the system can open. -->
+    <activity-alias
+      android:name="com.iamvijay.lifetrack.healthrationale.ViewPermissionUsageActivity"
+      android:exported="true"
+      android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+      android:targetActivity=".HealthRationaleActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+        <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+      </intent-filter>
+    </activity-alias>
+  </application>
+</manifest>

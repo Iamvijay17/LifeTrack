@@ -122,6 +122,7 @@ All require the `authenticated` role (`revoke … from public, anon`). `invoker`
 | `add_water` | `{"p_date":"2026-11-10","p_ml":250}` | `health_logs` row | — (amount clamped; total clamped 0–20000) |
 | `log_water` | `{"p_date":"2026-11-10","p_ml":250,"p_time":"13:05"}` (`p_time` optional) | `{"entry":{…water_logs…},"health":{…health_logs…}}` | `22023` "amount must be between 1 and 5000 ml" |
 | `delete_water_log` | `{"p_id":"<uuid>"}` | `health_logs` row | `P0002` "water entry not found" |
+| `import_health` | `{"p_days":[{"date":"2026-12-20","steps":8123}],"p_sessions":{"save":[],"remove":[]}}` | `{"days":[…health_logs…],"sessions":[…sleep_sessions…],"removed":[ids]}` | `22023` "Too much in one import." (over 62 days or 300 naps) |
 | `add_savings` | `{"p_goal":"<uuid>","p_paise":50000}` | `savings_goals` row | "Enter an amount greater than 0." / "Savings goal not found." |
 | `replace_exercise_logs` | `{"p_workout":"<uuid>","p_sets":[{"exercise_name":"Bench Press","exercise_id":null,"order_index":0,"set_number":1,"reps":8,"weight_kg":60}]}` | array of inserted `exercise_logs` | `P0002` "workout not found" |
 | `register_push_token` | `{"p_token":"ExpoPushToken[…]","p_platform":"android","p_device_name":"Pixel 7","p_install_secret":"<64 hex, kept on the phone>"}` (the secret is optional) | `null` | "not authenticated"; `23514` if the token pattern or platform is invalid; `42501` if another phone registered the token (0039) |

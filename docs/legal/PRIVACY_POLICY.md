@@ -12,6 +12,8 @@ LifeTrack is a personal life-tracking app (planner, habits, learning, jobs, fitn
 
 **What you enter.** Everything you put into the app: tasks, habits and check-ins, study sessions, job applications and interviews, workouts and body measurements, sleep, water, steps and weight, transactions, budgets and savings goals, notes and journal entries, goals, reminders and focus sessions. Some of this (health, fitness and financial information) can be sensitive. You decide what to record; none of it is required.
 
+**Health Connect (Android, only if you connect it).** If you choose to connect Health Connect, the app reads your daily steps, your sleep times and your weight from it, for the types you allow, starting with the last 30 days. They are saved to your account like the values you type, so you can see them on your other devices, and are used only to fill in your health log, charts and scores. The app never writes to Health Connect. We do not sell this data, share it with third parties for their own purposes, or use it for ads, credit decisions or AI training. Our use of it follows the Health Connect permissions policy, including its limited use requirements. You can stop at any time in the app or in your phone's Health Connect settings; values already imported stay until you delete them.
+
 **Settings.** Your time zone, currency, theme, targets and notification preferences.
 
 **Notifications.** If you turn on push notifications on a phone, we store a device push token, the platform (iOS or Android) and an optional device name so we can send your own reminders to that device. We remove the token when you sign out of that device or turn the setting off.
@@ -22,7 +24,7 @@ LifeTrack is a personal life-tracking app (planner, habits, learning, jobs, fitn
 We do not sell your data. We do not show ads. We do not use third-party analytics or advertising SDKs. We do not use your data to train AI models, and the app has no AI assistant features.
 
 ## How we use it
-To provide the app and sync it across your devices; to send the reminders and notifications you set up; to secure accounts and prevent abuse; and to respond to your support requests. Our legal basis (where such a concept applies) is performing our contract with you, our legitimate interest in running a secure service, and your consent for push notifications.
+To provide the app and sync it across your devices; to send the reminders and notifications you set up; to secure accounts and prevent abuse; and to respond to your support requests. Our legal basis (where such a concept applies) is performing our contract with you, our legitimate interest in running a secure service, and your consent for push notifications and for reading Health Connect.
 
 ## Who processes it
 - **Supabase** (database, authentication, realtime and server functions) stores your account and app data. Region: [region].
@@ -37,6 +39,7 @@ We keep your data while your account exists. Data is held in Supabase's infrastr
 - **Access and export:** the web app (Export page) lets you download a JSON backup and CSV files of your data.
 - **Correct or delete records:** edit or delete anything in the app at any time.
 - **Delete your account:** *Settings > Delete account* in the app (web and mobile). This permanently deletes your account and all of your data. It cannot be undone.
+- **Health Connect:** disconnect in *Sleep & Health > Health Connect* in the Android app, or take back the permissions in your phone's Health Connect settings.
 - **Notifications:** turn push off in the app's Notifications settings or in your phone's system settings.
 - You may also have rights under local law (for example access, correction, erasure, portability, withdrawal of consent, or complaint to a regulator, including under India's Digital Personal Data Protection Act, 2023, or the GDPR). Contact us at [support email] and we will respond within [30] days.
 

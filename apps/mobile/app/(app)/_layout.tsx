@@ -4,6 +4,7 @@ import { RealtimeSync } from '../../src/providers/RealtimeSync'
 import { ThemeSync } from '../../src/providers/ThemeSync'
 import { NotificationsBootstrap } from '../../src/features/notifications/Bootstrap'
 import { QuickLogSync } from '../../src/features/quicklog/QuickLogSync'
+import { HealthConnectRunner } from '../../src/features/healthconnect/HealthConnectRunner'
 import { RecurringRunner } from '../../src/features/finance/RecurringRunner'
 import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
 import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
@@ -27,6 +28,7 @@ export default function AppLayout() {
       <NotificationsBootstrap />
       <QuickLogSync />
       <RecurringRunner />
+      <HealthConnectRunner />
       <SmartUiHost />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" />

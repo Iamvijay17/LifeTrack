@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
-import { cardioSteps } from '@lifetrack/core/fitness'
+import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { assertWaterCoversDrinks, drinksStayNote, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
@@ -13,10 +13,12 @@ import { api, store } from '../../../src/data/client'
 import { useTable } from '../../../src/data/useTable'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
+import { useAuth } from '../../../src/providers/AuthProvider'
 import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useZodForm } from '../../../src/hooks/useZodForm'
 import { useTheme } from '../../../src/providers/ThemeProvider'
+import { HealthConnectCard, ImportedNote } from '../../../src/features/healthconnect/parts'
 import { WaterSheet } from '../../../src/features/health/WaterSheet'
 import { BodyCard } from '../../../src/features/health/BodyCard'
 import { History } from '../../../src/features/health/History'
@@ -62,6 +64,7 @@ export default function Health() {
   const { colors } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
+  const { session } = useAuth()
   const { data, loading, refreshing, error, refetch } = useTables('health_logs', 'workouts')
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
@@ -101,7 +104,7 @@ export default function Health() {
     if (drinksMl) await api.addWater(day, drinksMl)
   })
   const h: any = useMemo(() => healthSummary(logs, today), [logs, today])
-  const cardio = cardioSteps(data.workouts, today)
+  const cardio = addedCardioSteps(h.todayLog, data.workouts, today)
   const stepsToday = (h.todayLog?.steps ?? 0) + cardio
   const sleepGoal = sleepGoalOf(settings)
   const { consistency, energy }: any = useMemo(() => {
@@ -139,6 +142,7 @@ export default function Health() {
           <Card>
             <Txt variant="heading">Daily log</Txt>
             <DateNav date={day} today={today} onChange={setDate} />
+            <ImportedNote log={log} />
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
               <TimeField label="Bedtime" value={values.bedtime} onChange={(v) => set('bedtime', v)} error={errors.bedtime} clearable />
               <TimeField label="Wake-up" value={values.wake_time} onChange={(v) => set('wake_time', v)} error={errors.wake_time} clearable />
@@ -176,6 +180,7 @@ export default function Health() {
               ['Avg energy', energy != null ? `${energy} / 5` : null],
             ]}
           />
+          <HealthConnectCard userId={session?.user?.id ?? null} tz={settings.timezone} />
           <BodyCard logs={logs} latestKg={h.latestWeight} today={today} />
           <History logs={logs} today={today} goalMinutes={sleepGoal} onSelect={setDate} />
           </View>

@@ -125,7 +125,7 @@ sleep goal), `workout_plan` jsonb (`{}`; `{"0".."6": routine uuid | "rest" | nul
 | `workouts` | `routine_id` FK set null; `workout_date`; `name` ('Workout'); `kind` (`strength|cardio|mixed|other`); `status` (`completed|skipped|rest`); `duration_minutes` 0–1440; `cardio_minutes`; `cardio_distance_km numeric(6,2)`; `notes` | `(user_id, workout_date)`, partial `routine_id` |
 | `exercise_logs` | `workout_id` FK cascade; `exercise_id` FK set null; `exercise_name`; `order_index`; `set_number` ≥ 1; `reps` ≥ 0; `weight_kg numeric(6,2)` ≥ 0. No `updated_at` | `(workout_id)`, `(user_id, exercise_name)`, partial `exercise_id` |
 | `body_measurements` | `measured_on`; `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm numeric(5,1)`; `body_fat_pct numeric(4,1)`; `notes`. **U** `(user_id, measured_on)` | unique index |
-| `health_logs` | `log_date` (the **wake-up** date); `bedtime`, `wake_time time`; `sleep_minutes` 0–1440; `water_ml` 0–20000; `steps` 0–200000; `energy_level` 1–5; `weight_kg` 20–500; `notes`. **U** `(user_id, log_date)` | `(user_id, updated_at)` |
+| `health_logs` | `log_date` (the **wake-up** date); `bedtime`, `wake_time time`; `sleep_minutes` 0–1440; `water_ml` 0–20000; `steps` 0–200000; `energy_level` 1–5; `weight_kg` 20–500; `notes`; `imported jsonb` (what the last import wrote, 0042). **U** `(user_id, log_date)` | `(user_id, updated_at)` |
 
 ### 3.6 Food and nutrition (migrations 0009, 0010)
 
@@ -204,6 +204,7 @@ Two tables, RLS **on and no policies**, same as §3.10. Not part of JSON backups
 | `add_water(p_date, p_ml)` | RPC → `health_logs` | invoker | Atomic upsert of `water_ml`, clamped 0–20000 |
 | `log_water(p_date, p_ml, p_time)` | RPC → `jsonb {entry, health}` | invoker | Inserts a `water_logs` row and calls `add_water`; `p_ml` 1–5000 |
 | `delete_water_log(p_id)` | RPC → `health_logs` | invoker | Deletes the entry and subtracts its amount |
+| `import_health(p_days, p_sessions jsonb)` | RPC → `jsonb {days, sessions, removed}` | invoker | Writes a Health Connect import in one transaction; only empty values or its own earlier ones (0042) |
 | `add_savings(p_goal, p_paise)` | RPC → `savings_goals` | invoker | Atomic `saved_paise + p_paise` |
 | `replace_exercise_logs(p_workout, p_sets jsonb)` | RPC → rows | invoker | Replaces all sets of a workout in one transaction |
 | `register_push_token(token, platform, device_name[, install_secret])` | RPC | **definer** | Upserts a token, reassigning it to the caller; a claimed token only with the phone's secret (0039) |
@@ -264,6 +265,7 @@ All RPCs: `revoke all … from public, anon; grant execute … to authenticated`
 | `0020_life_map.sql` | `life_map_nodes`, `life_map_links`, `life_map_positions`; `life_map_forget()` triggers on goals, habits, tasks, milestones and custom nodes | **Life Map** (see [LIFE_MAP.md](LIFE_MAP.md)). Additive; numbered 0020 because `0019` is Automation |
 | `0014_device_keys.sql` | `device_keys`, `device_key_challenges`; the `dk_*` and phone-key list / rename / remove functions; `app_unlocks.method` accepts `device`; a trigger on `user_security` | **Fingerprint / face unlock on phones** (see [APP_SECURITY.md §9](APP_SECURITY.md)). Needs `0012` first. Without it the phone offers the PIN only |
 | `0039_push_token_proof_and_test_limit.sql` | `push_token_claims`, four-argument `register_push_token`, limit in `queue_webhook_test` | Push token takeover, webhook test flood |
+| `0042_health_import.sql` | `health_logs.imported`, `sleep_sessions.imported` (one row per source record), `import_health()` | **Health Connect import** (see [HEALTH_AUDIT.md](HEALTH_AUDIT.md), P2). Additive; needs `0034`. Everything else works without it |
 
 Operational notes:
 

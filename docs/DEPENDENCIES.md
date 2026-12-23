@@ -1,7 +1,7 @@
 # Dependencies
 
 Source of truth: each `package.json` and `pnpm-lock.yaml` (pnpm 10.28.0 workspace). Ranges below are the declared ranges; "installed" versions are those found in `node_modules` when this document was written.
-Direct counts: web 36 (22 runtime, 14 dev), mobile 40, `core` 3, `data` 7, `schemas` 7, `utils` 3, root dev tooling 9. Transitive dependencies are resolved by the lockfile (≈ 528 KB) and are not listed; use
+Direct counts: web 36 (22 runtime, 14 dev), mobile 42, `core` 3, `data` 7, `schemas` 7, `utils` 3, root dev tooling 9. Transitive dependencies are resolved by the lockfile (≈ 528 KB) and are not listed; use
 `pnpm why <pkg>` or `pnpm list --depth 1 --filter <workspace>` for the tree.
 
 ## 1. Web app (`apps/web`)
@@ -38,6 +38,8 @@ Direct counts: web 36 (22 runtime, 14 dev), mobile 40, `core` 3, `data` 7, `sche
 | `expo-secure-store` | Session storage in keychain/keystore |
 | `expo-notifications`, `expo-device`, `expo-haptics` | Push + local notifications, device name, haptics |
 | `@react-native-async-storage/async-storage` 2.2.0 | Notification bookkeeping (e.g. "already asked for permission"); the auth session uses SecureStore instead |
+| `react-native-health-connect` 5.2.0 | Health Connect, Android only, read only (6.x needs React Native 0.89) |
+| `expo-build-properties` ~58.0.12 | Sets the Android minimum version to 26, which Health Connect needs |
 | `@expo/vector-icons` ^15.1.1 | Icons |
 | `zod` ^4.6.6 | Forms |
 | Dev: `jest` ^29.7.0, `jest-expo` ~58.0.13, `@testing-library/react-native` ^14.1.0, `react-test-renderer` 19.3.0, `vitest`, `js-yaml` (reads Maestro flows in a test), `typescript` | Tests and types |

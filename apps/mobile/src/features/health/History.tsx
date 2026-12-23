@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { HISTORY_METRIC_FILTERS, filterHistory, paginate } from '@lifetrack/core/healthTracking'
+import { importedNote } from '@lifetrack/core/healthImport'
 import { historyLine } from '@lifetrack/core/health'
 import { SLEEP_QUALITY_LABELS, fmtDay, sleepQualityLabel } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -45,7 +46,7 @@ export function History({ logs, today, goalMinutes, onSelect }: { logs: any[]; t
           {shown.rows.map((x: any) => (
             <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Open ${fmtDay(x.log_date, 'd MMMM')}`} onPress={() => onSelect(x.log_date)} style={{ paddingVertical: 10, minHeight: 44 }}>
               <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(x.log_date, x.log_date.slice(0, 4) === today.slice(0, 4) ? 'EEE, d MMM' : 'EEE, d MMM yyyy')}</Text>
-              <Txt variant="small" muted>{[x.sleep_quality ? `${sleepQualityLabel(x.sleep_quality)} sleep` : '', historyLine(x)].filter(Boolean).join('  ·  ')}</Txt>
+              <Txt variant="small" muted>{[x.sleep_quality ? `${sleepQualityLabel(x.sleep_quality)} sleep` : '', historyLine(x), importedNote(x)].filter(Boolean).join('  ·  ')}</Txt>
             </Pressable>
           ))}
           {shown.pages > 1 ? (

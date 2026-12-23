@@ -1,6 +1,6 @@
 import { weekday, dateStrInTz } from '@lifetrack/utils'
 import { isScheduled } from './streaks'
-import { cardioSteps, stepsForDay } from './fitness'
+import { addedCardioSteps, stepsForDay } from './fitness'
 import { countedMinutes, isStudying } from './learning'
 
 const EXCLUDED_TASK = ['cancelled', 'skipped']
@@ -75,7 +75,7 @@ export function dailyProgress({
   }
   if ((settings.steps_goal ?? 0) > 0) {
     const steps = stepsForDay(health, workouts, date)
-    const fromCardio = cardioSteps(workouts, date)
+    const fromCardio = addedCardioSteps(health, workouts, date)
     items.push({
       key: 'steps',
       label: 'Steps',

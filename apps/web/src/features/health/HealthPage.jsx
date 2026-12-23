@@ -10,7 +10,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { averageSleep, healthWeek, recentLogs, weightSeries } from '@/domain/health'
 import { bodyPrefsOf } from '@lifetrack/core/healthTracking'
-import { cardioSteps } from '@lifetrack/core/fitness'
+import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { drinksTotal, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
 import { BodyCard } from './BodyCard'
@@ -57,7 +57,7 @@ export default function HealthPage() {
   const sleep = useMemo(() => averageSleep(week), [week])
   const weight = useMemo(() => weightSeries(logs, 30), [logs])
   const todayLog = logs.find((h) => h.log_date === today)
-  const cardio = cardioSteps(data.workouts, today)
+  const cardio = addedCardioSteps(todayLog, data.workouts, today)
   const sleepGoal = sleepGoalOf(settings)
   // Consistency over the last 14 logged days, so one late night doesn't define the picture.
   const recent = useMemo(() => recentLogs(logs).slice(0, 14), [logs])

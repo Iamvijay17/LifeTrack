@@ -201,6 +201,26 @@ export function createApi(store) {
     return row
   }
 
+  /**
+   * Writes a planned Health Connect import (planImport in @lifetrack/core/healthImport) in one transaction. The database checks again that it only fills
+   * empty values or refreshes its own (migration 0042), so nothing a person typed is overwritten.
+   * @param {object[]} days
+   * @param {{ save?: object[], remove?: string[] }} [sessions]
+   */
+  async function importHealth(days, sessions = {}) {
+    let out
+    try {
+      out = await store.rpc('import_health', { p_days: days, p_sessions: sessions })
+    } catch (e) {
+      if (e?.code === 'PGRST202' || e?.code === '42883')
+        throw new AppError('Your database cannot store imported health data yet. In Supabase → SQL Editor, run supabase/migrations/0042_health_import.sql once, then sync again.', { code: e.code, cause: e })
+      throw e
+    }
+    if (out.days.length) store.patch('health_logs', out.days)
+    if (out.sessions.length || out.removed.length) store.patchGroup('sleep_sessions', (s) => out.removed.includes(s.id) || out.sessions.some((x) => x.id === s.id), out.sessions)
+    return out
+  }
+
   // ---------------------------------------------------------------- nutrition
   /**
    * Logs one drink of water. The database writes the entry AND raises the day's total in health_logs in one transaction, so the entry list
@@ -687,5 +707,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }
