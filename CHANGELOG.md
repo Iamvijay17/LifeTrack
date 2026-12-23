@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Android home screen widget)
+*LifeTrack today* shows today's tasks and habits, water, the 7-day Life Score and the streak on the Android home screen. Tick a task or habit, or add 250 ml of water, without opening the app; tapping anywhere else opens the matching
+screen. It follows light and dark, says when it is offline or a tap was not saved, and is blank when signed out or while an app or module lock is switched on. Needs a new build of the phone app; no migration. See `docs/ANDROID_WIDGET.md`.
+
 ### Added (MCP server: more things a connected app can record)
 Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
 

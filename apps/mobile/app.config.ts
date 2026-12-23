@@ -58,6 +58,14 @@ const config: ExpoConfig = {
     'expo-dev-client',
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 180, resizeMode: 'contain', backgroundColor: '#FAFAFA', dark: { image: './assets/splash-icon.png', backgroundColor: DARK } }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: BRAND, defaultChannel: 'reminders' }],
+    // The home screen widget (src/features/widget, docs/ANDROID_WIDGET.md). `name` is also the Java class and the name the code draws to: renaming it removes the
+    // widget from everyone's home screen. 30 minutes is the shortest period Android allows.
+    ['react-native-android-widget', {
+      widgets: [{
+        name: 'TodayWidget', label: 'LifeTrack today', description: 'Tasks, habits, water, Life Score and streak. Tick things off without opening the app.',
+        minWidth: '250dp', minHeight: '140dp', targetCellWidth: 4, targetCellHeight: 3, resizeMode: 'horizontal|vertical', updatePeriodMillis: 30 * 60 * 1000,
+      }],
+    }],
   ],
   extra: {
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,

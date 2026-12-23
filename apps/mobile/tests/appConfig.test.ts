@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const load = async () => { vi.resetModules(); return (await import('../app.config')).default }
@@ -16,6 +17,14 @@ describe('app.config.ts', () => {
     const c: any = await load()
     expect(c.android.permissions).toEqual(['REQUEST_INSTALL_PACKAGES'])
     expect(c.ios.infoPlist).not.toHaveProperty('REQUEST_INSTALL_PACKAGES')
+  })
+  it('registers the home screen widget under the name the code draws to, and starts from an entry file that loads its background handler', async () => {
+    const c: any = await load()
+    const [, options] = c.plugins.find((p: any) => Array.isArray(p) && p[0] === 'react-native-android-widget')
+    const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
+    expect(options.widgets.map((w: any) => w.name)).toEqual([/WIDGET_NAME = '(\w+)'/.exec(read('../src/features/widget/index.ts'))![1]])
+    expect(JSON.parse(read('../package.json')).main).toBe('index.ts')
+    expect(read('../index.ts')).toMatch(/import 'expo-router\/entry'[\s\S]*features\/widget\/register/)
   })
   it('only ever reads PUBLIC values into the bundle', async () => {
     vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'anon'); vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'SERVICE-SECRET')

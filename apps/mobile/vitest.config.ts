@@ -9,7 +9,7 @@ export default defineConfig({
       include: ['src/lib/**/*.ts', 'src/data/**/*.ts', 'src/hooks/**/*.ts', 'src/features/**/*.ts'],
       exclude: [
         'src/data/client.ts', 'src/data/useTable.ts', 'src/lib/supabase.ts', 'src/lib/security.ts', 'src/lib/haptics.ts', 'src/lib/signOut.ts', 'src/lib/modules.ts', 'src/features/appUpdate/native.ts',
-        'src/features/notifications/index.ts', 'src/features/quicklog/index.ts', 'src/features/quicklog/task.ts', 'src/hooks/useFocusTimer.ts', 'src/hooks/useNow.ts', 'src/hooks/useToday.ts', 'src/hooks/useAction.ts', 'src/hooks/useTables.ts', 'src/hooks/useSettings.ts',
+        'src/features/notifications/index.ts', 'src/features/quicklog/index.ts', 'src/features/quicklog/task.ts', 'src/features/widget/index.ts', 'src/features/widget/register.ts', 'src/hooks/useFocusTimer.ts', 'src/hooks/useNow.ts', 'src/hooks/useToday.ts', 'src/hooks/useAction.ts', 'src/hooks/useTables.ts', 'src/hooks/useSettings.ts',
         // Smart banners: React hooks and AsyncStorage/router glue, exercised by the component tests (tests-rn/smartUi); the rules they call live in @lifetrack/core.
         'src/features/smart/**',
       ],
