@@ -10,6 +10,7 @@ import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, SelectField } from '../../ui/controls'
 import { ExercisePickerField } from './ExercisePickerField'
+import { RestLength, WorkoutFooter } from './RestTimer'
 import { Button, Field } from '../../ui'
 
 const multiline = { multiline: true, numberOfLines: 2, style: { minHeight: 64, textAlignVertical: 'top' as const, paddingTop: 12 } }
@@ -88,7 +89,7 @@ export function WorkoutForm({ visible, workout, sets, routines, library, today, 
   }
   const kind = values.kind
   return (
-    <Sheet visible={visible} title={workout ? 'Edit workout' : 'Log workout'} onClose={onClose} footer={<Button title={workout ? 'Save changes' : 'Log workout'} onPress={save} loading={pending} />}>
+    <Sheet visible={visible} title={workout ? 'Edit workout' : 'Log workout'} onClose={onClose} footer={<WorkoutFooter title={workout ? 'Save changes' : 'Log workout'} onSave={save} saving={pending} canRest={kind !== 'cardio'} />}>
       <DateField label="Date" value={values.workout_date} onChange={(v) => set('workout_date', v)} error={errors.workout_date} />
       <SelectField label="Routine (optional)" value={values.routine_id} onChange={pick} options={[{ value: '', label: 'Freestyle' }, ...routines.filter((r) => !r.archived_at).map((r) => ({ value: r.id, label: r.name }))]} />
       <Field label="Name" value={values.name} onChangeText={(t) => set('name', t)} error={errors.name} maxLength={80} />
@@ -99,6 +100,7 @@ export function WorkoutForm({ visible, workout, sets, routines, library, today, 
         <Field label="Distance (km)" value={String(values.cardio_distance_km ?? '')} onChangeText={(t) => set('cardio_distance_km', t as any)} error={errors.cardio_distance_km} keyboardType="decimal-pad" maxLength={6} />
       </>) : null}
       {kind !== 'cardio' ? (<>
+        <RestLength />
         {ex.map((e, i) => (
           <View key={i} style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10 }}>
             <ExercisePickerField label={`Exercise ${i + 1} (from library)`} library={library} onChange={(v) => editEx(i, { name: v })} />

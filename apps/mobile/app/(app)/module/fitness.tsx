@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, weekday } from '@lifetrack/utils'
-import { personalRecords, recordText } from '@lifetrack/core/records'
+import { bestEstimates, estimateText, MAX_ESTIMATE_REPS, personalRecords, recordText } from '@lifetrack/core/records'
 import { DAY_NAMES, dayStatus, exerciseGroups, fitnessWeek, measurementLine, offDayWorkout, planFor, sortedHistory, summarizeSets, todayHeadline, weightHistory, workoutMeta } from '@lifetrack/core/fitness'
 import { store } from '../../../src/data/client'
 import { useTables } from '../../../src/hooks/useTables'
@@ -48,6 +48,7 @@ export default function Fitness() {
   const planToday = planFor(today, plan, routines)
   const history: any[] = sortedHistory(data.workouts)
   const records: any[] = useMemo(() => personalRecords(data.exercise_logs, data.workouts), [data.exercise_logs, data.workouts])
+  const estimates = useMemo(() => bestEstimates(data.exercise_logs, data.workouts), [data.exercise_logs, data.workouts])
   const { lib, groups } = exerciseGroups(data.exercises) as any
   const m = menu
 
@@ -141,9 +142,13 @@ export default function Fitness() {
                     <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{r.name}</Text>
                     <Txt variant="small" muted>{fmtDay(r.date, 'd MMM yyyy')}</Txt>
                   </View>
-                  <Text style={{ color: colors.foreground, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{recordText(r)}</Text>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={{ color: colors.foreground, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{recordText(r)}</Text>
+                    {estimates.has(r.name) ? <Txt variant="small" muted>{estimateText(estimates.get(r.name))}</Txt> : null}
+                  </View>
                 </View>
               ))}
+              {records.slice(0, 5).some((r) => estimates.has(r.name)) ? <Txt variant="small" muted>{`Est. 1RM is an estimate of the most you could lift once (Epley formula, sets of 1–${MAX_ESTIMATE_REPS} reps), not a tested maximum.`}</Txt> : null}
             </Card>
           ) : null}
           {tab === 'history' ? (history.length === 0

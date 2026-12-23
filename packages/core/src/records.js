@@ -44,3 +44,37 @@ export function exerciseProgress(logs, workouts, name) {
 }
 
 export const recordText = (r) => (r.weight > 0 ? `${r.weight} kg × ${r.reps}` : `${r.reps} reps`)
+
+// ------------------------------------------------- estimated one-rep max
+export const MAX_ESTIMATE_REPS = 12 // the formula drifts too far above this
+
+/** Epley estimate of a one-rep max in kg: weight × (1 + reps / 30). One rep is the weight itself. null: bodyweight, empty, or too many reps. */
+export function estimatedOneRepMax(weight, reps) {
+  const w = Number(weight), r = Number(reps)
+  if (!(w > 0) || !Number.isFinite(w) || !(r >= 1) || r > MAX_ESTIMATE_REPS) return null
+  return r === 1 ? w : w * (1 + r / 30)
+}
+
+const round1 = (n) => Math.round(n * 10) / 10
+
+/** Each exercise's best estimate, by name: { value (kg, 1 decimal), weight, reps, date }. On a tie the earliest set keeps it. */
+export function bestEstimates(logs, workouts) {
+  const best = new Map()
+  for (const s of countedSets(logs, workouts)) {
+    const raw = estimatedOneRepMax(s.weight, s.reps)
+    if (raw != null && raw > (best.get(s.name)?.raw ?? 0)) best.set(s.name, { raw, weight: s.weight, reps: s.reps, date: s.date })
+  }
+  return new Map([...best].map(([name, { raw, ...b }]) => [name, { value: round1(raw), ...b }]))
+}
+
+/** The best estimate of each training day for an exercise, oldest first. Days without a set that allows an estimate are left out. */
+export function estimateHistory(logs, workouts, name) {
+  const byDay = new Map()
+  for (const s of countedSets(logs, workouts)) {
+    const raw = s.name === name ? estimatedOneRepMax(s.weight, s.reps) : null
+    if (raw != null) byDay.set(s.date, Math.max(byDay.get(s.date) ?? 0, raw))
+  }
+  return [...byDay].map(([date, raw]) => ({ date, estimate: round1(raw) }))
+}
+
+export const estimateText = (e) => `Est. 1RM ${e.value} kg`

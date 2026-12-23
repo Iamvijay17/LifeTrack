@@ -77,6 +77,31 @@ test.describe('fitness', () => {
     await expect(page.getByText('Waist 81')).toBeVisible()
   })
 
+  test('rest timer: runs beside the form through a page change and a reload, and never blocks logging', async ({ page }) => {
+    await register(page)
+    await page.goto('/fitness')
+    await createRoutine(page)
+    await page.getByRole('button', { name: 'Actions for Push day' }).click()
+    await page.getByRole('menuitem', { name: 'Start workout' }).click()
+    const dlg = page.getByRole('dialog')
+    await dlg.getByRole('tab', { name: '3:00' }).click()
+    await dlg.getByRole('button', { name: 'Start rest' }).click()
+    await expect(dlg.getByRole('timer')).toHaveText(/^(3:00|2:5\d)$/)
+    await expect(dlg.getByRole('button', { name: 'Skip rest' })).toBeFocused()
+    await dlg.getByRole('button', { name: 'Log workout' }).click()
+    await expect(page.getByText('Workout logged').first()).toBeVisible()
+    await page.goto('/habits')
+    await page.goto('/fitness')
+    await page.getByRole('button', { name: 'Log workout' }).first().click()
+    await expect(dlg.getByRole('timer')).toHaveText(/^2:\d\d$/)
+    await dlg.getByRole('button', { name: 'Skip rest' }).click()
+    await expect(dlg.getByRole('tab', { name: '3:00' })).toHaveAttribute('aria-selected', 'true') // remembered
+    await dlg.getByRole('button', { name: 'Cancel' }).click()
+    // 3 sets × 10 reps × 60 kg: Epley says 80 kg
+    await page.getByRole('tab', { name: 'Progress' }).click()
+    await expect(page.getByText('Est. 1RM 80 kg')).toBeVisible()
+  })
+
   test('exercise library: add and remove', async ({ page }) => {
     await register(page)
     await page.goto('/fitness')

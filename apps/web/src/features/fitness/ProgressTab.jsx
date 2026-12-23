@@ -6,7 +6,15 @@ import { EmptyState } from '@/components/shared/states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
-import { exerciseProgress, personalRecords, recordText } from '@lifetrack/core/records'
+import {
+  MAX_ESTIMATE_REPS,
+  bestEstimates,
+  estimateHistory,
+  estimateText,
+  exerciseProgress,
+  personalRecords,
+  recordText,
+} from '@lifetrack/core/records'
 import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
 
@@ -14,18 +22,23 @@ const METRICS = [
   { value: 'weight', label: 'Top weight', unit: 'kg' },
   { value: 'volume', label: 'Volume', unit: 'kg' },
   { value: 'reps', label: 'Top reps', unit: 'reps' },
+  { value: 'estimate', label: 'Est. 1RM', unit: 'kg' },
 ]
 
 /** Personal records and how one exercise has moved over time. Both come straight from logged sets. */
 export function ProgressTab({ logs, workouts, onLog }) {
   const records = useMemo(() => personalRecords(logs, workouts), [logs, workouts])
+  const estimates = useMemo(() => bestEstimates(logs, workouts), [logs, workouts])
   const [picked, setPicked] = useState('')
   const [metric, setMetric] = useState('weight')
   const exercise = records.some((r) => r.name === picked) ? picked : records[0]?.name
-  const series = useMemo(
-    () => (exercise ? exerciseProgress(logs, workouts, exercise).map((p) => ({ ...p, label: fmtDay(p.date, 'd MMM') })) : []),
-    [logs, workouts, exercise],
-  )
+  const estimating = metric === 'estimate'
+  const series = useMemo(() => {
+    if (!exercise) return []
+    const points = estimating ? estimateHistory(logs, workouts, exercise) : exerciseProgress(logs, workouts, exercise)
+    return points.map((p) => ({ ...p, label: fmtDay(p.date, 'd MMM') }))
+  }, [logs, workouts, exercise, estimating])
+  const best = estimates.get(exercise)
   const unit = METRICS.find((m) => m.value === metric).unit
   if (records.length === 0)
     return (
@@ -59,9 +72,15 @@ export function ProgressTab({ logs, workouts, onLog }) {
           <Chart
             height={220}
             empty={series.length < 2}
-            emptyText="Train this exercise on two or more days to see a trend."
+            emptyText={
+              estimating
+                ? `Log a weighted set of 1–${MAX_ESTIMATE_REPS} reps on two or more days to see a trend.`
+                : 'Train this exercise on two or more days to see a trend.'
+            }
             summary={
-              latest ? `${exercise}, ${series.length} training days. Latest ${latest[metric]} ${unit} on ${latest.label}.` : undefined
+              latest
+                ? `${exercise}, ${series.length} training days. Latest ${estimating ? 'estimated one-rep max ' : ''}${latest[metric]} ${unit} on ${latest.label}.`
+                : undefined
             }
           >
             <LineChart data={series}>
@@ -79,6 +98,12 @@ export function ProgressTab({ logs, workouts, onLog }) {
               />
             </LineChart>
           </Chart>
+          {estimating && (
+            <p className="text-xs text-muted-foreground">
+              {best && `Best: ${best.value} kg, from ${recordText(best)} on ${fmtDay(best.date, 'd MMM yyyy')}. `}
+              An estimate of the most you could lift once (Epley formula, sets of 1–{MAX_ESTIMATE_REPS} reps), not a tested maximum.
+            </p>
+          )}
         </CardContent>
       </Card>
       <Card className="lg:col-span-2">
@@ -101,7 +126,14 @@ export function ProgressTab({ logs, workouts, onLog }) {
                     {fmtDay(r.date, 'd MMM yyyy')} · {plural(r.sessions, 'session')}
                   </p>
                 </div>
-                <span className="shrink-0 font-bold tabular-nums tracking-tight">{recordText(r)}</span>
+                <div className="shrink-0 text-right tabular-nums">
+                  <p className="font-bold tracking-tight">{recordText(r)}</p>
+                  {estimates.has(r.name) && (
+                    <p className="text-xs text-muted-foreground" title="Estimated one-rep max">
+                      {estimateText(estimates.get(r.name))}
+                    </p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
