@@ -2,16 +2,17 @@ import { useEffect, useRef } from 'react'
 import { AppState } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
-import { clientNowTime, unreadCount } from '@lifetrack/core/reminders'
+import { clientNowTime } from '@lifetrack/core/reminders'
 import { healthCandidates, healthReminders } from '@lifetrack/core/healthWellness'
 import { healthRecapCandidates, healthRecapPrefs } from '@lifetrack/core/healthInsights'
 import { dueCandidates } from '@lifetrack/core/notificationSources'
-import { categoryEnabled } from '@lifetrack/core/notifications'
+import { categoryEnabled, countUnread } from '@lifetrack/core/notifications'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { useTable } from '../../data/useTable'
 import type { Row } from '../../data/queryStore'
+import { useNow } from '../../hooks/useNow'
 import { useSettings } from '../../hooks/useSettings'
 import { ensureChannels, pushService } from './index'
 import { notificationIdFromData, routeFromNotificationData } from './payload'
@@ -58,8 +59,8 @@ export function NotificationsBootstrap() {
     setTimeout(() => router.push(routeFromNotificationData(data) as never), 0) // let the navigator mount first on a cold start
   }, [last, router])
 
-  // App icon badge = unread notifications.
-  const unread = unreadCount(rows)
+  // App icon badge = what is unread in the inbox: a snoozed or dismissed one does not count, and a snoozed one counts again when it is due.
+  const unread = countUnread(rows, useNow(30_000))
   useEffect(() => { Notifications.setBadgeCountAsync(unread).catch(() => {}) }, [unread])
 
   // Fallback: if the server job is not running, turn due reminders into notifications from the app. It waits a short grace

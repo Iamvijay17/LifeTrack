@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 import { REMINDER_KINDS, REPEATS, clientNowTime, withAnchorDay } from '@lifetrack/core/reminders'
+import { PRIORITIES } from '@lifetrack/core/notifications'
 import { blankReminder, reminderFormSchema, reminderToForm, reminderToPayload } from '@lifetrack/schemas'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
@@ -30,8 +31,10 @@ export function ReminderForm({ visible, reminder, today, onClose }: { visible: b
       <Field label="Remind me to" value={values.title} onChangeText={(t) => set('title', t)} error={errors.title} placeholder="e.g. Pay electricity bill" autoFocus={!reminder} maxLength={160} />
       <ChipGroup label="Type" value={values.kind} options={REMINDER_KINDS as { value: typeof values.kind; label: string }[]} onChange={(v) => set('kind', v)} />
       <ChipGroup label="Repeat" value={values.repeat} options={REPEATS as { value: typeof values.repeat; label: string }[]} onChange={(v) => set('repeat', v)} />
+      <ChipGroup label="Priority (urgent breaks through quiet hours)" value={values.priority} options={PRIORITIES as { value: typeof values.priority; label: string }[]} onChange={(v) => set('priority', v)} />
       <DateField label="Date" value={values.remind_date} onChange={(v) => set('remind_date', v)} error={errors.remind_date} />
       <View style={{ flexDirection: 'row' }}><TimeField label={`Time (${settings.timezone})`} value={values.remind_time} onChange={(v) => set('remind_time', v)} error={errors.remind_time} /></View>
+      <Field label="Note (optional)" value={values.body} onChangeText={(t) => set('body', t)} error={errors.body} placeholder="Anything you want to see with the reminder" multiline maxLength={500} />
     </Sheet>
   )
 }
