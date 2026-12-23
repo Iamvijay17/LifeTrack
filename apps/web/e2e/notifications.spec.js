@@ -79,8 +79,10 @@ test.describe('notifications', () => {
     await drawer.getByTestId('notification').hover()
     await drawer.getByRole('button', { name: 'Dismiss Call dentist' }).click()
     await expect(drawer.getByTestId('notification')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Undo' }).click()
+    // (the snooze message may still be up, and it has an Undo of its own)
+    await page.locator('[data-sonner-toast]').filter({ hasText: 'Dismissed' }).getByRole('button', { name: 'Undo' }).click()
     await expect(drawer.getByTestId('notification')).toHaveCount(1)
+    await expect(drawer.getByTestId('notification')).toContainText('Call dentist')
 
     await page.keyboard.press('Escape')
     await expect(drawer).toBeHidden()

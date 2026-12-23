@@ -15,11 +15,6 @@
     "reviewBy": "2027-02-01"
   },
   {
-    "id": "GHSA-c6wh-w8c3-cv3g",
-    "reason": "glob absolute `ignore` pattern bypass when the cwd contains braces, reachable only through @expo/cli and jest build/test tooling; never bundled into the app or run on user input. The fix is glob 14, a major bump inside expo's CLI: drop this entry when expo picks it up.",
-    "reviewBy": "2027-02-01"
-  },
-  {
     "id": "GHSA-c859-jr93-m5j4",
     "reason": "minimatch.escape() output mismatch, reachable only through @expo/cli build tooling; never bundled into the app or run on user input. The fix is minimatch 11, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
@@ -37,6 +32,41 @@
   {
     "id": "GHSA-9j36-46c5-8qff",
     "reason": "css-what is only used by react-native-svg's SvgXml/SvgCss/SvgUri parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); the code is in the bundle but no input ever reaches it. The fix is css-what 8, two majors past what css-select needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-rwwr-mcmf-whxp",
+    "reason": "plist's binary parser (parseBinary) arrived in plist 5; the installed 3.1.1 only reads XML plists, so the vulnerable code is not there. It is reachable only through @expo/config-plugins (xcode > simple-plist) at native build time, on this project's own files. The fix is plist 5, ESM-only and two majors past what simple-plist needs: drop this entry when expo picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-qx47-vpjg-465w",
+    "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-f3vc-4w2g-4762",
+    "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-5pwf-qwq7-cwxj",
+    "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-pvqx-4ghw-x6gp",
+    "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
     "reviewBy": "2027-02-01"
   }
 ]
