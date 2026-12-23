@@ -5,8 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { buildCalendarItems } from '@lifetrack/core/calendar'
 import { calendarPrefs, eventsNear, stepDate, viewRange } from '@lifetrack/core/calendarView'
 import { addDays, isValidDay, localDayMinutes, monthStart } from '@lifetrack/utils'
-import { api, queryClient } from '../../../src/data/client'
-import { tableKey } from '../../../src/data/queryStore'
+import { api } from '../../../src/data/client'
 import { DayList } from '../../../src/features/calendar/DayList'
 import { ItemDetails } from '../../../src/features/calendar/ItemDetails'
 import { ItemForm, type FormState } from '../../../src/features/calendar/ItemForm'
@@ -26,7 +25,6 @@ import { Button, Card, Txt } from '../../../src/ui'
 // The calendar itself needs these. The rest is context (interviews, reminders, deadlines): if one of them cannot be read, the calendar still works and says so.
 const CORE = ['tasks', 'calendar_events', 'calendar_event_exceptions'] as const
 const CONTEXT = ['interview_events', 'job_applications', 'reminders', 'goals', 'milestones', 'recurring_rules', 'learning_topics'] as const
-const loadedOnce = () => CORE.every((t) => queryClient.getQueryData(tableKey(t)) !== undefined)
 
 export default function Calendar() {
   const { colors } = useTheme()
@@ -70,17 +68,15 @@ export default function Calendar() {
   const select = useCallback((d: string) => setPicked(d), [])
   const create = () => setForm({ date })
   const refetch = () => Promise.all([core.refetch(), context.refetch()])
-  // Offline, or the server failed: what this phone already has stays on screen, with a note instead of an error page.
-  const stale = !!core.error && loadedOnce()
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(core.refreshing || context.refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <ModuleHeader title="Calendar" action={<Button title="＋ New" accessibilityLabel="New event or task" onPress={create} />} />
-        <DataGate loading={core.loading} error={stale ? null : core.error} onRetry={refetch}>
-          {stale || context.error ? (
+        <DataGate loading={core.loading} error={core.error} onRetry={refetch}>
+          {context.error ? (
             <Card>
-              <Txt variant="small" muted>{stale ? 'Could not refresh. Showing what was last loaded.' : 'Some interviews, reminders or deadlines could not be loaded.'}</Txt>
+              <Txt variant="small" muted>Some interviews, reminders or deadlines could not be loaded.</Txt>
               <Button title="Try again" variant="ghost" onPress={refetch} />
             </Card>
           ) : null}
