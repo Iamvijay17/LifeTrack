@@ -13,7 +13,7 @@ LifeTrack is one calm place for the things you are trying to get done and the ha
 • Habits: check in with one tap; daily, weekly or custom schedules with real streaks and a heatmap.
 • Career & learning: topics, goals and study sessions with a built-in timer.
 • Job search: track applications, statuses and interviews.
-• Fitness & health: workouts, body measurements, sleep, water and steps.
+• Fitness & health: workouts, body measurements, sleep, water and steps. On Android, bring in steps, sleep and weight from Health Connect if you like.
 • Finance: expenses, income, budgets and savings goals.
 • Focus timer, notes & journal, goals with milestones, and analytics that bring it together.
 • Reminders you control: optional push notifications, set in your own time zone.

@@ -147,9 +147,12 @@ const insertShapes = {
     awake_minutes: int().min(0).max(1440).nullable().optional(), sleep_disturbances: z.array(z.string().max(40)).max(10).optional(), sleep_environment: z.string().max(200).optional(),
     mood: int().min(1).max(5).nullable().optional(), stress: int().min(1).max(5).nullable().optional(), motivation: int().min(1).max(5).nullable().optional(),
     wellbeing: int().min(1).max(5).nullable().optional(), mood_tags: z.array(z.string().max(40)).max(10).optional(),
+    // What the last Health Connect import wrote here (0042); core/healthImport.js reads it.
+    imported: z.record(z.string(), z.unknown()).optional(),
   },
   sleep_sessions: {
     log_date: day, kind: z.enum(['nap', 'short_nap', 'custom']).optional(), start_time: time, end_time: time, duration_minutes: int().min(1).max(1439), notes: z.string().max(500).optional(),
+    imported: z.record(z.string(), z.unknown()).nullable().optional(),
   },
   foods: {
     name: str(1, 80), category: str(1, 40).optional(), base_key: str(1, 60).nullable().optional(), serving_label: str(1, 60).optional(),

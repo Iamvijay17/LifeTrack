@@ -45,7 +45,9 @@ const config: ExpoConfig = {
     package: ANDROID_PACKAGE,
     softwareKeyboardLayoutMode: 'resize',
     // The in-app update (More > App updates) hands the downloaded APK to Android's installer, which needs this permission.
-    permissions: ['REQUEST_INSTALL_PACKAGES'],
+    // The health permissions are read-only and asked for one by one, only when the person connects Health Connect (Sleep & Health > Health Connect).
+    // The page Android shows for "why does this app want this" is in modules/health-rationale.
+    permissions: ['REQUEST_INSTALL_PACKAGES', 'android.permission.health.READ_STEPS', 'android.permission.health.READ_SLEEP', 'android.permission.health.READ_WEIGHT'],
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', monochromeImage: './assets/adaptive-icon-monochrome.png', backgroundColor: DARK },
     // FCM credentials for Android push. Supplied as an EAS *file* secret (GOOGLE_SERVICES_JSON); never committed.
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
@@ -56,6 +58,8 @@ const config: ExpoConfig = {
     // Fingerprint / face unlock for the app lock. iOS refuses a biometric-protected Keychain item without NSFaceIDUsageDescription; Android needs USE_BIOMETRIC.
     ['expo-local-authentication', { faceIDPermission: 'LifeTrack uses Face ID to unlock the app, so you do not have to type your PIN.' }],
     'expo-dev-client',
+    // Health Connect's client library needs Android 8 (API 26); Expo's own minimum is 24.
+    ['expo-build-properties', { android: { minSdkVersion: 26 } }],
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 180, resizeMode: 'contain', backgroundColor: '#FAFAFA', dark: { image: './assets/splash-icon.png', backgroundColor: DARK } }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: BRAND, defaultChannel: 'reminders' }],
   ],

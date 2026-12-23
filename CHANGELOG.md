@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Health Connect import, Android)
+The phone app can bring in **steps, sleep and weight** from Android's Health Connect, read only and off until you connect it: **Sleep & Health → Health Connect** (also in Settings). It imports when you open the app (at most every half hour) and with **Sync now**, starting with the last 30 days. Only empty values are filled in: anything you type, change or clear stays yours, and a day or nap you delete is not imported again. Imported values are labelled on the phone and the web, and the cardio step estimate is no longer added on top of imported steps. iPhone (HealthKit) is not included. See `docs/HEALTH_AUDIT.md`, P2.
+**Run `supabase/migrations/0042_health_import.sql` before connecting**; until then a sync says so and everything else works. Needs a new Android build. **The Android app now needs Android 8 or later** (it was Android 7), and Health Connect itself needs Android 9.
+
 ### Added (Finance: bills and subscriptions, web and phone)
 Finance has a **Bills & subscriptions** tab: recurring expenses by due date (overdue, due soon, later, paused, ended), what they cost a month and a year whatever they repeat on, and which are subscriptions (the Subscriptions category). Add, edit, pause, cancel and restart there. **Mark paid** records the coming charge early, once, even from two devices or against the automatic posting. Monthly and yearly bills are announced three days ahead, on top of the day-before notice; nothing is announced while Finance is locked. A recurring charge recorded offline that another device also recorded no longer leaves a failed change behind. No migration.
 

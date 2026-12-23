@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep in step with "Health Connect" in docs/legal/PRIVACY_POLICY.md. -->
+<resources>
+  <string name="health_rationale_title">LifeTrack and your health data</string>
+  <string name="health_rationale_body">LifeTrack asks to read three things from Health Connect. You can allow any of them, or none.\n\n• Steps: your total for each day.\n• Sleep: when you fell asleep and woke up, and naps.\n• Weight: the last weigh-in of each day.\n\nWhy\nTo fill in your Sleep &amp; Health log, charts and daily score, so you do not have to type them.\n\nWhere it goes\nThe values are saved to your own LifeTrack account, like the ones you type, so you can see them on your other devices. LifeTrack never writes to Health Connect.\n\nWhat we do not do\nWe do not sell or share this data, use it for ads, or use it to train AI models.\n\nYour choice\nDisconnect at any time in Sleep &amp; Health, under Health Connect, or in your phone’s Health Connect settings. Imported values stay in your log until you delete them there. Deleting your account deletes all of them.</string>
+  <string name="health_rationale_policy">Read the full privacy policy</string>
+  <string name="health_rationale_close">Close</string>
+</resources>

@@ -11,6 +11,7 @@ import { LineChart } from '../../ui/charts'
 import { confirm } from '../../ui/confirm'
 import { ChipGroup, DateField, TimeField } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
+import { isImportedSession } from '@lifetrack/core/healthImport'
 import { Facts } from './Facts'
 
 const blank = (today: string) => ({ log_date: today, kind: 'nap', start_time: '', end_time: '', notes: '' })
@@ -51,7 +52,7 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
         {sessions.length === 0 ? <Txt muted>No naps logged.</Txt> : [...sessions].sort((a, b) => `${b.log_date}${b.start_time}`.localeCompare(`${a.log_date}${a.start_time}`)).slice(0, 30).map((s) => (
           <View key={s.id} style={{ paddingVertical: 8, gap: 6 }}>
             <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(s.log_date, 'EEE, d MMM')} · {sessionLabel(s.kind)}</Text>
-            <Txt variant="small" muted>{s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)} · {fmtDuration(s.duration_minutes)}{s.notes ? ` · ${s.notes}` : ''}</Txt>
+            <Txt variant="small" muted>{s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)} · {fmtDuration(s.duration_minutes)}{isImportedSession(s) ? ' · Health Connect' : ''}{s.notes ? ` · ${s.notes}` : ''}</Txt>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${sessionLabel(s.kind)} on ${fmtDay(s.log_date, 'd MMM')}`} onPress={() => open(s)} />
               <Button title="Delete" variant="ghost" accessibilityLabel={`Delete ${sessionLabel(s.kind)} on ${fmtDay(s.log_date, 'd MMM')}`} onPress={async () => { if (await confirm('Delete this sleep?')) remove(s.id) }} />

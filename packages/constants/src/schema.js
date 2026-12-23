@@ -171,7 +171,7 @@ export const DEFAULTS = {
   },
   exercise_logs: { exercise_id: null, order_index: 0, set_number: 1, reps: 0, weight_kg: 0 },
   body_measurements: { chest_cm: null, waist_cm: null, hips_cm: null, arm_cm: null, thigh_cm: null, body_fat_pct: null, notes: s },
-  sleep_sessions: { kind: 'nap', notes: s },
+  sleep_sessions: { kind: 'nap', notes: s, imported: null },
   health_logs: {
     bedtime: null,
     wake_time: null,
@@ -193,6 +193,7 @@ export const DEFAULTS = {
     mood_tags: [],
     weight_kg: null,
     notes: s,
+    imported: {},
   },
   foods: {
     category: 'Other',

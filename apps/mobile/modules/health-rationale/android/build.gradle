@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.iamvijay.lifetrack'
+version = '1.0.0'
+
+android {
+  namespace "com.iamvijay.lifetrack.healthrationale"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    // The same public address the app links its privacy policy to. Empty in a build without it, and the button is hidden.
+    resValue "string", "health_rationale_web_url", (System.getenv("EXPO_PUBLIC_WEB_URL") ?: "").replaceAll('/+$', '')
+  }
+  buildFeatures {
+    resValues true
+  }
+}

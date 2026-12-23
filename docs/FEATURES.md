@@ -157,7 +157,7 @@ with start/end photos. Cardio workouts add an estimated step count (≈1,300 ste
 
 Daily log per wake-up date: bedtime, wake time, sleep minutes, water (ml, atomic add), steps, energy 1–5, weight, notes. Week view, history, charts, sleep goal
 (Settings; stored in `habit_prefs`), sleep regularity, average energy, "sleep facts", water goal ring/glass, weight trend (Fitness → Body also charts it).
-Steps shown include the cardio estimate. Water entries from Food & Nutrition keep this day's total in step.
+Steps shown include the cardio estimate, unless the day's steps were imported. On Android, steps, sleep and weight can be imported from Health Connect ([HEALTH_AUDIT.md](HEALTH_AUDIT.md), P2). Water entries from Food & Nutrition keep this day's total in step.
 
 ## 12. Food & Nutrition ✅ — see [FOOD_NUTRITION.md](FOOD_NUTRITION.md)
 
