@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { CALENDAR_CATEGORIES, EVENT_COLORS, PRIORITY_META, REPEAT_PRESETS, describeRule } from '@/domain/calendar'
+import { CALENDAR_CATEGORIES, EVENT_COLORS, PRIORITY_META, REPEAT_PRESETS, describeRule, zoneOfItem } from '@/domain/calendar'
 import { RECURRENCES } from '@/domain/recurrence'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
@@ -280,12 +280,14 @@ export function ItemDialog({ open, onOpenChange, state, prefs, today, askScope, 
     },
     { success: editing ? 'Saved' : kind === 'task' ? 'Task added' : 'Event added' },
   )
+  // An existing event keeps the zone it was planned in: its times are shown in that zone, so they must be read back in it too.
+  const tz = editing ? zoneOfItem(item, prefs.timezone) : prefs.timezone
   // A repeating event asks how far the change reaches before anything is saved, so cancelling that question saves (and announces) nothing.
   const save = async (values) => {
-    const { kind: k, values: row } = toPayload(values, { tz: prefs.timezone })
+    const { kind: k, values: row } = toPayload(values, { tz })
     let scope = 'all'
     if (editing && k !== 'task' && item.row.rrule) {
-      scope = await askScope('edit', { title: item.title, disableThis: ruleChanged(item, row.rrule) })
+      scope = await askScope('edit', { title: item.title, disableThis: ruleChanged(item, row.rrule, values.start_date) })
       if (!scope) return undefined // cancelled: leave the form open
     }
     return persist(k, row, scope)
@@ -382,6 +384,8 @@ export function ItemDialog({ open, onOpenChange, state, prefs, today, askScope, 
           </Field>
         )}
       </div>
+
+      {tz !== prefs.timezone && kind === 'event' && <p className="text-xs text-muted-foreground">Times are in {tz}.</p>}
 
       <RepeatFields form={form} kind={kind} start={v.start_date} />
       <AlertsField

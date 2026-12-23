@@ -237,7 +237,11 @@ export default function CalendarPage() {
     if (item.kind === 'event' && item.row.rrule) {
       const scope = await askScope('delete', { title: item.title })
       if (!scope) return
-      await guarded('Could not delete', () => deleteCalendarEvent(item.row, { scope, occurrenceDate: item.occurrenceDate }))
+      const gone = await guarded('Could not delete', async () => {
+        await deleteCalendarEvent(item.row, { scope, occurrenceDate: item.occurrenceDate })
+        return true
+      })
+      if (!gone) return // the error was shown
       toast.success(
         scope === 'this' ? 'Event removed from this day' : scope === 'following' ? 'This and following events deleted' : 'Event deleted',
       )

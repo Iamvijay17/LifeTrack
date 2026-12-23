@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo } from 'react'
 import { Pressable, Switch, Text, View } from 'react-native'
-import { ALERT_CHOICES, CALENDAR_CATEGORIES, EVENT_COLORS, PRIORITY_META, alertLabel, categoryMeta } from '@lifetrack/core/calendar'
+import { ALERT_CHOICES, CALENDAR_CATEGORIES, EVENT_COLORS, PRIORITY_META, alertLabel, categoryMeta, zoneOfItem } from '@lifetrack/core/calendar'
 import { REPEAT_PRESETS, describeRule } from '@lifetrack/core/calendarRecurrence'
 import { LINK_TYPES, blankValues, moveStart, ruleChanged, ruleFromValues, toPayload, valuesFromItem } from '@lifetrack/core/calendarForm'
 import { RECURRENCES } from '@lifetrack/core/recurrence'
@@ -138,7 +138,7 @@ export function ItemForm({ state, prefs, today, onClose }: { state: FormState | 
   const [askScope, scopeSheet] = useScope()
 
   // An existing event keeps the zone it was planned in: its times are shown in that zone, so they must be read back in it too.
-  const tz = item?.kind === 'event' ? item.row.timezone || prefs.timezone : prefs.timezone
+  const tz = item ? zoneOfItem(item, prefs.timezone) : prefs.timezone
   const [save, pending] = useAction(async () => {
     const valid = validate()
     if (!valid) return
@@ -146,7 +146,7 @@ export function ItemForm({ state, prefs, today, onClose }: { state: FormState | 
     if (!item) await (kind === 'task' ? api.createTask(row) : api.createCalendarEvent({ ...row, id: newId }))
     else if (kind === 'task') await store.update('tasks', item.id, row)
     else {
-      const scope = item.row.rrule ? await askScope('edit', { ruleChanged: ruleChanged(item, row.rrule) }) : 'all'
+      const scope = item.row.rrule ? await askScope('edit', { ruleChanged: ruleChanged(item, row.rrule, valid.start_date) }) : 'all'
       if (!scope) return // cancelled: the form stays open with everything typed
       await api.saveCalendarEvent(item.row, row, { scope, occurrenceDate: item.occurrenceDate })
     }

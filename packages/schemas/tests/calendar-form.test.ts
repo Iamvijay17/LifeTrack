@@ -22,6 +22,8 @@ describe('calendarItemFormSchema', () => {
     ['a timed task', task({ timed: true, start_date: '2026-12-23', start_time: '09:00', end_time: '09:30' })],
     ['a custom weekly repeat that ends on its first day', form({ repeat: 'custom', r_weekdays: [3], ends: 'on', ends_on: '2026-12-23' })],
     ['a linked item', form({ link_type: 'goal', link_id: 'g1' })],
+    ['a half-typed interval that is no longer shown', form({ repeat: 'weekly', r_interval: '', ends_after: '' })],
+    ['a task after a link was started on the event side', task({ link_type: 'goal' })],
   ])('accepts %s', (_name, f) => expect(errors(f)).toEqual({}))
 
   it.each<[string, CalendarItemForm, Record<string, string>]>([
@@ -37,6 +39,7 @@ describe('calendarItemFormSchema', () => {
     ['a custom weekly repeat without days', form({ repeat: 'custom' }), { r_weekdays: 'Choose at least one day' }],
     ['a repeat that ends on no date', form({ repeat: 'daily', ends: 'on' }), { ends_on: 'Pick an end date' }],
     ['a repeat that ends before it starts', form({ repeat: 'daily', ends: 'on', ends_on: '2026-12-22' }), { ends_on: 'Must be on or after the start date' }],
+    ['an empty custom interval', form({ repeat: 'custom', r_freq: 'daily', r_interval: '' }), { r_interval: 'At least 1' }],
     ['a link to nothing', form({ link_type: 'goal' }), { link_id: 'Choose which one' }],
     ['a sixth alert', form({ alerts: [0, 5, 10, 15, 30, 60] }), { alerts: 'At most 5 alerts' }],
   ])('refuses %s', (_name, f, want) => expect(errors(f)).toEqual(want))

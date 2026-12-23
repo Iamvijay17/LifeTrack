@@ -157,6 +157,25 @@ describe('events', () => {
     expect((await db.list('calendar_events'))[0].title).toBe('New title')
   })
 
+  it('an event planned in another timezone keeps its time and zone when only the title changes', async () => {
+    const user = userEvent.setup()
+    const london = (t) => new Date(zonedToMs(TODAY, t, 'Europe/London')).toISOString()
+    await db.insert('calendar_events', [
+      { title: 'London call', category: 'jobs', timezone: 'Europe/London', starts_at: london('09:00'), ends_at: london('10:00') },
+    ])
+    await open('/calendar?view=week')
+    await user.click(await screen.findByRole('button', { name: /Event: London call/ }))
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Edit event' })
+    expect(within(dialog).getByText('Times are in Europe/London.')).toBeInTheDocument()
+    await user.type(within(dialog).getByLabelText('Title'), ' 2')
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+    expect(await screen.findByRole('button', { name: /Event: London call 2/ })).toBeInTheDocument()
+    const [saved] = await db.list('calendar_events')
+    expect(saved).toMatchObject({ title: 'London call 2', timezone: 'Europe/London' })
+    expect([Date.parse(saved.starts_at), Date.parse(saved.ends_at)]).toEqual([Date.parse(london('09:00')), Date.parse(london('10:00'))])
+  })
+
   it('deleting asks first, then removes it from the screen and the database', async () => {
     const user = userEvent.setup()
     await open('/calendar?view=week')
