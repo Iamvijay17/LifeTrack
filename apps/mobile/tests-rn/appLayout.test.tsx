@@ -23,7 +23,7 @@ jest.mock('../src/data/savedCopyDevice', () => ({ savedCopy: { subscribe: (l: ()
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { timezone: 'Asia/Kolkata' } }) }))
 jest.mock('../src/providers/RealtimeSync', () => ({ RealtimeSync: () => null }))
 jest.mock('../src/providers/ThemeSync', () => ({ ThemeSync: () => null }))
-jest.mock('../src/providers/ThemeProvider', () => ({ useTheme: () => ({ colors: {} }) }))
+jest.mock('../src/providers/ThemeProvider', () => ({ useTheme: () => ({ colors: {}, radius: {} }) }))
 jest.mock('../src/ui/accent', () => ({ Accent: ({ children }: any) => children, moduleForSegment: () => 'index' }))
 jest.mock('../src/features/quick/QuickActions', () => ({ QuickActionsProvider: ({ children }: any) => children }))
 jest.mock('../src/features/appUpdate/AppUpdateProvider', () => ({ AppUpdateProvider: ({ children }: any) => children }))
@@ -34,6 +34,7 @@ jest.mock('../src/features/healthconnect/HealthConnectRunner', () => ({ HealthCo
 jest.mock('../src/features/smart/SmartUiHost', () => ({ SmartUiHost: mockProbe('smart banners') }))
 
 import AppLayout from '../app/(app)/_layout'
+import { showSmartToast } from '../src/features/smart/SmartToast'
 
 afterEach(() => cleanup())
 
@@ -49,4 +50,11 @@ it('says so while the copy on screen cannot be refreshed, and tries again on a t
   await act(async () => { mockSince.value = Date.parse('2026-12-24T03:30:00Z'); mockSince.tell() })
   await fireEvent.press(screen.getByRole('button', { name: /Can’t reach the server. Home shows data saved/ }))
   expect(mockRefetch).toHaveBeenCalledTimes(1)
+})
+
+it('a toast is drawn over the screens, not behind them', async () => {
+  await render(<AppLayout />)
+  await act(async () => { showSmartToast({ title: 'Dismissed', action: { label: 'Undo', onPress: () => {} } }) })
+  const order = screen.getAllByText(/^(true|Undo)$/).map((n) => n.props.testID ?? n.props.children)
+  expect(order.indexOf('Undo')).toBeGreaterThan(order.indexOf('screens'))
 })

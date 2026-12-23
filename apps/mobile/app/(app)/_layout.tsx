@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform } from 'react-native'
+import { KeyboardAvoidingView, Platform, View } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
 import { FreshOnly } from '../../src/data/freshOnly'
 import { useTheme } from '../../src/providers/ThemeProvider'
@@ -10,6 +10,7 @@ import { HealthConnectRunner } from '../../src/features/healthconnect/HealthConn
 import { RecurringRunner } from '../../src/features/finance/RecurringRunner'
 import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
 import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
+import { SmartToastHost } from '../../src/features/smart/SmartToast'
 import { SmartUiHost } from '../../src/features/smart/SmartUiHost'
 import { SavedCopyNotice } from '../../src/ui/SavedCopyNotice'
 import { Accent, moduleForSegment } from '../../src/ui/accent'
@@ -36,13 +37,17 @@ export default function AppLayout() {
         <HealthConnectRunner />
         <SmartUiHost />
       </FreshOnly.Provider>
-      {/* Android draws edge to edge, so the system no longer makes room for the keyboard: without this it covers the field being typed in. */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS === 'android'}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-          <Stack.Screen name="(tabs)" />
-          {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
-        </Stack>
-      </KeyboardAvoidingView>
+      <View style={{ flex: 1 }}>
+        {/* Android draws edge to edge, so the system no longer makes room for the keyboard: without this it covers the field being typed in. */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS === 'android'}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+            <Stack.Screen name="(tabs)" />
+            {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
+          </Stack>
+        </KeyboardAvoidingView>
+        {/* After the screens, so that it is drawn over them. */}
+        <SmartToastHost />
+      </View>
       <SavedCopyNotice />
     </QuickActionsProvider>
     </AppUpdateProvider>
