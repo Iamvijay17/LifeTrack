@@ -11,6 +11,8 @@ describe('webLinkToRoute (notification.link → mobile route)', () => {
   it('tolerates query strings, trailing slashes, absolute URLs and pages without a mobile screen', () => {
     expect(webLinkToRoute('/learning?tab=goals')).toBe('/module/learning')
     expect(webLinkToRoute('/finance/')).toBe('/finance')
+    expect(webLinkToRoute('/finance?view=bills')).toBe('/finance?view=bills')
+    expect(webLinkToRoute('/finance?view=billsx')).toBe('/finance')
     expect(webLinkToRoute('https://lifetrack.app/habits#x')).toBe('/habits')
     expect(webLinkToRoute('/reports')).toBe('/module/analytics')
     expect(webLinkToRoute('/module/jobs')).toBe('/module/jobs')

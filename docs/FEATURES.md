@@ -175,6 +175,7 @@ servings, recent/frequent/favourite foods, duplicate-entry, calendar flagging da
 | Per-category budgets | 🟡 table supports `category`, UI only sets the overall budget |
 | Savings goals with atomic "add funds" (RPC `add_savings`) | ✅ |
 | Recurring rules (daily/weekly/monthly/yearly, anchor day clamp, pause/resume, end date); open apps post what is due, back-dated | ✅ |
+| Bills & subscriptions tab: due list, monthly and yearly cost, mark as paid, cancel / restart (`core/bills.js`) | ✅ |
 | Charts: 6-month series, spending by day, category breakdown; custom categories derived from your transactions | ✅ |
 | Currency display INR / USD / EUR (amounts always stored as minor units) | ✅ |
 | Multi-currency, accounts, bank import, receipts | ❌ |

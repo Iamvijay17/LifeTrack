@@ -4,7 +4,7 @@ import { signFor } from '@lifetrack/core/finance'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
 import { DataGate, EmptyState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardLink, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
 import { useTable } from '@/hooks/store'
@@ -26,7 +26,8 @@ export function RecurringRules({ money, transactions, today }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Recurring</CardTitle>
+        <CardTitle className="mr-auto">Recurring</CardTitle>
+        <CardLink to="/finance?view=bills">Bills & subscriptions</CardLink>
         <Button variant="outline" size="sm" onClick={newRule}>
           <Plus className="h-4 w-4" />
           Rule

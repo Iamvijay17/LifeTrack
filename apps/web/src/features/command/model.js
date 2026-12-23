@@ -325,7 +325,10 @@ const CONTEXT = {
     { id: 'ctx-water', label: 'Log water', quick: 'water' },
   ],
   health: [{ id: 'ctx-water', label: 'Log water', quick: 'water' }],
-  finance: [{ id: 'ctx-expense', label: 'Add an expense', quick: 'expense' }],
+  finance: [
+    { id: 'ctx-expense', label: 'Add an expense', quick: 'expense' },
+    { id: 'ctx-bills', label: 'Bills & subscriptions', to: '/finance?view=bills' },
+  ],
   jobs: [{ id: 'ctx-app', label: 'Add a job application', quick: 'application' }],
   learning: [{ id: 'ctx-study', label: 'Start a study session', quick: 'study' }],
   focus: [{ id: 'ctx-focus', label: 'Start a focus session', to: '/focus?start=1' }],

@@ -53,6 +53,16 @@ No database migration: category budgets use the existing `budgets (user_id, mont
 
 Comparison of two chosen periods, optional 50% alerts, budget rollover, net worth and balances, tags, merchants and attachments filters. Mobile has no bulk actions or CSV export.
 
+## Bills and subscriptions (December 2026)
+
+A tab of Finance on web (`/finance?view=bills`, `BillsView.jsx`) and phone (`Bills.tsx`). No table or migration of its own: a bill **is** a recurring rule of type expense, and a subscription is one in the `Subscriptions` category. The rules are in `packages/core/src/bills.js`.
+
+- **Totals** count running bills only: 365 daily, 52 weekly, 12 monthly or 1 yearly charge a year; a month is a twelfth of the year, rounded once on the total.
+- **Mark paid** (`api.payRecurring`) inserts the automatic poster's own row for the next occurrence, so `transactions_recurring_occurrence_uq` accepts only one of them. It is dated today, or the due date if that has passed. It is offered from 14 days before a monthly bill (weekly 3, yearly 60, daily on the day), always less than half a cycle, so a second click cannot pay the next cycle.
+- **Cancel** ends the rule before its next charge and keeps its row and history; **Restart** clears the end date. Neither contacts the company that bills you.
+- **Overdue** is normally brief: an open app posts due bills by itself, so a bill stays overdue only until that succeeds. Bills that wait for you to confirm them would need a new column on `recurring_rules`.
+- **Recurring** on the Overview still lists every rule, income and savings included.
+
 ## Next phases
 
 | Phase | Scope | Depends on |

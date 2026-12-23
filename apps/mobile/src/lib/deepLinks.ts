@@ -13,6 +13,7 @@ export function webLinkToRoute(link: string | null | undefined): string {
   const tab = /\?(?:[^#]*&)?tab=([a-z]+)/.exec(link)?.[1]
   path = path.split('?')[0].split('#')[0].replace(/\/+$/, '') || '/'
   if (path === '/') return '/'
+  if (path === '/finance' && /\?(?:[^#]*&)?view=bills(?:[&#]|$)/.test(link)) return '/finance?view=bills'
   if (TABS.has(path)) return path
   if (FALLBACK[path]) return FALLBACK[path]
   const m = /^\/(?:module\/)?([a-z]+)$/.exec(path)

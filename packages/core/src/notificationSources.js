@@ -3,8 +3,9 @@
 // unique `dedupe_key`). Reminders and calendar alerts have their own paths and are not repeated here.
 //
 // Each source is one notification per day (a digest) or per event, never one per row, so a long task list is a single "5 tasks due today".
-import { addDays, dateStrInTz, fmtClock, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, zonedToMs } from '@lifetrack/utils'
+import { addDays, dateStrInTz, fmtClock, fmtDay, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, zonedToMs } from '@lifetrack/utils'
 import { todayAgenda } from './agenda'
+import { isBill } from './bills'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
 import { healthCandidates } from './healthWellness'
 import { healthRecapCandidates } from './healthInsights'
@@ -31,6 +32,11 @@ export const SOURCE_TABLES = {
 export const SOURCE_KINDS = Object.keys(SOURCE_TABLES)
 const kindOn = (prefs, settings, k) => (k === 'log' ? logNudgeEnabled(settings, prefs) : categoryEnabled(prefs, k))
 export const sourceTables = (prefs, settings) => (settings.smart ? [...new Set(SOURCE_KINDS.filter((k) => kindOn(prefs, settings, k)).flatMap((k) => SOURCE_TABLES[k]))] : [])
+
+/** How many days before it is due a monthly or yearly bill is announced. */
+export const BILL_NOTICE_DAYS = 3
+const BILLS_TOMORROW = 'src:bills-tomorrow:'
+const BILLS_SOON = 'src:bills-soon:'
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 /** "A, B, C +2 more" */
@@ -157,7 +163,7 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
       })
   }
 
-  // ---- finance: bills due today and tomorrow, and the monthly budget
+  // ---- finance: bills due today, tomorrow and in three days, and the monthly budget
   if (on('bill')) {
     const bills = ofKind('bill').filter((i) => i.txnType === 'expense')
     if (bills.length)
@@ -167,19 +173,32 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
         priority: 'high',
         title: bills.length === 1 ? `${bills[0].title} is due today` : `${bills.length} bills due today`,
         body: bills.length === 1 ? money(bills[0].amount_paise) : names(bills.map((i) => `${i.title} ${money(i.amount_paise)}`)),
-        link: '/finance',
+        link: '/finance?view=bills',
         dueMs: morning,
         expiresMs: endOfDay,
       })
     const soon = (d.recurringRules ?? []).filter((r) => r.type === 'expense' && ruleStatus(r) === 'active' && r.next_date === tomorrow)
     if (soon.length)
       push({
-        key: `src:bills-tomorrow:${tomorrow}`,
+        key: `${BILLS_TOMORROW}${tomorrow}`,
         kind: 'bill',
         title: soon.length === 1 ? `${ruleTitle(soon[0])} is due tomorrow` : `${soon.length} bills due tomorrow`,
         body: soon.length === 1 ? money(soon[0].amount_paise) : names(soon.map((r) => `${ruleTitle(r)} ${money(r.amount_paise)}`)),
-        link: '/finance',
+        link: '/finance?view=bills',
         dueMs: evening,
+        expiresMs: endOfDay,
+      })
+    // A few days' notice for the big ones. Daily and weekly bills come round too often to be news.
+    const ahead = addDays(today, BILL_NOTICE_DAYS)
+    const coming = (d.recurringRules ?? []).filter((r) => isBill(r) && ['monthly', 'yearly'].includes(r.frequency) && ruleStatus(r) === 'active' && r.next_date === ahead)
+    if (coming.length)
+      push({
+        key: `${BILLS_SOON}${ahead}`,
+        kind: 'bill',
+        title: `${coming.length === 1 ? `${ruleTitle(coming[0])} is` : `${coming.length} bills are`} due on ${fmtDay(ahead, 'EEE, d MMM')}`,
+        body: coming.length === 1 ? money(coming[0].amount_paise) : names(coming.map((r) => `${ruleTitle(r)} ${money(r.amount_paise)}`)),
+        link: '/finance?view=bills',
+        dueMs: morning,
         expiresMs: endOfDay,
       })
     const month = monthKey(today)
@@ -266,6 +285,9 @@ const LIVE = [
   { kind: 'task', prefix: 'src:tasks-today:' },
   { kind: 'habit', prefix: 'src:habits:' },
   { kind: 'workout', prefix: 'src:workout:' },
+  // Named after the day the bill is due, `ahead` days from the day it is raised. Paying, pausing or cancelling the bill takes them down.
+  { kind: 'bill', prefix: BILLS_TOMORROW, ahead: 1 },
+  { kind: 'bill', prefix: BILLS_SOON, ahead: BILL_NOTICE_DAYS },
 ]
 
 /**
@@ -284,7 +306,7 @@ export function staleSources(rows, candidates, { today, kinds, asOf = {} }) {
     if (row.read_at || row.dismissed_at) continue
     const source = LIVE.find((s) => row.dedupe_key?.startsWith(s.prefix))
     if (!source || !kinds.includes(source.kind)) continue
-    if (source.prefix !== OVERDUE && row.dedupe_key !== source.prefix + today) continue
+    if (source.prefix !== OVERDUE && row.dedupe_key !== source.prefix + addDays(today, source.ahead ?? 0)) continue
     if (asOf[source.kind] != null && Date.parse(row.created_at) > asOf[source.kind]) continue
     const c = now.get(row.dedupe_key)
     if (!c) done.push(row)

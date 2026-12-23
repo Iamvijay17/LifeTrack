@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, formatMoney, monthKey, monthStart, paiseToInput } from '@lifetrack/utils'
@@ -13,13 +14,14 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { AmountSheet, RecurringRuleForm, SavingsGoalForm, TransactionForm } from '../../../src/features/finance/forms'
+import { Bills } from '../../../src/features/finance/Bills'
 import { CategoryBudgets } from '../../../src/features/finance/CategoryBudgets'
 import { EMPTY_FILTERS, FilterSheet, toQuery } from '../../../src/features/finance/FilterSheet'
 import { FilteredSummary } from '../../../src/features/finance/FilteredSummary'
 import { BarChart, DonutChart, GroupedBarChart } from '../../../src/ui/charts'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, DataGate, EmptyState, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, DataGate, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Hero } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
@@ -31,10 +33,15 @@ export default function Finance() {
   const { colors, scheme } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
+  // A bill notification opens this tab on ?view=bills. The tab stays mounted, so the request is used once and cleared: the next one must be news again.
+  const router = useRouter()
+  const asked = useLocalSearchParams<{ view?: string }>()?.view
+  const [view, setView] = useState<'overview' | 'bills'>(asked === 'bills' ? 'bills' : 'overview')
+  useEffect(() => { if (asked === 'bills') { setView('bills'); router.setParams({ view: undefined }) } }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
   const money = (p: number, o?: { compact?: boolean }) => formatMoney(p, settings.currency, o)
   const { data, loading, refreshing, error, refetch } = useTables('transactions', 'budgets', 'savings_goals')
   // Read on its own: until migration 0008 is applied the table is missing, and that must not take the whole screen down.
-  const { rows: ruleRows } = useTable('recurring_rules')
+  const { rows: ruleRows, refetch: refetchRules } = useTable('recurring_rules')
   const rules: any[] = useMemo(() => sortRules(ruleRows), [ruleRows])
   const [txForm, setTxForm] = useState<{ open: boolean; txn: any | null; type: TxType }>({ open: false, txn: null, type: 'expense' })
   const [txMenu, setTxMenu] = useState<any | null>(null)
@@ -111,13 +118,15 @@ export default function Finance() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView refreshControl={pullToRefresh(refreshing, () => { refetch(); refetchRules() })} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <BannerSlot />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">Finance</Txt>
           <Button title="＋ Add" onPress={() => setTxForm({ open: true, txn: null, type: 'expense' })} />
         </View>
+        <Segmented value={view} options={[{ value: 'overview', label: 'Overview' }, { value: 'bills', label: 'Bills & subscriptions' }]} onChange={setView} />
         <DataGate loading={loading} error={error} onRetry={refetch}>
+          {view === 'bills' ? <Bills transactions={all} today={today} money={money} /> : (<>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {resolved.canShift ? <Button title="‹" accessibilityLabel="Previous period" variant="ghost" onPress={() => changePeriod(shiftPeriod(period, -1))} /> : null}
             <Text accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', color: colors.foreground, fontWeight: '600' }}>{resolved.label}</Text>
@@ -245,6 +254,7 @@ export default function Finance() {
                 {filtered.length > limit ? <Button title={`Show more (${filtered.length - limit})`} variant="ghost" onPress={() => setLimit(limit + PAGE)} /> : null}
               </>)}
           </Card>
+          </>)}
         </DataGate>
       </ScrollView>
 

@@ -258,6 +258,7 @@ export const GUIDES = [
       'Add income and expenses with a category and date; move between months with the month picker.',
       'Set a monthly budget. You will see an alert as you approach or pass it.',
       'Create recurring rules for bills and salary, and savings goals to put money towards.',
+      'Open Bills & subscriptions to see what is due, what it costs a month, and to mark a bill as paid early.',
     ],
     tips: ['Choose your currency in Settings.', 'The default monthly budget in Settings applies to any month you have not set your own.'],
   },

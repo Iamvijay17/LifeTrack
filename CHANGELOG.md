@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Finance: bills and subscriptions, web and phone)
+Finance has a **Bills & subscriptions** tab: recurring expenses by due date (overdue, due soon, later, paused, ended), what they cost a month and a year whatever they repeat on, and which are subscriptions (the Subscriptions category). Add, edit, pause, cancel and restart there. **Mark paid** records the coming charge early, once, even from two devices or against the automatic posting. Monthly and yearly bills are announced three days ahead, on top of the day-before notice; nothing is announced while Finance is locked. A recurring charge recorded offline that another device also recorded no longer leaves a failed change behind. No migration.
+
 ### Added (MCP server: more things a connected app can record)
 Nine write tools: drinks of water (add and change), steps, weight, mood and wellbeing, workouts, job applications, changing a logged night, adding and rescheduling habits, and moving or editing tasks (with a time of day). All are off until allowed per connection in **Settings → Integrations → MCP Server**. No migration; **redeploy the MCP server**.
 

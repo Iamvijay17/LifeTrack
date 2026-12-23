@@ -42,7 +42,7 @@ function BudgetGauge({ used, tone }) {
   )
 }
 
-function Figure({ icon: Icon, label, value, sub, tint }) {
+export function Figure({ icon: Icon, label, value, sub, tint }) {
   return (
     <div className="min-w-0 p-4 md:p-5">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">

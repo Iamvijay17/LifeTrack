@@ -55,7 +55,7 @@ Some failures are signals, not problems, and are swallowed deliberately:
 | --- | --- | --- | --- |
 | Completing a recurring task | `23505` on `(user_id, series_id, due_date)` | Another device already created the next occurrence | Ignored |
 | Firing a reminder / inserting a notification | `23505` on `dedupe_key` | Already notified (server or another device) | Ignored (`null` returned in the Edge Function) |
-| Posting a recurring transaction | `23505` on the occurrence index | Another device posted it | Ignored |
+| Posting a recurring transaction, or marking a bill as paid | `23505` on the occurrence index | Another device posted it | Ignored |
 | Posting a recurring transaction | `23503` | Rule was deleted a moment ago | Skip the rule |
 | Starting a study timer | `23505` on the one-running-timer index | A timer is already running (maybe on another device) | Refetch and show "A study timer is already running…" |
 | Saving a copy of a built-in food | `23505` on `(user_id, base_key)` | Another device saved a copy first | Refetch and update that one |

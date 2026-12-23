@@ -49,6 +49,7 @@ LifeTrack needs an internet connection. Offline you see a banner and changes can
 
 **Finance**: add expenses, income and savings with a category and payment method; navigate by month; set a monthly budget (alerts at 80 % and when over); create savings goals and add money to them; set **recurring rules**
 (rent, EMI, subscriptions) — they are posted automatically, dated the day they fell due, the next time the app is open on any of your devices. Download the month as CSV on web.
+The **Bills & subscriptions** tab lists what is due next and what your bills cost a month and a year. **Mark paid** records a bill before its due date (it is then not added again); pause, cancel or restart a bill from its menu.
 
 ## 6. Job search
 
