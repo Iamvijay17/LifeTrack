@@ -30,7 +30,7 @@ jest.mock('../src/lib/supabase', () => {
     authService: null,
   }
 })
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useFocusEffect: () => {} }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/features/notifications/PushDeviceCard', () => ({ PushDeviceCard: () => null }))
 jest.mock('../src/features/quicklog/QuickLogCard', () => ({ QuickLogCard: () => null }))

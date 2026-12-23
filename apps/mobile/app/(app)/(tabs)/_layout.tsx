@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { ColorValue } from 'react-native'
-import { Tabs } from 'expo-router'
+import { Tabs, useNavigation, useRoute } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
 import { LifeTabBar } from '../../../src/ui/TabBar'
 import { useReducedMotion } from '../../../src/ui/motion'
@@ -15,8 +16,13 @@ const tab = (title: string, icon: IconName, activeIcon: IconName) => ({
 export default function TabsLayout() {
   const { colors } = useTheme()
   const still = useReducedMotion()
+  // A search result or notification that leads to a tab opens a second set of tabs on top of the screen it was on. Back from there returns to that screen;
+  // only in the first set does it go to the Dashboard before leaving the app.
+  const { key } = useRoute()
+  const navigation = useNavigation()
+  const [onTop] = useState(() => navigation.getState()?.routes[0]?.key !== key)
   return (
-    <Tabs tabBar={(props) => <LifeTabBar {...props} />} screenOptions={{ headerShown: false, animation: still ? 'none' : 'shift', sceneStyle: { backgroundColor: colors.background } }}>
+    <Tabs backBehavior={onTop ? 'none' : 'firstRoute'} tabBar={(props) => <LifeTabBar {...props} />} screenOptions={{ headerShown: false, animation: still ? 'none' : 'shift', sceneStyle: { backgroundColor: colors.background } }}>
       <Tabs.Screen name="index" options={tab('Dashboard', 'home-outline', 'home')} />
       <Tabs.Screen name="planner" options={tab('Planner', 'calendar-outline', 'calendar')} />
       <Tabs.Screen name="habits" options={tab('Habits', 'repeat-outline', 'repeat')} />

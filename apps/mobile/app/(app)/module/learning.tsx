@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, fmtDuration } from '@lifetrack/utils'
 import { goalProgress, isGoalOverdue, isStudyGoal, sessionName, studyOverview, topicRevision, topicTotals } from '@lifetrack/core/learning'
 import { store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -24,7 +25,7 @@ export default function Learning() {
   const { colors } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
-  const { data, loading, refreshing, error, refetch } = useTables('study_sessions', 'goals', 'learning_topics')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('study_sessions', 'goals', 'learning_topics')
   const [tab, setTab] = useState<Tab>('overview')
   const [goalForm, setGoalForm] = useState<{ open: boolean; goal: any | null }>({ open: false, goal: null })
   const [sessForm, setSessForm] = useState<{ open: boolean; session: any | null }>({ open: false, session: null })
@@ -34,6 +35,11 @@ export default function Learning() {
 
   const topics = data.learning_topics.filter((t: any) => !t.archived)
   const sessions = data.study_sessions
+  useOpenRecord({ loading, unconfirmed, error, refetch }, {
+    // One that is still running is the timer on the overview, not yet a session in the list.
+    study: { rows: sessions, open: (s) => { if (s.status !== 'completed') { setTab('overview'); return } setTab('sessions'); setMenu({ kind: 'session', item: s }) } },
+    topic: { rows: data.learning_topics, open: (t) => { setTab('topics'); setMenu({ kind: 'topic', item: t }) } },
+  })
   const studyGoals: any[] = useMemo(() => data.goals.filter(isStudyGoal), [data.goals])
   const o = useMemo(() => studyOverview(sessions, data.goals, today, settings.week_starts_on), [sessions, data.goals, today, settings.week_starts_on])
   const totals: any[] = useMemo(() => topicTotals(topics, sessions), [topics, sessions])

@@ -6,7 +6,32 @@ const MODULES = new Set(['calendar', 'learning', 'jobs', 'fitness', 'health', 'n
 // Web pages that have no mobile screen yet map to the closest useful place.
 const FALLBACK: Record<string, string> = { '/reports': '/module/analytics', '/export': '/module/settings' }
 
+/** Pages whose web link can name one record: the query parameter it is in, and the kind of record it is (the kinds of @lifetrack/core/globalSearch). */
+const NAMED: Record<string, [param: string, kind: string]> = { notes: ['note', 'note'], jobs: ['app', 'application'] }
+
+// Every row's id is a UUID; anything else in a link is not a record.
+const isRecordId = (id: unknown): id is string => typeof id === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)
+
+/** A screen with a record to open on it: `?open=note:<id>`, which the screen reads with useOpenRecord. Without a usable id it is just the screen. */
+export function withRecord(route: string, kind: string, id: unknown): string {
+  return isRecordId(id) ? `${route}${route.includes('?') ? '&' : '?'}open=${kind}:${id}` : route
+}
+/** The record an `open` parameter names, or null when it does not name one. */
+export function recordFromParam(open: unknown): { kind: string; id: string } | null {
+  const [, kind, id] = (typeof open === 'string' && /^([a-z]+):(.+)$/.exec(open)) || []
+  return kind && isRecordId(id) ? { kind, id } : null
+}
+
+/** The mobile route of a web link, with the record it names, if it names one. */
 export function webLinkToRoute(link: string | null | undefined): string {
+  const screen = webLinkToScreen(link)
+  const [param, kind] = NAMED[screen.replace('/module/', '')] ?? []
+  const id = param ? new RegExp(`^[^?#]*\\?(?:[^#]*&)?${param}=([^&#]+)`).exec(link!)?.[1] : undefined
+  return kind ? withRecord(screen, kind, id) : screen
+}
+
+/** The same without the record: only the screen, and the day, section or view the link names. */
+export function webLinkToScreen(link: string | null | undefined): string {
   if (!link) return '/'
   let path = link.trim()
   try { if (/^[a-z]+:\/\//i.test(path)) path = new URL(path).pathname } catch { return '/' }

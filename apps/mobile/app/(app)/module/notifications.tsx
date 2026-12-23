@@ -6,6 +6,7 @@ import { fmtDay, timeStrInTz } from '@lifetrack/utils'
 import { isReminderOverdue, kindLabel, repeatLabel, sortReminders } from '@lifetrack/core/reminders'
 import { countUnread, isSnoozed, normalizePriority, priorityLabel } from '@lifetrack/core/notifications'
 import { api, store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useNow } from '../../../src/hooks/useNow'
@@ -34,13 +35,14 @@ export default function Notifications() {
   const today = useToday()
   const now = useNow(30_000) // snoozed notifications come back, and reminders turn overdue, as the clock moves
   const { tz, settings, prefs, when, actions, update, setCategory } = useNotificationCenter()
-  const { data, loading, refreshing, error, refetch } = useTables('notifications', 'reminders')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('notifications', 'reminders')
   const [tab, setTab] = useState<Tab>('inbox')
   const [form, setForm] = useState<{ open: boolean; reminder: any | null }>({ open: false, reminder: null })
   const [menu, setMenu] = useState<any | null>(null) // the reminder whose menu is open
   const [snoozing, setSnoozing] = useState<any | null>(null)
   const [delR] = useAction((id: string) => store.remove('reminders', id))
   const [toggle] = useAction((r: any) => api.toggleReminder(r))
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { reminder: { rows: data.reminders, open: (r) => { setTab('reminders'); setMenu(r) } } })
 
   const unread = countUnread(data.notifications, now)
   const reminders: any[] = sortReminders(data.reminders)
