@@ -301,6 +301,58 @@ describe('applyCalendarChange (drag, resize, schedule)', () => {
     await api.saveCalendarEvent(e, { starts_at: at('2026-11-24', '09:00'), ends_at: at('2026-11-24', '09:30'), rrule: { freq: 'weekly', byWeekday: [2], count: 5 } }, { scope: 'following', occurrenceDate: '2026-11-23' })
     expect(occurrences()).toHaveLength(5)
   })
+  describe('edits to single days, after their series changes', () => {
+    const cancel = (date) => api.deleteCalendarEvent(store.peek('calendar_events')[0], { scope: 'this', occurrenceDate: date })
+    const rename = (date, title) => api.saveCalendarEvent(store.peek('calendar_events')[0], { title }, { scope: 'this', occurrenceDate: date })
+    const shown = (from, to) => mondays(occurrences(from, to)).map((x) => x.replace(' 09:00', ''))
+
+    it('follow "this and following" to the new weekday', async () => {
+      await api.createCalendarEvent(standup())
+      await cancel('2026-11-30')
+      await rename('2026-12-07', 'Guest')
+      await drag('2026-11-23', '2026-11-24', 'keep', 'following')
+      expect(shown('2026-11-16', '2026-12-15')).toEqual(['2026-11-16 Standup', '2026-11-24 Standup', '2026-12-08 Guest', '2026-12-15 Standup'])
+    })
+    it('never hide the event that was just moved onto a cancelled day', async () => {
+      await api.createCalendarEvent(standup())
+      await cancel('2026-11-30')
+      await drag('2026-11-23', '2026-11-30', 'keep', 'following')
+      expect(shown('2026-11-16', '2026-12-14')).toEqual(['2026-11-16 Standup', '2026-11-30 Standup', '2026-12-14 Standup'])
+    })
+    it('do not land on another day of a series with several days a week', async () => {
+      await api.createCalendarEvent(standup({ rrule: { freq: 'weekly', byWeekday: [1, 3] } })) // Mondays and Wednesdays
+      await rename('2026-11-25', 'Guest') // a Wednesday
+      await drag('2026-11-23', '2026-11-25', 'keep', 'following') // now Wednesdays and Fridays
+      expect(shown('2026-11-23', '2026-12-02')).toEqual(['2026-11-25 Standup', '2026-11-27 Guest', '2026-12-02 Standup'])
+    })
+    it('follow "all events", also when they are on days next to each other', async () => {
+      await api.createCalendarEvent(standup({ rrule: { freq: 'daily' } }))
+      await rename('2026-11-11', 'A')
+      await rename('2026-11-12', 'B')
+      await cancel('2026-11-13')
+      await drag('2026-11-10', '2026-11-11', 'keep', 'all')
+      expect(shown('2026-11-09', '2026-11-15')).toEqual(['2026-11-10 Standup', '2026-11-11 Standup', '2026-11-12 A', '2026-11-13 B', '2026-11-15 Standup'])
+      await drag('2026-11-11', '2026-11-10', 'keep', 'all') // and back
+      expect(shown('2026-11-09', '2026-11-14')).toEqual(['2026-11-09 Standup', '2026-11-10 Standup', '2026-11-11 A', '2026-11-12 B', '2026-11-14 Standup'])
+    })
+    it('stay when only the end of the series changes, or a day is added to it', async () => {
+      const e = await api.createCalendarEvent(standup({ rrule: { freq: 'weekly', byWeekday: [1], until: '2026-11-30' } }))
+      await cancel('2026-11-16')
+      await rename('2026-11-23', 'Guest')
+      const edit = (rrule) => api.saveCalendarEvent(store.peek('calendar_events')[0], { starts_at: e.starts_at, ends_at: e.ends_at, rrule }, { scope: 'all', occurrenceDate: '2026-11-09' })
+      await edit({ freq: 'weekly', byWeekday: [1], until: '2026-12-07' })
+      expect(shown('2026-11-09', '2026-12-31')).toEqual(['2026-11-09 Standup', '2026-11-23 Guest', '2026-11-30 Standup', '2026-12-07 Standup'])
+      await edit({ freq: 'weekly', byWeekday: [1, 4], until: '2026-11-26' })
+      expect(shown('2026-11-09', '2026-12-31')).toEqual(['2026-11-09 Standup', '2026-11-12 Standup', '2026-11-19 Standup', '2026-11-23 Guest', '2026-11-26 Standup'])
+    })
+    it('go when the event stops repeating, so none can hide it', async () => {
+      await api.createCalendarEvent(standup())
+      await cancel('2026-11-30')
+      await api.saveCalendarEvent(store.peek('calendar_events')[0], { starts_at: at('2026-11-30', '09:00'), ends_at: at('2026-11-30', '09:30'), rrule: null }, { scope: 'following', occurrenceDate: '2026-11-23' })
+      expect(shown('2026-11-16', '2026-12-31')).toEqual(['2026-11-16 Standup', '2026-11-30 Standup'])
+      expect(dump('calendar_event_exceptions')).toHaveLength(0)
+    })
+  })
   it('an event planned in another timezone is dropped where it was let go', async () => {
     const london = (t) => new Date(zonedToMs('2026-11-16', t, 'Europe/London')).toISOString()
     await api.createCalendarEvent(standup({ rrule: null, timezone: 'Europe/London', starts_at: london('09:00'), ends_at: london('10:00') }))
