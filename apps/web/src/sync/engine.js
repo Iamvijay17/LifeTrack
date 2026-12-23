@@ -4,7 +4,7 @@
 //    against the row's updated_at so they never overwrite a newer server version, deletes of rows that are gone are done.
 //  · Errors are sorted (see classifyError): no connection waits for 'online'; a server hiccup backs off 2s, 4s, 8s … up to 5 minutes; an expired
 //    session waits for sign-in; anything the server will never accept stops and asks the person.
-import { BACKOFF, backoffDelay, classifyError, planRemove, planUpdate, resolvePatch } from '@lifetrack/core/offlineSync'
+import { BACKOFF, MERGE_COLUMNS, backoffDelay, classifyError, planRemove, planUpdate, resolvePatch } from '@lifetrack/core/offlineSync'
 import { toAppError } from '@/services/errors'
 import { reportError } from '@/lib/errorReporting'
 import * as outbox from './outbox'
@@ -115,7 +115,7 @@ export function createEngine({ db, applied, now = Date.now, rand = Math.random }
 
   async function sendUpdate(op, rowId, patch, base) {
     const server = await db.get(op.table, rowId)
-    const plan = planUpdate({ base, patch, server })
+    const plan = planUpdate({ base, patch, server, merge: MERGE_COLUMNS[op.table] })
     if (plan.action === 'noop') return void applied(op.table, { rows: [plan.row] })
     if (plan.action === 'conflict') return conflictOut(op, { reason: plan.reason, fields: plan.fields, server })
     try {
@@ -155,7 +155,8 @@ export function createEngine({ db, applied, now = Date.now, rand = Math.random }
     const [row] = op.rows
     const keys = op.keys ?? []
     const match = keys.length ? Object.fromEntries(keys.filter((k) => k !== 'user_id').map((k) => [k, row[k]])) : { id: row.id }
-    const [server] = Object.keys(match).length ? await db.find(op.table, match) : []
+    // A table with one row per person (its key is user_id alone) has nothing to match on: the only row it returns is the person's own.
+    const [server] = await db.find(op.table, match)
     if (!server) {
       try {
         applied(op.table, { rows: await db.insert(op.table, [strip(row)]) })
@@ -199,10 +200,10 @@ export function createEngine({ db, applied, now = Date.now, rand = Math.random }
               id.forEach((k) => blocked.add(k)) // later changes to the same row wait behind a failed / conflicting one
               continue
             }
-            if (id.some((k) => blocked.has(k))) continue
-            if (op.sending || tried.has(op.id)) continue
-            if (!force && op.nextAt > t) {
-              id.forEach((k) => blocked.add(k))
+            if ([...id, ...upsertKey(op)].some((k) => blocked.has(k))) continue
+            if (op.sending) continue
+            if (tried.has(op.id) || (!force && op.nextAt > t)) {
+              for (const k of [...id, ...upsertKey(op)]) blocked.add(k) // it still has to go first
               continue
             }
             next = op
@@ -252,6 +253,10 @@ export function createEngine({ db, applied, now = Date.now, rand = Math.random }
 
   // --------------------------------------------------- the person's choices
   const rowKeys = (op) => [op.rowId, ...(op.rows?.map((r) => r.id) ?? [])].filter(Boolean).map((id) => `${op.table}:${id}`)
+
+  /** An upsert may not know the id of its row, only its key. A later one waits for an earlier one that is still to be sent, or it would be undone. */
+  const upsertKey = (op) =>
+    op.kind === 'upsert' && op.keys?.length ? [`${op.table}?${JSON.stringify(op.keys.map((k) => op.rows[0][k]))}`] : []
 
   /** Try a failed entry again now. */
   const retry = (id) => {

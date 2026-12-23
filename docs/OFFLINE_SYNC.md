@@ -48,6 +48,7 @@ Changed: `hooks/store.js` (queue instead of roll back on connection loss, overla
    - edited here, deleted elsewhere → restore my version, or let it stay deleted;
    - deleted here, edited elsewhere → keep it, or delete anyway;
    - keyed upserts (journal day, habit log, settings) resolve to insert-or-edit with the same rules; a row another device created for the same key while offline is a conflict, not an overwrite.
+   - `notification_settings` and `notification_prefs` are compared key by key (`MERGE_COLUMNS`): changes to different settings are both kept, the same setting changed on two devices is a conflict. A settings change made while earlier ones are still waiting goes behind them.
    - Choosing "mine" re-sends against the server row as it is *now*, so even that cannot overwrite something newer.
 8. **Sync status** – header pill (offline with count, waiting, syncing, needs attention, sign in), offline banner, Sync Center with last-synced time and per-change status; the existing "All changes saved" indicator is untouched.
 9. **No duplicate submissions** – every insert carries its final id; a repeat that hits "already exists" and finds the row counts as done; a single flush per tab (single-flight) and per browser (Web Locks); realtime echoes of rows with waiting changes are ignored; the outbox entry is removed only after the server confirms.

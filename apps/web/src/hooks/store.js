@@ -421,6 +421,7 @@ export const upsert = (table, rows, opts) =>
     }
     hold(table)
     try {
+      if (sync.mustWait(table)) throw offlineError() // queued behind the earlier changes, below
       const out = await viaServer(table, () => db.upsert(table, list, opts))
       if (my !== epoch) return Array.isArray(rows) ? out : out[0]
       const temp = new Set(guesses.map((g) => g.id))
