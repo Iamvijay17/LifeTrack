@@ -5,9 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, formatMoney, monthKey, monthStart, paiseToInput } from '@lifetrack/utils'
 import { chartPalette, colors as tokens } from '@lifetrack/design-tokens'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
-import { DEFAULT_PERIOD, activeFilterCount, bucketSeries, bucketUnit, budgetAlert, budgetMonthOf, budgetTone, change, filterTransactions, financeMonth, inPeriod, resolvePeriod, savingsGoalPercent, savingsShareOfIncome, shiftPeriod, signFor, totals, transactionStats, trendWindow, TYPE_TONE } from '@lifetrack/core/finance'
+import { DEFAULT_PERIOD, activeFilterCount, bucketSeries, bucketUnit, budgetAlert, budgetMonthOf, budgetTone, change, filterTransactions, financeMonth, inPeriod, monthPeriod, resolvePeriod, savingsGoalPercent, savingsShareOfIncome, shiftPeriod, signFor, totals, transactionStats, trendWindow, TYPE_TONE } from '@lifetrack/core/finance'
 import { api, store } from '../../../src/data/client'
 import { useTable } from '../../../src/data/useTable'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -39,7 +40,7 @@ export default function Finance() {
   const [view, setView] = useState<'overview' | 'bills'>(asked === 'bills' ? 'bills' : 'overview')
   useEffect(() => { if (asked === 'bills') { setView('bills'); router.setParams({ view: undefined }) } }, [asked]) // eslint-disable-line react-hooks/exhaustive-deps
   const money = (p: number, o?: { compact?: boolean }) => formatMoney(p, settings.currency, o)
-  const { data, loading, refreshing, error, refetch } = useTables('transactions', 'budgets', 'savings_goals')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('transactions', 'budgets', 'savings_goals')
   // Read on its own: until migration 0008 is applied the table is missing, and that must not take the whole screen down.
   const { rows: ruleRows, refetch: refetchRules } = useTable('recurring_rules')
   const rules: any[] = useMemo(() => sortRules(ruleRows), [ruleRows])
@@ -60,6 +61,7 @@ export default function Finance() {
   const changePeriod = (p: typeof period) => { setPeriod(p); setLimit(PAGE) }
   const changeFilters = (f: typeof filters) => { setFilters(f); setLimit(PAGE) }
   const clearFilters = () => changeFilters(EMPTY_FILTERS)
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { transaction: { rows: data.transactions, open: (r) => { setView('overview'); clearFilters(); changePeriod(monthPeriod(r.txn_date, today) as typeof period); setTxMenu(r) } } })
 
   const all: any[] = data.transactions
   const weekStartsOn = Number(settings.week_starts_on ?? 1)

@@ -5,6 +5,7 @@ import { fmtDay } from '@lifetrack/utils'
 import { daysLeft, daysLeftLabel, goalList, goalSourceLabel, goalsSummary, isOverdue, orderedMilestones, PERIODS, periodLabel } from '@lifetrack/core/goals'
 import { milestoneFormSchema } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -65,6 +66,7 @@ export default function Goals() {
   const [menu, setMenu] = useState<any | null>(null)
   const [setStatus] = useAction((g: any, s: string) => api.setGoalStatus(g, s))
   const [del] = useAction((id: string) => store.remove('goals', id))
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { goal: { rows: data.goals, open: (r) => { setTab(r.status === 'active' ? 'active' : 'history'); setPeriod(''); setMenu(r) } } })
 
   const shown: any[] = useMemo(() => goalList(data.goals, data.milestones, data.study_sessions, { tab, period }), [data, tab, period])
   const sum = useMemo(() => goalsSummary(data.goals, data.milestones, data.study_sessions, today), [data, today])

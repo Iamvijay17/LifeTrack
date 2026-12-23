@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, notificationSettings } from '@lifetrack/core/notifications'
-import { createSettingsWriter, mergeNotificationSettings } from '../src/features/notifications/settingsWriter'
+import { DEFAULT_SETTINGS, mergeNotificationSettings, notificationSettings } from '@lifetrack/core/notifications'
+import { createSettingsWriter } from '../src/features/notifications/settingsWriter'
 import { setup } from './helpers'
 
 const QUIET = { enabled: true, from: '23:00', to: '06:30', allow_urgent: false }

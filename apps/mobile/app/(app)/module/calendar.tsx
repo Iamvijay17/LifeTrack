@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { buildCalendarItems } from '@lifetrack/core/calendar'
 import { calendarPrefs, eventsNear, stepDate, viewRange } from '@lifetrack/core/calendarView'
-import { isValidDay, monthStart } from '@lifetrack/utils'
+import { addDays, isValidDay, localDayMinutes, monthStart } from '@lifetrack/utils'
 import { api, queryClient } from '../../../src/data/client'
 import { tableKey } from '../../../src/data/queryStore'
 import { DayList } from '../../../src/features/calendar/DayList'
@@ -14,6 +14,7 @@ import { MonthGrid } from '../../../src/features/calendar/MonthGrid'
 import { useAction } from '../../../src/hooks/useAction'
 import { useNow } from '../../../src/hooks/useNow'
 import { useSettings } from '../../../src/hooks/useSettings'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useTheme } from '../../../src/providers/ThemeProvider'
@@ -56,6 +57,15 @@ export default function Calendar() {
 
   const [details, setDetails] = useState<any | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
+  // The day in a link is the event's UTC day; its own is the one it is shown on here. A repeating event opens on its first time that was not cancelled.
+  useOpenRecord(core, {
+    event: { rows: core.data.calendar_events, open: (e) => {
+      const day = localDayMinutes(Date.parse(e.starts_at), e.timezone || tz).date
+      const item = buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions } as any, { from: day, to: addDays(day, 400), tz, today, nowMs })[0]
+      setPicked(item?.date ?? day)
+      setDetails(item ?? null)
+    } },
+  })
   const [toggle] = useAction((i: any) => api.setTaskStatus(i.row, i.done ? 'pending' : 'done', today))
   const select = useCallback((d: string) => setPicked(d), [])
   const create = () => setForm({ date })

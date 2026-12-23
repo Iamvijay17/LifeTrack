@@ -9,6 +9,7 @@ import {
 } from '@lifetrack/core/nutrition'
 import { foodLogDraftToForm, type FoodLogForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useAction } from '../../../src/hooks/useAction'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -87,6 +88,7 @@ export default function Nutrition() {
   })
   const [del] = useAction((id: string) => store.remove('food_logs', id))
   const [removeFood] = useAction((food: any) => api.deleteFood(food))
+  useOpenRecord(n, { food: { rows: n.logs, open: (e) => { setTab('today'); setChosen(e.log_date); setMenuFor(e) } } })
 
   const openAdd = (date = day, meal?: string) => setFlow({ mode: 'pick', date, meal: meal ?? guessMeal(Number(nowTime().slice(0, 2))) })
   const openEdit = (entry: any) => setFlow({ mode: 'form', entry, title: 'Edit food entry', values: foodLogDraftToForm({ ...entry, quantity: Number(entry.quantity), log_time: entry.log_time?.slice(0, 5) ?? '', per: perServing(entry) }) })

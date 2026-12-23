@@ -46,11 +46,13 @@ describe('runSearch', () => {
 })
 
 describe('a result', () => {
-  it('every kind that can be found opens a real screen', async () => {
-    const page = await runSearch(answer(...SOURCES.map((s: { kind: string }) => row(s.kind, 'id1', s.kind, 20, { day: '2026-12-24' }))), 'x')
-    expect(Object.fromEntries(page.rows.map((r) => [r.kind, routeOf(r)]))).toEqual({
-      task: '/planner', goal: '/module/goals', habit: '/habits', transaction: '/finance', workout: '/module/fitness', study: '/module/learning', event: '/module/calendar?date=2026-12-24',
-      note: '/module/notes', journal: '/module/notes', application: '/module/jobs', reminder: '/module/notifications', food: '/module/nutrition', topic: '/module/learning',
+  it('every kind that can be found opens its screen, with the record named', async () => {
+    const ID = '3f2a9c14-7d5e-4b1a-9c3d-0a1b2c3d4e5f'
+    const page = await runSearch(answer(...SOURCES.map((s: { kind: string }) => row(s.kind, ID, s.kind, 20, { day: '2026-12-24' }))), 'x')
+    expect(Object.fromEntries(page.rows.map((r) => [r.kind, routeOf(r).replace(`${r.kind}:${ID}`, 'IT')]))).toEqual({
+      task: '/planner?open=IT', goal: '/module/goals?open=IT', habit: '/habits?open=IT', transaction: '/finance?open=IT', workout: '/module/fitness?open=IT', study: '/module/learning?open=IT',
+      event: '/module/calendar?date=2026-12-24&open=IT', note: '/module/notes?open=IT', journal: '/module/notes?date=2026-12-24&open=IT', application: '/module/jobs?open=IT',
+      reminder: '/module/notifications?open=IT', food: '/module/nutrition?open=IT', topic: '/module/learning?open=IT',
     })
   })
   it('is described in words', async () => {

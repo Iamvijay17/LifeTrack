@@ -86,7 +86,7 @@ export function ItemDetails({ item, prefs, today, onClose, onEdit, onNavigate }:
               <View style={{ flex: 1 }}><Button title="Delete" variant="danger" loading={removing} disabled={busy} onPress={() => { remove() }} /></View>
               <View style={{ flex: 1 }}><Button title="Edit" disabled={busy} onPress={() => onEdit(item)} /></View>
             </View>
-          ) : route ? <Button title={`Open ${MODULES.find((m) => m.href === route)?.title ?? 'its screen'}`} onPress={() => onNavigate(route)} /> : null}
+          ) : route ? <Button title={`Open ${MODULES.find((m) => m.href === route.split('?')[0])?.title ?? 'its screen'}`} onPress={() => onNavigate(route)} /> : null}
         </View>
       )}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>

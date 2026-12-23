@@ -74,6 +74,17 @@ export function notificationSettings(raw) {
   }
 }
 
+const plain = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {})
+/**
+ * What to store in `user_settings.notification_settings` after a change. `patch` holds only what changed, inside `quiet` too. The result is complete, on
+ * top of whatever is stored now, so a key this version of the app does not know (written by a newer one) is kept.
+ */
+export function mergeNotificationSettings(stored, patch) {
+  const raw = plain(stored)
+  const known = notificationSettings(raw)
+  return { ...raw, ...known, ...patch, quiet: { ...plain(raw.quiet), ...known.quiet, ...patch.quiet } }
+}
+
 /** Problems with settings a person is about to save, as { field: message }. An empty object means they can be saved. */
 export function validateSettings(s) {
   const errors = {}

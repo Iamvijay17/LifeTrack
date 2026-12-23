@@ -32,7 +32,10 @@ export function backoffDelay(attempts, rand = Math.random, cfg = BACKOFF) {
 }
 
 // ------------------------------------------------------------ row helpers
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v)
+// The database returns the keys of a JSON column in its own order, so objects are compared whatever the order of their keys.
+const sorted = (_, v) => (isObject(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)
+const same = (a, b) => JSON.stringify(a ?? null, sorted) === JSON.stringify(b ?? null, sorted)
 /** Columns the database owns: never part of a person's edit, never compared. */
 export const SERVER_FIELDS = ['id', 'user_id', 'created_at', 'updated_at']
 const editable = (o = {}) => Object.fromEntries(Object.entries(o).filter(([k]) => !SERVER_FIELDS.includes(k)))
@@ -60,17 +63,36 @@ export function coalesce(queue, change) {
 }
 
 // -------------------------------------------------------- conflict planning
+/** JSON columns whose keys are settings of their own: two devices that changed different keys did not touch the same thing. */
+export const MERGE_COLUMNS = { user_settings: ['notification_settings', 'notification_prefs'] }
+/** `theirs` with what changed from `base` to `mine` laid over it. `clash`: both sides changed the same thing to different values (mine is in `value`). */
+export function mergeJson(base, mine, theirs) {
+  if (same(mine, base) || same(mine, theirs)) return { value: theirs, clash: false }
+  if (!isObject(mine) || !isObject(theirs)) return { value: mine, clash: !same(theirs, base) }
+  const was = isObject(base) ? base : {}
+  const value = { ...theirs }
+  let clash = false
+  for (const key of new Set([...Object.keys(was), ...Object.keys(mine)])) {
+    const r = mergeJson(was[key], mine[key], theirs[key])
+    if (r.value === undefined) delete value[key]
+    else value[key] = r.value
+    clash ||= r.clash
+  }
+  return { value, clash }
+}
+
 /**
  * Decide how a queued edit meets the row as the server holds it now.
  *  base   the row as this device last saw it (before the edit)
  *  patch  the fields this device changed
  *  server the row on the server now, or null if it is gone
+ *  merge  the JSON columns to compare key by key (see MERGE_COLUMNS)
  * Returns one of:
  *  { action: 'apply', patch, ifUpdatedAt }   safe to send (the server changed other fields, or nothing)
  *  { action: 'noop', row }                   the server already holds exactly these values
  *  { action: 'conflict', reason, fields }    the same field changed on both sides to different values, or the row was deleted
  */
-export function planUpdate({ base, patch, server }) {
+export function planUpdate({ base, patch, server, merge = [] }) {
   const mine = editable(patch)
   if (!server)
     return {
@@ -78,10 +100,22 @@ export function planUpdate({ base, patch, server }) {
       reason: 'deleted',
       fields: Object.keys(mine).map((key) => ({ key, mine: mine[key], theirs: undefined, base: base?.[key] })),
     }
-  if (!base || base.updated_at === server.updated_at) return finish(mine, server)
   const clashes = []
   const send = {}
+  // First, and even when the row looks unchanged: what this device saw may have been an earlier waiting change laid over a newer row.
+  for (const key of base ? merge : []) {
+    if (!(key in mine)) continue
+    const { value, clash } = mergeJson(base[key], mine[key], server[key])
+    if (clash) clashes.push({ key, mine: value, theirs: server[key], base: base[key] })
+    else send[key] = value
+    delete mine[key]
+  }
+  const unchanged = !base || base.updated_at === server.updated_at
   for (const [key, value] of Object.entries(mine)) {
+    if (unchanged) {
+      send[key] = value
+      continue
+    }
     if (same(server[key], value)) continue // already what we want
     const serverChanged = !same(server[key], base[key])
     if (serverChanged) clashes.push({ key, mine: value, theirs: server[key], base: base[key] })

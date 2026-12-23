@@ -11,8 +11,9 @@ export function useSettings() {
   const { rows, loading, error, unconfirmed } = useTable<{ id: string }>('user_settings')
   const settings = useMemo(() => ({ ...DEFAULTS.user_settings, ...(rows[0] ?? {}) }) as Settings, [rows])
   const save = async (patch: Record<string, unknown>) => {
-    if (unconfirmed) {
-      // The change was made on the copy saved on this phone: put it on top of what the account says now, not over it.
+    if (unconfirmed || !rows[0]) {
+      // The change was made on the copy saved on this phone, or on the defaults because nothing has arrived yet: put it on top of what the account
+      // says now, not over it. If the account's settings cannot be read, nothing is saved and the person is told.
       await store.load('user_settings')
       patch = rebase(patch, settings, { ...DEFAULTS.user_settings, ...store.peek('user_settings')[0] })
     }

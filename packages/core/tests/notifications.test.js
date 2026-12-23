@@ -19,6 +19,7 @@ import {
   isUnread,
   matchesQuery,
   mayInterrupt,
+  mergeNotificationSettings,
   normalizePriority,
   notificationSettings,
   planDelivery,
@@ -485,5 +486,20 @@ describe('reminders: repeats, due time and the notification they become', () => 
       isReminderOverdue(r, '2026-11-12', '00:01'),
       isReminderOverdue({ ...r, active: false }, '2026-11-12', '10:00'),
     ]).toEqual([true, false, true, false])
+  })
+})
+
+describe('mergeNotificationSettings', () => {
+  it('completes the settings, changes only what the patch holds and keeps keys it does not know', () => {
+    const stored = { digest: { day: 1 }, quiet: { enabled: true, to: '06:00', days: [1] } }
+    expect(mergeNotificationSettings(stored, { smart: false, quiet: { from: '23:00' } })).toEqual({
+      ...notificationSettings(stored),
+      digest: { day: 1 },
+      smart: false,
+      quiet: { enabled: true, from: '23:00', to: '06:00', allow_urgent: true, days: [1] },
+    })
+  })
+  it('starts from the defaults when nothing usable is stored', () => {
+    for (const bad of [null, undefined, 'x', [1], { quiet: 'y' }]) expect(mergeNotificationSettings(bad, {})).toEqual(notificationSettings())
   })
 })

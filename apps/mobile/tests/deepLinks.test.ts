@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { isPublicPath, needsSession, pathFromUrl, peekPending, rememberPending, takePending, webLinkToRoute } from '../src/lib/deepLinks'
+import { isPublicPath, needsSession, pathFromUrl, peekPending, recordFromParam, rememberPending, takePending, webLinkToRoute, withRecord } from '../src/lib/deepLinks'
 
 describe('webLinkToRoute (notification.link → mobile route)', () => {
   it('tab pages keep their path; modules move under /module; unknown → dashboard', () => {
@@ -27,6 +27,27 @@ describe('webLinkToRoute (notification.link → mobile route)', () => {
   it('keeps the named section of the health screen (the weekly recap notification)', () => {
     expect(webLinkToRoute('/health?tab=insights')).toBe('/module/health?tab=insights')
     expect(webLinkToRoute('/health?x=1&tab=insights#y')).toBe('/module/health?tab=insights')
+  })
+})
+describe('a link that names a record', () => {
+  const ID = '3f2a9c14-7d5e-4b1a-9c3d-0a1b2c3d4e5f'
+  it('opens that record on its screen', () => {
+    expect(webLinkToRoute(`/notes?note=${ID}`)).toBe(`/module/notes?open=note:${ID}`)
+    expect(webLinkToRoute(`/jobs?x=1&app=${ID}#y`)).toBe(`/module/jobs?open=application:${ID}`)
+    expect(webLinkToRoute(`https://lifetrack.app/notes?note=${ID}`)).toBe(`/module/notes?open=note:${ID}`)
+  })
+  it('a bad, missing or misplaced id is ignored: the screen opens as before', () => {
+    for (const id of ['', 'undefined', 'null', '../settings', `${ID}x`, `${ID}%26tab=x`, 'a b']) expect(webLinkToRoute(`/notes?note=${id}`)).toBe('/module/notes')
+    expect(webLinkToRoute(`/notes?app=${ID}`)).toBe('/module/notes')
+    expect(webLinkToRoute(`/notes#?note=${ID}`)).toBe('/module/notes')
+    expect(webLinkToRoute(`/goals?note=${ID}`)).toBe('/module/goals')
+    expect(webLinkToRoute(`/nope?note=${ID}`)).toBe('/')
+  })
+  it('the parameter is written and read by the same two functions', () => {
+    expect(withRecord('/module/calendar?date=2026-12-24', 'event', ID)).toBe(`/module/calendar?date=2026-12-24&open=event:${ID}`)
+    expect(withRecord('/planner', 'task', 'nope')).toBe('/planner')
+    expect(recordFromParam(`task:${ID}`)).toEqual({ kind: 'task', id: ID })
+    for (const bad of [undefined, null, '', ID, 'task:', 'task:1', `:${ID}`, `task:${ID}:x`, [`task:${ID}`, `goal:${ID}`]]) expect(recordFromParam(bad)).toBeNull()
   })
 })
 describe('pathFromUrl', () => {

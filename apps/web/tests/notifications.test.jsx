@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { useState } from 'react'
 import { pickOption, pickTime } from './pickers'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, render, screen, waitFor, renderHook, fireEvent } from '@testing-library/react'
@@ -28,7 +29,7 @@ vi.mock('sonner', () => {
 import { ReminderDialog } from '@/features/notifications/ReminderDialog'
 import { RemindersTab } from '@/features/notifications/RemindersTab'
 import { PreferencesTab } from '@/features/notifications/PreferencesTab'
-import { notificationSettings } from '@lifetrack/core/notifications'
+import { mergeNotificationSettings, notificationSettings } from '@lifetrack/core/notifications'
 import { useReminderRunner } from '@/features/notifications/useReminderRunner'
 
 const TODAY = '2026-11-02'
@@ -296,19 +297,19 @@ describe('RemindersTab and PreferencesTab', () => {
   })
 
   describe('preferences', () => {
-    const prefsTab = (p = {}) => {
+    /** The tab with an account behind it: what is saved comes back as the settings. */
+    function Account({ initial, onSettings, ...p }) {
+      const [settings, setSettings] = useState(initial)
+      const save = async (patch) => {
+        await onSettings(patch)
+        setSettings((s) => mergeNotificationSettings(s, patch))
+      }
+      return <PreferencesTab prefs={{ bill: false }} tz="Asia/Kolkata" settings={settings} onSettings={save} {...p} />
+    }
+    const prefsTab = ({ settings = notificationSettings({}), ...p } = {}) => {
       const onSettings = vi.fn()
       const onCategory = vi.fn()
-      render(
-        <PreferencesTab
-          settings={notificationSettings({})}
-          prefs={{ bill: false }}
-          tz="Asia/Kolkata"
-          onSettings={onSettings}
-          onCategory={onCategory}
-          {...p}
-        />,
-      )
+      render(<Account initial={settings} onSettings={onSettings} onCategory={onCategory} {...p} />)
       return { onSettings, onCategory }
     }
     it('every category has a switch, on unless switched off, and reports changes', async () => {
@@ -345,11 +346,11 @@ describe('RemindersTab and PreferencesTab', () => {
       const { onSettings } = prefsTab()
       expect(screen.queryByLabelText('From')).toBeNull()
       await user.click(screen.getByRole('switch', { name: 'Quiet hours' }))
-      expect(onSettings).toHaveBeenCalledWith({ quiet: { enabled: true, from: '22:00', to: '07:00', allow_urgent: true } })
+      expect(onSettings).toHaveBeenCalledWith({ quiet: { enabled: true } })
       expect(screen.getByLabelText('From')).toHavePickerValue('22:00')
       expect(screen.getByLabelText('Until')).toHavePickerValue('07:00')
       await user.click(screen.getByRole('switch', { name: 'Let urgent notifications through' }))
-      expect(onSettings).toHaveBeenLastCalledWith({ quiet: { enabled: true, from: '22:00', to: '07:00', allow_urgent: false } })
+      expect(onSettings).toHaveBeenLastCalledWith({ quiet: { allow_urgent: false } })
     })
     it('quiet hours that start and end together are explained and never saved', async () => {
       const user = userEvent.setup()
@@ -358,9 +359,7 @@ describe('RemindersTab and PreferencesTab', () => {
       expect(await screen.findByText(/can’t start and end at the same time/)).toBeInTheDocument()
       expect(onSettings).not.toHaveBeenCalled()
       await pickTime(user, screen.getByLabelText('Until'), '06:00')
-      await waitFor(() =>
-        expect(onSettings).toHaveBeenCalledWith({ quiet: { enabled: true, from: '22:00', to: '06:00', allow_urgent: true } }),
-      )
+      await waitFor(() => expect(onSettings).toHaveBeenCalledWith({ quiet: { to: '06:00' } }))
     })
     it('the evening check-in has to be later than the morning summary', async () => {
       const user = userEvent.setup()
@@ -368,6 +367,28 @@ describe('RemindersTab and PreferencesTab', () => {
       await pickTime(user, screen.getByLabelText(/Evening check-in/), '07:00')
       expect(await screen.findByText(/has to be later than the morning one/)).toBeInTheDocument()
       expect(onSettings).not.toHaveBeenCalled()
+    })
+    it('a change that waited for another one to make sense is saved together with it', async () => {
+      const user = userEvent.setup()
+      const { onSettings } = prefsTab()
+      await pickTime(user, screen.getByLabelText(/Morning summary/), '20:30')
+      expect(onSettings).not.toHaveBeenCalled()
+      await pickTime(user, screen.getByLabelText(/Evening check-in/), '21:00')
+      await waitFor(() => expect(onSettings).toHaveBeenCalledWith({ morning: '20:30', evening: '21:00' }))
+    })
+    it('shows what another device saved without losing an unfinished edit, and sends only what was changed here', async () => {
+      const user = userEvent.setup()
+      const onSettings = vi.fn().mockResolvedValue({})
+      const view = (o) => (
+        <PreferencesTab settings={notificationSettings(o)} prefs={{}} tz="Asia/Kolkata" onSettings={onSettings} onCategory={vi.fn()} />
+      )
+      const { rerender } = render(view({}))
+      await pickTime(user, screen.getByLabelText(/Morning summary/), '20:30')
+      rerender(view({ lead_minutes: 120, log_nudge: false }))
+      expect(screen.getByLabelText(/Morning summary/)).toHavePickerValue('20:30')
+      expect(screen.getByRole('switch', { name: 'Remind me to log my day' })).toHaveAttribute('aria-checked', 'false')
+      await pickTime(user, screen.getByLabelText(/Evening check-in/), '21:00')
+      await waitFor(() => expect(onSettings).toHaveBeenCalledWith({ morning: '20:30', evening: '21:00' }))
     })
     it('smart notifications can be switched off, which hides their times', async () => {
       const user = userEvent.setup()

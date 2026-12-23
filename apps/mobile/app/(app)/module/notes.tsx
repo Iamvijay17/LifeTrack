@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
 import { filterNotes, noteCategories, notePreview, noteTags } from '@lifetrack/core/notes'
 import { store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -31,7 +32,7 @@ export default function Notes() {
   const [form, setForm] = useState<{ open: boolean; note: any | null }>({ open: false, note: null })
   const [view, setView] = useState<any | null>(null)
   const [menu, setMenu] = useState(false)
-  const { data, loading, refreshing, error, refetch } = useTables('notes', 'goals', 'tasks')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('notes', 'goals', 'tasks')
   const categories = useMemo(() => noteCategories(data.notes), [data.notes])
   const tags = useMemo(() => noteTags(data.notes), [data.notes])
   const [limit, setLimit] = useState(40) // render in pages: a few thousand notes must not mount at once
@@ -39,6 +40,10 @@ export default function Notes() {
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('notes', id, p))
   const [del] = useAction((id: string) => store.remove('notes', id))
   const day = date ?? today
+  useOpenRecord({ loading, unconfirmed, error, refetch }, {
+    note: { rows: data.notes, open: (n) => { setTab('notes'); setView(n) } },
+    journal: (d) => { setTab('journal'); setDate(d ?? null) }, // an entry is written on its day, not in a sheet
+  })
   // From a bar on the dashboard to the notes behind it.
   const showNotes = (f: { category?: string; tag?: string }) => { setQ(''); setCategory(f.category ?? ''); setTag(f.tag ?? ''); setTab('notes') }
   const goalName = (id: string | null) => data.goals.find((g: any) => g.id === id)?.title

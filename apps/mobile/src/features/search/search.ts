@@ -1,7 +1,7 @@
 import { MAX_PAGE_SIZE, SEARCH_MODULES, SOURCE_BY_KIND, normalizeParams, resultFromRow } from '@lifetrack/core/globalSearch'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import { fmtDay } from '@lifetrack/utils'
-import { webLinkToRoute } from '../../lib/deepLinks'
+import { webLinkToScreen, withRecord } from '../../lib/deepLinks'
 
 // Global search on the phone: the same database function (0022) and the same shared rules (@lifetrack/core/globalSearch) as the web app.
 // The database ranks and filters; this file asks it, keeps its order, and turns a result into words and a screen to open. No React here.
@@ -59,8 +59,8 @@ export function groupResults(rows: SearchResult[]): ResultGroup[] {
   return [...groups.values()]
 }
 
-/** The phone screen a result opens: the calendar on the event's day, otherwise the record's module. */
-export const routeOf = (r: SearchResult): string => webLinkToRoute(r.to)
+/** The phone screen a result opens: its module, with the record to open on it (see useOpenRecord). A journal entry is found by its day. */
+export const routeOf = (r: SearchResult): string => withRecord(r.kind === 'journal' && r.day ? `/module/notes?date=${r.day}` : webLinkToScreen(r.to), r.kind, r.id)
 
 /** "in_progress" → "In progress". */
 const prettify = (v: string) => { const s = v.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1) }
