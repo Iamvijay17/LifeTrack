@@ -4,11 +4,13 @@ import { motion, moduleAccents } from '@lifetrack/design-tokens'
 import { haptics } from '../lib/haptics'
 import { useTheme } from '../providers/ThemeProvider'
 import { moduleForSegment } from './accent'
+import { useOfflineSince } from './SavedCopyNotice'
 
 const PILL_WIDTH = 52
 /** The bottom tabs: a pill slides between destinations, and the active one wears its module's colour. */
 export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets }: any) {
   const { colors, scheme } = useTheme()
+  const notice = useOfflineSince() !== null // it sits under the tabs and keeps clear of the system bar itself
   const [width, setWidth] = useState(0)
   const count = state.routes.length
   const slot = width / Math.max(1, count)
@@ -18,7 +20,7 @@ export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets 
   }, [state.index]) // eslint-disable-line react-hooks/exhaustive-deps
   const active = moduleAccents[moduleForSegment(state.routes[state.index].name)]
   return (
-    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, paddingBottom: insets?.bottom ?? 0, paddingTop: 6 }}>
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, paddingBottom: notice ? 0 : insets?.bottom ?? 0, paddingTop: 6 }}>
       {width > 0 ? (
         <Animated.View pointerEvents="none" style={{
           position: 'absolute', top: 6, left: (slot - PILL_WIDTH) / 2, width: PILL_WIDTH, height: 30, borderRadius: 15, backgroundColor: active.from + '2E',

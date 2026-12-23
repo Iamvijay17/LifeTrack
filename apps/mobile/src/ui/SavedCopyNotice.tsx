@@ -8,9 +8,12 @@ import { savedCopy } from '../data/savedCopyDevice'
 import { useSettings } from '../hooks/useSettings'
 import { useTheme } from '../providers/ThemeProvider'
 
+/** When the copy on screen was saved, while the server cannot be reached; null otherwise. */
+export const useOfflineSince = () => useSyncExternalStore(savedCopy.subscribe, savedCopy.offlineSince)
+
 /** One line under the app while the server cannot be reached and Home shows the copy saved on this phone. */
 export function SavedCopyNotice() {
-  const since = useSyncExternalStore(savedCopy.subscribe, savedCopy.offlineSince)
+  const since = useOfflineSince()
   return since === null ? null : <FreshOnly.Provider value={false}><Notice since={since} /></FreshOnly.Provider>
 }
 

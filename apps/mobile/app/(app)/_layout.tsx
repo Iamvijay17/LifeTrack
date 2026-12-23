@@ -1,4 +1,4 @@
-import { View } from 'react-native'
+import { KeyboardAvoidingView, Platform } from 'react-native'
 import { Stack, useSegments } from 'expo-router'
 import { FreshOnly } from '../../src/data/freshOnly'
 import { useTheme } from '../../src/providers/ThemeProvider'
@@ -36,12 +36,13 @@ export default function AppLayout() {
         <HealthConnectRunner />
         <SmartUiHost />
       </FreshOnly.Provider>
-      <View style={{ flex: 1 }}>
+      {/* Android draws edge to edge, so the system no longer makes room for the keyboard: without this it covers the field being typed in. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" enabled={Platform.OS === 'android'}>
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
           <Stack.Screen name="(tabs)" />
           {/* module/* and sync-check are plain stack screens: native push animation, iOS swipe-back, Android hardware back. */}
         </Stack>
-      </View>
+      </KeyboardAvoidingView>
       <SavedCopyNotice />
     </QuickActionsProvider>
     </AppUpdateProvider>
