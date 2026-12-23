@@ -32,6 +32,14 @@ describe('app.config.ts', () => {
     const text = module('res/values/strings.xml')
     for (const t of IMPORT_TYPES) expect(text).toContain(`${t.label}:`)
   })
+  it('registers the home screen widget under the name the code draws to, and starts from an entry file that loads its background handler', async () => {
+    const c: any = await load()
+    const [, options] = c.plugins.find((p: any) => Array.isArray(p) && p[0] === 'react-native-android-widget')
+    const read = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8')
+    expect(options.widgets.map((w: any) => w.name)).toEqual([/WIDGET_NAME = '(\w+)'/.exec(read('../src/features/widget/index.ts'))![1]])
+    expect(JSON.parse(read('../package.json')).main).toBe('index.ts')
+    expect(read('../index.ts')).toMatch(/import 'expo-router\/entry'[\s\S]*features\/widget\/register/)
+  })
   it('only ever reads PUBLIC values into the bundle', async () => {
     vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'anon'); vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'SERVICE-SECRET')
     const c: any = await load()

@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Android home screen widget)
+*LifeTrack today* shows today's tasks and habits, water, the 7-day Life Score and the streak on the Android home screen. Tick a task or habit, or add 250 ml of water, without opening the app; tapping anywhere else opens the matching
+screen. It follows light and dark, says when it is offline or a tap was not saved, and is blank when signed out or while an app or module lock is switched on. Needs a new build of the phone app; no migration. See `docs/ANDROID_WIDGET.md`.
+
 ### Added (Calendar on the phone)
 **More → Calendar**: a month with coloured dots and a list of the chosen day, with tasks, events, interviews, reminders and deadlines. Create, edit and delete events (all-day or timed, repeating, with alerts, colour, category, location, notes and a linked record) and dated tasks; a repeating event asks **this**, **this and following** or **all**, with the web's rules. Today's events now appear on the phone's home agenda and in Upcoming without counting towards "done". The form and label code moved from the web to shared packages; the web behaves as before. On the phone, clearing the date of a task that has a time of day now clears the time too. No migration, no new dependency.
 

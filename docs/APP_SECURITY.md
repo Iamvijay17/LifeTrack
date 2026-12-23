@@ -263,6 +263,7 @@ sequenceDiagram
   session for the same user as well. The wire format is what a hardware key produces (ASN.1 DER ES256), so a native module could replace `ecdsa.ts` and `deviceKey.ts` later without any server change.
 - **The counter** lives in the phone's own secure storage (not behind the biometrics) next to the key id, and goes up *before* every signature, so a number is never used twice. If the phone loses it (a restored backup) or
   the server has already seen a higher one, the unlock is refused, counted like a wrong PIN, and the phone offers to set it up again.
+- **The Android home screen widget** shows nothing and writes nothing while an app lock or module lock is switched on, also while the app is unlocked ([ANDROID_WIDGET.md](ANDROID_WIDGET.md)).
 - **The PIN is always the fallback.** A dismissed prompt is silent and counts for nothing; a locked-out sensor says so. Nothing in the biometric path can turn the PIN off.
 
 ### 9.3 What could not be tested without a physical device
