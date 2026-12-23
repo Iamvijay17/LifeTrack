@@ -24,6 +24,8 @@ describe('calendarItemFormSchema', () => {
     ['a linked item', form({ link_type: 'goal', link_id: 'g1' })],
     ['a half-typed interval that is no longer shown', form({ repeat: 'weekly', r_interval: '', ends_after: '' })],
     ['a task after a link was started on the event side', task({ link_type: 'goal' })],
+    ['a task after a custom repeat was started on the event side', task({ repeat: 'custom', r_interval: '' })],
+    ['a repeating task after "ends after" was emptied on the event side', task({ start_date: '2026-12-23', repeat: 'daily', ends: 'after', ends_after: '' })],
   ])('accepts %s', (_name, f) => expect(errors(f)).toEqual({}))
 
   it.each<[string, CalendarItemForm, Record<string, string>]>([

@@ -60,11 +60,17 @@ const itemForm = z
 const withoutHidden = (v: unknown) => {
   if (typeof v !== 'object' || v === null) return v
   const f = v as z.input<typeof itemForm>
+  const task = f.kind === 'task'
+  // A task can repeat in fewer ways than an event. What was chosen on the event side and is not offered here counts as not chosen, as the form shows it.
+  const repeat = task && f.repeat === 'custom' ? 'none' : f.repeat
+  const ends = task && f.ends === 'after' ? 'never' : f.ends
   return {
     ...f,
-    ...(f.repeat === 'custom' ? {} : { r_interval: 1 }),
-    ...(f.repeat !== 'none' && f.ends === 'after' ? {} : { ends_after: 10 }),
-    ...(f.kind === 'task' ? { link_type: '', link_id: '' } : {}),
+    repeat,
+    ends,
+    ...(repeat === 'custom' ? {} : { r_interval: 1 }),
+    ...(repeat !== 'none' && ends === 'after' ? {} : { ends_after: 10 }),
+    ...(task ? { link_type: '', link_id: '' } : {}),
   }
 }
 export const calendarItemFormSchema = z.preprocess(withoutHidden, itemForm) as unknown as typeof itemForm

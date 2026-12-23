@@ -319,6 +319,7 @@ export function ItemDialog({ open, onOpenChange, state, prefs, today, askScope, 
           onChange={(k) => {
             setValue('kind', k, { shouldDirty: true })
             if (k === 'task' && v.repeat === 'custom') setValue('repeat', 'none')
+            if (k === 'task' && v.ends === 'after') setValue('ends', 'never') // a task's repeat ends on a date or never
           }}
           options={[
             { value: 'event', label: 'Event' },
