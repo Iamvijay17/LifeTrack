@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { habitHeatmap, habitStats, habitSummary, isScheduledOn, pctText, scheduleLabel } from '@lifetrack/core/habits'
 import { api, store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -70,6 +71,7 @@ export default function Habits() {
   const stats: any[] = useMemo(() => habitStats(data.habits, data.habit_logs, today, w), [data.habits, data.habit_logs, today, w])
   const summary = useMemo(() => habitSummary(stats, day), [stats, day])
   const active: any[] = summary.active
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { habit: { rows: data.habits, open: (h) => { setDate(null); if (h.archived_at) setShowArchived(true); setMenu(stats.find((s) => s.habit.id === h.id) ?? null) } } })
   const visible = stats.filter((s) => showArchived || !s.habit.archived_at)
   const { levels } = useMemo(() => habitHeatmap(active, focus, today), [active, focus, today])
 

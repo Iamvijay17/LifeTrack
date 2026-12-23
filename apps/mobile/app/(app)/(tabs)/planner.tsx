@@ -5,6 +5,7 @@ import { fmtDay } from '@lifetrack/utils'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
 import { api, store } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -61,11 +62,12 @@ export default function Planner() {
   const day = date ?? today
   const { settings } = useSettings()
   const [view, setView] = useState<'day' | 'dashboard'>('day')
-  const { data, loading, refreshing, error, refetch } = useTables('tasks')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks')
   const [form, setForm] = useState<{ open: boolean; task: any | null }>({ open: false, task: null })
   const [menuTask, setMenuTask] = useState<any | null>(null)
   const [setStatus] = useAction((t: any, s: string) => api.setTaskStatus(t, s, today))
   const [del] = useAction((id: string) => store.remove('tasks', id))
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { task: { rows: data.tasks, open: (r) => { setView('day'); setDate(r.due_date ?? null); setMenuTask(r) } } })
 
   const sections = useMemo(() => {
     const g = groupTasksForDay(data.tasks, day, today)

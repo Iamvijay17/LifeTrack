@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDateTime, fmtDay, paiseToLpa } from '@lifetrack/utils'
 import { JOB_STATUSES, STATUS_LABEL, applicationSources, filterApplications, interviewAgenda, interviewTone, jobsOverview, salaryProgression, weeklyApplications } from '@lifetrack/core/jobs'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -22,7 +23,7 @@ export default function Jobs() {
   const today = useToday()
   const { settings } = useSettings()
   const tz = settings.timezone, w = settings.week_starts_on
-  const { data, loading, refreshing, error, refetch } = useTables('job_applications', 'application_history', 'interview_events')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('job_applications', 'application_history', 'interview_events')
   const [view, setView] = useState<View_>('pipeline')
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
@@ -41,6 +42,7 @@ export default function Jobs() {
   const weekly = useMemo(() => weeklyApplications(apps, today, w).map((x: any) => ({ label: x.label, value: x.count })), [apps, today, w])
   const salary = useMemo(() => (salaryProgression(apps, tz) as any[]).map((d) => ({ label: fmtDay(d.date, 'd MMM'), value: d.lpa })), [apps, tz])
   const openApp = (a: any) => setOpenId(a.id)
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { application: { rows: apps, open: (a) => { setView('pipeline'); openApp(a) } } })
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>

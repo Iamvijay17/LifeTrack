@@ -5,6 +5,7 @@ import { fmtDay, weekday } from '@lifetrack/utils'
 import { bestEstimates, estimateText, MAX_ESTIMATE_REPS, personalRecords, recordText } from '@lifetrack/core/records'
 import { DAY_NAMES, dayStatus, exerciseGroups, fitnessWeek, measurementLine, offDayWorkout, planFor, sortedHistory, summarizeSets, todayHeadline, weightHistory, workoutMeta } from '@lifetrack/core/fitness'
 import { store } from '../../../src/data/client'
+import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -26,7 +27,7 @@ export default function Fitness() {
   const today = useToday()
   const { settings, save: saveSettings } = useSettings()
   const w = settings.week_starts_on
-  const { data, loading, refreshing, error, refetch } = useTables('workouts', 'exercise_logs', 'routines', 'exercises', 'body_measurements', 'health_logs')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('workouts', 'exercise_logs', 'routines', 'exercises', 'body_measurements', 'health_logs')
   const [tab, setTab] = useState<Tab>('week')
   const [libView, setLibView] = useState<'mine' | 'database'>('mine')
   const [wForm, setWForm] = useState<{ open: boolean; workout: any | null; date: string; routineId: string | null }>({ open: false, workout: null, date: today, routineId: null })
@@ -51,6 +52,8 @@ export default function Fitness() {
   const estimates = useMemo(() => bestEstimates(data.exercise_logs, data.workouts), [data.exercise_logs, data.workouts])
   const { lib, groups } = exerciseGroups(data.exercises) as any
   const m = menu
+  // In the list a tap unfolds the workout's sets and Actions… opens its sheet: a link does both, so the sets are there once the sheet is closed.
+  useOpenRecord({ loading, unconfirmed, error, refetch }, { workout: { rows: data.workouts, open: (x) => { setTab('history'); setOpenId(x.id); setMenu({ kind: 'workout', item: x }) } } })
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
