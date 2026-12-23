@@ -47,7 +47,7 @@ How it works, for any new kind or link:
 - The route carries the record: `?open=<kind>:<id>` (`withRecord` in `src/lib/deepLinks.ts`). Search adds it to every result; `webLinkToRoute` adds it for web links that name a record
   (`/notes?note=`, `/jobs?app=`), so notifications and the calendar's "Open …" button get it too. An id that is not a UUID is ignored.
 - The screen calls `useOpenRecord` (`src/hooks/useOpenRecord.ts`) once, with its rows and what to do for each kind. The hook clears the parameter as it uses it, so nothing but a new tap opens the sheet again.
-- A record in the copy saved on the phone opens at once. One that is not in memory is looked for on the server before the module says it no longer exists; without a connection it says that instead.
+- Only rows the server has confirmed are opened, never the copy saved on the phone (an edit form on it would put old values back). A record that is not in memory is looked for on the server before the module says it no longer exists.
 
 ## Not covered
 Exercise catalog, foods database, health logs and body measurements; opening a record straight to its row on web pages that have no deep link for it.

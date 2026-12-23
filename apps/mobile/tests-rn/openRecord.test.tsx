@@ -183,37 +183,16 @@ describe('once, and again when asked again', () => {
 
 describe('with the copy saved on the phone', () => {
   beforeEach(() => { savedCopy.setOwner('u1'); savedCopy.setAccess({ open: true, closed: () => false }) })
-  const saveModule = (notes: unknown[]) => { saveOnPhone('notes', notes); saveOnPhone('goals', []); saveOnPhone('tasks', []) }
-
-  it('a record in the copy opens before the server has answered', async () => {
-    saveModule([NOTE]); holdServer()
+  it('nothing opens on it: the sheet waits for the server, and shows what the server has', async () => {
+    saveOnPhone('notes', [{ ...NOTE, title: 'Old title' }]); saveOnPhone('goals', []); saveOnPhone('tasks', []); holdServer()
     await start()
     await openResult('note', id(200))
-    expect(await sheet('Tea notes')).toBeTruthy()
-    await close()
-    await act(async () => release())
-    await settle()
-    noSheet()
-  })
-  it('one that is not in it waits for the server', async () => {
-    saveModule([{ ...NOTE, id: id(201), title: 'Older note' }]); holdServer()
-    await start()
-    await openResult('note', id(200))
-    expect(await screen.findByText('Older note', {}, T8)).toBeTruthy()
     await settle()
     noSheet()
     expect(screen.queryByText(/no longer exists/)).toBeNull()
     await act(async () => release())
     expect(await sheet('Tea notes')).toBeTruthy()
-  })
-  it('with no connection it says so instead of waiting for ever', async () => {
-    saveModule([{ ...NOTE, id: id(201), title: 'Older note' }])
-    mockServer.error = new AppError('offline', { isNetwork: true })
-    await start()
-    await openResult('note', id(200))
-    expect(await screen.findByText('That note is not saved on this phone', {}, T8)).toBeTruthy()
-    expect(screen.getByText('Older note')).toBeTruthy()
-    noSheet()
+    expect(screen.queryByText('Old title')).toBeNull()
   })
 })
 

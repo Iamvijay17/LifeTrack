@@ -1,8 +1,7 @@
-import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { SOURCE_BY_KIND } from '@lifetrack/core/globalSearch'
 import { isValidDay } from '@lifetrack/utils'
-import { savedCopy } from '../data/savedCopyDevice'
 import { showSmartToast } from '../features/smart/SmartToast'
 import { recordFromParam } from '../lib/deepLinks'
 
@@ -17,13 +16,13 @@ type Place = (date: string | undefined) => void
  * Opens the record a link names (`?open=note:<id>`, made by withRecord) on top of this screen, once. The parameter is cleared as soon as it is dealt with, so
  * closing the sheet, a refresh or a realtime change never opens it again, and the same link works again the next time.
  *
- * Rows saved on this phone are good enough to open. A record that is not among them is only called gone after the server has been asked.
+ * Only rows the server has confirmed are opened: an edit form fills itself once and saves every field, so on the copy saved on this phone it would put old
+ * values back over a newer change. A record that is not in memory is only called gone after the server has been asked again.
  */
 export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, kinds: Record<string, Openable | Place>) {
   const router = useRouter()
   const params = useLocalSearchParams<{ open?: string; date?: string }>()
   const asked = params.open
-  const offline = useSyncExternalStore(savedCopy.subscribe, savedCopy.offlineSince) !== null
   const [checked, setChecked] = useState<string>() // the request the server was asked about again
   const record = recordFromParam(asked)
   const kind = record && Object.hasOwn(kinds, record.kind) ? kinds[record.kind] : undefined
@@ -31,9 +30,10 @@ export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, 
 
   const step = !asked ? 'nothing'
     : !kind ? 'ignore' // not a record, or not one of this screen's
-    : row || typeof kind === 'function' ? 'open'
-    : loading || error ? 'wait' // the screen shows that itself, with its own Try again
-    : unconfirmed ? (offline ? 'offline' : 'wait')
+    : typeof kind === 'function' ? 'open'
+    : loading || unconfirmed ? 'wait'
+    : row ? 'open'
+    : error ? 'wait' // the screen shows it, with its own Try again
     : checked === asked ? 'gone' : 'check' // the rows in memory may be older than the link
 
   const take = useRef(() => {})
@@ -46,7 +46,6 @@ export function useOpenRecord({ loading, unconfirmed, error, refetch }: Loaded, 
     if (typeof kind === 'function') kind(isValidDay(params.date) ? params.date : undefined)
     else if (row) kind!.open(row)
     else if (step === 'gone') showSmartToast({ title: `That ${name} no longer exists`, description: 'It may have been deleted.' })
-    else if (step === 'offline') showSmartToast({ title: `That ${name} is not saved on this phone`, description: 'Connect to the internet to open it.' })
   }
   // Only while this screen is the one in front: a sheet must not come up over another screen, and setParams writes to the one in front.
   useFocusEffect(useCallback(() => { take.current() }, [asked, step, checked])) // eslint-disable-line react-hooks/exhaustive-deps
