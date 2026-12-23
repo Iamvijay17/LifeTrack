@@ -56,7 +56,7 @@ function Milestones({ goal, milestones }: { goal: any; milestones: any[] }) {
 export default function Goals() {
   const { colors } = useTheme()
   const today = useToday()
-  const { data, loading, refreshing, error, refetch } = useTables('goals', 'milestones', 'study_sessions')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('goals', 'milestones', 'study_sessions')
   const [tab, setTab] = useState<'active' | 'history' | 'dashboard'>('active')
   const { settings } = useSettings()
   const [period, setPeriod] = useState('')
@@ -72,10 +72,10 @@ export default function Goals() {
   const confetti = useConfetti()
   const wasCompleted = useRef<number | null>(null)
   useEffect(() => {
-    if (loading) return
+    if (loading || unconfirmed) return
     if (wasCompleted.current != null && sum.completed > wasCompleted.current) confetti.fire('🎯 Goal complete')
     wasCompleted.current = sum.completed
-  }, [sum.completed, loading]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sum.completed, loading, unconfirmed]) // eslint-disable-line react-hooks/exhaustive-deps
   const g = menu
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>

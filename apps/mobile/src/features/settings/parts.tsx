@@ -8,6 +8,7 @@ import { DELETE_CONFIRM_WORD, displayNameSchema, focusPrefsFormSchema, passwordC
 import { CURRENCIES } from '@lifetrack/utils'
 
 import { store } from '../../data/client'
+import { savedCopy } from '../../data/savedCopyDevice'
 import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
 import { useAction } from '../../hooks/useAction'
@@ -146,7 +147,7 @@ export function AccountSection() {
   })
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
-  const [del, deleting] = useAction(async () => { await authService!.deleteAccount() }) // signing out clears the session; the auth guard returns to sign-in
+  const [del, deleting] = useAction(async () => { await authService!.deleteAccount(); await savedCopy.wipe() }) // signing out clears the session; the auth guard returns to sign-in
   return (
     <Section title="Account" desc={email}>
       <Field label="New password" value={pw.a} onChangeText={(a) => setPw({ ...pw, a })} secureTextEntry autoComplete="new-password" textContentType="newPassword" />

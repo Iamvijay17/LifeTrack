@@ -41,8 +41,8 @@ export function QuickLogCard() {
     await writeList(upsertItem(items, { ...item, on }))
   })
   const [test] = useAction(async (item: any) => {
-    const healthLog = store.peek('health_logs').find((h: any) => h.log_date === today) ?? null
-    const waterLogs = store.peek('water_logs')
+    const healthLog = store.shown('health_logs').find((h: any) => h.log_date === today) ?? null
+    const waterLogs = store.shown('water_logs')
     await quickLogs.sendTest(item, { user: settings, context: { waterMl: waterDay(waterLogs, healthLog, today).total, healthLog }, waterLogs })
     setMessage('A test reminder will arrive in a few seconds. Pull down the notification and tap a button.')
   }, { errorTitle: 'Could not send the test' })

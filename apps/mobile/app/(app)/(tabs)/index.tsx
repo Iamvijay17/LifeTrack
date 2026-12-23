@@ -119,7 +119,7 @@ export default function Dashboard() {
   // And the calendar's events (migration 0011).
   const { rows: events } = useTable('calendar_events')
   const { rows: exceptions } = useTable('calendar_event_exceptions')
-  const { data, loading, refreshing, error, refetch } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
+  const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
   const healthLogs = useHealthLogs(data.health_logs)
   const [complete] = useAction((t: any) => api.setTaskStatus(t, 'done', today))
   // Ticking a row in Today: tasks and habits can be completed (and un-ticked) in place.
@@ -141,7 +141,7 @@ export default function Dashboard() {
   const h = d.health
   // Clearing the whole day earns confetti, but only as it happens, not on every visit to a finished day.
   const confetti = useConfetti()
-  const remaining = loading ? null : d.agenda.total - d.agenda.doneCount
+  const remaining = loading || unconfirmed ? null : d.agenda.total - d.agenda.doneCount
   const lastRemaining = useRef<number | null>(null)
   useEffect(() => {
     if (lastRemaining.current != null && lastRemaining.current > 0 && remaining === 0 && d.agenda.total > 0) confetti.fire()

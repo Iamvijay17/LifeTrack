@@ -1,8 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query'
+import type { SavedCopy } from './savedCopy'
 
 // Cache/mutation layer for mobile: implements the store contract that @lifetrack/data's createApi() expects
 // (insert, update, upsert, remove, removeMany, peek, load, refetch) on top of TanStack Query.
-// Supabase stays the source of truth; the cache is in-memory only and is updated from confirmed responses.
+// Supabase stays the source of truth; the cache is in-memory only and is updated from confirmed responses. What the phone saved from last time
+// (`saved`, see savedCopy.ts) lies beside it: `peek` never returns it, `shown` does.
 
 export interface Row { id: string; [k: string]: unknown }
 export interface DbAdapter {
@@ -19,31 +21,37 @@ export const tableKey = (table: string) => ['table', table] as const
 // Tables that database triggers write to as a side effect of writing another table.
 const TRIGGER_TARGETS: Record<string, string[]> = { job_applications: ['application_history'] }
 
-export function createQueryStore(db: DbAdapter, qc: QueryClient) {
+export function createQueryStore(db: DbAdapter, qc: QueryClient, saved?: SavedCopy) {
   const rows = (t: string) => qc.getQueryData<Row[]>(tableKey(t)) ?? []
   // A table that was never fetched is left alone: seeding it with just the written rows made it look loaded (load() then skipped the fetch
   // and screens showed only those rows). Its first fetch brings everything, the new rows included.
-  const merge = (t: string, incoming: Row[]) =>
-    qc.getQueryData(tableKey(t)) === undefined ? undefined : qc.setQueryData<Row[]>(tableKey(t), (cur = []) => {
-      const next = [...cur]
-      for (const r of incoming) {
-        const i = next.findIndex((x) => x.id === r.id)
-        if (i >= 0) next[i] = r
-        else next.push(r)
-      }
-      return next
-    })
+  // What is on screen from the saved copy meanwhile does follow the write.
+  const change = (t: string, fn: (rows: Row[]) => Row[]) => {
+    if (qc.getQueryData(tableKey(t)) === undefined) saved?.changed(t, fn)
+    else qc.setQueryData<Row[]>(tableKey(t), (cur = []) => fn(cur))
+  }
+  const merge = (t: string, incoming: Row[]) => change(t, (cur) => {
+    const next = [...cur]
+    for (const r of incoming) {
+      const i = next.findIndex((x) => x.id === r.id)
+      if (i >= 0) next[i] = r
+      else next.push(r)
+    }
+    return next
+  })
   const drop = (t: string, ids: string[]) => {
-    if (qc.getQueryData(tableKey(t)) === undefined) return
     const s = new Set(ids)
-    qc.setQueryData<Row[]>(tableKey(t), (cur = []) => cur.filter((r) => !s.has(r.id)))
+    change(t, (cur) => cur.filter((r) => !s.has(r.id)))
   }
   const afterWrite = (t: string) => { for (const x of TRIGGER_TARGETS[t] ?? []) qc.invalidateQueries({ queryKey: tableKey(x) }) }
   const fetchTable = (t: string) => qc.fetchQuery({ queryKey: tableKey(t), queryFn: () => db.list(t), staleTime: 0 })
   const one = <T>(input: unknown, out: T[]) => (Array.isArray(input) ? out : out[0])
 
   return {
+    /** The rows the server has confirmed since the app was opened. For anything that acts by itself. */
     peek: rows,
+    /** The rows on screen: the server's or, until it has answered, the saved copy. For something the person asked for by tapping on what they see. */
+    shown: (t: string) => qc.getQueryData<Row[]>(tableKey(t)) ?? saved?.get(t)?.rows ?? [],
     load: (t: string) => (qc.getQueryData(tableKey(t)) ? Promise.resolve() : fetchTable(t).then(() => undefined)),
     refetch: (t: string) => fetchTable(t).then(() => undefined),
     async insert(t: string, input: Record<string, unknown> | Record<string, unknown>[]) {
@@ -67,7 +75,7 @@ export function createQueryStore(db: DbAdapter, qc: QueryClient) {
     patch: (t: string, incoming: Row[]) => merge(t, incoming),
     /** Replace the cached rows matching `drop` with `incoming` (for operations that rewrite a group of rows atomically). */
     patchGroup: (t: string, drop: (r: Row) => boolean, incoming: Row[]) => {
-      qc.setQueryData<Row[]>(tableKey(t), (cur = []) => [...cur.filter((r) => !drop(r)), ...incoming])
+      change(t, (cur) => [...cur.filter((r) => !drop(r)), ...incoming])
     },
     async remove(t: string, id: string) { await db.remove(t, id); drop(t, [id]) },
     async removeMany(t: string, ids: string[]) { await db.removeMany(t, ids); drop(t, ids) },
