@@ -2,7 +2,7 @@
 import { addDays, eachDay, monthStart, weekday } from '@lifetrack/utils'
 import { countedMinutes } from './learning'
 import { dailyScore, averageScore } from './score'
-import { completion } from './streaks'
+import { completion, countsBy } from './streaks'
 import { funnel } from './jobs'
 import { goalPercent } from './goals'
 import { focusMinutes } from './focus'
@@ -64,12 +64,11 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
   // weekly + monthly productivity trends (average of scored days)
   const group = (keyOf) => {
     const m = new Map()
-    for (const x of daily)
-      if (x.score != null) {
-        const k = keyOf(x.date)
-        m.set(k, [...(m.get(k) ?? []), x.score])
-      }
-    return [...m].map(([key, v]) => ({ key, score: Math.round(avg(v)), days: v.length }))
+    for (const x of daily) if (x.score != null) m.set(keyOf(x.date), [...(m.get(keyOf(x.date)) ?? []), x])
+    return [...m].map(([key, rows]) => {
+      const { avg: score, scored } = averageScore(rows, today)
+      return { key, score, days: scored }
+    })
   }
   const weekKey = (dt) => addDays(dt, -((weekday(dt) - weekStartsOn + 7) % 7))
   const weekly = group(weekKey),
@@ -77,11 +76,12 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
 
   const inR = (x) => x != null && x >= from && x <= to
   const workoutsDone = d.workouts.filter((w) => w.status === 'completed' && inR(w.workout_date))
+  const trained = new Set(workoutsDone.map((w) => w.workout_date))
   const plannedDays = days.filter((x) => {
     const p = settings.workout_plan?.[String(weekday(x))]
-    return p && p !== 'rest'
+    return p && p !== 'rest' && countsBy(x, today, trained.has(x))
   })
-  const planHit = plannedDays.filter((x) => workoutsDone.some((w) => w.workout_date === x)).length
+  const planHit = plannedDays.filter((x) => trained.has(x)).length
   const habitStats = d.habits
     .map((h) =>
       completion(
@@ -103,7 +103,7 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
   const goals = d.goals.filter((g) => g.status !== 'archived')
   const jobs = funnel(d.job_applications, d.application_history, d.interview_events, from, to)
 
-  const score = averageScore(daily)
+  const score = averageScore(daily, today)
   return {
     from,
     to,

@@ -145,7 +145,7 @@ export function dashboardData(d, { settings, today, tz = settings.timezone, nowM
     progress: progressFor(today),
     score: scoreFor(today),
     weekScores,
-    weekAvg: averageScore(weekScores.filter((x) => x.score != null).map((x) => ({ score: x.score }))).avg,
+    weekAvg: averageScore(weekScores.map((x) => ({ date: x.d, score: x.score })), today).avg,
     activeGoals: d.goals.filter((g) => g.status === 'active').map((g) => ({ g, p: goalPercent(g, d.milestones, d.studySessions) }))
       .sort((a, b) => (a.g.due_date ?? '9999').localeCompare(b.g.due_date ?? '9999')).slice(0, 4),
     nutrition: dayStatus(d.foodLogs ?? [], d.nutritionSettings ?? null, today),

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { rangeSummary } from '@lifetrack/core/timeAudit'
 import { dailyScore } from '@lifetrack/core/score'
 import { countedMinutes } from '@lifetrack/core/learning'
+import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { addDays, diffDays, eachDay, zonedToMs } from '@lifetrack/utils'
 import { day, month } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
@@ -66,10 +67,11 @@ export const analyticsTools = [
     run: async (args, ctx) => {
       const to = ctx.today
       const from = addDays(to, -((args.days ?? 14) - 1))
-      const [tasks, habits, habitLogs, sessions, workouts, health, applications, interviews] = await Promise.all([
+      const [tasks, habits, habitLogs, sessions, workouts, rawHealth, applications, interviews] = await Promise.all([
         visible(ctx, 'goals', 'tasks'), visible(ctx, 'habits', 'habits'), visible(ctx, 'habits', 'habit_logs'), visible(ctx, 'career', 'study_sessions'),
         visible(ctx, 'health', 'workouts'), visible(ctx, 'health', 'health_logs'), visible(ctx, 'career', 'job_applications'), visible(ctx, 'career', 'interview_events'),
       ])
+      const health = sees(ctx, 'health') ? healthLogsWithDrinks(rawHealth, await ctx.data.rows('water_logs')) : rawHealth
       const audit = await timeData(ctx, from, to)
       const scored = ['goals', 'habits', 'career', 'health'].every((m) => sees(ctx, m))
       return {
@@ -79,7 +81,7 @@ export const analyticsTools = [
           return {
             date,
             score: scored
-              ? dailyScore({ date, tasks, habits, habitLogs, sessions, workouts, health: health.find((h) => h.log_date === date) ?? null, applications, interviews, settings: ctx.settings, tz: ctx.tz } as any).score
+              ? dailyScore({ date, tasks, habits, habitLogs, sessions, workouts, health: health.find((h: any) => h.log_date === date) ?? null, applications, interviews, settings: ctx.settings, tz: ctx.tz } as any).score
               : null,
             tasks_done: sees(ctx, 'goals') ? tasks.filter((t) => t.status === 'done' && t.due_date === date).length : null,
             habits_done: sees(ctx, 'habits') ? habitLogs.filter((l) => l.status === 'done' && l.log_date === date).length : null,

@@ -44,10 +44,16 @@ describe('Life Score card', () => {
 
   it('opens on the 7-day Life Score, with how it was counted and the change on the week before', () => {
     render(<ScoreCard daily={daily(90)} week={week} month={month} />)
-    expect(screen.getByTestId('score-value')).toHaveTextContent('80') // (90 + 70 + 80) / 3
-    expect(screen.getByText(/Average of 3 days with something planned or logged \(of 7\)/)).toBeInTheDocument()
-    expect(screen.getByText(/40.*up/)).toBeInTheDocument() // week before: only the 40 on the 2nd
+    expect(screen.getByTestId('score-value')).toHaveTextContent('75') // (70 + 80) / 2: today's 90 joins once the day is over
+    expect(screen.getByText(/Average of 2 finished days with something planned or logged \(of 7\)/)).toBeInTheDocument()
+    expect(screen.getByText(/35.*up/)).toBeInTheDocument() // week before: only the 40 on the 2nd
     expect(screen.getByText(/vs the 7 days before/)).toBeInTheDocument()
+  })
+  it('on a first day it shows today so far and says so', () => {
+    const first = lifeScore(fake({ '2026-11-10': 40 }), TODAY, 7)
+    render(<ScoreCard daily={daily(40)} week={first} month={first} />)
+    expect(screen.getByTestId('score-value')).toHaveTextContent('40')
+    expect(screen.getByText(/Today so far/)).toBeInTheDocument()
   })
   it('switches to today and to 30 days', async () => {
     render(<ScoreCard daily={daily(90)} week={week} month={month} />)
@@ -55,7 +61,7 @@ describe('Life Score card', () => {
     expect(screen.getByTestId('score-value')).toHaveTextContent('90')
     expect(screen.queryByText(/vs the 7 days before/)).toBeNull()
     await userEvent.click(screen.getByRole('tab', { name: '30 days' }))
-    expect(screen.getByTestId('score-value')).toHaveTextContent('70') // (90 + 70 + 80 + 40) / 4
+    expect(screen.getByTestId('score-value')).toHaveTextContent('63') // (70 + 80 + 40) / 3
   })
   it('shows a dash, not a zero, and says why when nothing was recorded', () => {
     const none = lifeScore(fake({}), TODAY, 7)
@@ -66,11 +72,11 @@ describe('Life Score card', () => {
   })
   it('lists each category with the points it earned of those available, and explains itself', async () => {
     render(<ScoreCard daily={daily(90)} week={week} month={month} />)
-    expect(screen.getByText('80/100')).toBeInTheDocument() // Learning earned 80 of the 100 it carried
+    expect(screen.getByText('75/100')).toBeInTheDocument() // Learning earned 75 of the 100 it carried
     expect(screen.getAllByText('not tracked')).toHaveLength(SCORE_CATEGORIES.length - 1)
     await userEvent.click(screen.getByRole('button', { name: 'How is this calculated?' }))
     const dialog = screen.getByRole('dialog', { name: 'How your Life Score works' })
-    expect(within(dialog).getByText(/Learning 80\.0.*= 80/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Learning 75\.0.*= 75/)).toBeInTheDocument()
     expect(within(dialog).getAllByText(/Nothing planned or logged in this category/)).toHaveLength(SCORE_CATEGORIES.length - 1)
   })
   it("today's explanation names the day's items and weights", async () => {
@@ -88,11 +94,11 @@ describe('Life Score trends', () => {
   it('charts the last 14 days by default and rolls up weeks and months on request', async () => {
     render(<WeeklyScoreCard scoreFor={scoreFor} today={TODAY} weekStartsOn={1} streak={3} />)
     expect(screen.getByText('3-day active streak')).toBeInTheDocument()
-    expect(screen.getByText('Average 70 over 2 days with data')).toBeInTheDocument()
+    expect(screen.getByText('Average 60 over 1 day with data')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Weekly' }))
-    expect(screen.getByText('Average 70 over 1 week with data')).toBeInTheDocument()
+    expect(screen.getByText('Average 60 over 1 week with data')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Monthly' }))
-    expect(screen.getByText('Average 70 over 1 month with data')).toBeInTheDocument()
+    expect(screen.getByText('Average 60 over 1 month with data')).toBeInTheDocument()
   })
   it('an empty range says so instead of drawing zeros', () => {
     render(<WeeklyScoreCard scoreFor={() => daily(null)} today={TODAY} weekStartsOn={1} streak={0} />)

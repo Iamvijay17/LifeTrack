@@ -4,6 +4,7 @@ import { EmptyChart } from '@/components/shared/chartParts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/misc'
 import { TREND_RANGES, scoreTrend } from '@lifetrack/core/lifeScore'
+import { settledScores } from '@lifetrack/core/score'
 import { plural } from '@/lib/utils'
 
 const OPTIONS = TREND_RANGES.map((r) => ({ value: r.key, label: r.label }))
@@ -71,7 +72,15 @@ export function WeeklyScoreCard({ scoreFor, today, weekStartsOn, streak, classNa
   const [range, setRange] = useState('daily')
   const series = useMemo(() => scoreTrend(scoreFor, today, range, weekStartsOn), [scoreFor, today, range, weekStartsOn])
   const scored = series.filter((x) => x.score != null)
-  const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.score, 0) / scored.length) : null
+  // Each day's bar includes today so far, but the average is of finished days (the rule every average follows).
+  const averaged =
+    range === 'daily'
+      ? settledScores(
+          series.map((x) => ({ date: x.from, score: x.score })),
+          today,
+        )
+      : scored
+  const avg = averaged.length ? Math.round(averaged.reduce((a, x) => a + x.score, 0) / averaged.length) : null
   return (
     <Card data-testid="trend-card" className={className}>
       <CardHeader className="flex-wrap gap-y-2">
@@ -85,7 +94,7 @@ export function WeeklyScoreCard({ scoreFor, today, weekStartsOn, streak, classNa
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Segmented value={range} onChange={setRange} options={OPTIONS} />
           <p className="text-xs text-muted-foreground">
-            {avg == null ? 'No score in this range yet' : `Average ${avg} over ${plural(scored.length, NAME[range])} with data`}
+            {avg == null ? 'No score in this range yet' : `Average ${avg} over ${plural(averaged.length, NAME[range])} with data`}
           </p>
         </div>
         {scored.length === 0 ? (

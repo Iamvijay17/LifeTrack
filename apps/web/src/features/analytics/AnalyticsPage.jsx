@@ -4,6 +4,7 @@ import { DataGate } from '@/components/shared/states'
 import { DateRangePicker } from '@/components/shared/DateRangePicker'
 import { useTable, useTables } from '@/hooks/store'
 import { useDateRange } from '@/hooks/useDateRange'
+import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { buildAnalytics } from '@/domain/analytics'
@@ -34,6 +35,7 @@ export default function AnalyticsPage() {
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, error, refetch } = useTables(...TABLES)
+  const healthLogs = useHealthLogs(data.health_logs)
   // Pauses are optional (migration 0018): if the table is missing, habits are counted as if never paused instead of failing the page.
   const { rows: habitPauses } = useTable('habit_pauses')
   const range = useDateRange(today, settings.week_starts_on, 'month')
@@ -43,10 +45,10 @@ export default function AnalyticsPage() {
   const a = useMemo(
     () =>
       buildAnalytics(
-        { ...data, habit_pauses: habitPauses },
+        { ...data, health_logs: healthLogs, habit_pauses: habitPauses },
         { from, to, today, weekStartsOn: settings.week_starts_on, plan: settings.workout_plan, tz: settings.timezone },
       ),
-    [data, habitPauses, from, to, today, settings.week_starts_on, settings.workout_plan, settings.timezone],
+    [data, healthLogs, habitPauses, from, to, today, settings.week_starts_on, settings.workout_plan, settings.timezone],
   )
 
   return (

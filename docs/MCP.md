@@ -2,7 +2,7 @@
 
 `apps/mcp-server` lets an external AI client (ChatGPT, Claude, MCP Inspector and other [Model Context Protocol](https://modelcontextprotocol.io) clients) read a person's **own** LifeTrack data and, when they allow it, change it. It is an integration layer, not a chatbot: LifeTrack calls no AI model and no AI service.
 
-**Status.** The code is tested against the real database migrations in an in-memory Postgres, with a stand-in for Supabase's REST layer and the official MCP client. It has **not** yet been proven against a real Supabase project, a real ChatGPT or Claude account, MCP Inspector, a hosted deployment or the Docker image.
+**Status.** The code is tested against the real database migrations in an in-memory Postgres, with a stand-in for Supabase's REST layer and the official MCP client. On 2026-12-17 it was hosted on Render from the Docker image, with migration `0040_mcp_server.sql` on the production Supabase project, and used from a personal ChatGPT account: read tools, and one write (`log_water`) checked in the database. A Claude account, MCP Inspector and a ChatGPT Business or Enterprise workspace have **not** been tried.
 
 Contents: [Architecture](#architecture) · [Installation](#installation) · [Environment variables](#environment-variables) · [Supabase](#supabase-configuration) · [OAuth](#oauth-configuration) · [Local development](#local-development) · [Inspector](#testing-with-mcp-inspector) · [Deployment](#deployment-and-https) · [ChatGPT and other clients](#connecting-chatgpt-and-other-clients) · [Reference](#reference) · [Security](#security) · [Troubleshooting](#troubleshooting) · [Remaining manual setup](#remaining-manual-setup)
 
@@ -448,4 +448,5 @@ Every response has an `X-Request-Id`; it appears in the server log. `LOG_LEVEL=d
 4. Check `/health`, then that the app shows **Running** with the right endpoint.
 5. Turn on MCP access, connect one client with read-only permissions, and try a locked module and a money write with test data.
 6. Decide on the privacy policy wording (above) before others use it.
-7. Verify what is still unproven: a real Supabase project, a real ChatGPT workspace, and the Docker image if you use it.
+7. After an update that adds tools, redeploy the server and refresh the tool list in the client (ChatGPT: the plugin's settings, **Refresh tools**).
+8. Verify what is still unproven if you rely on it: a ChatGPT Business or Enterprise workspace, a Claude account and MCP Inspector.

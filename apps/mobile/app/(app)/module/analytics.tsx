@@ -5,6 +5,7 @@ import { addDays, fmtDay, fmtDuration, formatMoney } from '@lifetrack/utils'
 import { ANALYTICS_PRESETS, analyticsRange, pctText, resolveRange } from '@lifetrack/core/analytics'
 import { salaryProgression } from '@lifetrack/core/jobs'
 import { useTables } from '../../../src/hooks/useTables'
+import { useHealthLogs } from '../../../src/features/health/useHealthLogs'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useTheme } from '../../../src/providers/ThemeProvider'
@@ -28,12 +29,13 @@ export default function Analytics() {
   const w = settings.week_starts_on
   const money = (p: number) => formatMoney(p, settings.currency)
   const { data, loading, refreshing, error, refetch } = useTables('study_sessions', 'goals', 'job_applications', 'application_history', 'interview_events', 'workouts', 'exercise_logs', 'health_logs', 'transactions', 'habits', 'habit_logs')
+  const healthLogs = useHealthLogs(data.health_logs)
   const [preset, setPreset] = useState('month')
   const [custom, setCustom] = useState({ from: addDays(today, -29), to: today })
   const { from, to, upto } = resolveRange(preset, custom, today, w)
 
-  const a: any = useMemo(() => analyticsRange({ studySessions: data.study_sessions, goals: data.goals, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, workouts: data.workouts, healthLogs: data.health_logs, transactions: data.transactions, habits: data.habits, habitLogs: data.habit_logs },
-    { from, to, upto, today, weekStartsOn: w, workoutPlan: settings.workout_plan ?? {} }), [data, from, to, upto, w, today, settings.workout_plan])
+  const a: any = useMemo(() => analyticsRange({ studySessions: data.study_sessions, goals: data.goals, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, workouts: data.workouts, healthLogs, transactions: data.transactions, habits: data.habits, habitLogs: data.habit_logs },
+    { from, to, upto, today, weekStartsOn: w, workoutPlan: settings.workout_plan ?? {} }), [data, healthLogs, from, to, upto, w, today, settings.workout_plan])
   const bars = (b: any, round = 1) => b.data.map((x: any) => ({ label: x.label, value: Math.round(x.value * round) / round }))
   const salary = (salaryProgression(a.salaryApps, settings.timezone) as any[]).map((x) => ({ label: fmtDay(x.date, 'd MMM'), value: x.lpa }))
 
@@ -52,7 +54,7 @@ export default function Analytics() {
           <Block title="Career & learning">
             <Tiles><StatTile label="Study hours" value={fmtDuration(a.studyMinutes)} sub={`${a.studySessionCount} sessions`} /><StatTile label="DSA problems solved" value={a.problems} /></Tiles>
             <Panel title={`Study hours per ${a.study.unit}`}>{a.studyMinutes === 0 ? <Empty text="No completed study sessions in this range." /> : <BarChart data={bars(a.study, 100)} unit="h" summary={`Study hours per ${a.study.unit}, total ${fmtDuration(a.studyMinutes)}`} />}</Panel>
-            <Panel title="Learning goals">{a.goalRows.length === 0 ? <Empty text="No goals yet." /> : a.goalRows.map(({ g, p }: any) => (
+            <Panel title="Learning goals">{a.goalRows.length === 0 ? <Empty text="No learning goals yet." /> : a.goalRows.map(({ g, p }: any) => (
               <View key={g.id} style={{ gap: 4, paddingVertical: 4 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{g.title}</Text><Txt variant="small" muted>{p.percent == null ? '—' : `${p.percent}%`}</Txt></View>
                 <ProgressBar value={p.percent ?? 0} color={(p.percent ?? 0) >= 100 ? colors.success : colors.primary} label={g.title} />

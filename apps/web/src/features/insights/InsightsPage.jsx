@@ -12,6 +12,7 @@ import { useTable, useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
+import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { buildInsightsReport } from '@/domain/insights'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import { fmtDay } from '@/lib/dates'
@@ -64,6 +65,7 @@ export default function InsightsPage() {
   const { closed } = useModuleLocks()
   const closedKey = closed.join()
   const { data: loaded, loading, error, refetch } = useTables(...TABLES)
+  const healthLogs = useHealthLogs(loaded.health_logs)
   // Optional table (migration 0018): a missing one must not take the page down; habits are then counted as never paused.
   const { rows: habitPauses } = useTable('habit_pauses')
   const [params, setParams] = useSearchParams()
@@ -75,9 +77,10 @@ export default function InsightsPage() {
   const data = useMemo(
     () => ({
       ...Object.fromEntries(Object.entries(loaded).map(([t, rows]) => [t, tableClosed(closed, t) ? NONE : rows])),
+      health_logs: healthLogs,
       habit_pauses: habitPauses,
     }),
-    [loaded, habitPauses, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
+    [loaded, healthLogs, habitPauses, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
   )
   const locked = {
     finance: tableClosed(closed, 'transactions'),

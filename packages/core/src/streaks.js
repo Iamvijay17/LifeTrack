@@ -114,6 +114,12 @@ export function streaks(habit, logs, today, weekStartsOn = 1) {
   return { current, longest, unit: 'd' }
 }
 
+/**
+ * The one rule for every average and percentage over a period: a planned thing counts once it is done, or once its day is over.
+ * What is still open today has not been missed yet, so it never lowers a figure. Live "today" figures (3 of 5 done) are not averages.
+ */
+export const countsBy = (date, today, done) => done || date < today
+
 /** Completion over [from,to] (clamped to start..today). expected excludes skipped/rest days and a still-pending today. `tz` dates the archive day. */
 export function completion(habit, logs, from, to, today, weekStartsOn = 1, tz = DEFAULT_TZ) {
   const map = buildLogMap(logs)

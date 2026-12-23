@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 const changeText = (c) =>
   c == null
-    ? 'average of the last 7 days'
+    ? 'average of the last 7 finished days'
     : c === 0
       ? 'same as the week before'
       : `${Math.abs(c)} ${c > 0 ? 'up' : 'down'} on the week before`
@@ -31,7 +31,7 @@ export function KpiStrip({ kpis }) {
         icon={CheckCircle2}
         label="Today's completion"
         value={kpis.percent == null ? '—' : `${kpis.percent}%`}
-        sub={kpis.percent == null ? 'nothing planned yet' : 'of planned activities'}
+        sub={kpis.percent == null ? 'nothing planned yet' : 'of planned activities, so far'}
         progress={kpis.percent}
       />
       <StatCard

@@ -267,7 +267,7 @@ describe('fitness', () => {
   })
   it('never counts planned days that have not happened yet', () => {
     const w = periodMetrics(data, { from: '2026-11-16', to: '2026-11-22' }, { today: TODAY, plan, tz: 'Asia/Kolkata' }) // Mon..Sun, today is Wed
-    expect(w.fitness.plannedDays).toBe(2) // Mon, Wed
+    expect(w.fitness.plannedDays).toBe(1) // Mon. Wednesday is today and not trained yet: it counts once done, or tomorrow
     expect(w.days).toBe(3)
   })
 })

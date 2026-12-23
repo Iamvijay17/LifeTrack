@@ -63,7 +63,8 @@ If a reminder did not fire, see the FAQ below.
 
 ## 8. Insights
 
-- **Life Score** (Dashboard): a 0–100 blend of Learning, Career, Fitness, Habits and Sleep & Health, for today, the last 7 days or the last 30 days, with how many points each part earned and how it compares with the period before. Only the parts that apply are counted, so a rest day, a day without job-search plans or a night you did not log is never a zero; "—" means nothing applied. The trend chart shows it by day, week or month. Tune the weights in Settings → Daily score weights.
+- **Life Score** (Dashboard): a 0–100 blend of Learning, Career, Fitness, Habits and Sleep & Health, for today so far, or averaged over the last 7 or 30 finished days, with how many points each part earned and how it compares with the period before. Only the parts that apply are counted, so a rest day, a day without job-search plans or a night you did not log is never a zero; "—" means nothing applied. The trend chart shows it by day, week or month. Tune the weights in Settings → Daily score weights.
+- **What counts in an average:** a planned task, habit or workout counts once it is done, or once its day is over. What is still open today never lowers a percentage or an average; "today" figures show the day so far.
 - **Customize the Dashboard**: the Customize button lets you show or hide each widget, pick its width (Small, Medium, Large, Full width), move it up or down (or drag it), and Restore default layout. It is saved to your account, so it is the same on every device.
 - **Analytics:** trends over week/month/year/custom ranges. **Reports** (web): printable summary and CSV for a range.
 

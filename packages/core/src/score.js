@@ -144,9 +144,19 @@ function dateOf(iso, tz) {
   )
 }
 
-/** Average score over days that had a score. Returns { avg, days, scored }. */
-export function averageScore(daily) {
-  const scored = daily.filter((d) => d.score != null)
+/**
+ * The rows ({ date, score }) an average is made of: scored days that are over. Today is still open, so averaging it in would count
+ * everything not done yet as missed; it is used only when no finished day has a score (a first day, or a week that starts today).
+ */
+export function settledScores(rows, today) {
+  const scored = rows.filter((r) => r.score != null)
+  const over = scored.filter((r) => r.date < today)
+  return over.length ? over : scored
+}
+
+/** Average score over the settled days (see settledScores). Returns { avg, days, scored }. */
+export function averageScore(daily, today) {
+  const scored = settledScores(daily, today)
   return {
     avg: scored.length ? Math.round(scored.reduce((a, d) => a + d.score, 0) / scored.length) : null,
     days: daily.length,

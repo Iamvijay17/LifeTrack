@@ -64,10 +64,11 @@ describe('buildAnalytics', () => {
         { id: '3', session_date: '2026-10-01', status: 'completed', duration_seconds: 3600, problems_solved: 9 },
       ],
       goals: [
-        { id: 'g1', title: 'React', status: 'active', target_minutes: 180, manual_progress: 0 },
-        { id: 'g2', title: 'Ship', status: 'active', target_minutes: 0, manual_progress: 40 },
-        { id: 'g3', title: 'Old', status: 'archived', target_minutes: 0, manual_progress: 0 },
-        { id: 'g4', title: 'Plan', status: 'active', target_minutes: 0, manual_progress: 0 },
+        { id: 'g1', title: 'React', category: 'Learning', status: 'active', target_minutes: 180, manual_progress: 0 },
+        { id: 'g2', title: 'Ship', category: 'Learning', status: 'active', target_minutes: 0, manual_progress: 40 },
+        { id: 'g3', title: 'Old', category: 'Learning', status: 'archived', target_minutes: 0, manual_progress: 0 },
+        { id: 'g4', title: 'Plan', category: 'Learning', status: 'active', target_minutes: 0, manual_progress: 0 },
+        { id: 'g5', title: 'Run a 10K', category: 'Fitness', status: 'active', target_minutes: 0, manual_progress: 70 },
       ],
       milestones: [
         { goal_id: 'g4', done: true },
@@ -80,7 +81,7 @@ describe('buildAnalytics', () => {
       ['g1', 50 + 0 * 1],
       ['g2', 40],
       ['g4', 50],
-    ]) // archived goal hidden; study 90/180min = 50%
+    ]) // archived goal and the fitness goal hidden; study 90/180min = 50%
     expect(l.chart.reduce((a, d) => a + d.value, 0)).toBeCloseTo(1.5)
   })
 
@@ -134,7 +135,7 @@ describe('buildAnalytics', () => {
     expect(f.consistency).toBeCloseTo(2 / 3)
     expect(f.weightChange).toBeCloseTo(-0.8)
     const future = buildAnalytics(data, { ...ctx, from: '2026-10-26', to: '2026-11-08', plan }).fitness
-    expect(future.plannedDays).toBe(4) // Mon 26, Wed 28, Fri 30 and Mon 2 Nov — days after today are never counted
+    expect(future.plannedDays).toBe(3) // Mon 26, Wed 28 and Fri 30. Mon 2 Nov is today and not trained yet, and later days have not happened
   })
   it('fitness: a rest-only plan has no planned days (consistency null, not 0%)', () => {
     expect(buildAnalytics(empty, { ...ctx, plan: { 1: 'rest' } }).fitness).toMatchObject({ plannedDays: 0, consistency: null })
@@ -319,7 +320,7 @@ describe('report CSV', () => {
 
 describe('sections', () => {
   const a = buildAnalytics(
-    { ...empty, goals: [{ id: 'g', title: 'Ship v1', status: 'active', target_minutes: 0, manual_progress: 40 }] },
+    { ...empty, goals: [{ id: 'g', title: 'Ship v1', category: 'Learning', status: 'active', target_minutes: 0, manual_progress: 40 }] },
     ctx,
   )
   it('learning goals show real progress, not "no target"', () => {
