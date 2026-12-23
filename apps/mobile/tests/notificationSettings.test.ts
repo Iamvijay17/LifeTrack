@@ -32,7 +32,7 @@ describe('saving notification settings from the phone', () => {
   it('writes nothing when the stored settings could not be loaded, and the next save still works', async () => {
     const { store, saved } = await world({ notification_settings: { digest: 1 } })
     let down = true
-    const writer = createSettingsWriter({ ...store, load: async () => { if (down) throw new Error('No connection') } } as any)
+    const writer = createSettingsWriter({ ...store, refetch: async () => { if (down) throw new Error('No connection') } } as any)
     await expect(writer.update({ smart: false })).rejects.toThrow('No connection')
     expect(saved().notification_settings).toEqual({ digest: 1 })
     down = false

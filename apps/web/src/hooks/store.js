@@ -217,7 +217,8 @@ export const patchGroup = (table, drop, rows) => {
   bump(table)
   set(table, { rows: [...kept, ...rows], status: 'ready' })
 }
-export const patch = (table, rows) => upsertLocal(table, rows)
+// The settings row holds many settings: what the server confirmed for one of them must not hide a change to another that is still waiting to be sent.
+export const patch = (table, rows) => upsertLocal(table, table === 'user_settings' ? sync.overlay(table, rows) : rows)
 
 const sameFields = (a, b) => Object.keys(b).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]))
 /**
@@ -465,8 +466,13 @@ export const upsert = (table, rows, opts) =>
     }
     hold(table)
     try {
+      // `newest`: what to send is worked out from the row as the server has it now; `rows` is what is shown meanwhile (and queued, when offline).
+      const sent = opts?.newest ? [await opts.newest()] : list
+      if (my !== epoch) throw new AppError('Signed out before this was saved.')
       if (sync.mustWait(table)) throw offlineError() // queued behind the earlier changes, below
-      const out = await viaServer(table, () => db.upsert(table, list, opts))
+      const out = await viaServer(table, () =>
+        db.upsert(table, sent, { onConflict: opts?.onConflict, ignoreDuplicates: opts?.ignoreDuplicates }),
+      )
       if (my !== epoch) return Array.isArray(rows) ? out : out[0]
       const temp = new Set(guesses.map((g) => g.id))
       const ids = new Set(out.map((r) => r.id))

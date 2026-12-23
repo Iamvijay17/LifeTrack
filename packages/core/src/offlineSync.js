@@ -63,23 +63,67 @@ export function coalesce(queue, change) {
 }
 
 // -------------------------------------------------------- conflict planning
-/** JSON columns whose keys are settings of their own: two devices that changed different keys did not touch the same thing. */
-export const MERGE_COLUMNS = { user_settings: ['notification_settings', 'notification_prefs'] }
-/** `theirs` with what changed from `base` to `mine` laid over it. `clash`: both sides changed the same thing to different values (mine is in `value`). */
-export function mergeJson(base, mine, theirs) {
+/**
+ * JSON columns whose keys are settings of their own: two devices that changed different keys did not touch the same thing.
+ * Not here: `score_weights` (a balance chosen as a whole), `dashboard_widgets` (its builder has a revision and asks), `banner_state` and
+ * `onboarding_state` (their own stores merge them) and `automation_prefs` (one switch).
+ */
+export const MERGE_COLUMNS = {
+  user_settings: [
+    'notification_settings', 'notification_prefs', 'habit_prefs', 'calendar_prefs', 'workout_plan', 'focus_prefs', 'report_prefs', 'appearance_prefs',
+  ],
+}
+/** A list of things with ids (quick-log reminders, saved reports): one that was added, changed or removed is a change to that one only. */
+const isList = (v) => Array.isArray(v) && v.every((x) => isObject(x) && typeof x.id === 'string')
+const byId = (list) => new Map((list ?? []).map((x) => [x.id, x]))
+/**
+ * `theirs` with what changed from `base` to `mine` laid over it. `clash`: both sides changed the same thing to different values (mine is in `value`).
+ * `depth`: how many levels of keys are told apart; below that a value counts as one thing.
+ */
+export function mergeJson(base, mine, theirs, depth = Infinity) {
   if (same(mine, base) || same(mine, theirs)) return { value: theirs, clash: false }
-  if (!isObject(mine) || !isObject(theirs)) return { value: mine, clash: !same(theirs, base) }
+  if (isList(mine) && isList(base ?? []) && isList(theirs ?? [])) {
+    const [was, is, now] = [byId(base), byId(mine), byId(theirs)]
+    let clash = false
+    for (const id of new Set([...was.keys(), ...is.keys()])) {
+      const r = mergeJson(was.get(id), is.get(id), now.get(id), 1) // an item's own parts (a schedule) belong together
+      if (r.value === undefined) now.delete(id)
+      else now.set(id, r.value)
+      clash ||= r.clash
+    }
+    return { value: [...now.values()], clash }
+  }
+  if (depth < 1 || !isObject(mine) || !isObject(theirs)) return { value: mine, clash: !same(theirs, base) }
   const was = isObject(base) ? base : {}
   const value = { ...theirs }
   let clash = false
   for (const key of new Set([...Object.keys(was), ...Object.keys(mine)])) {
-    const r = mergeJson(was[key], mine[key], theirs[key])
+    const r = mergeJson(was[key], mine[key], theirs[key], depth - 1)
     if (r.value === undefined) delete value[key]
     else value[key] = r.value
     clash ||= r.clash
   }
   return { value, clash }
 }
+
+/**
+ * A change to the account's settings, moved onto the row as it is now. Forms send whole objects ({ ...shown, one: changed }) and fields nobody touched,
+ * so sending `patch` as it is would undo what was changed since. Only what differs from `shown` (what the person was looking at) is taken over.
+ * @param {Record<string, any>} patch
+ * @param {Record<string, any>} shown
+ * @param {Record<string, any>} current
+ * @returns {Record<string, any>}
+ */
+export function mergeSettings(patch, shown, current) {
+  return Object.fromEntries(
+    Object.entries(patch).map(([k, v]) => {
+      if (k in shown && k in current && same(v, shown[k])) return [k, current[k]]
+      return [k, MERGE_COLUMNS.user_settings.includes(k) ? mergeJson(shown[k], v, current[k]).value : v]
+    }),
+  )
+}
+/** Whether a settings change has to be worked out from the row as it is now (see mergeSettings). */
+export const needsCurrentSettings = (patch) => MERGE_COLUMNS.user_settings.some((k) => k in patch)
 
 /**
  * Decide how a queued edit meets the row as the server holds it now.
