@@ -8,7 +8,7 @@ import { MIN_RECORD_SECONDS } from '@lifetrack/core/focus'
 import { DEFAULT_TOPICS, DEFAULT_EXERCISES } from '@lifetrack/constants/defaults'
 import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
 import { uid, localDayMinutes, isValidDay, zonedToMs, addDays, diffDays } from '@lifetrack/utils'
-import { exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftSeries } from '@lifetrack/core/calendarRecurrence'
+import { exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftRule, shiftSeries } from '@lifetrack/core/calendarRecurrence'
 import { checkPlacement, dismissKey, rescheduleKey, sameSlot } from '@lifetrack/core/recovery'
 import { isOpen } from '@lifetrack/core/tasks'
 import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
@@ -523,6 +523,9 @@ export function createApi(store) {
     const repeats = !!event.rrule
     const date = occurrenceDate ?? first
     if (repeats && scope === 'following' && date <= first) scope = 'all' // from the very first occurrence on, that IS the whole series
+    // A drag says where the occurrence went but nothing about the rule: the series keeps repeating, on the days it was moved to.
+    if (repeats && scope !== 'this' && !('rrule' in values) && values.starts_at)
+      values = { ...values, rrule: shiftRule(event.rrule, diffDays(localDayMinutes(values.starts_at, event.timezone || 'Asia/Kolkata').date, date)) }
 
     if (!repeats || scope === 'all') {
       let patch = pickEvent(values)
@@ -554,13 +557,16 @@ export function createApi(store) {
     }
 
     // 'following': cut the old series just before this occurrence and start a new one here
-    const unchangedRule = sameJson(normalizeRule(event.rrule, first), normalizeRule(values.rrule, first))
+    // Only what is left of a series that ends after a number of times, unless the person changed how it repeats. Moving "every week" to another weekday,
+    // or its last day along with it, is not such a change.
+    const pace = (rule) => { const r = normalizeRule(rule, first); return r && [r.freq, r.interval, r.count, r.monthlyBy, r.byWeekday?.length] }
+    const samePace = sameJson(pace(event.rrule), pace(values.rrule))
     const tail = {
       ...pickEvent(event),
       ...pickEvent(values),
       id: uid(),
       timezone: event.timezone,
-      rrule: values.rrule && unchangedRule ? ruleFrom(values.rrule, first, date) : values.rrule ?? null,
+      rrule: values.rrule && samePace && values.rrule.count ? { ...values.rrule, count: ruleFrom(event.rrule, first, date).count } : 'rrule' in values ? values.rrule : event.rrule,
     }
     const created = await store.insert('calendar_events', tail)
     try {

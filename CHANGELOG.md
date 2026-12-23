@@ -7,6 +7,13 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (moving and editing calendar events)
+- Dragging a repeating event and choosing **This and following** no longer stops it repeating. Dragging a weekly event to another weekday now moves the series to that day instead of adding a stray first event, and keeps the last one.
+- An event planned in another timezone keeps its time when it is edited or dragged on the web.
+- Moving one event of a weekly series to another day in the form can be saved for **This event** only (web and phone).
+- A series that ends after a number of times keeps that number when "this and following" moves to another day.
+- An event that ends at midnight no longer loses its last minute when edited. A half-typed repeat field that is no longer shown does not block saving. A failed delete of a repeating event is no longer followed by "deleted".
+
 ### Added (Android home screen widget)
 *LifeTrack today* shows today's tasks and habits, water, the 7-day Life Score and the streak on the Android home screen. Tick a task or habit, or add 250 ml of water, without opening the app; tapping anywhere else opens the matching
 screen. It follows light and dark, says when it is offline or a tap was not saved, and is blank when signed out or while an app or module lock is switched on. Needs a new build of the phone app; no migration. See `docs/ANDROID_WIDGET.md`.

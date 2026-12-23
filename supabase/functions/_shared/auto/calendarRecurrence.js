@@ -251,6 +251,15 @@ export function ruleFrom(rule, start, date) {
   return out
 }
 
+/** The rule after its series moved by `days`: the chosen weekdays and the last day move along, so it keeps the same number of occurrences. */
+export function shiftRule(rule, days) {
+  if (!rule || !days) return rule
+  const out = { ...rule }
+  if (rule.freq === 'weekly' && rule.byWeekday?.length) out.byWeekday = sortedUnique(rule.byWeekday.map((d) => (((Number(d) + days) % 7) + 7) % 7))
+  if (rule.until) out.until = addDays(rule.until, days)
+  return out
+}
+
 // --------------------------------------------------------------------------- events
 const OVERRIDABLE = ['title', 'description', 'location', 'category', 'priority', 'color', 'all_day', 'alert_minutes']
 

@@ -5,7 +5,7 @@ import { CALENDAR_CATEGORIES } from './tables'
 const day = z.string().refine((v) => v === '' || isValidDay(v), 'Enter a valid date')
 const hhmm = z.string().regex(/^(\d{2}:\d{2})?$/, 'Pick a time')
 /** Create / edit form of a calendar event or task. The conversions to and from rows are in @lifetrack/core/calendarForm. */
-export const calendarItemFormSchema = z
+const itemForm = z
   .object({
     kind: z.enum(['event', 'task']),
     title: z.string().trim().min(1, 'Give it a title').max(200, 'Keep it under 200 characters'),
@@ -56,4 +56,16 @@ export const calendarItemFormSchema = z
     }
     if (v.link_type && !v.link_id) bad('link_id', 'Choose which one')
   })
-export type CalendarItemForm = z.input<typeof calendarItemFormSchema>
+/** Fields the form is not showing go back to a valid value, or something half-typed there would block saving with an error nobody can see. */
+const withoutHidden = (v: unknown) => {
+  if (typeof v !== 'object' || v === null) return v
+  const f = v as z.input<typeof itemForm>
+  return {
+    ...f,
+    ...(f.repeat === 'custom' ? {} : { r_interval: 1 }),
+    ...(f.repeat !== 'none' && f.ends === 'after' ? {} : { ends_after: 10 }),
+    ...(f.kind === 'task' ? { link_type: '', link_id: '' } : {}),
+  }
+}
+export const calendarItemFormSchema = z.preprocess(withoutHidden, itemForm) as unknown as typeof itemForm
+export type CalendarItemForm = z.input<typeof itemForm>

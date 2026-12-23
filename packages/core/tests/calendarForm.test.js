@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildCalendarItems } from '../src/calendar'
-import { blankValues, moveStart, ruleChanged, valuesFromItem } from '../src/calendarForm'
+import { blankValues, moveStart, ruleChanged, toPayload, valuesFromItem } from '../src/calendarForm'
 
 // The conversions themselves are covered by apps/web/tests/calendarForm.test.js; this covers what the phone added.
 const prefs = { timezone: 'Asia/Kolkata', default_duration: 60, default_alert: null }
@@ -34,6 +34,16 @@ describe('ruleChanged', () => {
     expect(ruleChanged(item, { freq: 'weekly', interval: 1 })).toBe(false)
     expect(ruleChanged(item, { freq: 'weekly', interval: 2 })).toBe(true)
     expect(ruleChanged(item, null)).toBe(true)
+  })
+  it('moving one event to another weekday is not a new rule', () => {
+    expect(ruleChanged(item, { freq: 'weekly', byWeekday: [2] }, '2026-12-29')).toBe(false)
+    expect(ruleChanged(item, { freq: 'weekly', byWeekday: [2] }, '2026-12-28')).toBe(true)
+    expect(ruleChanged(item, { freq: 'weekly', byWeekday: [2], count: 4 }, '2026-12-29')).toBe(true)
+  })
+  it('an event that ends at midnight still does after a save', () => {
+    const late = { ...event, description: '', location: '', rrule: null, starts_at: '2026-12-28T16:30:00.000Z', ends_at: '2026-12-28T18:30:00.000Z' } // 22:00 - 24:00
+    const [i] = buildCalendarItems({ events: [late] }, { from: '2026-12-28', to: '2026-12-28', tz: 'Asia/Kolkata', today: '2026-12-23' })
+    expect(toPayload(valuesFromItem(i), { tz: 'Asia/Kolkata' }).values).toMatchObject({ starts_at: late.starts_at, ends_at: late.ends_at })
   })
   it('an occurrence loads its own date', () => expect(valuesFromItem(item)).toMatchObject({ start_date: '2026-12-28', start_time: '09:00', repeat: 'weekly' }))
 })

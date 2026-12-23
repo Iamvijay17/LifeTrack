@@ -97,6 +97,7 @@ export function valuesFromItem(item) {
     }
   }
   const link = Object.entries(LINKS).find(([, col]) => row[col])
+  const midnight = !item.allDay && item.endMin >= 1440 // ends at 24:00 of its last day: 00:00 of the next one in the form
   return {
     ...blankValuesShell(),
     kind: 'event',
@@ -104,8 +105,8 @@ export function valuesFromItem(item) {
     all_day: item.allDay,
     start_date: item.date,
     start_time: item.allDay ? '09:00' : minutesToTime(item.startMin),
-    end_date: item.endDate,
-    end_time: item.allDay ? '10:00' : minutesToTime(item.endMin >= 1440 ? 1439 : item.endMin),
+    end_date: midnight ? addDays(item.endDate, 1) : item.endDate,
+    end_time: item.allDay ? '10:00' : midnight ? '00:00' : minutesToTime(item.endMin),
     category: item.category,
     category_label: row.category_label ?? '',
     priority: item.priority ?? 'medium',
@@ -210,9 +211,14 @@ export const categoryColor = (key) => categoryMeta(key).color
 /** How many days after the start date an event ends (0 = same day). */
 export const spanDays = (v) => (v.end_date && v.start_date ? diffDays(v.end_date, v.start_date) : 0)
 
-/** True when a form's rule differs from the series' own: a new repeat rule applies to a series, never to one event of it. */
-export const ruleChanged = (item, rrule) =>
-  JSON.stringify(normalizeRule(item.row.rrule, item.occurrenceDate)) !== JSON.stringify(normalizeRule(rrule, item.occurrenceDate))
+/**
+ * True when a form's rule differs from the series' own: a new repeat rule applies to a series, never to one event of it. "Every week" follows the
+ * event's day, so moving one event from Monday to Tuesday (`start` = the form's start date) is a move, not a new rule.
+ */
+export function ruleChanged(item, rrule, start = item.date) {
+  const same = (a, b) => JSON.stringify(normalizeRule(a, item.occurrenceDate)) === JSON.stringify(normalizeRule(b, item.occurrenceDate))
+  return !same(item.row.rrule, rrule) && !same(ruleFromValues(valuesFromItem(item), start), rrule)
+}
 
 /** The form after its start moved to `patch` ({ start_date?, start_time? }): the end moves with it, so the item keeps its length. A task never leaves its day. */
 export function moveStart(v, patch) {

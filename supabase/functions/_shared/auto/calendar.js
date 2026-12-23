@@ -353,6 +353,9 @@ export const DEFAULT_DURATION = 60
 export const snapMinutes = (m, step = SNAP_MINUTES) => Math.round(m / step) * step
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
 
+/** The zone an item's date and minutes are in: an event keeps the one it was planned in, whatever Settings says now. */
+export const zoneOfItem = (item, tz) => (item.kind === 'event' && item.row?.timezone) || tz
+
 /**
  * Plans moving an item. `target` is where it was dropped:
  *   { date, startMin: number }   onto the hour grid, at this time
@@ -362,8 +365,9 @@ const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n))
  *   preview  the item fields to show while the save is in flight (optimistic)
  *   change   what to write: { table, id, patch } for tasks, interviews and reminders; for events { table:'calendar_events', event, occurrenceDate, values }
  */
-export function planMove(item, target, { tz, defaultDuration = DEFAULT_DURATION }) {
+export function planMove(item, target, { tz: userTz, defaultDuration = DEFAULT_DURATION }) {
   if (!item.movable) return null
+  const tz = zoneOfItem(item, userTz)
   const { date } = target
   const dur = Math.max(MIN_DURATION, Math.round((item.endMs - item.startMs) / 60000))
   const keep = target.startMin === 'keep'
@@ -417,8 +421,9 @@ export function planMove(item, target, { tz, defaultDuration = DEFAULT_DURATION 
  * Plans dragging one edge of a timed item. `date` is the day the edge sits on and `minutes` where it was dropped (0..1440).
  * The item never gets shorter than MIN_DURATION. Returns { preview, change } like planMove, or null.
  */
-export function planResize(item, edge, { date, minutes }, { tz }) {
+export function planResize(item, edge, { date, minutes }, { tz: userTz }) {
   if (!item.resizable) return null
+  const tz = zoneOfItem(item, userTz)
   const m = clamp(snapMinutes(minutes), 0, 1440)
 
   if (item.kind === 'task') {

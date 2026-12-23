@@ -285,6 +285,30 @@ describe('applyCalendarChange (drag, resize, schedule)', () => {
     expect(dump('calendar_events')[0].starts_at).toBe(e.starts_at) // the series did not move
     expect(find((i) => i.kind === 'event' && i.occurrenceDate === '2026-11-16')).toMatchObject({ date: '2026-11-17', startMin: 600, modified: true })
   })
+  const drag = (from, to, startMin, scope) => api.applyCalendarChange(planMove(find((i) => i.occurrenceDate === from), { date: to, startMin }, { tz: TZ }).change, { scope })
+  it('dragging "this and following" keeps the series repeating, on the new weekday', async () => {
+    await api.createCalendarEvent(standup())
+    await drag('2026-11-23', '2026-11-24', 600, 'following')
+    expect(mondays(occurrences('2026-11-09', '2026-12-08'))).toEqual(['2026-11-09 09:00 Standup', '2026-11-16 09:00 Standup', '2026-11-24 10:00 Standup', '2026-12-01 10:00 Standup', '2026-12-08 10:00 Standup'])
+  })
+  it('dragging "all events" to another weekday moves every one, and none is lost at the end', async () => {
+    await api.createCalendarEvent(standup({ rrule: { freq: 'weekly', byWeekday: [1], until: '2026-11-23' } }))
+    await drag('2026-11-16', '2026-11-17', 'keep', 'all')
+    expect(mondays(occurrences())).toEqual(['2026-11-10 09:00 Standup', '2026-11-17 09:00 Standup', '2026-11-24 09:00 Standup'])
+  })
+  it('a series that ends after 5 times still has 5 after "this and following" moves to another day', async () => {
+    const e = await api.createCalendarEvent(standup({ rrule: { freq: 'weekly', byWeekday: [1], count: 5 } }))
+    await api.saveCalendarEvent(e, { starts_at: at('2026-11-24', '09:00'), ends_at: at('2026-11-24', '09:30'), rrule: { freq: 'weekly', byWeekday: [2], count: 5 } }, { scope: 'following', occurrenceDate: '2026-11-23' })
+    expect(occurrences()).toHaveLength(5)
+  })
+  it('an event planned in another timezone is dropped where it was let go', async () => {
+    const london = (t) => new Date(zonedToMs('2026-11-16', t, 'Europe/London')).toISOString()
+    await api.createCalendarEvent(standup({ rrule: null, timezone: 'Europe/London', starts_at: london('09:00'), ends_at: london('10:00') }))
+    await drag('2026-11-16', '2026-11-16', 660, 'all')
+    expect(find((i) => i.kind === 'event')).toMatchObject({ date: '2026-11-16', startMin: 660, endMin: 720 })
+    await api.applyCalendarChange(planResize(find((i) => i.kind === 'event'), 'end', { date: '2026-11-16', minutes: 780 }, { tz: TZ }).change)
+    expect(find((i) => i.kind === 'event')).toMatchObject({ startMin: 660, endMin: 780 })
+  })
   it('resizing a repeating event for "this" occurrence stores the new end as an override', async () => {
     await api.createCalendarEvent(standup())
     const item = find((i) => i.kind === 'event' && i.occurrenceDate === '2026-11-16')
