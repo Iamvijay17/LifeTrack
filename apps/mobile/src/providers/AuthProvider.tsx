@@ -5,6 +5,7 @@ import { setUserId } from '@lifetrack/data'
 import { authService, supabase } from '../lib/supabase'
 import { queryClient } from '../data/client'
 import { savedCopy } from '../data/savedCopyDevice'
+import { sync } from '../data/syncDevice'
 
 interface AuthValue { session: Session | null; loading: boolean; email: string; displayName: string }
 const Ctx = createContext<AuthValue>({ session: null, loading: true, email: '', displayName: '' })
@@ -24,6 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // without a connection) removes everything, also when the app was closed before an earlier sign-out had finished.
       if (id || !signedOut) savedCopy.setOwner(id)
       else void savedCopy.wipe()
+      sync.setOwner(id) // changes that were not sent yet stay on the phone, whatever happened: they are this account's, and go out when it is back
       // A different (or no) user must never see the previous user's cached rows.
       if (id !== lastUser.current) { lastUser.current = id; queryClient.clear() }
       if (alive) setSession(s)

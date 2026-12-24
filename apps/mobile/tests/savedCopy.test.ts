@@ -2,6 +2,7 @@ import { webcrypto } from 'node:crypto'
 import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { COPY_VERSION, createFirstLoad, createSavedCopy, refusedByServer, sameRows, type Cipher, type CopyVault } from '../src/data/savedCopy'
+import { createDownloads } from '../src/data/downloads'
 import { createQueryStore, tableKey, type DbAdapter, type Row } from '../src/data/queryStore'
 import { createNotificationActions } from '../src/features/notifications/actions'
 
@@ -324,12 +325,13 @@ describe('writes made on a saved copy', () => {
     const saved = start(p)
     await ask(saved)
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const downloads = createDownloads()
     const db = {
-      list: createFirstLoad(list, saved),
+      list: createFirstLoad(downloads.watched(list), saved),
       update: async (_t: string, id: string, patch: object) => ({ id, ...patch }),
       remove: async () => {},
     } as unknown as DbAdapter
-    return { saved, qc, store: createQueryStore(db, qc, saved) }
+    return { saved, qc, store: createQueryStore(db, qc, saved, undefined, downloads) }
   }
   it('show at once, never enter the cache, and are what the person\'s next action sees', async () => {
     const { store, saved, qc } = await setup(() => new Promise(() => {}))
@@ -341,16 +343,17 @@ describe('writes made on a saved copy', () => {
     store.patchGroup('tasks', () => true, [{ id: 'z' }])
     expect(qc.getQueryData(tableKey('tasks'))).toBeUndefined()
   })
-  it('a download that started before the write is repeated', async () => {
+  it('a download that started before the write gets it too', async () => {
     let finish: (r: Row[]) => void = () => {}
-    const list = vi.fn().mockImplementationOnce(() => new Promise<Row[]>((r) => { finish = r })).mockResolvedValue([{ id: 'a', title: 'new' }])
+    const list = vi.fn(() => new Promise<Row[]>((r) => { finish = r }))
     const { store } = await setup(list)
     const loading = store.load('tasks')
     await store.update('tasks', 'a', { title: 'new' })
-    finish([{ id: 'a', title: 'old' }])
+    await store.remove('tasks', 'b')
+    finish([{ id: 'a', title: 'old' }, { id: 'b', title: 'gone' }, { id: 'c', title: 'other' }])
     await loading
-    expect(list).toHaveBeenCalledTimes(2)
-    expect(store.peek('tasks')).toEqual([{ id: 'a', title: 'new' }])
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(store.peek('tasks')).toEqual([{ id: 'a', title: 'new' }, { id: 'c', title: 'other' }])
   })
   it('load waits for the server and fails without it, instead of settling for the copy', async () => {
     const { store } = await setup(async () => { throw new Error('Network request failed') })

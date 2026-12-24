@@ -8,6 +8,7 @@ import { isNotInstalled, isSessionEnded, toAppError } from '@lifetrack/data'
 import { normalizeModules, tableClosed, tablesOf } from '@lifetrack/core/moduleLocks'
 import { queryClient } from '../../data/client'
 import { savedCopy } from '../../data/savedCopyDevice'
+import { sync } from '../../data/syncDevice'
 import { signOutCleanly } from '../../lib/signOut'
 import { security, type SecurityApi } from '../../lib/security'
 import { useAuth } from '../../providers/AuthProvider'
@@ -103,6 +104,7 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
   const lockedModules = snap.state?.appLockEnabled && snap.state.lockScope === 'modules' ? normalizeModules(snap.state.lockedModules).join() : ''
   useEffect(() => {
     const keys = lockedModules ? lockedModules.split(',') : []
+    sync.setAccess(open)
     savedCopy.setAccess({ open, closed: (table) => tableClosed(keys, table) })
     if (keys.length) void savedCopy.forget(tablesOf(keys))
   }, [open, lockedModules, userId])
