@@ -1,5 +1,5 @@
-import { Keyboard, StyleSheet } from 'react-native'
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native'
+import { Keyboard, Platform, StyleSheet } from 'react-native'
+import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { theme } from '@lifetrack/design-tokens'
 
 jest.mock('react-native-safe-area-context', () => {
@@ -7,10 +7,13 @@ jest.mock('react-native-safe-area-context', () => {
   return { ...mock, useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }
 })
 
+const mockAsk = jest.fn()
+jest.mock('react-native/Libraries/Utilities/codegenNativeCommands', () => ({ __esModule: true, default: () => new Proxy({}, { get: () => (...a: unknown[]) => mockAsk(...a) }) }))
+
 import { setDisplayPrefs } from '@lifetrack/utils'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Button, Field, Txt } from '../src/ui'
-import { Badge, ChipGroup, DataGate, ProgressBar, TimeField } from '../src/ui/controls'
+import { Badge, ChipGroup, ProgressBar, TimeField } from '../src/ui/controls'
 import { Sheet } from '../src/ui/Sheet'
 
 const wrap = async (ui: React.ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>)
@@ -31,18 +34,55 @@ describe('Button', () => {
   })
 })
 
-describe('DataGate', () => {
-  // As tall as its list, the wrapper leaves nothing to scroll and the rows below the edge of the screen cannot be reached (Planner, November to December 2026).
-  it('gives a list that scrolls by itself only the room left on the screen', async () => {
-    const gate = (loading: boolean, fill?: boolean) => wrap(<DataGate loading={loading} error={null} onRetry={() => {}} fill={fill}><Txt>Rows</Txt></DataGate>)
-    await gate(false, true)
-    expect(StyleSheet.flatten(screen.getByText('Rows').parent!.props.style).flex).toBe(1)
-    await cleanup()
-    await gate(false)
-    expect(StyleSheet.flatten(screen.getByText('Rows').parent!.props.style).flex).toBeUndefined() // inside a ScrollView it must be as tall as its content
-    await cleanup()
-    await gate(true, true)
-    expect(StyleSheet.flatten(screen.getByLabelText('Loading').props.style).paddingHorizontal).toBe(16)
+describe('Field autoFocus', () => {
+  const realOS = Platform.OS
+  afterEach(() => { Platform.OS = realOS; jest.useRealTimers(); jest.restoreAllMocks() })
+  const pass = (ms: number) => act(async () => { jest.advanceTimersByTime(ms) })
+  async function openForm() {
+    Platform.OS = 'android'
+    jest.useFakeTimers()
+    mockAsk.mockClear()
+    const heard: (() => void)[] = []
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: () => void) => { if (name === 'keyboardDidShow') heard.push(fn); return { remove() {} } }) as any)
+    const ref = { current: null as any }
+    await wrap(<Sheet visible title="New" onClose={() => {}}><Field label="Name" autoFocus inputRef={ref} /></Sheet>)
+    expect(screen.getByLabelText('Name').props.autoFocus).toBe(false)
+    const focus = jest.spyOn(ref.current, 'focus').mockClear()
+    const blur = jest.spyOn(ref.current, 'blur').mockClear()
+    const focused = jest.spyOn(ref.current, 'isFocused').mockReturnValue(true)
+    return { focus, blur, focused, shown: () => act(async () => heard.forEach((fn) => fn())) }
+  }
+  // Focused at once, a field in a sheet asks for the keyboard before the sheet's window is in front; Android drops that and the keyboard stays away.
+  it('waits for the sheet on Android and asks again until the keyboard is there', async () => {
+    const f = await openForm()
+    expect(f.focus).not.toHaveBeenCalled()
+    await pass(300)
+    expect(f.focus).toHaveBeenCalledTimes(1)
+    await pass(300)
+    await pass(300)
+    expect(mockAsk).toHaveBeenCalledTimes(2)
+    await f.shown()
+    for (let i = 0; i < 20; i++) await pass(300)
+    expect(mockAsk).toHaveBeenCalledTimes(2)
+    expect(f.focus).toHaveBeenCalledTimes(1)
+    expect(f.blur).not.toHaveBeenCalled() // that would close a keyboard on its way up
+  })
+  it('gives up in the end, and at once when another field is in use', async () => {
+    await openForm()
+    for (let i = 0; i < 20; i++) await pass(300)
+    expect(mockAsk).toHaveBeenCalledTimes(9)
+    await screen.unmount()
+    const f = await openForm()
+    await pass(300)
+    f.focused.mockReturnValue(false)
+    for (let i = 0; i < 20; i++) await pass(300)
+    expect(mockAsk).not.toHaveBeenCalled()
+  })
+  it('leaves other fields and iOS alone', async () => {
+    Platform.OS = 'ios'
+    await wrap(<><Field label="Name" autoFocus /><Field label="Note" /></>)
+    expect(screen.getByLabelText('Name').props.autoFocus).toBe(true)
+    expect(screen.getByLabelText('Note').props.autoFocus).toBeFalsy()
   })
 })
 

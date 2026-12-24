@@ -9,7 +9,7 @@ import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
 import { useAuth } from '../../providers/AuthProvider'
 import { explainPin } from './lockPolicy'
-import { LOCK, PinDots, PinKeypad, type PinStatus } from './PinKeypad'
+import { LOCK, PinDots, PinKeypad, useShortWindow, type PinStatus } from './PinKeypad'
 import { useSecurity } from './SecurityProvider'
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -23,11 +23,11 @@ function Link({ label, icon, onPress }: { label: string; icon: keyof typeof Ioni
   )
 }
 
-function Emblem({ bio }: { bio: 'idle' | 'scanning' | 'success' | 'error' }) {
+function Emblem({ bio, small }: { bio: 'idle' | 'scanning' | 'success' | 'error'; small: boolean }) {
   const color = bio === 'success' ? LOCK.success : bio === 'error' ? LOCK.danger : LOCK.text
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 84, height: 84, borderRadius: 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LOCK.border, backgroundColor: LOCK.surface }}>
-      <Ionicons name={bio === 'idle' ? 'lock-closed' : 'finger-print'} size={38} color={color} />
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: small ? 52 : 84, height: small ? 52 : 84, borderRadius: small ? 16 : 26, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LOCK.border, backgroundColor: LOCK.surface }}>
+      <Ionicons name={bio === 'idle' ? 'lock-closed' : 'finger-print'} size={small ? 24 : 38} color={color} />
     </View>
   )
 }
@@ -164,33 +164,35 @@ export function LockScreen() {
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const waiting = lockout > 0
+  const short = useShortWindow()
+  const cell = short ? 60 : 76
   const status: PinStatus = phase === 'error' ? 'error' : phase === 'success' ? 'success' : 'idle'
   return (
     <SafeAreaView accessibilityViewIsModal accessibilityLabel="LifeTrack is locked" style={{ flex: 1, backgroundColor: LOCK.bg }}>
       <StatusBar style="light" />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 24, gap: 6 }}>
-          <Emblem bio={bio} />
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: short ? 8 : 24, gap: 6 }}>
+          <Emblem bio={bio} small={short} />
           {view === 'password' ? <View style={{ marginTop: 18, width: '100%', maxWidth: 360 }}><PasswordUnlock onBack={() => setView('pin')} /></View> : (
             <View style={{ alignItems: 'center', width: '100%', maxWidth: 360 }}>
-              <Text accessibilityRole="header" style={{ color: LOCK.text, fontSize: 22, fontWeight: '600', marginTop: 18, textAlign: 'center' }}>{displayName ? `Welcome back, ${displayName}` : 'LifeTrack is locked'}</Text>
+              <Text accessibilityRole="header" style={{ color: LOCK.text, fontSize: 22, fontWeight: '600', marginTop: short ? 6 : 18, textAlign: 'center' }}>{displayName ? `Welcome back, ${displayName}` : 'LifeTrack is locked'}</Text>
               <Text style={{ color: LOCK.muted, fontSize: 14, marginTop: 4, textAlign: 'center' }}>{canBio ? `Use ${bioLabel.toLowerCase()} or your PIN.` : `Enter your ${length}-digit PIN.`}</Text>
-              <View style={{ marginTop: 26 }}><PinDots length={length} filled={pin.length} status={status} /></View>
-              <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: bad || waiting ? LOCK.danger : LOCK.muted, fontSize: 14, textAlign: 'center', minHeight: 40, marginTop: 14, maxWidth: 290 }}>
+              <View style={{ marginTop: short ? 14 : 26 }}><PinDots length={length} filled={pin.length} status={status} /></View>
+              <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: bad || waiting ? LOCK.danger : LOCK.muted, fontSize: 14, textAlign: 'center', minHeight: 40, marginTop: short ? 8 : 14, maxWidth: 290 }}>
                 {waiting ? `Too many wrong PINs. Try again in ${formatWait(lockout)}.` : note}
               </Text>
-              <View style={{ marginTop: 8 }}>
-                <PinKeypad
+              <View style={{ marginTop: short ? 0 : 8 }}>
+                <PinKeypad size={short ? 'sm' : 'lg'}
                   disabled={busy} onDigit={onDigit} onBackspace={() => setPin((p) => p.slice(0, -1))} onClear={() => setPin('')}
                   leftSlot={canBio ? (
                     <Pressable accessibilityRole="button" accessibilityLabel={`Use ${bioLabel.toLowerCase()}`} disabled={bio === 'scanning' || waiting} onPress={() => { void scan() }} hitSlop={8}
-                      style={{ width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', opacity: bio === 'scanning' || waiting ? 0.4 : 1 }}>
+                      style={{ width: cell, height: cell, borderRadius: cell / 2, alignItems: 'center', justifyContent: 'center', opacity: bio === 'scanning' || waiting ? 0.4 : 1 }}>
                       <Ionicons name={bioKind === 'face' ? 'scan-outline' : 'finger-print'} size={34} color={LOCK.primary} />
                     </Pressable>
                   ) : null}
                 />
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 22 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: short ? 6 : 22 }}>
                 <Link label="Forgot PIN?" icon="key-outline" onPress={() => setView('password')} />
                 <Text accessibilityElementsHidden style={{ color: 'rgba(255,255,255,0.25)' }}>·</Text>
                 <Link label="Sign out" icon="log-out-outline" onPress={() => { signOutCleanly().catch(() => {}) }} />

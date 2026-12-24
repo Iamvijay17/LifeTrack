@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Database security + schema tests that run on in-memory Postgres (PGlite). Real-Postgres pgTAP tests live in ./database.",
+  "description": "Database security + schema tests that run on in-memory Postgres (PGlite). Tests against a real PostgreSQL are in ./postgres, against a running Supabase stack in ./api.",
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit"

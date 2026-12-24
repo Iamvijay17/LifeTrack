@@ -84,13 +84,23 @@ migrations and access rules) and sample data. The native part was built from 2.9
 | Area | Seen working | Not covered |
 |---|---|---|
 | Saved copy | Files are written and hold no readable text. Home shows them before a slow server answers, about 6 s after the app's code starts. Nothing shows while locked. The offline line appears, and a tap on it loads again. Sign-out removes files and key. Planner waits for the server, so a form opens with the newest values | Secure hardware of a real phone |
-| App lock | Turning on and off, PIN, locking on leaving the app, cold start while locked, no server | Fingerprint and face |
+| App lock | Turning on and off, PIN, wrong PIN, the whole PIN pad on a 360 x 640 dp screen, locking on leaving the app, cold start while locked, no server | Fingerprint and face |
 | Notification Center | Tabs, snooze with date and time, Undo, quiet hours | Push; the permission question (Android 13+) |
 | Search | Keyboard opens by itself, a task and an event open, Back returns to the results | |
 | Gym | Rest footer on a 360 x 640 dp screen with the keyboard open, +15 s, Skip, the notification in the background and the way back to the form | |
 | Calendar | Adding, changing and deleting events; a repeating one with *this*, *this and following* and *all*, for changing and for deleting | A few hundred events, TalkBack |
 | Bills | Adding, marking paid, pausing | |
 | Widget | Placing it, water and ticking a task, opening the app, water after the app's process had ended, blank while a lock is on | After a restart of the phone; other launchers |
+| Planner | Adding (repeat, notes, date picker), changing, completing a repeating task, reopening, deleting | |
+| Habits | Adding, changing, ticking, rest day, archiving, deleting | |
+| Finance | Transactions with a new category, search and filters, monthly and category budgets, a savings goal | Attachments, saving "Add funds" |
+| Sleep & Health, Water | Water with a typed amount and time, a nap, the daily check-in, the daily log | |
+| Nutrition | Searching, logging, changing and deleting a food; an own food | Barcode |
+| Learning | Goal, topic, session by hand; the study timer goes on after the app was ended | |
+| Jobs | Application, status, interview with a reminder, preparation list | Documents |
+| Notes, Journal | Note with Markdown and preview, changing, deleting; a journal entry | |
+| Goals, Routines | Goal with milestones; adding, switching on and deleting a routine | A routine that runs (the server or the web does that) |
+| Settings | Name, time zone, water goal, theme | Export, deleting the account |
 
 **Still needs a real phone:** push, fingerprint and face, Health Connect (not part of Android 12), Android 13 and later, gesture navigation, makers that stop apps in the background,
 speed, and the signed release build. Nothing has been run on an iPhone.

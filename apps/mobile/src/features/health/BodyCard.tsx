@@ -49,12 +49,11 @@ export function BodyCard({ logs, latestKg, today }: { logs: any[]; latestKg: num
       ) : prefs.targetKg != null ? <Txt variant="small" muted>Log your weight to see progress to the target.</Txt> : null}
       <Txt variant="small" muted>{bmi ? BMI_NOTE : 'Add your height and a weight to see BMI.'}</Txt>
       <Button title={prefs.heightCm || prefs.targetKg ? 'Edit height and target' : 'Set height and target'} variant="ghost" onPress={open} />
-      <Sheet visible={editing} title="Height and weight target" onClose={() => setEditing(false)}>
+      <Sheet visible={editing} title="Height and weight target" onClose={() => setEditing(false)} footer={<Button title="Save" loading={saving} onPress={submit} />}>
         <Txt muted>All optional. Leave a field empty to clear it.</Txt>
         <Field label="Height (cm)" value={form.height_cm} onChangeText={(height_cm) => setForm((f) => ({ ...f, height_cm }))} keyboardType="decimal-pad" />
         <Field label="Target weight (kg)" value={form.target_weight_kg} onChangeText={(target_weight_kg) => setForm((f) => ({ ...f, target_weight_kg }))} keyboardType="decimal-pad" />
         <DateField label="Target date" value={form.target_date} onChange={(target_date) => setForm((f) => ({ ...f, target_date }))} clearable />
-        <Button title="Save" loading={saving} onPress={submit} />
       </Sheet>
     </Card>
   )

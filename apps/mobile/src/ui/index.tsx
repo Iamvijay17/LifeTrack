@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ActivityIndicator, Animated, codegenNativeCommands, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTheme } from '../providers/ThemeProvider'
 import { FadeIn, Gradient, PressableScale, useEntrance } from './motion'
@@ -36,13 +36,48 @@ export function Button({ title, onPress, loading, variant = 'primary', disabled,
 
 /** Ref type for a Field's input (use with `inputRef` to move focus with the return key). */
 export type InputRef = React.ComponentRef<typeof TextInput>
-export function Field({ label, error, inputRef, style, ...input }: { label: string; error?: string; inputRef?: React.Ref<InputRef> } & TextInputProps) {
+/**
+ * Opens the keyboard for a field that takes the focus by itself, on Android. A field in a sheet gets the focus before the sheet's window is in front, and
+ * Android drops the request for the keyboard: the field looked ready, but nothing opened until a tap. How long the window takes differs per phone, so ask
+ * again until the keyboard has been seen. That goes to the field directly: `focus()` does nothing for a field that has the focus, and a blur in between
+ * would close a keyboard that is just coming up.
+ */
+const FieldCommands = codegenNativeCommands<{ focus: (field: InputRef) => void }>({ supportedCommands: ['focus'] })
+const ASK_EVERY_MS = 300
+const MAX_ASKS = 10
+function useLateFocus(field: React.RefObject<InputRef | null>, on: boolean) {
+  useEffect(() => {
+    if (!on) return
+    let asks = 0
+    let seen = Keyboard.isVisible()
+    const sub = Keyboard.addListener('keyboardDidShow', () => { seen = true })
+    let timer = setTimeout(function ask() {
+      const f = field.current
+      if (!f) return
+      if (asks === 0) f.focus()
+      else if (seen || !f.isFocused()) return // it is there, or the person has moved on
+      else FieldCommands.focus(f)
+      if (++asks < MAX_ASKS) timer = setTimeout(ask, ASK_EVERY_MS)
+    }, ASK_EVERY_MS)
+    return () => { sub.remove(); clearTimeout(timer) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+export function Field({ label, error, inputRef, style, autoFocus, ...input }: { label: string; error?: string; inputRef?: React.Ref<InputRef> } & TextInputProps) {
   const { colors, radius } = useTheme()
   const [focus, setFocus] = useState(false)
+  const own = useRef<InputRef | null>(null)
+  const late = !!autoFocus && Platform.OS === 'android'
+  useLateFocus(own, late)
+  const setRef = useCallback((node: InputRef | null) => {
+    own.current = node
+    if (typeof inputRef === 'function') inputRef(node)
+    else if (inputRef) (inputRef as React.MutableRefObject<InputRef | null>).current = node
+  }, [inputRef])
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>{label}</Text>
-      <TextInput ref={inputRef} accessibilityLabel={label} placeholderTextColor={colors.mutedForeground} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+      <TextInput ref={setRef} autoFocus={autoFocus && !late} accessibilityLabel={label} placeholderTextColor={colors.mutedForeground} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
         style={[{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : focus ? colors.primary : colors.border, backgroundColor: colors.surface2, color: colors.foreground, paddingHorizontal: 12, fontSize: 16 }, style]} {...input} />
       {error ? <FadeIn y={-4}><Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text></FadeIn> : null}
     </View>

@@ -7,6 +7,18 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (older phone screens, tried on an Android emulator)
+- The keyboard opens by itself with every form on Android. Before, forms that start in a field needed an extra tap.
+- The Planner scrolls as one page, so more tasks fit on a small screen.
+- Save and Add stay above the keyboard in the sleep, body and water forms.
+- Food matches are visible while you type; the categories are one line now.
+- The whole PIN pad fits on a small screen, with 0, Delete and "Forgot PIN?".
+
+### Fixed (editing the same thing on two devices)
+- Editing a task, transaction, habit, goal, note, reminder or other record no longer undoes what was changed on another device while the form was open: only the fields you changed are saved.
+- Saving a form without changing anything just closes it.
+- Correcting the notes of a timed study session no longer rounds its length to whole minutes, and correcting the wording of a monthly reminder no longer changes the day of the month it aims for.
+
 ### Added (the phone tells you when a snooze ends)
 Snooze a notification and the phone alerts you when the time is up, also with LifeTrack closed. A tap opens what it is about. It follows your categories and quiet hours (it then waits until they end, unless it is urgent), and it is cancelled when you dismiss the notification, bring it back or snooze it to another time.
 

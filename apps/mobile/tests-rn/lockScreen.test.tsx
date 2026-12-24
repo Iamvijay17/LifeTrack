@@ -59,6 +59,20 @@ describe('the PIN pad', () => {
     await render(<PinKeypad onDigit={jest.fn()} onBackspace={jest.fn()} leftSlot={<Text>slot</Text>} size="sm" />)
     expect(screen.getByText('slot')).toBeTruthy()
   })
+  it('uses smaller keys on a short screen, so 0 and delete fit without scrolling', async () => {
+    const { StyleSheet } = require('react-native')
+    const dims = jest.spyOn(require('react-native/Libraries/Utilities/useWindowDimensions'), 'default')
+    const height = () => StyleSheet.flatten(screen.getByRole('button', { name: '0' }).props.style).height
+    try {
+      dims.mockReturnValue({ width: 360, height: 640, scale: 2, fontScale: 1 })
+      await show(sec())
+      expect(height()).toBe(60)
+      await cleanup()
+      dims.mockReturnValue({ width: 412, height: 915, scale: 2, fontScale: 1 })
+      await show(sec())
+      expect(height()).toBe(76)
+    } finally { dims.mockRestore() }
+  })
   it('describes the dots for a screen reader, in every state', async () => {
     const { rerender } = await render(<PinDots length={6} filled={2} />)
     expect(screen.getByRole('progressbar', { name: '2 of 6 digits entered' })).toHaveAccessibilityValue({ min: 0, max: 6, now: 2 })
