@@ -8,7 +8,8 @@ jest.mock('../src/hooks/useToday', () => ({ useToday: () => '2026-12-24' }))
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
-import { elsewhere, server } from '@lifetrack/data/testing/tableServer'
+import { Alert } from 'react-native'
+import { elsewhere, loseAnswer, server } from '@lifetrack/data/testing/tableServer'
 import { TODAY, YESTERDAY, endClean, open, row, slow, tap, type, value } from './savesKit'
 import Nutrition from '../app/(app)/module/nutrition'
 import { GoalsForm } from '../src/features/nutrition/GoalsForm'
@@ -78,6 +79,22 @@ describe('the food picker', () => {
     await waitFor(() => expect(server.rows.food_logs).toHaveLength(1))
     await go()
     expect(row('food_logs').kcal).toBe(99)
+  })
+  it('a food whose answer got lost, added again, is logged once, as it was added last', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    await open({}, null, page, 'Previous day')
+    await logFood()
+    await type('Search foods', 'idli')
+    await fireEvent.press(screen.getByLabelText(/^Rava idli, /))
+    loseAnswer()
+    await add()
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not save', expect.stringMatching(/reach the server/)))
+    expect(server.rows.food_logs).toHaveLength(1) // it did arrive
+    await type('Quantity', '3')
+    await add()
+    await waitFor(() => expect(screen.queryByLabelText('Quantity')).toBeNull())
+    expect(server.rows.food_logs!.map((f) => f.quantity)).toEqual([3])
+    alert.mockRestore()
   })
   it('a food chosen while the last one is being saved stays on screen', async () => {
     await open({}, null, page, 'Previous day')

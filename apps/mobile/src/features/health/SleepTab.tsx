@@ -31,10 +31,10 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
     setForm(s ? { log_date: s.log_date, kind: s.kind, start_time: s.start_time.slice(0, 5), end_time: s.end_time.slice(0, 5), notes: s.notes ?? '' } : blank(today))
     setEditing(s ?? {})
   }
-  const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async () => {
+  const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async (newId) => {
     let row
     try { row = validateSession(form, { logs, sessions, id: editing.id }) } catch (e) { Alert.alert('Check the sleep', (e as Error).message); return }
-    await (editing.id ? api.saveEdit('sleep_sessions', sleepEdit(editing), row) : api.saveRow('sleep_sessions', null, row))
+    await (editing.id ? api.saveEdit('sleep_sessions', sleepEdit(editing), row) : api.addRow('sleep_sessions', newId, row))
     return true
   })
   const [remove] = useAction((id: string) => store.remove('sleep_sessions', id))

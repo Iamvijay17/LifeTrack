@@ -7,7 +7,7 @@ jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jes
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 import { Alert } from 'react-native'
-import { elsewhere, refuse, server } from '@lifetrack/data/testing/tableServer'
+import { elsewhere, loseAnswer, refuse, server } from '@lifetrack/data/testing/tableServer'
 import { TODAY, endClean, open, press, row, slow, tap, type, value } from './savesKit'
 import { ApplicationDetail } from '../src/features/jobs/ApplicationDetail'
 import { ApplicationForm } from '../src/features/jobs/forms'
@@ -34,6 +34,17 @@ describe('the preparation list', () => {
     await waitFor(() => expect(Alert.alert).toHaveBeenCalled())
     expect(value(NEW)).toBe('Read the job post')
     expect(list()).toEqual([])
+  })
+  it('an item whose answer got lost, added again, is there once', async () => {
+    await show([app()])
+    loseAnswer()
+    await type(NEW, 'Read the job post')
+    await enter()
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledWith('Could not save', expect.stringMatching(/reach the server/)))
+    expect(list()).toHaveLength(1) // it did arrive
+    await enter()
+    await waitFor(() => expect(value(NEW)).toBe(''))
+    expect(list().map((x: any) => x.text)).toEqual(['Read the job post'])
   })
   it('an item added while the last one is being saved is saved too, the same one twice is not', async () => {
     await show([app()])

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { JOB_STATUSES, STATUS_LABEL } from '@lifetrack/core/jobs'
 import { APPLICATION_SOURCES } from '@lifetrack/constants/defaults'
 import { applicationFormSchema, applicationToForm, applicationToPayload, blankApplication, blankInterview, interviewFormSchema, interviewToForm, interviewToPayload } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
+import { api } from '../../data/client'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -16,11 +16,11 @@ export function ApplicationForm({ visible, app, defaultStatus, today, onClose }:
   const initial = () => blankApplication(defaultStatus as any, today)
   const { values, errors, set, reset, validate, edit } = useZodForm(applicationFormSchema, initial())
   useEffect(() => { if (visible) reset(app ? applicationToForm(app) : initial(), app) }, [visible, app?.id, defaultStatus]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useSheetSave(visible, onClose, async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = applicationToPayload(v, today, app?.status)
-    if (app) await api.saveEdit('job_applications', edit((x) => applicationToPayload(x)), row); else await store.insert('job_applications', row)
+    if (app) await api.saveEdit('job_applications', edit((x) => applicationToPayload(x)), row); else await api.addRow('job_applications', newId, row)
     return true
   })
   return (
@@ -45,11 +45,11 @@ export function InterviewForm({ visible, event, applicationId, apps, tz, today, 
   const initial = () => blankInterview(applicationId ?? apps[0]?.id ?? '', today)
   const { values, errors, set, reset, validate, edit } = useZodForm(interviewFormSchema, initial())
   useEffect(() => { if (visible) reset(event ? interviewToForm(event, tz) : initial(), event) }, [visible, event?.id, applicationId]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useSheetSave(visible, onClose, async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = interviewToPayload(v, tz)
-    if (event) await api.saveEdit('interview_events', edit((x) => interviewToPayload(x, tz)), row); else await store.insert('interview_events', row)
+    if (event) await api.saveEdit('interview_events', edit((x) => interviewToPayload(x, tz)), row); else await api.addRow('interview_events', newId, row)
     return true
   })
   return (
