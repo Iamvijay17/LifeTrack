@@ -11,6 +11,7 @@ import { categoryBreakdown } from './finance'
 import { firstLogDate } from './nutrition'
 import { averageWater, foodBucket, foodPeriod } from './nutritionReport'
 import { completion, countsBy, streaks, withPauses } from './streaks'
+import { countingSets } from './workoutSets'
 
 export const PERIOD_KINDS = ['day', 'week', 'month', 'quarter', 'year', 'custom']
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -324,7 +325,7 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
   })
   const hit = plannedDays.filter((x) => workoutDates.has(x)).length
   const doneIds = new Set(doneWorkouts.map((w) => w.id))
-  const sets = d.exercise_logs.filter((e) => doneIds.has(e.workout_id))
+  const sets = countingSets(d.exercise_logs.filter((e) => doneIds.has(e.workout_id)))
   const volumeByName = new Map()
   for (const e of sets)
     volumeByName.set(e.exercise_name, (volumeByName.get(e.exercise_name) ?? 0) + (e.reps ?? 0) * Number(e.weight_kg ?? 0))

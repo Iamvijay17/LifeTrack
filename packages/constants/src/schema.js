@@ -169,7 +169,7 @@ export const DEFAULTS = {
     cardio_distance_km: null,
     notes: s,
   },
-  exercise_logs: { exercise_id: null, order_index: 0, set_number: 1, reps: 0, weight_kg: 0 },
+  exercise_logs: { exercise_id: null, order_index: 0, set_number: 1, reps: 0, weight_kg: 0, set_type: 'normal', superset: null },
   body_measurements: { chest_cm: null, waist_cm: null, hips_cm: null, arm_cm: null, thigh_cm: null, body_fat_pct: null, notes: s },
   sleep_sessions: { kind: 'nap', notes: s, imported: null },
   health_logs: {

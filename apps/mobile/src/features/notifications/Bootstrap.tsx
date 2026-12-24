@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router'
 import { clientNowTime } from '@lifetrack/core/reminders'
 import { healthCandidates, healthReminders } from '@lifetrack/core/healthWellness'
 import { healthRecapCandidates, healthRecapPrefs } from '@lifetrack/core/healthInsights'
-import { dueCandidates } from '@lifetrack/core/notificationSources'
+import { dueCandidates, SOURCE_CLIENT_GRACE_MS } from '@lifetrack/core/notificationSources'
 import { categoryEnabled, countUnread } from '@lifetrack/core/notifications'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { api, queryClient, store } from '../../data/client'
@@ -115,7 +115,8 @@ export function NotificationsBootstrap() {
     return () => { clearInterval(id); sub.remove() }
   }, [row, settings.timezone])
 
-  // Health reminders (off unless switched on). The dedupe key is unique, so a web tab raising the same one makes no second copy.
+  // Health reminders (off unless switched on). The server job goes first here too: it raises the same ones and also reaches a closed app. The dedupe key is
+  // unique, so whichever is second makes no second copy.
   const latest = useRef(settings)
   latest.current = settings
   const wantsHealth = !!row && (healthRecapPrefs(settings).on || Object.values(healthReminders(settings)).some((r: any) => r.on))
@@ -133,7 +134,7 @@ export function NotificationsBootstrap() {
         const ctx = { nowMs, tz: latest.current.timezone, user: latest.current }
         const data = { healthLogs: healthLogsWithDrinks(store.peek('health_logs'), store.peek('water_logs')) }
         const all = [...healthCandidates(data, ctx), ...healthRecapCandidates(data, ctx)]
-        for (const c of dueCandidates(all, nowMs) as any[]) {
+        for (const c of dueCandidates(all, nowMs, SOURCE_CLIENT_GRACE_MS) as any[]) {
           if (tried.has(c.key) || existing.has(c.key)) continue
           await api.raiseNotification({ key: c.key, kind: c.kind, title: c.title, body: c.body, link: c.link, priority: c.priority })
           tried.add(c.key)

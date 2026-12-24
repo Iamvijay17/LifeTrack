@@ -19,7 +19,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B1 | Global search | Does not search foods, food logs, workouts or exercises; the command palette has no "Log food" action | Medium | 🟡 gap |
 | B2 | Analytics page | Has no food section (Reports and Insights do since Dec 2026); the daily score ignores food and water entries except through `health_logs.water_ml` | Low | 🟡 partly closed |
 | B3 | Finance | ~~Only the overall monthly budget is editable~~ Category budgets can be set, edited and copied from last month on the web and the phone | Low | ✅ closed |
-| B4 | Fitness | No set types or supersets (the rest timer and the estimated 1RM exist since Dec 2026) | Low | 🟡 partly closed |
+| B4 | Fitness | ~~No set types or supersets~~ Both exist on the web and the phone (migration 0043; without it workouts are saved as before, and only one with marks asks for it). Tempo, RPE and a plate calculator do not | Low | ✅ closed |
 | B5 | Fitness data | Sets reference exercises by *name*; renaming a library exercise does not rename past sets; `exercise_id` is null for names that were never added to "My exercises" | Low | by design |
 | B6 | Habits | Changing a habit's schedule re-judges past days against the new schedule | Low | documented limitation |
 | B7 | Focus / study | A running timer's length uses the device clock at stop (can only be corrected downward); focus timer state is per device | Low | documented |
@@ -34,11 +34,12 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B17 | Calendar | Repeating **tasks** keep the Planner's model (one open occurrence at a time): no "this and following", no custom schedules, no end-after-N | Low | by design |
 | B18 | Calendar | Moving a repeating event "this and following" is several writes with a compensating undo, not one database transaction; the stale-version check is made on the device, not by the database | Low | documented |
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |
-| B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders and calendar alerts do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
+| B20 | Notification Center | Built: the `send-reminders` Edge Function also makes the smart notifications (tasks, habits, fitness, finance, jobs, learning, goals, health) for people with a phone registered for push, so they reach a closed app. **Live only once the function is deployed again**; an arrival on a closed phone is unproven (U3). Without a phone they are still made only while LifeTrack is open. More than 15 minutes late (an outage) is left to the apps ([NOTIFICATIONS.md](NOTIFICATIONS.md) §7) | Low | 🟡 built, not deployed |
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
-| B22 | Notification Center | The phone's alert at the end of a snooze is planned on that phone: one dismissed, changed or snoozed on another device is only put right the next time the phone app is open ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). A notification deleted from History can be made again today by a device that never saw it | Low | gap |
+| B22 | Notification Center | The phone's alert at the end of a snooze is planned on that phone: one dismissed, changed or snoozed on another device is only put right the next time the phone app is open ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). A notification deleted from History can be made again today by a device that never saw it, and a deleted budget warning at the next morning or evening while the budget is still over | Low | gap |
 | B23 | Phone, saved copy | The encryption, files and key store work on an Android 12 emulator ([NATIVE.md](NATIVE.md)), not yet proven on a real phone; if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Low | emulator only |
 | B24 | Phone, timers | The notification at the end of a rest or focus timer, or of a snooze, can be about 45 s late while the app is in the background (Android delays inexact alarms; exact ones need a permission) | Low | open decision |
+| B25 | Fitness, older phone apps | An app from before set types keeps the marks of a workout it edits, but counts warm-ups in its own numbers, and changing a routine's exercises in it splits the routine's supersets. Taking one set out and adding another to the same exercise in one edit can move a mark to the next set | Low | documented |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
 ## 3. Incomplete / unproven (written, never run live)
@@ -47,7 +48,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | --- | --- | --- |
 | U1 | ~~The GitHub Actions workflows~~ `ci.yml`, the version bump and the Android release run on every push to `main` | ✅ |
 | U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
-| U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders and calendar alerts |
+| U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders, calendar alerts and smart notifications |
 | U4 | Maestro device flows, and the native parts on a real phone. Pickers, keyboard and deep links were checked on an Android 12 emulator on 24 Dec 2026 ([NATIVE.md](NATIVE.md)) | Medium |
 | U5 | Screen-reader (VoiceOver/TalkBack) and dynamic-type behaviour | Medium |
 | U6 | `npx expo install --check` SDK alignment | Medium |

@@ -150,8 +150,8 @@ and days-left labels.
 ## 10. Gym & Fitness ✅ — see [GYM_FITNESS.md](GYM_FITNESS.md)
 
 Tabs **This week · Progress · Routines · History · Exercises · Body**. Weekly plan (routine / rest / flexible per weekday), one-tap today log/rest/skip with undo,
-routines, workout logging with sets (reps × kg), history with month calendar, personal records, per-exercise progress chart, body measurements, 876-exercise database
-with start/end photos. Cardio workouts add an estimated step count (≈1,300 steps/km or ≈100 steps/min). A **rest timer** in the workout form and an estimated one-rep max beside personal records.
+routines, workout logging with sets (reps × kg; normal, warm-up, drop set or to failure) and supersets, history with month calendar, personal records, per-exercise progress chart, body measurements, 876-exercise database
+with start/end photos. Cardio workouts add an estimated step count (≈1,300 steps/km or ≈100 steps/min). A **rest timer** in the workout form, started by the ✓ on a set, and an estimated one-rep max beside personal records. Warm-up sets count for no number.
 
 ## 11. Sleep & Health ✅
 
@@ -198,8 +198,8 @@ search and category/priority/status filters; **quiet hours**; browser (desktop) 
 everything. Reminders have a kind, date, time, a note, a priority and repeat none/daily/weekdays/weekly/monthly/yearly, with pause/resume and reschedule. Preferences: desktop
 notifications, quiet hours, smart-notification times and one switch per category. Duplicates are prevented by the unique `dedupe_key` and by each device announcing an arrival once.
 **Mobile**: the same inbox, snooze, dismiss, History with search, reminders with priorities, quiet hours and category switches, plus a per-device push switch. Reminders fire (a) from the server every
-minute via the Edge Function (🟡 never run live; it applies quiet hours to pushes) and (b) as a fallback from any open app 2 minutes after their time. Nudges from the other modules
-and calendar alerts need an open app. Local notifications are used only for the focus and rest timers and quick-log reminders (mobile).
+minute via the Edge Function (🟡 never run live; it applies quiet hours to pushes) and (b) as a fallback from any open app 2 minutes after their time. Calendar alerts and nudges from
+the other modules come the same two ways, from the server for a phone with push turned on. Local notifications are used only for the focus and rest timers and quick-log reminders (mobile).
 
 ## 17. Settings ✅
 

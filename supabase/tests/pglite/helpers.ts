@@ -5,11 +5,11 @@ import { AUTH_STUB } from '../authStub'
 
 const MIGRATIONS = new URL('../../migrations/', import.meta.url)
 
-/** In-memory Postgres with the real migrations applied and a minimal Supabase auth stub (roles, auth.users, auth.uid()). */
-export async function createDb() {
+/** In-memory Postgres with the real migrations applied (all, or those before `until`) and a minimal Supabase auth stub (roles, auth.users, auth.uid()). */
+export async function createDb(until = '~') {
   const db = new PGlite({ extensions: { pgcrypto } })
   await db.exec(AUTH_STUB)
-  for (const f of readdirSync(MIGRATIONS).filter((x) => x.endsWith('.sql')).sort()) await db.exec(readFileSync(new URL(f, MIGRATIONS), 'utf8'))
+  for (const f of readdirSync(MIGRATIONS).filter((x) => x.endsWith('.sql') && x < until).sort()) await db.exec(readFileSync(new URL(f, MIGRATIONS), 'utf8'))
 
   const newUser = async (email: string) => (await db.query<{ id: string }>(`insert into auth.users(email) values ($1) returning id`, [email])).rows[0].id
 

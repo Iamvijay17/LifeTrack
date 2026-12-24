@@ -116,8 +116,9 @@ test('Log workout: exercise suggestions show a photo next to each name and still
   await expect(dlg).toBeVisible()
   // A name that is in neither list is kept as typed and logs as before.
   await dlg.getByRole('button', { name: 'Add exercise' }).click()
-  await dlg.getByLabel('Exercise 2').fill('Zercher squat')
-  await expect(dlg.getByLabel('Exercise 2')).toHaveValue('Zercher squat')
+  const second = dlg.getByLabel('Exercise 2', { exact: true }) // the "Superset: join exercise 2 with…" button names it too
+  await second.fill('Zercher squat')
+  await expect(second).toHaveValue('Zercher squat')
   await page.keyboard.press('Escape')
   await dlg.getByLabel('Set 1 weight').first().fill('20')
   await dlg.getByRole('button', { name: 'Log workout' }).click()

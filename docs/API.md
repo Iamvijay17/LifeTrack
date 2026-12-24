@@ -124,7 +124,7 @@ All require the `authenticated` role (`revoke … from public, anon`). `invoker`
 | `delete_water_log` | `{"p_id":"<uuid>"}` | `health_logs` row | `P0002` "water entry not found" |
 | `import_health` | `{"p_days":[{"date":"2026-12-20","steps":8123}],"p_sessions":{"save":[],"remove":[]}}` | `{"days":[…health_logs…],"sessions":[…sleep_sessions…],"removed":[ids]}` | `22023` "Too much in one import." (over 62 days or 300 naps) |
 | `add_savings` | `{"p_goal":"<uuid>","p_paise":50000}` | `savings_goals` row | "Enter an amount greater than 0." / "Savings goal not found." |
-| `replace_exercise_logs` | `{"p_workout":"<uuid>","p_sets":[{"exercise_name":"Bench Press","exercise_id":null,"order_index":0,"set_number":1,"reps":8,"weight_kg":60}]}` | array of inserted `exercise_logs` | `P0002` "workout not found" |
+| `replace_exercise_logs` | `{"p_workout":"<uuid>","p_sets":[{"exercise_name":"Bench Press","exercise_id":null,"order_index":0,"set_number":1,"reps":8,"weight_kg":60,"set_type":"normal","superset":null}]}` (send `set_type` with every set; one without it keeps the marks of the set it replaces, 0043) | array of inserted `exercise_logs` | `P0002` "workout not found"; `23514` for an unknown type |
 | `register_push_token` | `{"p_token":"ExpoPushToken[…]","p_platform":"android","p_device_name":"Pixel 7","p_install_secret":"<64 hex, kept on the phone>"}` (the secret is optional) | `null` | "not authenticated"; `23514` if the token pattern or platform is invalid; `42501` if another phone registered the token (0039) |
 | `unregister_push_token` | `{"p_token":"ExpoPushToken[…]"}` | `null` | "not authenticated" |
 | `delete_my_account` | `{}` | `null` | "not authenticated" |
@@ -173,15 +173,17 @@ Password policy and email confirmation on the hosted project are dashboard setti
 
 | Status | Body | When |
 | --- | --- | --- |
-| `200` | `{"checked":1,"fired":1,"skippedByPrefs":0,"duplicates":0,"pushed":1,"pushErrors":0,"tokensRemoved":0,"calendarAlerts":0,"logNudges":0}` | Run completed |
+| `200` | `{"checked":1,"fired":1,"skippedByPrefs":0,"duplicates":0,"quietHeld":0,"pushed":1,"pushErrors":0,"tokensRemoved":0,"failed":0,"calendarAlerts":0,"logNudges":0,"smart":0,"smartAt":"2026-11-02T03:30:00.000Z"}` | Run completed. `smartAt` is missing when part of the run failed |
 | `401` | `unauthorized` (text) | Missing/incorrect secret, **or** `CRON_SECRET` not configured (fails closed) |
 | `500` | `{"error":"<message>"}` | A database call failed; Expo errors do not cause 500 (counted in `pushErrors`) |
 
 Behaviour: loads active reminders with `remind_date ≤ UTC today + 1`, evaluates each in its owner's timezone, inserts a `notifications` row with
 `dedupe_key = reminder:<id>:<yyyy-MM-dd>` (a duplicate is skipped), advances the reminder, and sends Expo push messages (batches of 100,
 `channelId: "reminders"`, `data: {notificationId, kind, link}`); tokens that return `DeviceNotRegistered` are deleted.
-Calendar alerts due in the last 15 minutes are inserted and pushed the same way ([NOTIFICATIONS.md](NOTIFICATIONS.md) §7). Verified by `index.test.ts` (Deno) with the
-network stubbed; **not verified against a live project or real devices**.
+Calendar alerts due in the last 15 minutes are inserted and pushed the same way, and so are the smart notifications (`src:…`) of people with a phone registered
+([NOTIFICATIONS.md](NOTIFICATIONS.md) §7). More than three of those for one person in a run are one message with `data: {link: "/notifications"}`. The body above is
+also the job's report in `job_runs`, where the next run reads `smartAt`. Verified by `index.test.ts` (Deno) with the network stubbed; **not verified against a
+live project or real devices**.
 
 ## 6. Realtime
 

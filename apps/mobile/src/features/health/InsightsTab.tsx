@@ -55,7 +55,7 @@ function RecapReminder() {
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={{ color: colors.foreground, fontWeight: '500' }}>Weekly recap reminder</Text>
-          <Txt variant="small" muted>One notification a week, when at least three nights were logged. It shows no health figures, and arrives while LifeTrack is open.</Txt>
+          <Txt variant="small" muted>One notification a week, when at least three nights were logged. It shows no health figures.</Txt>
         </View>
         <Switch accessibilityLabel="Weekly recap reminder" value={prefs.on} onValueChange={(on) => set({ on })} />
       </View>

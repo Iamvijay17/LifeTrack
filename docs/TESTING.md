@@ -28,7 +28,7 @@ run the commands to get live results.
 | Mobile app lock: root Gate, lock screen, PIN pad, Security screen, notification remount | jest-expo + RN Testing Library | `apps/mobile/tests-rn/{gate,lockScreen,securityScreen,notificationBootstrap}.test.tsx` | 4 | 67 |
 | Mobile app lock: Android and iOS Hermes bundles | `expo export --platform android --platform ios` | `apps/mobile` | — | builds |
 | Database: RLS over the real HTTP API | Vitest | `supabase/tests/api` | 1 | part of 39 |
-| Edge Function | `deno test` | `supabase/functions/send-reminders/index.test.ts` | 1 | 2 |
+| Edge Function | `deno test` | `supabase/functions/send-reminders/index.test.ts` | 1 | 4 |
 | Pipeline scripts | Node | `scripts/verify-sql.mjs`, `check-*.mjs`, `audit-gate.mjs` | — | — |
 | **Total declared** | | | | **≈ 1,590** |
 
@@ -40,7 +40,7 @@ run the commands to get live results.
 - **Food database**: `packages/core/tests/foodDatabase.test.js` checks permanent keys, unique names/aliases, serving data, 4/4/9 calorie agreement, estimate-basis honesty, Tamil/spelling search, 100 g servings, custom weights, duplicates and
   that old logs stay valid; `nutrition.test.js`, `packages/schemas/tests/nutrition-form.test.ts` cover arithmetic and forms.
 - **Exercise database**: `exerciseCatalog.test.js`, `apps/web/tests/exerciseLibrary.test.jsx`.
-- **Reminders**: `send-reminders.test.js` plus the Deno test; a test also fails when the Edge Function's generated copy of `packages/core/src/reminders.js` is stale.
+- **Reminders and smart notifications from the server**: `send-reminders.test.js`, `send-reminders-smart.test.js`, `smartReads.test.ts` (PGlite) plus the Deno test; a test also fails when the Edge Function's generated copy of `packages/core/src/reminders.js` is stale.
 
 ## 2. Integration testing
 
@@ -58,7 +58,7 @@ run the commands to get live results.
 | `scripts/verify-sql.mjs` (`pnpm test:sql`) | Migrations apply cleanly; history trigger; key constraints | nothing |
 | `supabase/tests/postgres/increments.test.ts` | Concurrent `add_water` / `add_savings` / `log_water` never lose increments | PostgreSQL binaries (`REQUIRE_POSTGRES=1` in CI; skipped locally if absent) |
 | `supabase/tests/api/rls.api.test.ts` | The same isolation through PostgREST with real JWTs, atomic counters, push tokens | `supabase start` + `SUPABASE_URL`/`SUPABASE_ANON_KEY` (`REQUIRE_BACKEND=1` in CI). **Never run in a live environment** |
-| `supabase/functions/send-reminders/index.test.ts` | 401 without secret; due reminder → notification insert → reminder advance → Expo push, with `fetch` stubbed | Deno |
+| `supabase/functions/send-reminders/index.test.ts` | 401 without secret; due reminder → notification insert → reminder advance → Expo push; the smart notifications of a morning and the requests they take, with `fetch` stubbed | Deno |
 
 ## 4. Frontend testing
 

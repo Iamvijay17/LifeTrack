@@ -13,7 +13,7 @@ import { checkPlacement, dismissKey, rescheduleKey, sameSlot } from '@lifetrack/
 import { isOpen } from '@lifetrack/core/tasks'
 import { changedFields } from '@lifetrack/core/formChanges'
 import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
-import { AppError } from './errors'
+import { AppError, SET_TYPES_MISSING } from './errors'
 import { createAutomationApi } from './automation'
 import { createChallengeApi } from './challenges'
 import { createTimeAuditApi } from './timeAudit'
@@ -184,18 +184,25 @@ export function createApi(store) {
 
   // ----------------------------------------------------------------- workouts
   async function saveWorkout(workout, sets, existing) {
+    const full = sets.map((s) => ({ ...s, set_type: s.set_type ?? 'normal', superset: s.superset ?? null }))
+    const marked = full.some((s) => s.set_type !== 'normal' || s.superset != null)
     if (!existing) {
       const w = await store.insert('workouts', workout)
       if (sets.length) {
-        try { await store.insert('exercise_logs', sets.map((s) => ({ ...s, workout_id: w.id }))) }
+        // Both columns came with migration 0043. An unmarked workout does not name them, so it is saved without that migration too. A marked one names
+        // them on every row: in one insert, a key that only some rows have is stored as null on the others.
+        const rows = marked ? full : full.map(({ set_type: _type, superset: _superset, ...s }) => s)
+        try { await store.insert('exercise_logs', rows.map((s) => ({ ...s, workout_id: w.id }))) }
         catch (e) { await store.remove('workouts', w.id).catch(() => {}); throw e } // no half-saved workouts
       }
       return w
     }
     const w = await store.update('workouts', existing.id, workout)
-    // One database transaction swaps every set, so a failure or retry can never leave duplicate or missing sets.
-    const fresh = await store.rpc('replace_exercise_logs', { p_workout: existing.id, p_sets: sets })
+    // One database transaction swaps every set, so a failure or retry can never leave duplicate or missing sets. Every set names its type: one without
+    // it comes from an older app, and the function then keeps what the replaced set was marked with.
+    const fresh = await store.rpc('replace_exercise_logs', { p_workout: existing.id, p_sets: full })
     store.patchGroup('exercise_logs', (l) => l.workout_id === existing.id, fresh ?? [])
+    if (marked && fresh?.length && !('set_type' in fresh[0])) throw new AppError(`The workout was saved without its set types and supersets. ${SET_TYPES_MISSING} Then mark them again.`)
     return w
   }
 

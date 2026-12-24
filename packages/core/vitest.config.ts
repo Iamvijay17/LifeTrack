@@ -3,6 +3,8 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.{js,ts}'],
+    // Some tests run a job for a whole day, minute by minute: 1 to 3 seconds on a quiet machine, more than the default 5 on a busy one.
+    testTimeout: 30_000,
     coverage: {
       provider: 'v8',
       include: ['src/**'],

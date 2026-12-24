@@ -261,6 +261,24 @@ describe('fitness', () => {
     expect(m.fitness.topExercises).toEqual([{ name: 'Bench', volume: 1120 }])
     expect(m.health).toMatchObject({ nightsLogged: 2, sleepAvgMinutes: 390 })
   })
+  it('warm-up sets count for no number; drop sets and sets to failure do', () => {
+    const set = (id, set_type, reps, weight_kg, exercise_name = 'Bench') => ({ id, workout_id: 'w1', exercise_name, reps, weight_kg, set_type })
+    const { data: d } = cleanInsightsData(
+      raw({
+        workouts: [workout('w1', '2026-11-02', 50)],
+        exercise_logs: [
+          set('e1', 'warmup', 20, '40'),
+          set('e2', 'normal', 10, '60'),
+          set('e3', 'drop', 8, '40'),
+          set('e4', 'failure', 6, '50'),
+          set('e5', 'warmup', 10, '20', 'Row'), // only warmed up: not among the exercises
+        ],
+      }),
+      TODAY,
+    )
+    const f = periodMetrics(d, { from: '2026-11-02', to: '2026-11-08' }, { today: TODAY, plan, tz: 'Asia/Kolkata' }).fitness
+    expect(f).toMatchObject({ workouts: 1, sets: 3, volumeKg: 600 + 320 + 300, topExercises: [{ name: 'Bench', volume: 1220 }] })
+  })
   it('without a weekly plan consistency is unavailable, not 0%', () => {
     const none = periodMetrics(data, { from: '2026-11-02', to: '2026-11-08' }, { today: TODAY, plan: {}, tz: 'Asia/Kolkata' })
     expect(none.fitness.consistency).toBeNull()
