@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (an account you already use, on a new device, web)
+When your settings could not be loaded at first (a server error, or the connection dropped), LifeTrack took your account for a new one: default topics and exercises you had deleted came back, and the welcome setup opened. It now waits until your settings are there.
+
 ### Fixed (notifications)
 - Web: with Gym & fitness locked by name, the inbox no longer names today's workout.
 - Help, web and phone: "Why did my reminder not go off?" says how it works today (a push on the phone, also with LifeTrack closed).

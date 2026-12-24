@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useLocation, useOutlet } from 'react-router-dom'
-import { toast } from 'sonner'
 import { ErrorBoundary } from '@/components/shared/ErrorBoundary'
 import { PageLoader } from '@/components/loaders/PageLoader'
 import { messageForPath } from '@/components/loaders/messages'
@@ -24,7 +23,7 @@ import { useCompanionShortcut } from '@/features/companion/useCompanionShortcut'
 import { ContextMenuProvider, useContextMenu } from '@/components/context-menu'
 import { QuickAddMenu, QuickFab, QuickActionsProvider } from '@/features/quick/QuickActions'
 import { CommandCenterProvider } from '@/features/command/CommandCenter'
-import { useSettings } from '@/hooks/useSettings'
+import { useSeedDefaults } from '@/hooks/useSeedDefaults'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useThemeSync } from '@/hooks/useTheme'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
@@ -36,7 +35,6 @@ import { TourProvider } from '@/features/tour/TourProvider'
 import { SmartUiHost } from '@/features/smart/SmartUiHost'
 import { GlobalBanner } from '@/features/smart/GlobalBanner'
 import { setAppearance, useAppearance, useAppearanceSync } from '@/hooks/useAppearance'
-import { seedDefaults } from '@/services/api'
 import { moduleForPath, navItemForPath } from '@/lib/modules'
 import { pageTitle } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -126,17 +124,7 @@ function Shell() {
   useEffect(() => () => void exitDemo(), []) // signing out (or leaving the app) always ends a demo
   useUndoShortcuts()
 
-  // First sign-in on any device: create default topics / exercise library once (idempotent via unique keys).
-  const { row, loading } = useSettings()
-  const seeding = useRef(false)
-  useEffect(() => {
-    if (loading || seeding.current || (row && row.defaults_seeded)) return
-    seeding.current = true
-    seedDefaults().catch((e) => {
-      seeding.current = false
-      toast.error(`Could not set up defaults: ${e.message}`)
-    })
-  }, [loading, row])
+  useSeedDefaults()
 
   useEffect(() => {
     main.current?.focus({ preventScroll: true })
