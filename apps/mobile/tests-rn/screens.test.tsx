@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react-native'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { StyleSheet } from 'react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -152,6 +152,17 @@ describe('Module dashboards', () => {
       queryClient.clear()
     }
   }, 30000)
+})
+
+it('pulling down on the Journal tab asks for the journal again, which the page itself does not load', async () => {
+  mockTables = {}
+  await show(Notes, 'notes')
+  await fireEvent.press(await screen.findByRole('tab', { name: 'Journal' }))
+  expect((await screen.findByLabelText('Wins')).props.value).toBe('')
+  mockTables = { journal_entries: [{ id: 'j1', user_id: 'u', entry_date: todayStr(), mood: 4, content: '', wins: 'From the web', updated_at: '2026-01-01T00:00:00Z' }] }
+  const page = screen.container.queryAll((n: any) => !!n.props.refreshControl)[0]!
+  await act(async () => { page.props.refreshControl.props.onRefresh() })
+  await waitFor(() => expect(screen.getByLabelText('Wins').props.value).toBe('From the web'))
 })
 
 describe('sign-in', () => {

@@ -22,7 +22,7 @@ describe('where a row of Today or Upcoming leads', () => {
     expect(to('workout', { done: true })).toBe(`/module/fitness?open=workout:${id}`)
   })
   it('only the screen for what is not one record, or has no usable id', () => {
-    expect(to('overdue', { refId: undefined })).toBe('/planner')
+    expect(to('overdue', { refId: undefined })).toBe('/planner?day=today')
     expect(to('interview', { refId: undefined })).toBe('/module/jobs')
     expect(to('something new')).toBe('/')
   })

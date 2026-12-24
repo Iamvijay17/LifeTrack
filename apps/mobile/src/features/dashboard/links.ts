@@ -2,7 +2,7 @@ import { withRecord } from '../../lib/deepLinks'
 
 /** Where a row of Home's Today and Upcoming lists leads: the screen, and the kind of record its `refId` is (see useOpenRecord). */
 const TARGET: Record<string, [route: string, record?: string]> = {
-  overdue: ['/planner'],
+  overdue: ['/planner?day=today'], // the Planner stays on the day it was left on, and lists overdue tasks only under today
   task: ['/planner', 'task'],
   habit: ['/habits', 'habit'],
   workout: ['/module/fitness', 'workout'],
