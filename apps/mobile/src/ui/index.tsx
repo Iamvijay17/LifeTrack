@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Animated, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
+import { ActivityIndicator, Animated, codegenNativeCommands, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useTheme } from '../providers/ThemeProvider'
 import { FadeIn, Gradient, PressableScale, useEntrance } from './motion'
@@ -39,31 +39,26 @@ export type InputRef = React.ComponentRef<typeof TextInput>
 /**
  * Opens the keyboard for a field that takes the focus by itself, on Android. A field in a sheet gets the focus before the sheet's window is in front, and
  * Android drops the request for the keyboard: the field looked ready, but nothing opened until a tap. How long the window takes differs per phone, so ask
- * again until the keyboard has been seen or something was typed. Asking again needs a blur first: focusing a field that has the focus does nothing.
+ * again until the keyboard has been seen. That goes to the field directly: `focus()` does nothing for a field that has the focus, and a blur in between
+ * would close a keyboard that is just coming up.
  */
-const FIRST_ASK_MS = 300
-const ASK_AGAIN_MS = 500
-const MAX_ASKS = 6
-function useLateFocus(field: React.RefObject<InputRef | null>, on: boolean, value?: string) {
-  const text = useRef(value)
-  text.current = value
+const FieldCommands = codegenNativeCommands<{ focus: (field: InputRef) => void }>({ supportedCommands: ['focus'] })
+const ASK_EVERY_MS = 300
+const MAX_ASKS = 10
+function useLateFocus(field: React.RefObject<InputRef | null>, on: boolean) {
   useEffect(() => {
     if (!on) return
-    const before = text.current
     let asks = 0
     let seen = Keyboard.isVisible()
     const sub = Keyboard.addListener('keyboardDidShow', () => { seen = true })
-    // One after the other, not all planned at once: a form that is slow to draw would run them together before its window is there.
     let timer = setTimeout(function ask() {
       const f = field.current
       if (!f) return
-      if (asks > 0) {
-        if (seen || !f.isFocused() || text.current !== before) return // there, or the person has moved on
-        f.blur()
-      }
-      f.focus()
-      if (++asks < MAX_ASKS) timer = setTimeout(ask, ASK_AGAIN_MS)
-    }, FIRST_ASK_MS)
+      if (asks === 0) f.focus()
+      else if (seen || !f.isFocused()) return // it is there, or the person has moved on
+      else FieldCommands.focus(f)
+      if (++asks < MAX_ASKS) timer = setTimeout(ask, ASK_EVERY_MS)
+    }, ASK_EVERY_MS)
     return () => { sub.remove(); clearTimeout(timer) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -73,7 +68,7 @@ export function Field({ label, error, inputRef, style, autoFocus, ...input }: { 
   const [focus, setFocus] = useState(false)
   const own = useRef<InputRef | null>(null)
   const late = !!autoFocus && Platform.OS === 'android'
-  useLateFocus(own, late, input.value)
+  useLateFocus(own, late)
   const setRef = useCallback((node: InputRef | null) => {
     own.current = node
     if (typeof inputRef === 'function') inputRef(node)

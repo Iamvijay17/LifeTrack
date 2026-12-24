@@ -7,6 +7,9 @@ jest.mock('react-native-safe-area-context', () => {
   return { ...mock, useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }
 })
 
+const mockAsk = jest.fn()
+jest.mock('react-native/Libraries/Utilities/codegenNativeCommands', () => ({ __esModule: true, default: () => new Proxy({}, { get: () => (...a: unknown[]) => mockAsk(...a) }) }))
+
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Button, Field, Txt } from '../src/ui'
 import { Badge, ChipGroup, ProgressBar } from '../src/ui/controls'
@@ -37,50 +40,42 @@ describe('Field autoFocus', () => {
   async function openForm() {
     Platform.OS = 'android'
     jest.useFakeTimers()
-    let shown = () => {}
-    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: () => void) => { if (name === 'keyboardDidShow') { const old = shown; shown = () => { old(); fn() } } return { remove() {} } }) as any)
+    mockAsk.mockClear()
+    const heard: (() => void)[] = []
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: () => void) => { if (name === 'keyboardDidShow') heard.push(fn); return { remove() {} } }) as any)
     const ref = { current: null as any }
-    const form = (value: string) => <ThemeProvider><Sheet visible title="New" onClose={() => {}}><Field label="Name" autoFocus inputRef={ref} value={value} /></Sheet></ThemeProvider>
-    const { rerender } = await render(form(''))
+    await wrap(<Sheet visible title="New" onClose={() => {}}><Field label="Name" autoFocus inputRef={ref} /></Sheet>)
     expect(screen.getByLabelText('Name').props.autoFocus).toBe(false)
-    const focus = jest.spyOn(ref.current, 'focus')
-    const blur = jest.spyOn(ref.current, 'blur')
-    focus.mockClear(); blur.mockClear() // one mock serves every input
+    const focus = jest.spyOn(ref.current, 'focus').mockClear()
+    const blur = jest.spyOn(ref.current, 'blur').mockClear()
     const focused = jest.spyOn(ref.current, 'isFocused').mockReturnValue(true)
-    return { focus, blur, focused, shown: () => act(async () => shown()), type: (t: string) => rerender(form(t)) }
+    return { focus, blur, focused, shown: () => act(async () => heard.forEach((fn) => fn())) }
   }
   // Focused at once, a field in a sheet asks for the keyboard before the sheet's window is in front; Android drops that and the keyboard stays away.
   it('waits for the sheet on Android and asks again until the keyboard is there', async () => {
     const f = await openForm()
-    await pass(299)
     expect(f.focus).not.toHaveBeenCalled()
-    await pass(1)
+    await pass(300)
     expect(f.focus).toHaveBeenCalledTimes(1)
-    await pass(500)
-    expect(f.blur).toHaveBeenCalledTimes(1)
-    expect(f.focus).toHaveBeenCalledTimes(2)
+    await pass(300)
+    await pass(300)
+    expect(mockAsk).toHaveBeenCalledTimes(2)
     await f.shown()
-    await pass(5000)
-    expect(f.focus).toHaveBeenCalledTimes(2)
+    for (let i = 0; i < 20; i++) await pass(300)
+    expect(mockAsk).toHaveBeenCalledTimes(2)
+    expect(f.focus).toHaveBeenCalledTimes(1)
+    expect(f.blur).not.toHaveBeenCalled() // that would close a keyboard on its way up
   })
-  it('gives up after a few times, and never interrupts typing', async () => {
-    const f = await openForm()
-    await pass(300)
-    for (let i = 0; i < 10; i++) await pass(500)
-    expect(f.focus).toHaveBeenCalledTimes(6)
+  it('gives up in the end, and at once when another field is in use', async () => {
+    await openForm()
+    for (let i = 0; i < 20; i++) await pass(300)
+    expect(mockAsk).toHaveBeenCalledTimes(9)
     await screen.unmount()
-    const typed = await openForm()
-    await pass(300)
-    await typed.type('i')
-    await pass(5000)
-    expect(typed.focus).toHaveBeenCalledTimes(1)
-  })
-  it('does not take the focus back from another field', async () => {
     const f = await openForm()
     await pass(300)
     f.focused.mockReturnValue(false)
-    await pass(5000)
-    expect(f.focus).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < 20; i++) await pass(300)
+    expect(mockAsk).not.toHaveBeenCalled()
   })
   it('leaves other fields and iOS alone', async () => {
     Platform.OS = 'ios'

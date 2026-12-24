@@ -23,6 +23,17 @@ export function Star({ on, onPress, name }: { on: boolean; onPress: () => void; 
   )
 }
 
+/** One line, and out of the way while searching: six rows of these kept the matches behind the keyboard, so typing seemed to do nothing. */
+export function CategoryRow({ query, value, categories, onChange }: { query: string; value: string; categories: string[]; onChange: (category: string) => void }) {
+  if (query.trim() && value === 'all') return null
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }} accessibilityLabel="Food categories">
+      <Chip label="All" selected={value === 'all'} onPress={() => onChange('all')} />
+      {categories.map((c) => <Chip key={c} label={c} selected={value === c} onPress={() => onChange(c)} />)}
+    </ScrollView>
+  )
+}
+
 function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDetails }: { food: any; ctx: { date: string; meal: string; time: string }; favorite: boolean; onToggleFavorite: () => void; onBack: () => void; onSaved: () => void; onDetails: (draft: any) => void }) {
   const { colors } = useTheme()
   const options = servingOptions(food)
@@ -95,13 +106,7 @@ export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, on
       ) : (<>
         <Field label="Search foods" value={query} onChangeText={setQuery} placeholder="Idli, biryani, இட்லி…" autoFocus returnKeyType="search" />
         <Segmented value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'recent', label: 'Recent' }, { value: 'favorites', label: 'Favourites' }]} />
-        {/* One line, and out of the way while searching: six rows of these kept the matches behind the keyboard, so typing seemed to do nothing. */}
-        {query.trim() && category === 'all' ? null : (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }} accessibilityLabel="Food categories">
-            <Chip label="All" selected={category === 'all'} onPress={() => setCategory('all')} />
-            {categories.map((c) => <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />)}
-          </ScrollView>
-        )}
+        <CategoryRow query={query} value={category} categories={categories} onChange={setCategory} />
         {results.length === 0 ? <EmptyState title={scope === 'favorites' ? 'No favourites yet' : scope === 'recent' ? 'Nothing eaten recently' : 'No match'} description={scope === 'favorites' ? 'Tap the star on a food to keep it here.' : 'Try another spelling, or enter it yourself.'} /> : results.slice(0, shown).map((f: any) => (
           <View key={f.ref} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`${f.name}, ${Math.round(f.kcal)} calories`} onPress={() => setPicked(f.ref)} style={{ flex: 1, minHeight: 56, paddingVertical: 6, justifyContent: 'center' }}>
