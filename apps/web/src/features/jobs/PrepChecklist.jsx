@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
+import { useConfirm } from '@/components/shared/Confirm'
 import { Button } from '@/components/ui/button'
 import { Checkbox, Input } from '@/components/ui/form'
 import { addChecklistItem, newChecklist, removeChecklistItem, toggleChecklistItem } from '@/domain/jobs'
@@ -42,6 +43,15 @@ export function usePrepChecklist(app) {
 export function PrepChecklist({ checklist }) {
   const [text, setText] = useState('')
   const { list, toggle, remove, add } = checklist
+  const confirm = useConfirm()
+  const ask = async (i) => {
+    const sure = await confirm({
+      title: 'Remove this item?',
+      description: `"${i.text}" leaves the preparation list.`,
+      confirmLabel: 'Remove',
+    })
+    if (sure) remove(i.id)
+  }
   return (
     <>
       <ul className="space-y-1">
@@ -52,7 +62,7 @@ export function PrepChecklist({ checklist }) {
               label={<span className={i.done ? 'text-muted-foreground line-through' : ''}>{i.text}</span>}
               onChange={(v) => toggle(i.id, v)}
             />
-            <button aria-label={`Remove ${i.text}`} className="text-muted-foreground hover:text-danger" onClick={() => remove(i.id)}>
+            <button aria-label={`Remove ${i.text}`} className="text-muted-foreground hover:text-danger" onClick={() => ask(i)}>
               <X className="h-3.5 w-3.5" />
             </button>
           </li>

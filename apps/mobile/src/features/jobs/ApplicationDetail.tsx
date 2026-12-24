@@ -93,7 +93,7 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? colors.success : colors.mutedForeground, backgroundColor: i.done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text> : null}</View>
               <Text style={{ flex: 1, color: i.done ? colors.mutedForeground : colors.foreground, textDecorationLine: i.done ? 'line-through' : 'none' }}>{i.text}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${i.text}`} onPress={() => savePrep(`remove ${i.id}`, (l) => l.filter((x) => x.id !== i.id))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 16 }}>✕</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${i.text}`} onPress={async () => { if (await confirm('Remove this item?', i.text, 'Remove')) savePrep(`remove ${i.id}`, (l) => l.filter((x) => x.id !== i.id)) }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 16 }}>✕</Text></Pressable>
           </View>
         ))}
         <Field label="New prep item" value={newItem} onChangeText={(text) => setDraft({ id: app.id, text })} placeholder="Add a prep item" returnKeyType="done" onSubmitEditing={addItem} />

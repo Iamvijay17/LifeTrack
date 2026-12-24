@@ -12,6 +12,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 
 ### Fixed (Job Switch keeps what you enter)
 - The preparation list no longer puts back or removes items that another device has added or ticked meanwhile.
+- Removing a preparation item asks first, like removing an interview or a goal's milestone. Before, one tap on ✕ next to the item was enough.
 - A preparation item that could not be saved stays in the field instead of being lost. Phone: a second item added, or ticked, while the first is still being saved is saved too, and a text typed for one application no longer shows up in the next.
 - Phone: an application you save as **Applied** without a date gets today's date, as on the web. Before, it had none and was missing from the applications per week.
 - Web: undoing a move to **Applied** also takes back the applied date that the move had filled in.
