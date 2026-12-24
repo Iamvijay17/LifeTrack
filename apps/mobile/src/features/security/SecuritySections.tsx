@@ -6,6 +6,7 @@ import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
 import { useAction } from '../../hooks/useAction'
 import { useAuth } from '../../providers/AuthProvider'
+import { warningFor } from '../sync/leaving'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
@@ -220,6 +221,11 @@ export function SessionsSection() {
   const [revoke] = useAction(async (s: SessionRow) => { await api!.sessions.revoke(s.id); await load() })
   const [others, signingOthers] = useAction(async () => { await api!.sessions.signOutOthers(); await load() })
   const [everywhere, signingAll] = useAction(async () => { await api!.sessions.signOutEverywhere() })
+  const askEverywhere = async () => {
+    const left = await warningFor(sec.userId)
+    const message = `Every device, including this one, will have to sign in again.${left ? ` ${left.title}. ${left.message}` : ''}`
+    if (await confirm('Sign out everywhere?', message, 'Sign out everywhere')) void everywhere()
+  }
 
   if (sec.status === 'unsupported' || !api) return null
   const many = (sessions?.length ?? 0) > 1
@@ -249,7 +255,7 @@ export function SessionsSection() {
         )
       })}
       <Button title="Sign out other devices" variant="ghost" onPress={() => { void others() }} loading={signingOthers} disabled={!many} />
-      <Button title="Sign out everywhere" variant="danger" loading={signingAll} onPress={async () => { if (await confirm('Sign out everywhere?', 'Every device, including this one, will have to sign in again.', 'Sign out everywhere')) void everywhere() }} />
+      <Button title="Sign out everywhere" variant="danger" loading={signingAll} onPress={() => { void askEverywhere() }} />
       <Txt variant="small" muted>A device you sign out loses access to your account at once, apart from screens it already has open, which stop working within an hour. With the app lock on, your finance and notes close immediately.</Txt>
     </Section>
   )

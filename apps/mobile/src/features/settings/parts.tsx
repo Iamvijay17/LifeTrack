@@ -10,8 +10,8 @@ import { CURRENCIES } from '@lifetrack/utils'
 
 import { store } from '../../data/client'
 import { savedCopy } from '../../data/savedCopyDevice'
+import { sync } from '../../data/syncDevice'
 import { authService } from '../../lib/supabase'
-import { signOutCleanly } from '../../lib/signOut'
 import { useAction } from '../../hooks/useAction'
 import { useDraft } from '../../hooks/useDraft'
 import { useSettings } from '../../hooks/useSettings'
@@ -22,6 +22,9 @@ import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, Segmented, SelectField } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 import { useTable } from '../../data/useTable'
+import { askAndSignOut } from '../sync/leaving'
+import { useSyncStatus } from '../sync/WaitingSheet'
+import { deletionWarning } from '../sync/words'
 
 // Public site that hosts /privacy and /terms (stores require a public URL). PUBLIC value, inlined at build time.
 const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/+$/, '')
@@ -145,7 +148,9 @@ export function FocusSection() {
 export function AccountSection() {
   const { colors } = useTheme()
   const router = useRouter()
-  const { email } = useAuth()
+  const { email, session } = useAuth()
+  const uid = session?.user?.id
+  const unsaved = deletionWarning(useSyncStatus().total)
   const [pw, setPw] = useState({ a: '', b: '' })
   const [changePw, changing] = useAction(async () => {
     const r = passwordChangeSchema.safeParse(pw)
@@ -155,7 +160,11 @@ export function AccountSection() {
   })
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
-  const [del, deleting] = useAction(async () => { await authService!.deleteAccount(); await savedCopy.wipe() }) // signing out clears the session; the auth guard returns to sign-in
+  const [del, deleting] = useAction(async () => {
+    await authService!.deleteAccount() // signing out clears the session; the auth guard returns to sign-in
+    await savedCopy.wipe()
+    if (uid) await sync.wipe(uid).catch(() => {}) // what is left cannot be opened by anybody
+  })
   return (
     <Section title="Account" desc={email}>
       <Field label="New password" value={pw.a} onChangeText={(a) => setPw({ ...pw, a })} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
@@ -163,7 +172,7 @@ export function AccountSection() {
       <Button title="Change password" variant="ghost" onPress={changePw} loading={changing} disabled={!pw.a} />
       <View style={{ height: 1, backgroundColor: colors.border }} />
       <Button title="Security & Privacy" variant="ghost" onPress={() => router.push('/module/security' as never)} />
-      <Button title="Sign out" variant="ghost" onPress={() => { signOutCleanly().catch(() => {}) }} />
+      <Button title="Sign out" variant="ghost" onPress={() => { void askAndSignOut(uid) }} />
       {WEB_URL ? <>
         <Button title="Privacy policy" variant="ghost" onPress={() => { Linking.openURL(`${WEB_URL}/privacy`).catch(() => {}) }} />
         <Button title="Terms of service" variant="ghost" onPress={() => { Linking.openURL(`${WEB_URL}/terms`).catch(() => {}) }} />
@@ -171,6 +180,7 @@ export function AccountSection() {
       <Button title="Delete account…" variant="danger" onPress={() => { setTyped(''); setOpen(true) }} />
       <Sheet visible={open} title="Delete your account?" onClose={() => { if (!deleting) setOpen(false) }} footer={<Button title="Delete everything" variant="danger" onPress={del} loading={deleting} disabled={typed !== DELETE_CONFIRM_WORD} />}>
         <Text style={{ color: colors.foreground }}>This permanently deletes your account and ALL of your data on every device. This cannot be undone.</Text>
+        {unsaved ? <Text style={{ color: colors.danger }}>{unsaved}</Text> : null}
         <Field label={`Type ${DELETE_CONFIRM_WORD} to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} autoComplete="off" />
       </Sheet>
     </Section>

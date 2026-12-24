@@ -6,8 +6,8 @@ import { Ionicons } from '@expo/vector-icons'
 import { toAppError } from '@lifetrack/data'
 import { formatWait } from '@lifetrack/core/security'
 import { authService } from '../../lib/supabase'
-import { signOutCleanly } from '../../lib/signOut'
 import { useAuth } from '../../providers/AuthProvider'
+import { askAndSignOut } from '../sync/leaving'
 import { explainPin } from './lockPolicy'
 import { LOCK, PinDots, PinKeypad, useShortWindow, type PinStatus } from './PinKeypad'
 import { useSecurity } from './SecurityProvider'
@@ -74,7 +74,7 @@ function PasswordUnlock({ onBack }: { onBack: () => void }) {
  */
 export function LockScreen() {
   const sec = useSecurity()
-  const { displayName } = useAuth()
+  const { displayName, session } = useAuth()
   const st = sec.state
   const length = st?.pinLength ?? 4
   const bioLabel = sec.biometrics.support?.label ?? 'fingerprint'
@@ -195,7 +195,7 @@ export function LockScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: short ? 6 : 22 }}>
                 <Link label="Forgot PIN?" icon="key-outline" onPress={() => setView('password')} />
                 <Text accessibilityElementsHidden style={{ color: 'rgba(255,255,255,0.25)' }}>·</Text>
-                <Link label="Sign out" icon="log-out-outline" onPress={() => { signOutCleanly().catch(() => {}) }} />
+                <Link label="Sign out" icon="log-out-outline" onPress={() => { void askAndSignOut(session?.user?.id) }} />
               </View>
             </View>
           )}
@@ -207,6 +207,7 @@ export function LockScreen() {
 
 /** Shown instead of the app when the server cannot be asked whether the app is locked: the safe answer is "don't show it". */
 export function SecurityUnavailable({ message, onRetry }: { message: string | null; onRetry: () => void }) {
+  const { session } = useAuth()
   return (
     <SafeAreaView accessibilityViewIsModal style={{ flex: 1, backgroundColor: LOCK.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <StatusBar style="light" />
@@ -218,7 +219,7 @@ export function SecurityUnavailable({ message, onRetry }: { message: string | nu
           <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: LOCK.primary }}>
             <Text style={{ color: '#fff', fontWeight: '600', fontSize: 16 }}>Try again</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Sign out" onPress={() => { signOutCleanly().catch(() => {}) }} style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LOCK.border }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Sign out" onPress={() => { void askAndSignOut(session?.user?.id) }} style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LOCK.border }}>
             <Text style={{ color: LOCK.text, fontWeight: '500', fontSize: 16 }}>Sign out</Text>
           </Pressable>
         </View>

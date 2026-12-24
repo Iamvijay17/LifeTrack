@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
-import { AppState } from 'react-native'
+import { Alert, AppState } from 'react-native'
 import { AppError } from '@lifetrack/data'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { SecurityContext, type SecurityValue } from '../src/features/security/SecurityProvider'
 import { LockScreen, SecurityUnavailable } from '../src/features/security/LockScreen'
+import { sync } from '../src/data/syncDevice'
 import { PinDots, PinKeypad } from '../src/features/security/PinKeypad'
 
 const mockSignIn = jest.fn()
@@ -11,7 +12,7 @@ const mockSignOut = jest.fn(async () => {})
 jest.mock('../src/lib/supabase', () => ({ authService: { signIn: (...a: unknown[]) => mockSignIn(...a) }, supabase: null, db: null, isConfigured: true }))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: () => mockSignOut() }))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
-jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ session: {}, loading: false, email: 'ann@example.com', displayName: 'Ann' }) }))
+jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u1' } }, loading: false, email: 'ann@example.com', displayName: 'Ann' }) }))
 jest.mock('expo-status-bar', () => ({ StatusBar: () => null }))
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 
@@ -154,8 +155,19 @@ describe('the lock screen', () => {
   it('offers sign-out, which signs out cleanly', async () => {
     await show(sec())
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
-    expect(mockSignOut).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mockSignOut).toHaveBeenCalledTimes(1))
   })
+  it.each([['the lock screen', () => show(sec())], ['the "cannot check" screen', () => render(<SafeAreaProvider><SecurityUnavailable message={null} onRetry={jest.fn()} /></SafeAreaProvider>)]])(
+    '%s asks before it signs out with changes that are not saved', async (_name, open) => {
+      const count = jest.spyOn(sync, 'count').mockResolvedValue(2)
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons!.find((b) => b.text === 'Cancel')!.onPress!())
+      await open()
+      await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
+      await waitFor(() => expect(alert).toHaveBeenCalledWith('2 changes are not saved yet', expect.stringMatching(/stay on this phone, encrypted/), expect.anything(), expect.anything()))
+      expect(count).toHaveBeenCalledWith('u1')
+      expect(mockSignOut).not.toHaveBeenCalled()
+      count.mockRestore(); alert.mockRestore()
+    })
 })
 
 describe('"Forgot PIN?"', () => {
@@ -264,6 +276,6 @@ describe('when the server cannot be asked', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }))
-    expect(mockSignOut).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mockSignOut).toHaveBeenCalledTimes(1))
   })
 })

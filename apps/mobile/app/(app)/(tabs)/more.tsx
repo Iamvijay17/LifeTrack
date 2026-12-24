@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { MODULES } from '../../../src/lib/modules'
-import { signOutCleanly } from '../../../src/lib/signOut'
 import { useAuth } from '../../../src/providers/AuthProvider'
 import { moduleForSegment } from '../../../src/ui/accent'
 import { IconTile } from '../../../src/ui/motion'
@@ -9,10 +8,11 @@ import { Button, Card, Screen, Txt } from '../../../src/ui'
 import { useOptionalAppUpdate } from '../../../src/features/appUpdate/AppUpdateProvider'
 import { Badge } from '../../../src/ui/controls'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
+import { askAndSignOut } from '../../../src/features/sync/leaving'
 
 export default function More() {
   const router = useRouter()
-  const { email } = useAuth()
+  const { email, session } = useAuth()
   const update = useOptionalAppUpdate()
   return (
     <Screen>
@@ -39,7 +39,7 @@ export default function More() {
       ) : null}
       <Card onPress={() => router.push('/help')}><Txt variant="heading">Help &amp; Support</Txt><Txt variant="small" muted>Getting around, your data, and common questions</Txt></Card>
       <Card onPress={() => router.push('/sync-check')}><Txt variant="heading">Account &amp; sync check</Txt><Txt variant="small" muted>{email}</Txt></Card>
-      <Button title="Sign out" variant="ghost" onPress={() => { signOutCleanly().catch(() => {}) }} />
+      <Button title="Sign out" variant="ghost" onPress={() => { void askAndSignOut(session?.user?.id) }} />
     </Screen>
   )
 }

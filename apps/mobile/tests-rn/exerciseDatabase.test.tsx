@@ -69,7 +69,7 @@ describe('ExerciseDatabase (mobile)', () => {
     expect(screen.getByText('END')).toBeTruthy()
     expect(screen.getByText(/Instructions/)).toBeTruthy()
     await fireEvent.press(screen.getByText('Add to my exercises'))
-    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith('exercises', [{ name: 'Plank', muscle_group: 'Core', equipment: 'Bodyweight' }]))
+    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith('exercises', [{ name: 'Plank', muscle_group: 'Core', equipment: 'Bodyweight' }], expect.anything()))
   })
 
   it('shows an exercise already in your library as added, and an exercise with no photos gracefully', async () => {

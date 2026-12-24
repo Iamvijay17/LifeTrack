@@ -13,7 +13,7 @@ import { QuickActionsProvider } from '../../src/features/quick/QuickActions'
 import { AppUpdateProvider } from '../../src/features/appUpdate/AppUpdateProvider'
 import { SmartToastHost } from '../../src/features/smart/SmartToast'
 import { SmartUiHost } from '../../src/features/smart/SmartUiHost'
-import { SavedCopyNotice, useOfflineSince } from '../../src/ui/SavedCopyNotice'
+import { SavedCopyNotice, useNotice } from '../../src/ui/SavedCopyNotice'
 import { useKeyboardOpen } from '../../src/ui/keyboard'
 import { Accent, moduleForSegment } from '../../src/ui/accent'
 
@@ -25,7 +25,7 @@ function Screens() {
   const { colors } = useTheme()
   const { bottom } = useSafeAreaInsets()
   const covered = useKeyboardOpen() // the keyboard lies over that bar
-  const notice = useOfflineSince() !== null // it sits under the pages and keeps clear of the bar itself
+  const notice = useNotice() // it sits under the pages and keeps clear of the bar itself
   const contentStyle = { backgroundColor: colors.background }
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { ...contentStyle, paddingBottom: covered || notice ? 0 : bottom } }}>

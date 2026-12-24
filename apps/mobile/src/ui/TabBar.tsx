@@ -4,13 +4,13 @@ import { motion, moduleAccents } from '@lifetrack/design-tokens'
 import { haptics } from '../lib/haptics'
 import { useTheme } from '../providers/ThemeProvider'
 import { moduleForSegment } from './accent'
-import { useOfflineSince } from './SavedCopyNotice'
+import { useNotice } from './SavedCopyNotice'
 
 const PILL_WIDTH = 52
 /** The bottom tabs: a pill slides between destinations, and the active one wears its module's colour. */
 export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets }: any) {
   const { colors, scheme } = useTheme()
-  const notice = useOfflineSince() !== null // it sits under the tabs and keeps clear of the system bar itself
+  const notice = useNotice() // it sits under the tabs and keeps clear of the system bar itself
   const [width, setWidth] = useState(0)
   const count = state.routes.length
   const slot = width / Math.max(1, count)
