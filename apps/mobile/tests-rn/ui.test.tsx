@@ -1,4 +1,4 @@
-import { Keyboard, StyleSheet } from 'react-native'
+import { Keyboard, Platform, StyleSheet } from 'react-native'
 import { act, fireEvent, render, screen } from '@testing-library/react-native'
 import { theme } from '@lifetrack/design-tokens'
 
@@ -27,6 +27,53 @@ describe('Button', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Off' }))
     await fireEvent.press(screen.getByRole('button', { name: 'Busy' }))
     expect(onPress).not.toHaveBeenCalled()
+  })
+})
+
+describe('Field autoFocus', () => {
+  const realOS = Platform.OS
+  afterEach(() => { Platform.OS = realOS; jest.useRealTimers(); jest.restoreAllMocks() })
+  const pass = (ms: number) => act(async () => { jest.advanceTimersByTime(ms) })
+  async function openForm() {
+    Platform.OS = 'android'
+    jest.useFakeTimers()
+    let shown = () => {}
+    jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: () => void) => { if (name === 'keyboardDidShow') { const old = shown; shown = () => { old(); fn() } } return { remove() {} } }) as any)
+    const ref = { current: null as any }
+    await wrap(<Sheet visible title="New" onClose={() => {}}><Field label="Name" autoFocus inputRef={ref} /></Sheet>)
+    expect(screen.getByLabelText('Name').props.autoFocus).toBe(false)
+    const focus = jest.spyOn(ref.current, 'focus')
+    const blur = jest.spyOn(ref.current, 'blur')
+    focus.mockClear(); blur.mockClear() // one mock serves every input
+    const focused = jest.spyOn(ref.current, 'isFocused').mockReturnValue(true)
+    return { focus, blur, focused, shown: () => act(async () => shown()) }
+  }
+  // Focused at once, a field in a sheet asks for the keyboard before the sheet's window is in front; Android drops that and the keyboard stays away.
+  it('waits for the sheet on Android and asks again until the keyboard is there', async () => {
+    const f = await openForm()
+    await pass(299)
+    expect(f.focus).not.toHaveBeenCalled()
+    await pass(1)
+    expect(f.focus).toHaveBeenCalledTimes(1)
+    await pass(600)
+    expect(f.blur).toHaveBeenCalledTimes(1)
+    expect(f.focus).toHaveBeenCalledTimes(2)
+    await f.shown()
+    await pass(5000)
+    expect(f.focus).toHaveBeenCalledTimes(2)
+  })
+  it('does not take the focus back from another field', async () => {
+    const f = await openForm()
+    await pass(300)
+    f.focused.mockReturnValue(false)
+    await pass(5000)
+    expect(f.focus).toHaveBeenCalledTimes(1)
+  })
+  it('leaves other fields and iOS alone', async () => {
+    Platform.OS = 'ios'
+    await wrap(<><Field label="Name" autoFocus /><Field label="Note" /></>)
+    expect(screen.getByLabelText('Name').props.autoFocus).toBe(true)
+    expect(screen.getByLabelText('Note').props.autoFocus).toBeFalsy()
   })
 })
 
