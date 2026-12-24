@@ -12,11 +12,8 @@ export const SMART_WINDOW_MS = 15 * 60_000
 const APPLICATION = 'company,status,followup_date,created_at'
 const between = (column, from, to) => [['gte', column, from], ['lte', column, to]]
 const read = (kind, name, table, ids, columns, filters) => ({ kind, name, table, ids, columns: `id,user_id,${columns}`, filters })
-/** The first and the last "today" among these people, who can be on different days. */
-const span = (people) => {
-  const days = people.map((p) => p.today).sort()
-  return [days[0], days[days.length - 1]]
-}
+/** The days it is today for these people, earliest first: up to three at one moment, over all time zones. */
+const daysOf = (people) => [...new Set(people.map((p) => p.today))].sort()
 
 /** The interviews that could need their heads-up now. */
 export const interviewRead = (ids, nowMs, leadMinutes) =>
@@ -31,15 +28,16 @@ export const interviewRead = (ids, nowMs, leadMinutes) =>
  * shared rules decide, so a row too many changes nothing. A read nobody needs is left out.
  */
 export function smartReads(due, { addDays, monthStart, weekday, BILL_NOTICE_DAYS }) {
-  const [first, last] = span(due)
+  const days = daysOf(due)
+  const [first, last] = [days[0], days[days.length - 1]]
   const ids = (kind, wanted = () => true) => due.filter((p) => p.kinds.has(kind) && wanted(p)).map((p) => p.id)
   const planned = ids('workout', ({ user, today }) => (user.workout_plan?.[weekday(today)] ?? 'rest') !== 'rest')
   const interviews = due.flatMap((p) => p.interviews)
   return [
     read('task', 'tasks', 'tasks', ids('task'), 'title,status,priority,due_date,start_time,created_at', [['in', 'status', '(pending,in_progress)'], ['lte', 'due_date', last]]),
     read('habit', 'habits', 'habits', ids('habit'), 'name,frequency,days_of_week,weekly_target,start_date,archived_at,rest_days,created_at', [['is', 'archived_at', null]]),
-    // An "X times a week" habit is due until this week's logs reach its target, and the week began at most six days ago.
-    read('habit', 'habitLogs', 'habit_logs', ids('habit'), 'habit_id,log_date,status', between('log_date', addDays(first, -6), last)),
+    // An "X times a week" habit is due until the logs of the week reach its target. Whatever day a week starts on, six days either way hold all of it.
+    read('habit', 'habitLogs', 'habit_logs', ids('habit'), 'habit_id,log_date,status', between('log_date', addDays(first, -6), addDays(last, 6))),
     read('habit', 'habitPauses', 'habit_pauses', ids('habit'), 'habit_id,start_date,end_date', [['lte', 'start_date', last]]),
     read('workout', 'workouts', 'workouts', planned, 'name,workout_date,status', between('workout_date', first, last)),
     read('workout', 'routines', 'routines', planned, 'name', []),
@@ -49,7 +47,7 @@ export function smartReads(due, { addDays, monthStart, weekday, BILL_NOTICE_DAYS
       ['eq', 'type', 'expense'], ['eq', 'active', true], ...between('next_date', first, addDays(last, BILL_NOTICE_DAYS)),
     ]),
     read('bill', 'budgets', 'budgets', ids('bill'), 'month,category,amount_paise', between('month', monthStart(first), monthStart(last))),
-    read('study', 'topics', 'learning_topics', ids('study'), 'name,revision_dates,archived,created_at', [['eq', 'archived', false], ['ov', 'revision_dates', `{${first},${last}}`]]),
+    read('study', 'topics', 'learning_topics', ids('study'), 'name,revision_dates,archived,created_at', [['eq', 'archived', false], ['ov', 'revision_dates', `{${days}}`]]),
     // Every active goal, whatever its date: a milestone counts only while its goal is active.
     read('goal', 'goals', 'goals', ids('goal'), 'title,status,due_date,created_at', [['eq', 'status', 'active']]),
     read('goal', 'milestones', 'milestones', ids('goal'), 'goal_id,title,due_date,done,created_at', [['eq', 'done', false], ...between('due_date', first, addDays(last, 1))]),
@@ -61,8 +59,9 @@ export function smartReads(due, { addDays, monthStart, weekday, BILL_NOTICE_DAYS
 
 /** What was spent this month, for the people (`ids`) who have a budget to hold it against. */
 export function spendingRead(due, ids, { monthStart, monthEnd }) {
-  const [first, last] = span(due)
-  return read('bill', 'transactions', 'transactions', ids, 'type,txn_date,amount_paise,category', [['eq', 'type', 'expense'], ...between('txn_date', monthStart(first), monthEnd(last))])
+  const days = daysOf(due)
+  const month = between('txn_date', monthStart(days[0]), monthEnd(days[days.length - 1]))
+  return read('bill', 'transactions', 'transactions', ids, 'type,txn_date,amount_paise,category', [['eq', 'type', 'expense'], ...month])
 }
 
 /** When an interview's heads-up falls due: the lead time before it starts, or when it was entered or moved if that was later. */
