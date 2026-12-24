@@ -31,7 +31,7 @@ const SECTIONS = [
   {
     title: 'Reminders',
     items: [
-      { q: 'Why did my reminder not go off?', a: 'Reminders fire while LifeTrack is open on any of your devices. If it was closed, the reminder waits in your Notifications inbox. Also check that its type is switched on under Preferences in Notifications.' },
+      { q: 'Why did my reminder not go off?', a: 'With push switched on (Notifications, then Settings), reminders arrive even with LifeTrack closed. Check that this phone allows notifications from LifeTrack, that the reminder’s type is switched on there, and that quiet hours are not on. A reminder you missed waits in your Notifications inbox.' },
     ],
   },
   {

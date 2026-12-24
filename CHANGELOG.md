@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (notifications)
+- Web: with Gym & fitness locked by name, the inbox no longer names today's workout.
+- Help, web and phone: "Why did my reminder not go off?" says how it works today (a push on the phone, also with LifeTrack closed).
+
 ### Added (Gym & Fitness: set types and supersets, web and phone)
 - **Mark a set as a warm-up, a drop set or to failure.** Tap the set's number in the workout form; it then shows W, D or F. Every set you saved before is a normal one.
 - **Warm-up sets no longer count** for personal records, the estimated 1RM, volume, exercise progress or the number of sets ("3 sets + 1 warm-up"). Drop sets and sets to failure do. History, Reports, Insights and the PDF follow the same rule. The CSV keeps every set and has the type and the superset as two new columns.
