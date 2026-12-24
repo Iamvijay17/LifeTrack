@@ -1,6 +1,6 @@
-import { useFieldArray } from 'react-hook-form'
 import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
+import { restOnSave, SET_TYPES } from '@lifetrack/core/workoutSets'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
@@ -11,6 +11,9 @@ import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { saveWorkout } from '@/services/api'
 import { RestTimer } from './RestTimer'
+import { SupersetBlocks, SupersetMenu } from './Superset'
+import { useExerciseFields } from './useExerciseFields'
+import { restTimer } from './useRestTimer'
 import { WorkoutSets } from './WorkoutSets'
 
 // A cardio workout hides the exercise rows, so it neither checks nor saves them (a hidden empty row must not block Save).
@@ -28,7 +31,14 @@ const schema = z.preprocess(
     exercises: z.array(
       z.object({
         name: z.string().trim().min(1, 'Exercise name'),
-        sets: z.array(z.object({ reps: wholeNumber(1000, 'Reps'), weight: nonNegativeNumber(1000, 'Weight') })),
+        superset: z.number().optional(),
+        sets: z.array(
+          z.object({
+            reps: wholeNumber(1000, 'Reps'),
+            weight: nonNegativeNumber(1000, 'Weight'),
+            type: z.enum(SET_TYPES.map((t) => t.value)).optional(),
+          }),
+        ),
       }),
     ),
   }),
@@ -73,15 +83,16 @@ export function WorkoutDialog({ open, onOpenChange, workout, sets = [], routines
     handleSubmit,
     setValue,
     getValues,
+    clearErrors,
     watch,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useDialogForm({
     open,
     schema,
     recordKey: `${workout?.id ?? 'new'}|${day}|${routineId ?? ''}`,
     valuesFor: () => (workout ? fromWorkout(workout) : startingRoutine ? fromRoutine(startingRoutine) : blank),
   })
-  const { fields, append, remove } = useFieldArray({ control, name: 'exercises' })
+  const { fields, append, remove, join, split, listRef } = useExerciseFields({ control, getValues, clearErrors })
 
   // Choosing a routine in the form replaces the exercises with that routine's template.
   const pickRoutine = (id) => {
@@ -105,7 +116,9 @@ export function WorkoutDialog({ open, onOpenChange, workout, sets = [], routines
         cardio_distance_km: toNumberOrNull(v.cardio_distance_km),
         notes: v.notes,
       }
+      const done = getValues('exercises') // with the ticks, which are not saved
       await saveWorkout(row, v.kind === 'cardio' ? [] : formExercisesToLogs(v.exercises, library), workout)
+      if (!workout) restOnSave(restTimer, done)
       onOpenChange(false)
     },
     { success: workout ? 'Workout updated' : 'Workout logged' },
@@ -121,6 +134,7 @@ export function WorkoutDialog({ open, onOpenChange, workout, sets = [], routines
       onSubmit={handleSubmit(save)}
       submitLabel={workout ? 'Save changes' : 'Log workout'}
       className="md:max-w-xl"
+      dirty={isDirty}
     >
       <div className="grid grid-cols-2 gap-3">
         <Field label="Date" error={errors.workout_date?.message}>
@@ -164,25 +178,37 @@ export function WorkoutDialog({ open, onOpenChange, workout, sets = [], routines
         </div>
       )}
       {kind !== 'cardio' && (
-        <div className="space-y-3">
+        <div ref={listRef} className="space-y-3">
           <RestTimer />
-          {fields.map((f, i) => (
-            <div key={f.id} className="space-y-2 rounded-md border border-border p-3">
-              <div className="flex items-center gap-2">
-                <ExercisePicker
-                  library={library}
-                  aria-label={`Exercise ${i + 1}`}
-                  placeholder="Exercise"
-                  {...register(`exercises.${i}.name`)}
-                />
-                <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove exercise" onClick={() => remove(i)}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+          <SupersetBlocks exercises={fields} onSplit={split}>
+            {(f, i, superset) => (
+              <div key={f.id} data-exercise={i} className="space-y-2 rounded-md border border-border p-3">
+                <div className="flex items-center gap-2">
+                  <ExercisePicker
+                    library={library}
+                    aria-label={`Exercise ${i + 1}`}
+                    placeholder="Exercise"
+                    {...register(`exercises.${i}.name`)}
+                  />
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove exercise" onClick={() => remove(i)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                {errors.exercises?.[i]?.name && <p className="text-xs text-danger">{errors.exercises[i].name.message}</p>}
+                <WorkoutSets
+                  control={control}
+                  register={register}
+                  getValues={getValues}
+                  setValue={setValue}
+                  index={i}
+                  errors={errors}
+                  ticks={!workout}
+                >
+                  {!superset && <SupersetMenu control={control} index={i} onJoin={join} />}
+                </WorkoutSets>
               </div>
-              {errors.exercises?.[i]?.name && <p className="text-xs text-danger">{errors.exercises[i].name.message}</p>}
-              <WorkoutSets control={control} register={register} getValues={getValues} index={i} errors={errors} />
-            </div>
-          ))}
+            )}
+          </SupersetBlocks>
           <Button type="button" variant="outline" size="sm" onClick={() => append({ name: '', sets: [{ reps: 10, weight: 0 }] })}>
             <Plus className="h-3.5 w-3.5" />
             Add exercise

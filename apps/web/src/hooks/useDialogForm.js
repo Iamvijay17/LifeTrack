@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { formBaseline } from '@lifetrack/core/formChanges'
@@ -20,7 +20,8 @@ export function useDialogForm({ open, schema, valuesFor, recordKey, record = nul
   const filled = useRef(null)
   const form = useForm({ resolver: zodResolver(schema), defaultValues: valuesFor() })
   const { reset } = form
-  useEffect(() => {
+  // Before the dialog's content appears: after it, the rows of a list left from the last time it was open would register again, unseen, and block Save.
+  useLayoutEffect(() => {
     if (!open) return
     const { valuesFor, record } = latest.current
     const values = valuesFor()
