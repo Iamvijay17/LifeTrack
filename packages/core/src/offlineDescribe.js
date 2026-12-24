@@ -1,7 +1,9 @@
-import { formatMoney } from '@lifetrack/utils'
+import { fmtDay, formatMoney } from '@lifetrack/utils'
 
 // Plain words for changes that wait to be sent: the web's Sync Center and the phone's list of waiting changes.
-const TITLE_FIELDS = ['title', 'name', 'description', 'text', 'content', 'category', 'log_date', 'entry_date', 'topic', 'company', 'role']
+const TITLE_FIELDS = ['title', 'name', 'description', 'text', 'content', 'category', 'topic', 'company', 'role']
+const DAY_FIELDS = ['log_date', 'entry_date', 'measured_on']
+const TICKS = { done: 'Habit ticked', skipped: 'Habit skipped', rest: 'Habit rest day' }
 const pickTitle = (...sources) => {
   for (const src of sources) for (const f of TITLE_FIELDS) if (src?.[f] && typeof src[f] === 'string') return src[f]
   return null
@@ -12,9 +14,20 @@ const nice = (table) =>
     .replace(/ies$/, 'y')
     .replace(/s$/, '')
 
-/** What a waiting change is about and what was done. */
-export function describeEntry(op) {
-  const title = pickTitle(op.rows?.[0], op.patch, op.base, op.conflict?.server) ?? `a ${nice(op.table)}`
+/**
+ * What a waiting change is about and what was done.
+ * @param {any} op
+ * @param {(table: string, id: string) => string | undefined} [nameOf] the name of another row: a tick says nothing without its habit
+ */
+export function describeEntry(op, nameOf = () => undefined) {
+  const sources = [op.rows?.[0], op.patch, op.base, op.conflict?.server]
+  const value = (field) => sources.find((s) => s?.[field])?.[field]
+  const day = DAY_FIELDS.map(value).find(Boolean)
+  if (op.table === 'habit_logs') {
+    const what = op.kind === 'remove' ? 'Habit unticked' : (TICKS[value('status')] ?? 'Habit changed')
+    return { title: nameOf('habits', value('habit_id')) ?? 'A habit', what: day ? `${what}, ${fmtDay(day, 'd MMM')}` : what }
+  }
+  const title = pickTitle(...sources) ?? (day ? fmtDay(day, 'd MMM yyyy') : `a ${nice(op.table)}`)
   const what = { insert: 'New', update: 'Edited', upsert: 'Saved', remove: 'Deleted' }[op.kind]
   return { title, what: what ? `${what} ${nice(op.table)}` : 'Change' }
 }

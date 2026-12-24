@@ -111,6 +111,20 @@ describe('sync indicators', () => {
     expect(screen.getByRole('button', { name: /sync now/i })).toBeDisabled() // nothing to send without a connection
   })
 
+  it('a tick is listed under the name of its habit', async () => {
+    server.rows = [{ id: 'h1', name: 'Read', created_at: 'T0', updated_at: 'T1' }]
+    await mods.sync.start('u1')
+    await mods.store.load('habits')
+    server.rows = []
+    render(<Harness />)
+    go(false)
+    await act(() => mods.store.upsert('habit_logs', { habit_id: 'h1', log_date: '2026-12-24', status: 'done' }, { onConflict: 'habit_id,log_date' }))
+    await userEvent.click(await screen.findByTestId('sync-pill'))
+    const entry = await screen.findByTestId('sync-entry')
+    expect(entry).toHaveTextContent('Read')
+    expect(entry).toHaveTextContent('Habit ticked, 24 Dec')
+  })
+
   it('asks the person to choose when the same field changed on two devices, and keeps the server data until they do', async () => {
     server.rows = [{ id: 'r1', title: 'shared', created_at: 'T0', updated_at: 'T1' }]
     await mods.sync.start('u1')
