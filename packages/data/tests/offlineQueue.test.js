@@ -1,0 +1,224 @@
+// The queue of waiting changes: what is on the disk, what is in memory, and that neither loses a change.
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createQueue } from '../src/offlineQueue'
+import { createTestDisk } from '../src/testing/offlineDevice'
+
+const A = 'person-a'
+const B = 'person-b'
+let disk, queue
+beforeEach(async () => {
+  disk = createTestDisk()
+  queue = createQueue({ disk })
+  await queue.open(A)
+})
+const insert = (id, row = {}) => ({ table: 'tasks', kind: 'insert', rowId: id, rows: [{ id, ...row }] })
+const update = (id, patch, base = { id }) => ({ table: 'tasks', kind: 'update', rowId: id, patch, base })
+const remove = (id, base = { id }) => ({ table: 'tasks', kind: 'remove', rowId: id, base })
+const waiting = (q = queue) => q.all().map((o) => [o.kind, o.rowId])
+/** The app is closed and opened again: memory is gone, the disk is not. */
+const reopened = async (user = A) => {
+  const next = createQueue({ disk })
+  await next.open(user)
+  return next
+}
+
+describe('keeping changes', () => {
+  it('a change is there after the app was closed and opened again, with the time it was made', async () => {
+    const now = vi.fn(() => 1_000)
+    queue = createQueue({ disk, now })
+    await queue.open(A)
+    expect(await queue.keep(insert('t1', { title: 'milk' }))).toBe(true)
+    now.mockReturnValue(9_000)
+    const [entry] = (await reopened()).all()
+    expect(entry).toMatchObject({ user: A, kind: 'insert', rows: [{ id: 't1', title: 'milk' }], createdAt: 1_000, status: 'pending', tried: false })
+  })
+  it('changes stay in the order they were made, also when the clock is set back in between', async () => {
+    let t = 5_000
+    queue = createQueue({ disk, now: () => t })
+    await queue.open(A)
+    for (const id of ['t1', 't2', 't3']) {
+      await queue.keep(insert(id))
+      t -= 2_000
+    }
+    expect(waiting(await reopened())).toEqual([['insert', 't1'], ['insert', 't2'], ['insert', 't3']])
+  })
+  it('belongs to one account: another person sees nothing of it, and it is there again at the next sign-in', async () => {
+    await queue.keep(insert('t1'))
+    await queue.open(B)
+    expect(queue.all()).toEqual([])
+    await queue.keep(insert('t2'))
+    await queue.open(A)
+    expect(waiting()).toEqual([['insert', 't1']])
+    queue.close()
+    expect(queue.all()).toEqual([])
+    expect(disk.entries.size).toBe(2)
+  })
+  it('one that folds into an earlier change replaces it on the disk, and one that cancels it erases it', async () => {
+    await queue.keep(insert('t1', { title: 'a' }))
+    await queue.keep(update('t1', { title: 'b' }))
+    expect((await reopened()).all()).toMatchObject([{ kind: 'insert', rows: [{ title: 'b' }] }])
+    await queue.keep(remove('t1'))
+    expect(queue.all()).toEqual([])
+    expect((await reopened()).all()).toEqual([])
+  })
+  it('closed while a change is being sent: next time it is a waiting one like any other', async () => {
+    await queue.keep(insert('t1'))
+    const [{ id }] = queue.all()
+    queue.setSending(id, true)
+    await queue.patch(id, { tried: true })
+    const [entry] = (await reopened()).all()
+    expect(entry.tried).toBe(true)
+    expect(entry.sending).toBeUndefined()
+  })
+  it('wipe removes one account, from the disk and from the screen', async () => {
+    await queue.keep(insert('t1'))
+    await queue.open(B)
+    await queue.keep(insert('t2'))
+    await queue.wipe(A)
+    expect(waiting()).toEqual([['insert', 't2']])
+    await queue.wipe(B)
+    expect(queue.all()).toEqual([])
+    expect(disk.entries.size).toBe(0)
+  })
+  it('a disk that cannot be wiped is no reason to keep showing it', async () => {
+    await queue.keep(insert('t1'))
+    disk.failing = true
+    await queue.wipe(A)
+    expect(queue.all()).toEqual([])
+  })
+})
+
+describe('a disk that does not work', () => {
+  it('keep() says so and takes the change back, so nobody is told it was saved', async () => {
+    await queue.keep(insert('t1', { title: 'a' }))
+    disk.failing = true
+    expect(await queue.keep(insert('t2'))).toBe(false)
+    expect(await queue.keep(update('t1', { title: 'b' }))).toBe(false) // would have folded into t1
+    expect(await queue.keep(remove('t1'))).toBe(false) // would have cancelled t1
+    expect(queue.all()).toMatchObject([{ rowId: 't1', rows: [{ title: 'a' }] }])
+  })
+  it('one that was sent in the meantime is saved, whatever the disk says', async () => {
+    let fail
+    disk.write = () => new Promise((_, reject) => (fail = reject))
+    const kept = queue.keep(insert('t1'))
+    await vi.waitFor(() => expect(fail).toBeTruthy())
+    queue.drop(queue.all()[0])
+    fail(new Error('full'))
+    expect(await kept).toBe(true)
+  })
+  it('one that is being sent is not taken back', async () => {
+    let fail
+    disk.write = () => new Promise((_, reject) => (fail = reject))
+    const kept = queue.keep(insert('t1'))
+    await vi.waitFor(() => expect(fail).toBeTruthy())
+    queue.setSending(queue.all()[0].id, true)
+    fail(new Error('full'))
+    expect(await kept).toBe(true)
+    expect(queue.all()).toHaveLength(1)
+  })
+  it('enqueue() keeps it in memory: reading the disk again does not lose it', async () => {
+    disk.failing = true
+    await queue.enqueue(insert('t1'))
+    disk.failing = false
+    await queue.reload()
+    expect(waiting()).toEqual([['insert', 't1']])
+  })
+  it('what cannot be read now is read later, and is not taken for "nothing is waiting"', async () => {
+    await queue.keep(insert('t1'))
+    disk.failing = true
+    const next = createQueue({ disk })
+    await next.open(A)
+    expect(next.isRead()).toBe(false)
+    disk.failing = false
+    await next.refresh()
+    expect(next.isRead()).toBe(true)
+    expect(waiting(next)).toEqual([['insert', 't1']])
+  })
+})
+
+describe('two tabs', () => {
+  it('each sees what the other did, and what is being sent here is left alone', async () => {
+    const heard = vi.fn()
+    const one = createQueue({ disk, shared: true, tell: heard })
+    const two = createQueue({ disk, shared: true })
+    await one.open(A)
+    await two.open(A)
+    await one.keep(insert('t1', { title: 'a' }))
+    expect(heard).toHaveBeenCalled()
+    await two.refresh()
+    const [entry] = two.all()
+    one.setSending(one.all()[0].id, true)
+    await two.patch(entry.id, { status: 'failed' })
+    await one.refresh()
+    expect(one.all()).toMatchObject([{ status: 'pending', sending: true }])
+    two.drop(entry)
+    await two.settled()
+    one.setSending(entry.id, false)
+    await one.refresh()
+    expect(one.all()).toEqual([])
+  })
+  it('a change made while the disk is being read is not undone by what was read', async () => {
+    await queue.keep(insert('t1', { title: 'a' }))
+    await queue.keep(insert('t2'))
+    const read = disk.read
+    let go
+    const held = new Promise((r) => (go = r))
+    disk.read = async (u) => {
+      const found = await read(u)
+      await held
+      return found
+    }
+    const reading = queue.reload()
+    await vi.waitFor(() => expect(queue.all()).toHaveLength(2))
+    await new Promise((r) => setTimeout(r, 5))
+    disk.write = () => new Promise(() => {}) // slow: not on the disk yet when the reading ends
+    disk.erase = () => new Promise(() => {})
+    void queue.enqueue(update('t1', { title: 'b' }))
+    void queue.enqueue(insert('t3'))
+    queue.drop(queue.all()[1])
+    go()
+    await reading
+    expect(queue.all().map((o) => [o.rowId, o.rows[0].title])).toEqual([['t1', 'b'], ['t3', undefined]])
+  })
+  it('signed out while the disk was read: nothing of it is shown', async () => {
+    await queue.keep(insert('t1'))
+    const next = createQueue({ disk })
+    const opening = next.open(A)
+    next.close()
+    await opening
+    expect(next.all()).toEqual([])
+  })
+})
+
+describe('looking at it', () => {
+  it('tells subscribers, until they leave', async () => {
+    const seen = vi.fn()
+    const off = queue.subscribe(seen)
+    void queue.enqueue(insert('t1'))
+    expect(seen).toHaveBeenCalledTimes(1)
+    off()
+    void queue.enqueue(insert('t2'))
+    expect(seen).toHaveBeenCalledTimes(1)
+  })
+  it('knows the rows with a change waiting, and in what state', async () => {
+    await queue.enqueue(insert('t1'))
+    await queue.enqueue({ table: 'habit_logs', kind: 'upsert', rowId: 'l1', rows: [{ id: 'l1', habit_id: 'h', log_date: 'd' }], keys: ['habit_id', 'log_date'] })
+    expect([queue.hasQueued('tasks', 't1'), queue.hasQueued('habit_logs', 'l1'), queue.hasQueued('notes', 't1')]).toEqual([true, true, false])
+    expect([queue.stateOfRow('tasks', 't1'), queue.stateOfRow('tasks', 'x')]).toEqual(['pending', null])
+    expect(queue.forTable('tasks')).toHaveLength(1)
+  })
+  it('lays the changes over rows from the server; a new row has what the database will fill in', async () => {
+    await queue.enqueue(insert('t1', { title: 'new' }))
+    expect(queue.overlay('tasks', [{ id: 't0', title: 'old' }])).toMatchObject([{ id: 't0' }, { id: 't1', title: 'new', status: 'pending', alert_minutes: [] }])
+    expect(queue.overlay('tasks', [{ id: 't0' }], { add: false })).toEqual([{ id: 't0' }])
+  })
+  it('a row that turns out to have another id is renamed everywhere it is mentioned', async () => {
+    await queue.enqueue(insert('t1'))
+    await queue.enqueue({ table: 'notes', kind: 'insert', rowId: 'n1', rows: [{ id: 'n1', task_id: 'stand-in', title: 'x' }] })
+    await queue.enqueue(update('stand-in', { title: 'y' }))
+    const [first] = queue.all()
+    await queue.rename('stand-in', 'real')
+    expect(queue.all()[0]).toBe(first) // not mentioned: left alone
+    expect((await reopened()).all()).toMatchObject([{ rowId: 't1' }, { rows: [{ task_id: 'real' }] }, { rowId: 'real', base: { id: 'real' } }])
+  })
+})

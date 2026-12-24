@@ -84,7 +84,8 @@ export const createLocalAdapter = ({ read, write, notify, listen, wipe }) => ({
     return pageOfRows(normalizePageRequest(table, params), clone(read()[table] ?? []))
   },
 
-  async insert(table, inputs) {
+  async insert(table, inputs, { as } = {}) {
+    if (as && as !== getUserId()) throw new AppError('You do not have permission to do that.', { code: '42501' }) // like Row Level Security
     const db = read()
     const rows = (db[table] ??= [])
     const out = inputs.map((i) => {

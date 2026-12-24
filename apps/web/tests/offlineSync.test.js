@@ -20,7 +20,14 @@ vi.mock('@/services/db', () => ({
   isDevMode: false,
 }))
 
+// What the server says about the app lock (asked when a row that should be there is not returned).
+const lock = vi.hoisted(() => ({ state: null }))
+vi.mock('@/services/security', () => ({ security: { getState: async () => (server.current.gate('getState', []), lock.state) } }))
+
 const U = '11111111-1111-4111-8111-111111111111'
+
+/** Unique rules of the real tables that matter here. */
+const UNIQUE = { tasks: ['series_id', 'due_date'], habit_logs: ['habit_id', 'log_date'] }
 
 /** A tiny database with the behaviours the engine relies on: ids, unique ids, a server-owned updated_at, guarded writes, and a network that can drop. */
 function makeServer() {
@@ -57,8 +64,8 @@ function makeServer() {
     },
     async insert(t, rows) {
       s.gate('insert', [t, rows])
-      for (const r of rows)
-        if (r.id && s.rows(t).some((x) => x.id === r.id)) throw new AppError('That record already exists.', { code: '23505' })
+      const twice = (r, x) => x.id === r.id || (UNIQUE[t] && UNIQUE[t].every((k) => r[k] && x[k] === r[k]))
+      for (const r of rows) if (s.rows(t).some((x) => twice(r, x))) throw new AppError('That record already exists.', { code: '23505' })
       const out = rows.map((r) => ({ id: crypto.randomUUID(), created_at: s.now(), updated_at: s.now(), user_id: U, ...r }))
       s.rows(t).push(...out)
       return structuredClone(out)
@@ -115,6 +122,7 @@ let store, sync, vault, idbMod
 beforeEach(async () => {
   globalThis.indexedDB = new IDBFactory()
   onLine = true
+  lock.state = { appLockEnabled: false, locked: false }
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => onLine })
   vi.resetModules()
   AppError = (await import('@/services/errors')).AppError
@@ -125,7 +133,7 @@ beforeEach(async () => {
   store = await import('@/hooks/store')
   idbMod._reset()
   vault._reset()
-})
+}, 60_000) // the first import is slow on a busy machine
 afterEach(() => {
   sync.stop()
   store.resetStore()
@@ -447,7 +455,7 @@ describe('retry with backoff', () => {
     server.current.failWith = new AppError('Your session has expired.', { code: 'jwt' })
     await sync.syncNow()
     expect(sync.getStatus()).toMatchObject({ state: 'signin', pending: 1 })
-    await sync.resumeAfterSignIn()
+    await sync.resume()
     expect(server.current.rows('tasks')).toHaveLength(1)
     expect(sync.getStatus().state).toBe('synced')
   })
@@ -654,6 +662,196 @@ describe('upserts offline', () => {
     await sync.syncNow()
     expect(server.current.rows('journal_entries')[0].content).toBe('written on the phone')
     expect(sync.entries()[0].status).toBe('conflict')
+  })
+})
+
+// Each of these lost or doubled a change, or asked for nothing, until December 2026.
+describe('what the queue used to get wrong', () => {
+  /** The answer of the next `name` request gets lost: the server did it, this device sees a dropped connection. */
+  const loseAnswer = (name) => {
+    const s = server.current
+    const real = s[name]
+    s[name] = async (...a) => {
+      s[name] = real
+      await real(...a)
+      throw new AppError("Can't reach the server.", { isNetwork: true })
+    }
+  }
+  /** What the database does for a locked session: reads find nothing, writes are refused. */
+  const lockedOut = () => {
+    const s = server.current
+    const real = { ...s }
+    s.list = s.find = async () => []
+    s.get = async () => null
+    s.insert =
+      s.update =
+      s.remove =
+        async () => {
+          throw new AppError('You do not have permission to do that. Try signing in again.', { code: '42501' })
+        }
+    lock.state = { appLockEnabled: true, lockScope: 'app', locked: true }
+    return () => {
+      Object.assign(s, real)
+      lock.state = { ...lock.state, locked: false }
+    }
+  }
+  const theApi = async () => (await import('@lifetrack/data/api')).createApi({ ...store, peek: store.peek })
+  const waiting = () => sync.entries().map((o) => [o.kind, o.status])
+  const titles = () => server.current.rows('tasks').map((r) => r.title)
+
+  it('a habit ticked and unticked offline ends unticked', async () => {
+    await boot()
+    await loaded('habit_logs')
+    const api = await theApi()
+    setOnline(false)
+    await api.setHabitStatus('h1', '2026-12-24', 'done')
+    await api.setHabitStatus('h1', '2026-12-24', null)
+    expect([store.peek('habit_logs'), waiting()]).toEqual([[], []])
+    setOnline(true)
+    await sync.syncNow()
+    expect(server.current.rows('habit_logs')).toEqual([])
+  })
+
+  it('what is done to a new row whose answer was lost is kept: an edit, and a delete', async () => {
+    await boot()
+    await loaded('tasks')
+    loseAnswer('insert')
+    const kept = await store.insert('tasks', { title: 'first words' })
+    loseAnswer('insert')
+    const unwanted = await store.insert('tasks', { title: 'not wanted' })
+    setOnline(false)
+    await store.update('tasks', kept.id, { title: 'better words' })
+    await store.remove('tasks', unwanted.id)
+    setOnline(true)
+    await sync.syncNow()
+    expect([titles(), waiting()]).toEqual([['better words'], []])
+    expect(store.peek('tasks').map((t) => t.title)).toEqual(['better words'])
+  })
+
+  it('the next occurrence of a repeating task that another device made already is no failure', async () => {
+    const daily = { title: 'daily', status: 'pending', recurrence: 'daily', series_id: 's1' }
+    const t = server.current.other.add('tasks', { ...daily, due_date: '2026-12-24' })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    await (await theApi()).setTaskStatus(t, 'done', '2026-12-24')
+    expect(waiting()).toEqual([['update', 'pending'], ['insert', 'pending']])
+    server.current.other.edit('tasks', t.id, { status: 'done' })
+    const theirs = server.current.other.add('tasks', { ...daily, due_date: '2026-12-25' })
+    setOnline(true)
+    await sync.syncNow()
+    expect([waiting(), server.current.rows('tasks').map((r) => r.id)]).toEqual([[], [t.id, theirs.id]])
+    expect(store.peek('tasks').map((r) => r.id)).toEqual([t.id, theirs.id]) // the stand-in is gone from the screen
+  })
+
+  it('answering for one field keeps the other fields of the same edit, whichever side is chosen', async () => {
+    for (const [choice, title] of [['mine', 'mine'], ['theirs', 'theirs']]) {
+      const r = server.current.other.add('tasks', { title: 'a', notes: '' })
+      await boot()
+      await store.refetch('tasks')
+      setOnline(false)
+      await store.update('tasks', r.id, { title: 'mine', notes: 'my notes' })
+      server.current.other.edit('tasks', r.id, { title: 'theirs' })
+      setOnline(true)
+      await sync.syncNow()
+      expect(waiting()).toEqual([['update', 'conflict']])
+      await sync.resolve(sync.entries()[0].id, choice)
+      expect(server.current.rows('tasks').at(-1)).toMatchObject({ title, notes: 'my notes' })
+    }
+  })
+
+  it('while the app is locked nothing counts as deleted elsewhere, or as refused; it goes out after unlocking', async () => {
+    const edited = server.current.other.add('tasks', { title: 'a' })
+    const deleted = server.current.other.add('tasks', { title: 'b' })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    await store.update('tasks', edited.id, { title: 'A' })
+    await store.remove('tasks', deleted.id)
+    await store.insert('tasks', { title: 'new' })
+    setOnline(true)
+    const unlock = lockedOut()
+    await sync.syncNow()
+    expect(waiting()).toEqual([['update', 'pending'], ['remove', 'pending'], ['insert', 'pending']])
+    unlock()
+    await sync.resume()
+    expect([titles(), waiting()]).toEqual([['A', 'new'], []])
+  })
+  it('a database without locks, no answer about them, or an ended session: each is taken for what it is', async () => {
+    const r = server.current.other.add('tasks', { title: 'a' })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    await store.update('tasks', r.id, { title: 'b' })
+    server.current.other.del('tasks', r.id)
+    setOnline(true)
+    const asked = vi.spyOn((await import('@/services/security')).security, 'getState')
+    asked.mockRejectedValueOnce(new AppError("Can't reach the server.", { isNetwork: true }))
+    await sync.syncNow()
+    expect(waiting()).toEqual([['update', 'pending']])
+    asked.mockRejectedValueOnce(new AppError('This session has ended.', { code: '28000' }))
+    await sync.syncNow()
+    expect([waiting(), sync.getStatus().state]).toEqual([[['update', 'pending']], 'signin'])
+    asked.mockRejectedValueOnce(new AppError('no such function', { code: 'NOT_INSTALLED' }))
+    await sync.syncNow()
+    expect(waiting()).toEqual([['update', 'conflict']])
+  })
+
+  it('a task ticked on two devices is no question', async () => {
+    const r = server.current.other.add('tasks', { title: 'a', status: 'pending', started_at: null, completed_at: null })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    await (await theApi()).setTaskStatus(store.peek('tasks')[0], 'done', '2026-12-24')
+    const at = '2026-12-24T05:00:00+00:00'
+    server.current.other.edit('tasks', r.id, { status: 'done', started_at: at, completed_at: at })
+    setOnline(true)
+    await sync.syncNow()
+    expect(waiting()).toEqual([])
+  })
+
+  it('a refused new row that is thrown away takes the edits made to it along; one that is corrected is sent again', async () => {
+    await boot()
+    await loaded('tasks')
+    for (const how of ['discard', 'correct']) {
+      setOnline(false)
+      const row = await store.insert('tasks', { title: 'x' })
+      setOnline(true)
+      server.current.failWith = new AppError('no', { code: '23514' })
+      await sync.syncNow()
+      await sync.syncNow()
+      expect(waiting()).toEqual([['insert', 'failed']])
+      if (how === 'correct') await store.update('tasks', row.id, { title: 'y' })
+      else await sync.discard(sync.entries()[0].id)
+      await sync.syncNow()
+      expect(waiting()).toEqual([])
+    }
+    expect(titles()).toEqual(['y'])
+  })
+
+  it('a change to a row that has one waiting goes behind it, also with a connection, and is on the screen all the time', async () => {
+    const r = server.current.other.add('tasks', { title: 'a', notes: '' })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    await store.update('tasks', r.id, { title: 'b' })
+    setOnline(true)
+    const row = await store.update('tasks', r.id, { title: 'c' })
+    expect([row.title, titles(), waiting().length]).toEqual(['c', ['a'], 1])
+    await sync.syncNow()
+    expect([titles(), store.peek('tasks')[0].title, waiting()]).toEqual([['c'], 'c', []])
+    // One in question holds up later ones, and an answer from the server does not cover them.
+    setOnline(false)
+    await store.update('tasks', r.id, { title: 'mine' })
+    server.current.other.edit('tasks', r.id, { title: 'theirs' })
+    setOnline(true)
+    await sync.syncNow()
+    await store.update('tasks', r.id, { notes: 'later' })
+    expect(waiting()).toEqual([['update', 'conflict'], ['update', 'pending']])
+    server.current.failWith = null
+    await sync.resolve(sync.entries()[0].id, 'mine')
+    expect(server.current.rows('tasks')[0]).toMatchObject({ title: 'mine', notes: 'later' })
+    expect(store.peek('tasks')[0]).toMatchObject({ title: 'mine', notes: 'later' })
   })
 })
 

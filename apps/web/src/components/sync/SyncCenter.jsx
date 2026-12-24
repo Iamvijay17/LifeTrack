@@ -1,11 +1,11 @@
 import { useState, useSyncExternalStore } from 'react'
 import { AlertTriangle, CloudOff, RefreshCw, Check, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
+import { describeEntry, fieldLabel, showValue, timeAgo } from '@lifetrack/core/offlineDescribe'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import { discard, resolve, retry, syncNow, useQueue, useSyncStatus } from '@/sync'
-import { describeEntry, fieldLabel, showValue, timeAgo } from '@/sync/describe'
 
 // Open/close state lives outside React so the header pill, the offline banner and the profile menu can all open the same dialog.
 let isOpen = false
@@ -55,7 +55,7 @@ function Conflict({ entry }) {
                   />
                   <span className="min-w-0">
                     <span className="block text-muted-foreground">This device</span>
-                    <span className="block break-words">{showValue(f.mine)}</span>
+                    <span className="block break-words">{showValue(f.mine, f.key)}</span>
                   </span>
                 </label>
               )}
@@ -73,7 +73,7 @@ function Conflict({ entry }) {
                 />
                 <span className="min-w-0">
                   <span className="block text-muted-foreground">Other device</span>
-                  <span className="block break-words">{showValue(f.theirs)}</span>
+                  <span className="block break-words">{showValue(f.theirs, f.key)}</span>
                 </span>
               </label>
             </div>

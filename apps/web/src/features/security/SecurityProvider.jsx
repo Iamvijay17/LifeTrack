@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { isNotInstalled, isSessionEnded } from '@lifetrack/data'
 import { closedModules, tableClosed } from '@lifetrack/core/moduleLocks'
 import { resetStore } from '@/hooks/store'
-import { allowCopies, forgetCache, setClosedTables } from '@/sync'
+import { allowCopies, forgetCache, resume, setClosedTables } from '@/sync'
 import { useAuth } from '@/hooks/useAuth'
 import { explainPasskeyError, getPasskey, passkeySupport } from '@/lib/webauthn'
 import { auth } from '@/services/auth'
@@ -21,6 +21,7 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scrol
 const TICK_MS = 5_000
 const CHANNEL = 'lifetrack-security'
 const msFor = (s) => s * 1000
+const isAllOpen = (state) => !!state && !state.locked && !closedModules(state).length
 
 export function SecurityProvider({ children }) {
   const { session, user } = useAuth() ?? {}
@@ -45,6 +46,7 @@ export function SecurityProvider({ children }) {
     const shut = closedModules(s)
     setClosedTables((table) => tableClosed(shut, table))
     if (!stateRef.current) allowCopies(!s.locked)
+    if (isAllOpen(s) && !isAllOpen(stateRef.current)) void resume() // changes that waited for the unlocking go to the account now
     stateRef.current = s
     setState(s)
     setStatus('ready')

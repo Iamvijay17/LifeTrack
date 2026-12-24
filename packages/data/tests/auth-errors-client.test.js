@@ -1,7 +1,10 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSupabaseAuth } from '../src/auth'
 import { createSupabaseClient, hasCredentials } from '../src/client'
 import { AppError, toAppError } from '../src/errors'
+import { createSupabaseAdapter } from '../src/supabaseAdapter'
+import { setUserId } from '../src/session'
+import { classifyError } from '@lifetrack/core/offlineSync'
 
 const ok = { error: null }
 const mkClient = (over = {}) => {
@@ -112,6 +115,76 @@ describe('client factory', () => {
     const c = createSupabaseClient({ url: 'https://abc.supabase.co', anonKey: 'anon', auth: { storage, detectSessionInUrl: false, flowType: 'pkce' } })
     expect(typeof c.from).toBe('function'); expect(typeof c.auth.signInWithPassword).toBe('function')
     c.auth.stopAutoRefresh()
+  })
+})
+
+describe('requests to the database', () => {
+  const b64 = (o) => btoa(JSON.stringify(o)).replaceAll('=', '')
+  const secs = () => Math.floor(Date.now() / 1000)
+  const signIn = (exp, name) => ({ access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'me', exp })}.${name}`, refresh_token: name, token_type: 'bearer', expires_in: 3600, expires_at: exp, user: { id: 'me' } })
+  const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+  /** The real library with a stored sign-in; `net.answer` is what the database says. */
+  const setup = async (stored) => {
+    const kept = new Map(stored ? [['k', JSON.stringify(stored)]] : [])
+    const net = { online: true, sent: [], answer: () => json([{ id: 't1' }]) }
+    const client = createSupabaseClient({
+      url: 'https://abc.supabase.co',
+      anonKey: 'PUBLIC',
+      auth: { storageKey: 'k', autoRefreshToken: false, storage: { getItem: async (k) => kept.get(k) ?? null, setItem: async (k, v) => void kept.set(k, v), removeItem: async (k) => void kept.delete(k) } },
+      global: {
+        headers: { 'x-app': 'test' },
+        fetch: async (url, init) => {
+          if (!net.online) throw new TypeError('Failed to fetch')
+          if (String(url).includes('/auth/v1/')) return json(signIn(secs() + 3600, 'NEW'))
+          net.sent.push([init?.method, new Headers(init?.headers).get('Authorization')?.split('.').at(-1), new Headers(init?.headers).get('x-app')])
+          return net.answer()
+        },
+      },
+    })
+    return { net, client, db: createSupabaseAdapter(client) }
+  }
+  beforeEach(() => void vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 500 })) // the library waits seconds between its own tries
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    setUserId(null)
+  })
+
+  it('are sent with the sign-in, and never as nobody while somebody is signed in: that counts as no connection', async () => {
+    const { net, client, db } = await setup(signIn(secs() - 60, 'OLD'))
+    setUserId('me')
+    net.online = false
+    await client.auth.getSession() // more than an hour without a connection: the library tries to renew the sign-in, and then waits a minute before the next try
+    net.online = true
+    const e = await db.update('tasks', 't1', { title: 'b' }).catch((x) => x)
+    expect([e.isNetwork, classifyError(e), net.sent]).toEqual([true, 'network', []])
+    vi.setSystemTime(Date.now() + 61_000)
+    await db.insert('tasks', [{ id: 't1' }])
+    expect(net.sent).toEqual([['POST', 'NEW', 'test']])
+  }, 60_000)
+  it('go out as nobody when nobody is signed in, and to other addresses as they are', async () => {
+    const { net, client, db } = await setup(null)
+    await db.insert('tasks', [{ id: 't1' }])
+    setUserId('me')
+    await client.functions.invoke('health')
+    expect(net.sent.map(([method, as]) => [method, as])).toEqual([['POST', 'Bearer PUBLIC'], ['POST', 'Bearer PUBLIC']])
+  })
+  it('use the platform\'s fetch as it is by then, when the app names none', async () => {
+    const seen = vi.fn(async () => json([{ id: 't1' }]))
+    const client = createSupabaseClient({ url: 'https://abc.supabase.co', anonKey: 'PUBLIC', auth: { persistSession: false, autoRefreshToken: false } })
+    vi.stubGlobal('fetch', seen)
+    await client.from('tasks').select()
+    expect(seen).toHaveBeenCalledTimes(1)
+  })
+  it('a gateway\'s error page is a hiccup, not a refusal; what the database refuses is one', async () => {
+    const { net, db } = await setup(signIn(secs() + 3600, 'GOOD'))
+    setUserId('me')
+    net.answer = () => new Response(`<html>502 Bad Gateway ${'x'.repeat(300)}</html>`, { status: 502 })
+    expect(classifyError(await db.insert('tasks', [{ id: 'a' }]).catch((x) => x))).toBe('transient')
+    net.answer = () => json({ code: '23514', message: 'violates check constraint' }, 400)
+    expect(classifyError(await db.insert('tasks', [{ id: 'a' }]).catch((x) => x))).toBe('permanent')
+    net.answer = () => json({ code: '42501', message: 'permission denied for table tasks' }, 401)
+    expect(classifyError(await db.insert('tasks', [{ id: 'a' }]).catch((x) => x))).toBe('auth')
   })
 })
 

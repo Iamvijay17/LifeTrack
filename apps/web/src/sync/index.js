@@ -3,10 +3,15 @@
 //   queueing    a write that fails because the server cannot be reached is kept in the outbox instead of being rolled back.
 //   read cache  the last rows of each table, so a page opened before still opens offline.
 import { useSyncExternalStore } from 'react'
+import { createEngine } from '@lifetrack/data/offlineEngine'
+import { isNotInstalled, isSessionEnded } from '@lifetrack/data/security'
+import { tableOpen } from '@lifetrack/core/moduleLocks'
 import { MERGE_COLUMNS } from '@lifetrack/core/offlineSync'
+import { reportError } from '@/lib/errorReporting'
 import { db } from '@/services/db'
+import { AppError } from '@/services/errors'
+import { security } from '@/services/security'
 import * as outbox from './outbox'
-import { createEngine } from './engine'
 import { clearSnapshots, readSnapshot, saveSnapshot } from './snapshots'
 import { vaultReady } from './vault'
 import { available } from './idb'
@@ -34,6 +39,18 @@ export const bindStore = (fns) => {
 }
 
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false
+/** One tab at a time across the browser, where the browser can arrange that (Web Locks). */
+const oneTab = (run) =>
+  navigator.locks?.request ? navigator.locks.request('lifetrack-sync', { ifAvailable: true }, (lock) => (lock ? run() : undefined)) : run()
+/** Asked only when the server does not return a row that should be there: it answers for a locked app or module with nothing. */
+async function isOpen(table) {
+  try {
+    return tableOpen(await security.getState(), table)
+  } catch (e) {
+    if (isNotInstalled(e)) return true // no locks exist in this database
+    throw isSessionEnded(e) ? new AppError('Your session has expired. Please sign in again.', { code: 'jwt', cause: e }) : e
+  }
+}
 
 export const start = (userId) => (starting = begin(userId))
 
@@ -44,7 +61,16 @@ async function begin(userId) {
   if (uid !== userId) return // signed out / switched while the vault was opening
   if (!enabled) return emit()
   await outbox.init(userId)
-  engine = createEngine({ db, applied: (t, r) => bound.applied(t, r) })
+  engine = createEngine({
+    db,
+    queue: outbox.queue,
+    // Later changes to the same rows may still be waiting: they stay on the screen.
+    applied: (table, { rows, removedIds }) => bound.applied(table, { rows: outbox.overlay(table, rows, { add: false }), removedIds }),
+    online,
+    exclusive: oneTab,
+    isOpen,
+    report: (e) => reportError('sync', e),
+  })
   engine.subscribe(emit)
   outbox.subscribe(emit)
   const run = (force) => () => void engine?.flush({ force })
@@ -86,13 +112,18 @@ export function stop() {
 export const isEnabled = () => enabled
 
 // ------------------------------------------------------------------ queueing
+const mayQueue = (table, kind) => enabled && !NEVER_QUEUE.has(table) && (kind === 'update' || !UPDATE_ONLY.has(table))
 /** Should a failed write be kept for later instead of reported as failed? */
-export const shouldQueue = (table, error, kind) =>
-  enabled && !NEVER_QUEUE.has(table) && (kind === 'update' || !UPDATE_ONLY.has(table)) && (error ? !!error.isNetwork : !online())
+export const shouldQueue = (table, error, kind) => mayQueue(table, kind) && (error ? !!error.isNetwork : !online())
 /** Offline right now: skip the request instead of waiting for it to time out. */
 export const knownOffline = () => enabled && !online()
-/** Settings changed offline are still to be sent: a newer change to them goes behind those, or they would undo it when they arrive. */
-export const mustWait = (table) => enabled && !!MERGE_COLUMNS[table] && outbox.forTable(table).some((o) => o.status === 'pending')
+/**
+ * An earlier change to this row is still to be sent: a newer one goes behind it, or it would be undone when that one arrives. The settings are one row, but
+ * each change to them is merged on its own: only one that is about to be sent goes first, not one that waits for the person.
+ */
+export const mustWait = (table, id, kind) =>
+  mayQueue(table, kind) &&
+  (MERGE_COLUMNS[table] ? outbox.forTable(table).some((o) => o.status === 'pending') : outbox.hasQueued(table, id))
 
 const kick = () => {
   if (!enabled) return
@@ -100,14 +131,22 @@ const kick = () => {
   engine?.schedule()
 }
 
-export const queueInsert = (table, rows) => (outbox.enqueue({ table, kind: 'insert', rows }), kick())
-export const queueUpdate = (table, id, patch, base) => (
-  outbox.enqueue({ table, kind: 'update', rowId: id, patch, base: base ?? null }),
+// `tried`: the request did go out and only its answer is missing, so it may have reached the server.
+export const queueInsert = (table, rows, { tried, copyOf, today }) => (
+  void outbox.enqueue({ table, kind: 'insert', rowId: rows.length === 1 ? rows[0].id : undefined, rows, copyOf, today, tried }),
   kick()
 )
-export const queueRemove = (table, id, base) => (outbox.enqueue({ table, kind: 'remove', rowId: id, base: base ?? null }), kick())
-export const queueUpsert = (table, row, { keys, ignoreDuplicates }, base) => (
-  outbox.enqueue({ table, kind: 'upsert', rows: [row], keys, ignoreDuplicates: !!ignoreDuplicates, base: base ?? null }),
+export const queueUpdate = (table, id, patch, base, { tried }) => (
+  void outbox.enqueue({ table, kind: 'update', rowId: id, patch, base: base ?? null, tried }),
+  kick()
+)
+export const queueRemove = (table, id, base, { tried }) => (
+  void outbox.enqueue({ table, kind: 'remove', rowId: id, base: base ?? null, tried }),
+  kick()
+)
+/** `row` carries the id of the row on screen: of the one it changes, or of the stand-in for a new one. */
+export const queueUpsert = (table, row, { keys, ignoreDuplicates, tried }, base) => (
+  void outbox.enqueue({ table, kind: 'upsert', rowId: row.id, rows: [row], keys, ignoreDuplicates: !!ignoreDuplicates, base: base ?? null, tried }),
   kick()
 )
 
@@ -148,8 +187,9 @@ export const wipeAll = async (userId) => {
 export const syncNow = () => engine?.flush({ force: true })
 export const retry = (id) => engine?.retry(id)
 export const discard = (id) => engine?.discard(id, bound.reload)
-export const resolve = (id, choice) => engine?.resolve(id, choice, bound.reload)
-export const resumeAfterSignIn = () => engine?.resumeAuth()
+export const resolve = (id, choice) => engine?.resolve(id, choice)
+/** Signed in again, or unlocked: what waited for that goes now. */
+export const resume = () => (outbox.all().length ? engine?.resume() : undefined)
 export const entries = () => outbox.all()
 
 // ------------------------------------------------------------------ status for the UI
@@ -189,4 +229,4 @@ const subscribe = (f) => (listeners.add(f), () => listeners.delete(f))
 export const getStatus = compute
 export const useSyncStatus = () => useSyncExternalStore(subscribe, compute)
 /** The list of queued changes for the Sync Center. */
-export const useQueue = () => useSyncExternalStore((f) => outbox.subscribe(f), outbox.snapshotVersion)
+export const useQueue = () => useSyncExternalStore((f) => outbox.subscribe(f), outbox.all)
