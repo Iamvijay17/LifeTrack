@@ -1,4 +1,4 @@
-import { Alert, Text } from 'react-native'
+import { Alert, AppState, Text } from 'react-native'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 
@@ -32,6 +32,10 @@ import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { SavedCopyNotice, useNotice } from '../src/ui/SavedCopyNotice'
 
 const server = (globalThis as any).__server
+/** The system says that the app went to the background, came back… (data/client.ts listens from the start). */
+const listeners = (AppState.addEventListener as jest.Mock).mock.calls.map(([, listener]) => listener)
+const appIs = (state: string) => act(async () => { for (const l of listeners) l(state) })
+const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 const app = (children: React.ReactNode) => render(<ThemeProvider><QueryClientProvider client={queryClient}>{children}</QueryClientProvider></ThemeProvider>)
 /** Everything the list of tasks ever showed, by both hooks. */
 let seen: string[][] = []
@@ -88,7 +92,86 @@ it('a task added without a connection is in the list at once and stays there whi
   for (const list of seen) expect(list).toEqual(['Old', 'Milk'])
 })
 
+const Alone = {
+  useTable: () => <Text testID="tasks">{useTable<any>('tasks').rows.map((r) => r.title).join()}</Text>,
+  useTables: () => <Text testID="tasks">{useTables('tasks').data.tasks.map((r) => r.title).join()}</Text>,
+}
+it.each(Object.entries(Alone))('a list made with %s alone hears of a change that waits', async (_hook, List) => {
+  await server.other.insert('tasks', [{ title: 'Old' }])
+  await app(<List />)
+  await waitFor(() => expect(tasks()).toBe('Old'))
+  offline(true)
+  await add({ title: 'Milk' })
+  expect(tasks()).toBe('Old,Milk')
+})
+
+describe('when it is tried again', () => {
+  it('not while the app is in the background; at once when it is back', async () => {
+    offline(true)
+    await add({ title: 'Milk' })
+    await appIs('background')
+    offline(false)
+    await wait(400)
+    expect(server.rows('tasks')).toEqual([])
+    await appIs('active')
+    await wait(20)
+    expect(server.rows('tasks')).toHaveLength(1)
+  })
+  it('the notification shade over the app is not the background', async () => {
+    offline(true)
+    await add({ title: 'Milk' })
+    await appIs('inactive')
+    offline(false)
+    await waitFor(() => expect(server.rows('tasks')).toHaveLength(1))
+    await appIs('active')
+  })
+  it('a table that could not be loaded loads by itself once the server answers again, and is kept as long as the app runs', async () => {
+    await server.other.insert('tasks', [{ title: 'Old' }])
+    offline(true)
+    connection.lost()
+    await app(<Tasks />)
+    await waitFor(() => expect(queryClient.getQueryState(['table', 'tasks'])).toMatchObject({ status: 'error', fetchStatus: 'idle' }), { timeout: 3000 })
+    offline(false)
+    await act(async () => { connection.reached() })
+    await waitFor(() => expect(tasks()).toBe('Old'))
+    expect(queryClient.getQueryCache().find({ queryKey: ['table', 'tasks'] })!.gcTime).toBe(Infinity)
+  })
+})
+
 describe('the list behind the line', () => {
+  it('older data on screen as well: the line tells of the changes, the list also how old the data is, and "Try now" does both', async () => {
+    await server.other.insert('tasks', [{ title: 'Old' }])
+    await app(<><Tasks /><SavedCopyNotice /></>)
+    await waitFor(() => expect(tasks()).toBe('Old'))
+    offline(true)
+    await act(async () => { void store.refetchLoaded() })
+    await waitFor(() => expect(screen.getByText(/^Can’t reach the server. Showing what was loaded /)).toBeOnTheScreen(), { timeout: 3000 })
+    await add({ title: 'Milk' })
+    expect(line()).toBeOnTheScreen()
+    expect(screen.queryByText(/Showing what was loaded/)).toBeNull()
+    await openList()
+    expect(screen.getByText(/^Showing what was loaded /)).toBeOnTheScreen()
+    await wait(300) // the first try by itself has failed; the next is seconds away
+    offline(false)
+    await fireEvent.press(screen.getByRole('button', { name: 'Try now' }))
+    await wait(50)
+    expect(server.rows('tasks')).toHaveLength(2)
+    expect(screen.queryByText(/^Showing what was loaded /)).toBeNull()
+  })
+  it('nothing waits any more, but the connection is still gone: "Try now" loads what is new', async () => {
+    await server.other.insert('tasks', [{ title: 'Old' }])
+    await app(<><Tasks /><SavedCopyNotice /></>)
+    await waitFor(() => expect(tasks()).toBe('Old'))
+    offline(true)
+    await add({ title: 'Milk' })
+    await openList()
+    await act(async () => { sync.discard(sync.entries()[0]!.id) })
+    await waitFor(() => expect(entries()).toHaveLength(0))
+    await server.other.insert('tasks', [{ title: 'From the web' }])
+    offline(false)
+    await fireEvent.press(screen.getByRole('button', { name: 'Try now' }))
+    await waitFor(() => expect(tasks()).toBe('Old,From the web'))
+  })
   it('names every change, says where it stands, and empties when all is saved', async () => {
     await server.other.insert('habits', [{ id: 'h1', name: 'Read' }])
     await store.load('habits')
@@ -123,6 +206,7 @@ describe('the list behind the line', () => {
     expect(screen.getByText('1 change needs your attention. Tap to see it.')).toBeOnTheScreen()
     await openList()
     expect(screen.getByText('Could not be saved')).toBeOnTheScreen()
+    expect(screen.getByText('One of the values is not allowed.')).toBeOnTheScreen()
     await fireEvent.press(screen.getByRole('button', { name: 'Try again: Milk' }))
     await waitFor(() => expect(server.refuse).toHaveLength(0))
     await waitFor(() => expect(screen.getByText('Could not be saved')).toBeOnTheScreen())
