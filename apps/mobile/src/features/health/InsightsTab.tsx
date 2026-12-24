@@ -48,7 +48,8 @@ function RecapReminder() {
   const set = (patch: object) => { if (!draft) setBefore(prefs); setDraft({ ...prefs, ...patch }) }
   const [submit, saving] = useAction(async () => {
     await save({ habit_prefs: { ...settings.habit_prefs, health_recap: prefs } }, { ...settings, habit_prefs: { ...settings.habit_prefs, health_recap: before ?? prefs } })
-    setDraft(null)
+    setBefore(prefs)
+    setDraft((d: any) => (d === prefs ? null : d)) // a change made meanwhile stays, to be saved next
   })
   return (
     <Card>

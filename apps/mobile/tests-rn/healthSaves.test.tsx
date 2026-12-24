@@ -1,6 +1,6 @@
 // The phone's Sleep & Health with the real store: what has been entered is not lost to a slow connection, another device or another tab, and a save sends
 // only what was changed. (That typed text stays when the stored day changes is in healthForms.test.tsx.)
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native'
 import { Alert } from 'react-native'
 
 jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableServer'))
@@ -10,8 +10,11 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jes
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 import { addedElsewhere, elsewhere, server } from '@lifetrack/data/testing/tableServer'
-import { TODAY, endClean, open, row, tap, type, value } from './savesKit'
+import { TODAY, endClean, heard, open, row, slow, tap, type, value } from './savesKit'
 import Health from '../app/(app)/module/health'
+import { BodyCard } from '../src/features/health/BodyCard'
+import { InsightsTab } from '../src/features/health/InsightsTab'
+import { RemindersTab } from '../src/features/health/RemindersTab'
 import { WaterSheet } from '../src/features/health/WaterSheet'
 import { WellnessTab } from '../src/features/health/WellnessTab'
 
@@ -68,6 +71,46 @@ describe('the daily check-in', () => {
     await waitFor(() => expect(row('health_logs').mood).toBe(2))
     expect(row('health_logs')).toMatchObject({ notes: 'From the web', energy_level: 5 })
     expect(server.sent).toEqual([['health_logs', { log_date: TODAY, mood: 2 }]])
+  })
+})
+
+describe('the health settings', () => {
+  const prefs = () => row('user_settings').habit_prefs
+  it('a new target weight keeps the height another device has set while the form was open', async () => {
+    const stored = (height_cm: number) => ({ habit_prefs: { body: { height_cm, target_weight_kg: 70, target_date: null, start_weight_kg: 75 } } })
+    await open({ user_settings: [stored(170)] }, 'user_settings', () => <BodyCard logs={[]} latestKg={75} today={TODAY} />, 'Edit height and target')
+    await tap('Edit height and target')
+    await elsewhere('user_settings', stored(172))
+    await heard('user_settings')
+    await type('Target weight (kg)', '68')
+    await tap('Save')
+    await waitFor(() => expect(prefs().body.target_weight_kg).toBe(68))
+    expect(prefs().body.height_cm).toBe(172)
+  })
+  // The handlers are called, not the events fired, so that something can be changed while a save is on its way.
+  const press = (name: string) => act(async () => { (screen.getByRole('button', { name }) as any).props.onClick({ stopPropagation() {}, nativeEvent: {} }) })
+  const flip = (name: string) => fireEvent(screen.getByLabelText(name), 'valueChange', true)
+  it('reminders: a change made while the last one is being saved stays, and is saved next', async () => {
+    await open({ user_settings: [{}] }, 'user_settings', () => <RemindersTab />, 'Save reminders')
+    await flip('Bedtime reminder')
+    const go = slow()
+    await press('Save reminders')
+    await flip('Water reminder')
+    await go()
+    await waitFor(() => expect(prefs().health_reminders?.bedtime.on).toBe(true))
+    await press('Save reminders')
+    await waitFor(() => expect(prefs().health_reminders.water.on).toBe(true))
+  })
+  it('recap: a change made while the last one is being saved stays, and is saved next', async () => {
+    await open({ user_settings: [{}] }, 'user_settings', () => <InsightsTab logs={[]} workouts={[]} today={TODAY} settings={{ week_starts_on: 1 } as any} />, 'Save reminder')
+    await flip('Weekly recap reminder')
+    const go = slow()
+    await press('Save reminder')
+    await fireEvent.press(screen.getByRole('button', { name: 'Wed' }))
+    await go()
+    await waitFor(() => expect(prefs().health_recap?.on).toBe(true))
+    await press('Save reminder')
+    await waitFor(() => expect(prefs().health_recap.weekday).toBe(3))
   })
 })
 

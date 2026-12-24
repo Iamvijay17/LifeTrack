@@ -1,6 +1,6 @@
 // Sleep & Health with the real store: what has been entered is not lost to a slow connection, another device, another day or midnight, and a save
 // sends only what was changed. (The journal is in journal.test.jsx, the edit dialogs in editForms.test.jsx.)
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -10,10 +10,14 @@ vi.mock('@/hooks/useToday', () => ({ useToday: () => '2026-12-24' }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
 import { addedElsewhere, elsewhere, refuse, server } from '@lifetrack/data/testing/tableServer'
-import { pickTime } from './pickers'
+import { pickOption, pickTime } from './pickers'
 import { TODAY, YESTERDAY, click, open, row, slow, startEmpty, type } from './savesKit'
+import * as store from '@/hooks/store'
+import { BodyCard } from '@/features/health/BodyCard'
 import { DailyLogForm } from '@/features/health/DailyLogForm'
 import HealthPage from '@/features/health/HealthPage'
+import { InsightsTab } from '@/features/health/InsightsTab'
+import { RemindersTab } from '@/features/health/RemindersTab'
 import { SleepTab } from '@/features/health/SleepTab'
 import { WaterDialog } from '@/features/health/WaterDialog'
 import { WellnessTab } from '@/features/health/WellnessTab'
@@ -148,6 +152,56 @@ describe('the daily check-in', () => {
     await section('Mood')
     expect(notes()).toHaveValue('Morning and more')
   })
+})
+
+describe('the health settings', () => {
+  const prefs = () => row('user_settings').habit_prefs
+  it('a new target weight keeps the height another device has set while the form was open', async () => {
+    const stored = (height_cm) => ({ habit_prefs: { body: { height_cm, target_weight_kg: 70, target_date: null, start_weight_kg: 75 } } })
+    await open({ user_settings: [stored(170)] }, 'user_settings', () => <BodyCard logs={[]} latestKg={75} today={TODAY} />, 'Edit')
+    await click('Edit')
+    elsewhere('user_settings', stored(172))
+    await act(() => store.refetch('user_settings'))
+    await type(/^Target weight/, '68')
+    await click('Save')
+    await waitFor(() => expect(prefs().body.target_weight_kg).toBe(68))
+    expect(prefs().body.height_cm).toBe(172)
+  })
+  it.each([
+    [
+      'reminder',
+      () => <RemindersTab />,
+      'Save reminders',
+      'Bedtime reminder',
+      'Water reminder',
+      () => prefs().health_reminders?.bedtime.on,
+      () => prefs().health_reminders.water.on,
+    ],
+    [
+      'recap',
+      () => <InsightsTab logs={[]} workouts={[]} today={TODAY} settings={{ week_starts_on: 1 }} />,
+      'Save reminder',
+      'Weekly recap reminder',
+      'Day',
+      () => prefs().health_recap?.on,
+      () => prefs().health_recap.weekday === 3,
+    ],
+  ])(
+    '%s: a change made while the last one is being saved stays, and is saved next',
+    async (_what, view, save, first, second, saved, savedNext) => {
+      await open({ user_settings: [{}] }, 'user_settings', view, save)
+      await userEvent.click(screen.getByRole('switch', { name: first }))
+      const go = slow()
+      await click(save)
+      if (second === 'Day') await pickOption(userEvent, screen.getByLabelText('Day'), '3')
+      else await userEvent.click(screen.getByRole('switch', { name: second }))
+      await go()
+      await waitFor(() => expect(saved()).toBe(true))
+      await waitFor(() => expect(screen.getByRole('button', { name: save })).toBeEnabled(), { timeout: 2000 })
+      await click(save)
+      await waitFor(() => expect(savedNext()).toBe(true))
+    },
+  )
 })
 
 it('a nap being typed stays when midnight passes', async () => {

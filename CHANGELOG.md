@@ -30,6 +30,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - Going back to the food list while a food is still being saved keeps the picker open, with what you have picked since.
 
 ### Fixed (health and water keep what you enter)
+- Height and weight target, health reminders and the weekly recap: a new target no longer puts back the height as it was before a change on another device, and a reminder you switch while the last change is still being saved is no longer switched back.
 - Saving a weight, a mood or a note no longer puts back, or empties, what another device saved for the same day: the daily log and the mood check-in send only what you changed.
 - A half-filled mood check-in is still there after a look at another tab. Before, it was gone.
 - Web: a day's first log, check-in or journal entry stays in the form when the save is refused. Before, the form was emptied.
