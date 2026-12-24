@@ -7,15 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
-### Fixed (changes made without a connection, on the web)
-- A habit ticked and then unticked offline stays unticked. Before, it came back as done.
-- A new item whose confirmation got lost on the way keeps what you did to it next. Before, an edit was lost, and a deleted item came back.
-- After more than an hour offline your changes are sent. Before, the first one could be refused with "You do not have permission to do that".
-- When the same field was changed on two devices, answering that question keeps the other fields of the same edit.
-- While LifeTrack is locked, waiting changes wait and go out after you unlock. Before, an edit was reported as deleted on another device, and a delete was dropped.
-- A repeating task completed offline here and also on another device gives one next task, without an error or a question.
-- Discarding a new item that was refused also removes the edits made to it, and correcting it sends it again.
-- A short outage of the server is tried again by itself instead of showing up as refused.
+### Added (smart notifications reach your phone with LifeTrack closed)
+- Tasks due today, overdue tasks, habits left, the planned workout, bills, budgets, interviews, follow-ups, topics to revise, goals and your health reminders now arrive as a push at their time. Before, they were made only while LifeTrack was open somewhere. Your categories, times and quiet hours apply, and nothing arrives twice when an app is open too. More than three at once are one push.
+- A module you locked stays private: it sends nothing, apart from the bedtime and wind-down reminders, which show no figures. With the lock on the whole app, a push about Finance, Jobs, Fitness or Health does not show its content.
+- For this the `send-reminders` function has to be deployed again. There is no migration.
 
 ### Changed (the alert at the top)
 - Web: the alert is a quiet card under the top bar, in line with the page, instead of a coloured strip above everything.
@@ -43,6 +38,16 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - Save and Add stay above the keyboard in the sleep, body and water forms.
 - Food matches are visible while you type; the categories are one line now.
 - The whole PIN pad fits on a small screen, with 0, Delete and "Forgot PIN?".
+
+### Fixed (changes made without a connection, on the web)
+- A habit ticked and then unticked offline stays unticked. Before, it came back as done.
+- A new item whose confirmation got lost on the way keeps what you did to it next. Before, an edit was lost, and a deleted item came back.
+- After more than an hour offline your changes are sent. Before, the first one could be refused with "You do not have permission to do that".
+- When the same field was changed on two devices, answering that question keeps the other fields of the same edit.
+- While LifeTrack is locked, waiting changes wait and go out after you unlock. Before, an edit was reported as deleted on another device, and a delete was dropped.
+- A repeating task completed offline here and also on another device gives one next task, without an error or a question.
+- Discarding a new item that was refused also removes the edits made to it, and correcting it sends it again.
+- A short outage of the server is tried again by itself instead of showing up as refused.
 
 ### Fixed (editing the same thing on two devices)
 - Editing a task, transaction, habit, goal, note, reminder or other record no longer undoes what was changed on another device while the form was open: only the fields you changed are saved.

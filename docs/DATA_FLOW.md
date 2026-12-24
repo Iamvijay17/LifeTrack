@@ -130,6 +130,7 @@ sequenceDiagram
   EF->>EF: dueReminders() in each user's timezone
   EF->>DB: INSERT notifications (dedupe_key reminder:id:date) → 23505 = already sent
   EF->>DB: UPDATE reminder via afterFire() (one-off → inactive, repeating → next date)
+  EF->>DB: calendar alerts and smart notifications due since the last run: read what could matter, INSERT under the apps' own keys
   EF->>Expo: batches of 100 messages for new rows only
   Expo-->>Phone: push (DeviceNotRegistered tokens are deleted)
   Note over App: Fallback: useReminderRunner ticks every 60 s and fires reminders 2 minutes after their time,<br/>de-duplicated by the same dedupe_key
