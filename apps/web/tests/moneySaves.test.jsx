@@ -1,0 +1,58 @@
+// Finance with the real store: what has been entered is not lost to another device or a forgotten button. (The kit is savesKit.jsx.)
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, expect, it, vi } from 'vitest'
+
+vi.mock('@/services/db', () => import('@lifetrack/data/testing/tableServer'))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
+
+import { addedElsewhere, elsewhere, server } from '@lifetrack/data/testing/tableServer'
+import { pickOption } from './pickers'
+import { TODAY, click, open, row, startEmpty } from './savesKit'
+import { CategoryBudgetDialog } from '@/features/finance/CategoryBudgetDialog'
+import { CategoryBudgets } from '@/features/finance/CategoryBudgets'
+import { TransactionDialog } from '@/features/finance/TransactionDialog'
+
+beforeEach(startEmpty)
+const budget = (month, category, amount_paise) => ({ month, category, amount_paise })
+
+it('a new category that was typed is saved, also without its own Add button', async () => {
+  await open({}, null, () => <TransactionDialog open txn={null} transactions={[]} today={TODAY} onOpenChange={() => {}} />, 'Save')
+  await userEvent.type(screen.getByLabelText(/^Amount/), '250')
+  await pickOption(userEvent, screen.getByLabelText('Category'), '__add_new__')
+  await userEvent.type(screen.getByPlaceholderText('New category name'), 'Gifts')
+  await click('Save')
+  await waitFor(() => expect(server.rows.transactions).toHaveLength(1))
+  expect(row('transactions')).toMatchObject({ category: 'Gifts', amount_paise: 25000 })
+})
+it('copying last month’s budgets keeps the one another device has set meanwhile', async () => {
+  const view = (rows) => (
+    <CategoryBudgets budgets={rows} transactions={[]} month="2026-12-01" overallPaise={0} money={(p) => `₹${p / 100}`} />
+  )
+  const last = [budget('2026-11-01', 'Food', 500000), budget('2026-11-01', 'Travel', 200000)]
+  await open({ budgets: last }, 'budgets', view, /Copy last month/)
+  addedElsewhere('budgets', budget('2026-12-01', 'Food', 800000))
+  await click(/Copy last month/)
+  const now = (category) => server.rows.budgets.find((b) => b.month === '2026-12-01' && b.category === category)?.amount_paise
+  await waitFor(() => expect(now('Travel')).toBe(200000))
+  expect(now('Food')).toBe(800000)
+  await screen.findByText(/of ₹8000/)
+})
+it('a budget saved unchanged keeps the amount set on another device', async () => {
+  const done = vi.fn()
+  const view = (rows) => (
+    <CategoryBudgetDialog
+      open
+      budget={{ id: rows[0].id, category: 'Food', allocated: rows[0].amount_paise }}
+      month="2026-12-01"
+      taken={['Food']}
+      transactions={[]}
+      onOpenChange={done}
+    />
+  )
+  await open({ budgets: [budget('2026-12-01', 'Food', 500000)] }, 'budgets', view, 'Save')
+  elsewhere('budgets', { amount_paise: 800000 })
+  await click('Save')
+  await waitFor(() => expect(done).toHaveBeenCalledWith(false))
+  expect(row('budgets').amount_paise).toBe(800000)
+})

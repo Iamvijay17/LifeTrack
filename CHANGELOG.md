@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (budgets and categories in Finance)
+- Web: a new category you typed is saved with the transaction or bill, also when you press Save without its own Add button. Before, the category chosen earlier was saved.
+- **Copy last month's** budgets no longer replaces a budget that another device has already set for this month.
+- Web: saving a category budget without changing it keeps the amount set on another device.
+
 ### Fixed (food and daily targets keep what you enter)
 - Saving one daily target no longer puts back the others, or the water goal, as they were before a change on another device.
 - Web: **Targets** and **Log food** open once your targets and foods have loaded. Before, the targets looked empty, and a food you had edited could be logged with the built-in numbers.

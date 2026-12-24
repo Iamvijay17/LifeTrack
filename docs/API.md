@@ -203,8 +203,8 @@ Not HTTP, but the only code that should combine rows. Defined in `packages/data/
 `src/data/client.ts`:
 
 `saveRow`, `deleteRow`, `createTask`, `setTaskStatus` (spawns the next recurrence, ignores `23505`), `setHabitStatus`, `startStudy` (one running timer; maps `23505`),
-`stopStudy`, `discardStudy`, `saveWorkout`, `saveHealth`, `addWater`, `logWater`, `removeWaterLog`, `saveNutritionGoals`, `saveFavoriteFoods`, `saveFoodCopy`,
-`deleteFood`, `setApplicationStatus`, `setMonthBudget`, `addSavingsFunds`, `seedDefaults`, `setGoalStatus`, `toggleMilestone`, `recordFocus`,
+`stopStudy`, `discardStudy`, `saveWorkout`, `saveHealth`, `addWater`, `logWater`, `removeWaterLog`, `saveNutritionGoals`, `saveFoodCopy`,
+`deleteFood`, `setApplicationStatus`, `setMonthBudget`, `copyBudgets`, `addSavingsFunds`, `seedDefaults`, `setGoalStatus`, `toggleMilestone`, `recordFocus`,
 `postDueRecurring`, `toggleRecurringRule`, `payRecurring` (one occurrence, once; ignores `23505`), `cancelRecurringRule`, `restartRecurringRule`, `fireDueReminders`, `toggleReminder`, `clearReadNotifications`, `markNotificationRead`, `markAllRead`.
 
 ## 9. Verification

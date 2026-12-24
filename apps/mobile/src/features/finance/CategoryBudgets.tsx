@@ -18,7 +18,7 @@ export function CategoryBudgets({ budgets, transactions, month, money }: { budge
   const [editing, setEditing] = useState<{ category: string; allocated?: number } | null>(null)
   const [menu, setMenu] = useState<any | null>(null)
   const [remove] = useAction((id: string) => store.remove('budgets', id))
-  const [copy, copying] = useAction(async (rows: any[]) => { for (const r of rows) await api.setMonthBudget(r.month, r.amount_paise, r.category) })
+  const [copy, copying] = useAction(api.copyBudgets)
   const rows: any[] = month ? categoryBudgets(budgets, transactions, month) : []
   const missing: any[] = month ? budgetsToCopy(budgets, month) : []
   // Built-in categories plus any already used for an expense, minus those that have a budget.

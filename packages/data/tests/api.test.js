@@ -236,6 +236,15 @@ describe('nutrition', () => {
     expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 2000, protein_goal_g: 80, carbs_goal_g: null })
     expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(2500)
   })
+  it('copied budgets never replace one that another device has set for the month', async () => {
+    await store.load('budgets')
+    const row = (category, amount_paise) => ({ month: '2026-12-01', category, amount_paise })
+    await adapter.insert('budgets', [row('Food', 800000)]) // another device; this one has not heard of it
+    await api.copyBudgets([row('Food', 500000), row('Travel', 200000)])
+    const amounts = (rows) => Object.fromEntries(rows.map((b) => [b.category, b.amount_paise]))
+    expect(amounts(db('budgets'))).toEqual({ Food: 800000, Travel: 200000 })
+    expect(amounts(store.peek('budgets'))).toEqual({ Food: 800000, Travel: 200000 })
+  })
   it('targets saved from a form: only the changed ones are sent, and the water goal only when it was changed', async () => {
     await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: 80, water_goal_ml: 2500 })
     const before = { calorie_goal: 1800, protein_goal_g: 70, water_goal_ml: 3000 } // as the form was filled, before the two were changed elsewhere
