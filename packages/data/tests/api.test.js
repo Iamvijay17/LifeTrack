@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApi } from '../src/api'
 import { createMemorySupabase } from '../src/testing/memorySupabase'
 import { createSupabaseAdapter } from '../src/supabaseAdapter'
+import { toAppError } from '../src/errors'
 import { withSchemaValidation } from '../src/validatingAdapter'
 import { setUserId } from '../src/session'
 import { insertSchemas, updateSchemas } from '@lifetrack/schemas'
@@ -184,6 +185,71 @@ describe('workouts', () => {
   it('never leaves a half-saved workout: failing sets roll the workout back', async () => {
     await expect(api.saveWorkout(w, [{ ...sets[0], reps: -1 }], undefined)).rejects.toThrow(/Invalid insert payload/)
     expect(db('workouts')).toHaveLength(0)
+  })
+  describe('set types and supersets', () => {
+    const bench = { ...sets[0], set_type: 'warmup', superset: 1 }
+    const row = { ...sets[0], exercise_name: 'Row', order_index: 1, superset: 1 }
+    /** What was sent to exercise_logs, without the id of the workout. */
+    const sent = (spy) => spy.mock.calls.filter(([t]) => t === 'exercise_logs').flatMap(([, rows]) => rows.map(({ workout_id: _id, ...r }) => r))
+    /** The database before migration 0043: PostgREST refuses the two columns, and the old function ignores them. */
+    const before0043 = () => {
+      const strip = ({ set_type: _t, superset: _s, ...r }) => r
+      const old = {
+        ...adapter,
+        list: async (t) => (await adapter.list(t)).map(strip),
+        insert: async (t, rows) => {
+          const column = t === 'exercise_logs' && ['set_type', 'superset'].find((c) => rows.some((r) => c in r))
+          if (column) throw toAppError({ code: 'PGRST204', message: `Could not find the '${column}' column of 'exercise_logs' in the schema cache` })
+          return (await adapter.insert(t, rows)).map(strip)
+        },
+        rpc: async (fn, args) => (await adapter.rpc(fn, { ...args, p_sets: args.p_sets.map(strip) })).map(strip),
+      }
+      store = makeStore(old); api = createApi(store)
+    }
+
+    it('stores them; every row then names both columns (a missing key in a bulk insert would be stored as null)', async () => {
+      const spy = vi.spyOn(adapter, 'insert')
+      await api.saveWorkout(w, [bench, row, { ...sets[0], order_index: 2, set_type: 'failure' }], undefined)
+      expect(sent(spy)).toEqual([bench, { ...row, set_type: 'normal' }, { ...sets[0], order_index: 2, set_type: 'failure', superset: null }])
+      expect(db('exercise_logs').map((s) => [s.set_type, s.superset])).toEqual([['warmup', 1], ['normal', 1], ['failure', null]])
+    })
+    it('a workout with nothing marked does not name the columns, also when it is copied from stored sets', async () => {
+      const spy = vi.spyOn(adapter, 'insert')
+      await api.saveWorkout(w, [{ ...sets[0], set_type: 'normal', superset: null }], undefined)
+      expect(sent(spy)).toEqual(sets)
+    })
+    it('an edit always sends the type, so the database can tell it from an older app', async () => {
+      const created = await api.saveWorkout(w, [bench, row], undefined)
+      const spy = vi.spyOn(adapter, 'rpc')
+      await api.saveWorkout(w, sets, created)
+      expect(spy.mock.calls[0][1].p_sets).toEqual([{ ...sets[0], set_type: 'normal', superset: null }])
+      expect(db('exercise_logs').map((s) => [s.set_type, s.superset])).toEqual([['normal', null]])
+    })
+
+    it('without migration 0043 an ordinary workout is saved and edited as always', async () => {
+      before0043()
+      const created = await api.saveWorkout(w, sets, undefined)
+      expect(db('exercise_logs')).toHaveLength(1)
+      await store.load('exercise_logs')
+      await api.saveWorkout({ ...w, name: 'Push v2' }, [{ ...sets[0], reps: 7 }], created)
+      expect(db('workouts')[0].name).toBe('Push v2')
+      expect(store.peek('exercise_logs').map((s) => s.reps)).toEqual([7])
+    })
+    it.each([['a set type', { ...sets[0], set_type: 'drop' }], ['a superset', { ...sets[0], superset: 1 }]])('without migration 0043 %s on a new workout says what to run and leaves nothing half saved', async (_, set) => {
+      before0043()
+      const e = await api.saveWorkout(w, [set], undefined).catch((x) => x)
+      expect(e.message).toMatch(/^Set types and supersets could not be saved.*0043_set_types_supersets\.sql.*To save the workout without them/)
+      expect(db('workouts')).toHaveLength(0)
+    })
+    it('without migration 0043 an edit keeps the sets and says that the marks are not in it', async () => {
+      before0043()
+      const created = await api.saveWorkout(w, sets, undefined)
+      await store.load('exercise_logs')
+      const e = await api.saveWorkout({ ...w, name: 'Push v2' }, [{ ...sets[0], reps: 7, set_type: 'warmup' }], created).catch((x) => x)
+      expect(e.message).toMatch(/saved without.*0043_set_types_supersets\.sql/)
+      expect(db('workouts')[0].name).toBe('Push v2')
+      expect(store.peek('exercise_logs').map((s) => s.reps)).toEqual([7])
+    })
   })
   it('a workout without sets is fine (cardio)', async () => {
     await api.saveWorkout({ ...w, kind: 'cardio', cardio_minutes: 30 }, [], undefined)

@@ -37,6 +37,21 @@ describe('fitness flows', () => {
     expect(tables.exercise_logs[0]).toMatchObject({ reps: 5 })
     expect(exercisesFromSets(tables.exercise_logs)).toEqual([{ name: 'Bench', sets: [{ reps: 5, weight: 80 }] }])
   })
+  it('set types and supersets go from the form to the table and back; a warm-up counts for nothing', async () => {
+    const { store, api, tables } = setup()
+    const exercises = [{ name: 'Bench', superset: 7, sets: [{ reps: '15', weight: '100', type: 'warmup', done: true }, { reps: '10', weight: '60' }, { reps: '8', weight: '40', type: 'drop' }] }, { name: 'Row', superset: 7, sets: [{ reps: '10', weight: '40', type: 'failure' }] }]
+    const v = workoutForm({ exercises })
+    await api.saveWorkout(workoutFormToPayload(v), workoutRows(v.exercises, []), undefined)
+    expect(tables.exercise_logs.map((s) => [s.exercise_name, s.set_type, s.superset])).toEqual([['Bench', 'warmup', 1], ['Bench', 'normal', 1], ['Bench', 'drop', 1], ['Row', 'failure', 1]])
+    expect(tables.exercise_logs.some((s) => 'done' in s)).toBe(false)
+    expect(exercisesFromSets(tables.exercise_logs)).toEqual([
+      { name: 'Bench', superset: 1, sets: [{ reps: 15, weight: 100, type: 'warmup' }, { reps: 10, weight: 60 }, { reps: 8, weight: 40, type: 'drop' }] },
+      { name: 'Row', superset: 1, sets: [{ reps: 10, weight: 40, type: 'failure' }] },
+    ])
+    await store.load('workouts'); await store.load('exercise_logs')
+    const wk = fitnessWeek({ workouts: store.peek('workouts') as any, logs: store.peek('exercise_logs') as any, plan: {}, today: TODAY, weekStartsOn: 1 })
+    expect(wk.stats).toMatchObject({ count: 1, vol: 1320 }) // 600 + 320 + 400
+  })
   it('routines store their exercises as JSON and validate the shape', async () => {
     const { store, tables } = setup()
     const v = routineFormSchema.parse({ ...blankRoutine(), name: 'Push day', exercises: [{ name: 'Bench', sets: '3', reps: '10', weight_kg: '60' }] })

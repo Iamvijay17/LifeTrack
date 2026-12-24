@@ -101,15 +101,16 @@ flowchart TD
   D --> R{"Start from a routine?"}
   R -- yes --> T["routineToFormExercises(routine): one set row per planned set"]
   R -- no --> X["Add exercises via ExercisePicker<br/>(my exercises first, then Free Exercise DB matches)"]
-  T --> E["Edit sets: reps × weight (kg)"]
+  T --> E["Edit sets: reps × weight (kg), type; join exercises into a superset"]
   X --> E
   E --> V["Zod validation (reps/weight ≥ 0, ≤ 1000)"]
+  E -. "✓ on a set" .-> Rest["Rest timer (restOnTick; not saved)"]
   V --> W{"Existing workout?"}
   W -- new --> I["INSERT workouts → INSERT exercise_logs (rolls back the workout if sets fail)"]
   W -- edit --> U["UPDATE workouts → RPC replace_exercise_logs (one transaction)"]
   I --> DB[("workouts + exercise_logs")]
   U --> DB
-  DB --> Derived["History, week tiles, personal records, per-exercise progress,<br/>steps estimate from cardio, daily score (all derived on read)"]
+  DB --> Derived["History, week tiles, personal records, per-exercise progress<br/>(without warm-up sets), steps estimate from cardio, daily score (all derived on read)"]
 ```
 
 `workoutRows()` links each set to a library exercise by case-insensitive name (`exercise_id` stays `null` when the name came from the database catalog and
@@ -130,6 +131,7 @@ sequenceDiagram
   EF->>EF: dueReminders() in each user's timezone
   EF->>DB: INSERT notifications (dedupe_key reminder:id:date) → 23505 = already sent
   EF->>DB: UPDATE reminder via afterFire() (one-off → inactive, repeating → next date)
+  EF->>DB: calendar alerts and smart notifications due since the last run: read what could matter, INSERT under the apps' own keys
   EF->>Expo: batches of 100 messages for new rows only
   Expo-->>Phone: push (DeviceNotRegistered tokens are deleted)
   Note over App: Fallback: useReminderRunner ticks every 60 s and fires reminders 2 minutes after their time,<br/>de-duplicated by the same dedupe_key

@@ -1,6 +1,6 @@
-import { useFieldArray } from 'react-hook-form'
 import { z } from 'zod'
 import { Plus, Trash2 } from 'lucide-react'
+import { withSupersets } from '@lifetrack/core/workoutSets'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Textarea } from '@/components/ui/form'
@@ -10,6 +10,8 @@ import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
+import { SupersetBlocks, SupersetMenu } from './Superset'
+import { useExerciseFields } from './useExerciseFields'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Name the routine').max(80),
@@ -21,6 +23,7 @@ const schema = z.object({
         sets: wholeNumber(20, 'Sets'),
         reps: wholeNumber(1000, 'Reps'),
         weight_kg: nonNegativeNumber(1000, 'Weight'),
+        superset: z.number().optional(),
       }),
     )
     .min(1, 'Add at least one exercise'),
@@ -29,6 +32,7 @@ const schema = z.object({
 const firstRowError = (row) => row?.name?.message ?? row?.sets?.message ?? row?.reps?.message ?? row?.weight_kg?.message
 const NEW_EXERCISE = { name: '', sets: 3, reps: 10, weight_kg: 0 }
 const BLANK = { name: '', notes: '', exercises: [NEW_EXERCISE] }
+const toRow = (v) => ({ ...v, exercises: withSupersets(v.exercises) })
 
 /** A routine template: a named list of exercises with planned sets, reps and weight. */
 export function RoutineDialog({ open, onOpenChange, routine, library }) {
@@ -36,8 +40,10 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
     register,
     control,
     handleSubmit,
+    getValues,
+    clearErrors,
     edit,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useDialogForm({
     open,
     schema,
@@ -45,12 +51,12 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
     recordKey: routine?.id,
     valuesFor: () => (routine ? { name: routine.name, notes: routine.notes ?? '', exercises: routine.exercises } : BLANK),
   })
-  const { fields, append, remove } = useFieldArray({ control, name: 'exercises' })
+  const { fields, append, remove, join, split, listRef } = useExerciseFields({ control, getValues, clearErrors })
 
   const [save, pending] = useAction(
     async (v) => {
-      if (routine) await saveEdit('routines', edit(), v)
-      else await store.insert('routines', v)
+      if (routine) await saveEdit('routines', edit(toRow), toRow(v))
+      else await store.insert('routines', toRow(v))
       onOpenChange(false)
     },
     { success: routine ? 'Routine updated' : 'Routine created' },
@@ -64,52 +70,56 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
       pending={pending}
       onSubmit={handleSubmit(save)}
       className="md:max-w-xl"
+      dirty={isDirty}
     >
       <Field label="Name" error={errors.name?.message}>
         <Input autoFocus placeholder="e.g. Push day, Full body A" {...register('name')} />
       </Field>
-      <div className="space-y-2">
+      <div ref={listRef} className="space-y-2">
         <p className="text-[13px] font-medium">Exercises</p>
-        {fields.map((f, i) => {
-          const rowError = firstRowError(errors.exercises?.[i])
-          return (
-            <div key={f.id}>
-              <div className="grid grid-cols-[1fr_3.5rem_3.5rem_4.5rem_2rem] items-start gap-1.5">
-                <ExercisePicker
-                  library={library}
-                  aria-label={`Exercise ${i + 1} name`}
-                  placeholder="Exercise"
-                  {...register(`exercises.${i}.name`)}
-                />
-                <Input type="number" inputMode="numeric" aria-label="Sets" placeholder="Sets" {...register(`exercises.${i}.sets`)} />
-                <Input type="number" inputMode="numeric" aria-label="Reps" placeholder="Reps" {...register(`exercises.${i}.reps`)} />
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  step="0.5"
-                  aria-label="Weight kg"
-                  placeholder="kg"
-                  {...register(`exercises.${i}.weight_kg`)}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Remove exercise"
-                  onClick={() => remove(i)}
-                  disabled={fields.length === 1}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+        <SupersetBlocks exercises={fields} onSplit={split}>
+          {(f, i, superset) => {
+            const rowError = firstRowError(errors.exercises?.[i])
+            return (
+              <div key={f.id} data-exercise={i}>
+                <div className="grid grid-cols-[1fr_3.5rem_3.5rem_4.5rem_2rem] items-start gap-1.5">
+                  <ExercisePicker
+                    library={library}
+                    aria-label={`Exercise ${i + 1} name`}
+                    placeholder="Exercise"
+                    {...register(`exercises.${i}.name`)}
+                  />
+                  <Input type="number" inputMode="numeric" aria-label="Sets" placeholder="Sets" {...register(`exercises.${i}.sets`)} />
+                  <Input type="number" inputMode="numeric" aria-label="Reps" placeholder="Reps" {...register(`exercises.${i}.reps`)} />
+                  <Input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.5"
+                    aria-label="Weight kg"
+                    placeholder="kg"
+                    {...register(`exercises.${i}.weight_kg`)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Remove exercise"
+                    onClick={() => remove(i)}
+                    disabled={fields.length === 1}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+                {rowError && (
+                  <p role="alert" className="mt-1 text-xs text-danger">
+                    {rowError}
+                  </p>
+                )}
+                {!superset && <SupersetMenu control={control} index={i} onJoin={join} />}
               </div>
-              {rowError && (
-                <p role="alert" className="mt-1 text-xs text-danger">
-                  {rowError}
-                </p>
-              )}
-            </div>
-          )
-        })}
+            )
+          }}
+        </SupersetBlocks>
         {errors.exercises?.message && <p className="text-xs text-danger">{errors.exercises.message}</p>}
         <Button type="button" variant="outline" size="sm" onClick={() => append(NEW_EXERCISE)}>
           <Plus className="h-3.5 w-3.5" />

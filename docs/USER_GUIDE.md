@@ -36,7 +36,7 @@ LifeTrack needs an internet connection. Offline you see a banner and changes can
 ## 4. Wellness
 
 - **Gym & Fitness:** set a **weekly plan** (routine / rest / flexible per day), build **routines**, then *Log workout* (sets of reps × kg). *This week* shows what you planned and did; *Progress* shows personal records and per-exercise charts; *Exercises* lets
-  you browse 876 exercises with start/end photos and add them to your list; *Body* stores measurements. The workout form has a **rest timer** (1:00 to 3:00, +15 s, skip), and personal records show an estimated one-rep max.
+  you browse 876 exercises with start/end photos and add them to your list; *Body* stores measurements. Tap a set's number to mark it as a warm-up, a drop set or to failure (warm-ups count for no record or total), and use *Superset* to join exercises. The ✓ on a set starts the **rest timer** (1:00 to 3:00, +15 s, skip), in a superset after the last exercise of the round. Personal records show an estimated one-rep max.
 - **Sleep & Health:** one log per day, dated the day you **woke up**: bedtime, wake time, water, steps, energy 1–5, weight. Set a sleep goal in Settings. On an Android phone, *Sleep & Health → Health Connect* can fill in steps, sleep and weight from your watch or other apps; it never replaces something you entered.
 - **Food & Nutrition:** 
   1. *Today* → tap **Add** on a meal (Breakfast, Lunch, Evening Snacks, Dinner) or use the quick-add chips (recent, frequent, favourites).
@@ -59,7 +59,7 @@ The **Bills & subscriptions** tab lists what is due next and what your bills cos
 
 **Notifications → Reminders**: title, type, priority, date, time, an optional note, and repeat (none/daily/weekdays/weekly/monthly/yearly). They arrive in your **Inbox** and, on the phone, as push notifications if you enabled push in *Settings* on that screen (the phone asks for permission only then).
 On the web, the **bell** opens a drawer with the same inbox. On the web and in the phone app, for each notification you can **Open** it, **Snooze** it (10 minutes to next week, or a date and time you pick), **Dismiss** it (it moves to **History**; Undo is offered), or mark it read or unread; in a phone's browser, swipe a card right to dismiss. **Search** and filter by category and priority; **History** keeps everything.
-Besides your reminders and calendar alerts, LifeTrack sends a few summaries from your other modules (tasks due, habits left, bills due, interview heads-ups, topics to revise, goals due) at the morning and evening times you choose. Under **Preferences** (**Settings** in the phone app) you can switch any category off, set **quiet hours**, and turn on **desktop notifications** (the browser asks permission only then). Details in `docs/NOTIFICATIONS.md`.
+Besides your reminders and calendar alerts, LifeTrack sends a few summaries from your other modules (tasks due, habits left, bills due, interview heads-ups, topics to revise, goals due) at the morning and evening times you choose. With push enabled on your phone they arrive there with LifeTrack closed, too. Under **Preferences** (**Settings** in the phone app) you can switch any category off, set **quiet hours**, and turn on **desktop notifications** (the browser asks permission only then). Details in `docs/NOTIFICATIONS.md`.
 If a reminder did not fire, see the FAQ below.
 
 ## 8. Insights

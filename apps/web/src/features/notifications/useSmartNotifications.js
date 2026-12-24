@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import {
   dueCandidates,
   sourceCandidates,
+  SOURCE_CLIENT_GRACE_MS,
   SOURCE_KINDS,
   SOURCE_TABLES,
   sourceTables,
@@ -46,6 +47,7 @@ function writeRaised(uid, raised, nowMs) {
  * and when). It reads the same rows the screens do and only loads the tables for categories you have not switched off.
  *  - Every notification has a key that names what it is about and which day, and the key is unique in the database. With the app open on a phone and
  *    a laptop, both try, one wins, nobody is told twice.
+ *  - The send-reminders server job raises the same ones under the same keys, and pushes them to the phone. It goes first: this hook waits two minutes.
  *  - A device also remembers the keys it has raised, so deleting a notification from the history does not bring it back on the next refresh.
  *  - A category whose tables have not loaded (or failed to) is skipped, not treated as empty: an unloaded habit log must never read as "nothing done".
  *  - A notification that says how things stand ("3 overdue tasks") is brought up to date, or marked read once there is nothing left (staleSources).
@@ -147,7 +149,7 @@ export function useSmartNotifications() {
         const { candidates, nowMs } = now
         await settle(now)
         const existing = new Set(store.peek('notifications').map((n) => n.dedupe_key))
-        for (const c of dueCandidates(candidates, nowMs)) {
+        for (const c of dueCandidates(candidates, nowMs, SOURCE_CLIENT_GRACE_MS)) {
           if (raised[c.key]) continue
           if (existing.has(c.key)) {
             raised[c.key] = c.expiresMs

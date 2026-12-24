@@ -52,7 +52,7 @@ export function RemindersTab() {
           {r[name].on && name !== 'water' ? <View style={{ flexDirection: 'row' }}><TimeField label={`${title} time`} value={r[name].time} onChange={(time) => set(name, { time })} /></View> : null}
         </View>
       ))}
-      <Txt variant="small" muted>Reminders arrive in LifeTrack’s notifications while the app is open on a device. Quiet hours are set with the other notification settings.</Txt>
+      <Txt variant="small" muted>Reminders arrive in LifeTrack’s notifications. With push on for this device they also arrive while LifeTrack is closed. Quiet hours are set with the other notification settings.</Txt>
       <Button title="Save reminders" loading={saving} disabled={!draft} onPress={() => submit()} />
     </Card>
   )

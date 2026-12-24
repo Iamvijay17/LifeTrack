@@ -91,8 +91,8 @@ apps/mobile/
 
 ## 4. `supabase`
 
-See [DATABASE.md](DATABASE.md) and [API.md](API.md). `functions/send-reminders/` = `index.ts` (Deno entry), `logic.js` (pure pipeline), `deno.json`/`deno.lock`, `index.test.ts`.
-`functions/_shared/` = `reminders.js`, `dates.ts` — **generated** by `scripts/sync-function-core.mjs`; do not edit.
+See [DATABASE.md](DATABASE.md) and [API.md](API.md). `functions/send-reminders/` = `index.ts` (Deno entry), `logic.js` and `smart.js` (pure pipeline), `deno.json`/`deno.lock`, `index.test.ts`.
+`functions/_shared/` = copies of the `core` and `utils` files the functions use — **generated** by `scripts/sync-function-core.mjs`; do not edit.
 `tests/` = `pglite/` (RLS, fixtures), `postgres/` (real-cluster concurrency), `api/` (HTTP RLS), `static/` (migration safety).
 
 ## 5. `scripts/`

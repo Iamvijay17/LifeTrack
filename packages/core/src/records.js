@@ -1,9 +1,10 @@
 // Personal records and per-exercise progress. Computed from logged sets (nothing extra is stored), so editing a workout corrects them.
+import { countingSets } from './workoutSets'
 
-/** Sets of completed workouts, oldest first, each with its workout date. Sets with no reps never count. */
+/** Sets of completed workouts, oldest first, each with its workout date. Warm-ups and sets with no reps never count. */
 function countedSets(logs, workouts) {
   const dates = new Map(workouts.filter((w) => w.status === 'completed').map((w) => [w.id, w.workout_date]))
-  return logs
+  return countingSets(logs)
     .filter((l) => dates.has(l.workout_id) && Number(l.reps) > 0)
     .map((l) => ({ name: l.exercise_name, reps: Number(l.reps), weight: Number(l.weight_kg) || 0, date: dates.get(l.workout_id) }))
     .sort((a, b) => a.date.localeCompare(b.date))

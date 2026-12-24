@@ -68,7 +68,7 @@ flowchart TD
   data["packages/data"] --> core & constants & utils & supa["@supabase/supabase-js"]
   schemas["packages/schemas"] --> utils & zod
   types["packages/types"] --> schemas
-  fn["supabase/functions/send-reminders"] -. "generated copy of reminders.js + dates.ts" .-> core
+  fn["supabase/functions/send-reminders"] -. "generated copies in _shared" .-> core
 ```
 
 - `@lifetrack/core` has **no** React and **no** Supabase imports. It receives raw table rows and returns derived values, which is why web and mobile show
