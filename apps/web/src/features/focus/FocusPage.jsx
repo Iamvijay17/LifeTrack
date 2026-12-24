@@ -8,6 +8,7 @@ import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { useAction } from '@/hooks/useAction'
+import { focusRecord } from '@lifetrack/core/focusTimer'
 import { recordFocus } from '@/services/api'
 import {
   MODE_LABEL,
@@ -47,18 +48,10 @@ export default function FocusPage() {
 
   const [record] = useAction(recordFocus)
   const timer = useFocusTimer({
-    onFinish: async (t, completed) => {
+    onFinish: async (t) => {
       sound.play(t.mode === 'focus' ? 'focusDone' : 'notify')
       if (t.mode === 'focus') {
-        const saved = await record({
-          plannedMinutes: t.plannedMinutes,
-          actualSeconds: t.plannedMinutes * 60,
-          completed,
-          taskId: t.taskId,
-          topicId: t.topicId,
-          label: t.label,
-          date: today,
-        })
+        const saved = await record(focusRecord(t, settings.timezone))
         if (saved) {
           toast.success('Focus session complete', { description: `${t.plannedMinutes} minutes recorded.` })
           celebrate({ count: 60 })
@@ -103,15 +96,7 @@ export default function FocusPage() {
     const t = timer.timer
     const spent = timer.stop()
     if (t.mode !== 'focus') return
-    const saved = await recordFocus({
-      plannedMinutes: t.plannedMinutes,
-      actualSeconds: spent,
-      completed: false,
-      taskId: t.taskId,
-      topicId: t.topicId,
-      label: t.label,
-      date: today,
-    })
+    const saved = await recordFocus(focusRecord({ ...t, spent, endsAt: Date.now() }, settings.timezone))
     // Only a session that was actually recorded is "saved".
     if (saved) toast.success('Stopped and saved')
     else toast('Stopped — under a minute, so nothing was recorded.')

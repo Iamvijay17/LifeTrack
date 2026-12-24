@@ -323,14 +323,22 @@ export function createApi(store) {
 
   // ------------------------------------------------------------ focus sessions
   /** Records a finished (or stopped-early) focus block. Blocks shorter than a minute are discarded as accidental.
-   * @param {{ plannedMinutes: number, actualSeconds: number, completed: boolean, taskId?: string | null, topicId?: string | null, label?: string, date: string }} input
+   * `id`: for a caller that may try again. A block that was saved under it already is not saved twice.
+   * @param {{ id?: string, plannedMinutes: number, actualSeconds: number, completed: boolean, taskId?: string | null, topicId?: string | null, label?: string, date: string, startedAt?: number }} input
    */
-  async function recordFocus({ plannedMinutes, actualSeconds, completed, taskId = null, topicId = null, label = '', date }) {
+  async function recordFocus({ id, plannedMinutes, actualSeconds, completed, taskId = null, topicId = null, label = '', date, startedAt }) {
     if (actualSeconds < MIN_RECORD_SECONDS && !completed) return null
-    return store.insert('focus_sessions', {
+    const row = {
       session_date: date, kind: 'focus', planned_minutes: plannedMinutes, actual_seconds: Math.min(actualSeconds, plannedMinutes * 60 + 5),
       completed, task_id: taskId, topic_id: topicId, label: label.slice(0, 120),
-    })
+      ...(id && { id }), ...(startedAt && { started_at: new Date(startedAt).toISOString() }),
+    }
+    try { return await store.insert('focus_sessions', row) }
+    catch (e) {
+      if (!id || e?.code !== '23505') throw e
+      await store.refetch('focus_sessions').catch(() => {}) // an earlier try had arrived after all
+      return row
+    }
   }
 
   // ------------------------------------------------------------- recurring

@@ -16,6 +16,7 @@ import { useToday } from '@/hooks/useToday'
 import { useHabits } from '@/features/habits/useHabits'
 import { useFocusTimer } from '@/features/focus/useFocusTimer'
 import { WIDGET_LABEL, companionSnapshot, moveWidget, toggleWidget, visibleWidgets } from '@/domain/companion'
+import { focusRecord } from '@lifetrack/core/focusTimer'
 import { recordFocus } from '@/services/api'
 import { fmtDay } from '@/lib/dates'
 import { sound } from '@/lib/interaction/SoundManager'
@@ -93,13 +94,13 @@ function Customize({ prefs, update, caps, onClose }) {
 }
 
 /** The widgets themselves. Rendered in this window, or in the floating one through a portal. */
-function Body({ prefs, update, snap, timer, today, editing, onCloseEdit, caps }) {
+function Body({ prefs, update, snap, timer, today, tz, editing, onCloseEdit, caps }) {
   const shown = visibleWidgets(prefs)
   const widgets = {
     add: <QuickAddWidget today={today} />,
     progress: <TasksWidget snap={snap} today={today} />,
     habits: <HabitsWidget snap={snap} today={today} />,
-    timer: <TimerWidget timer={timer} today={today} />,
+    timer: <TimerWidget timer={timer} tz={tz} />,
     upcoming: <UpcomingWidget snap={snap} today={today} />,
   }
   if (editing) return <Customize prefs={prefs} update={update} caps={caps} onClose={onCloseEdit} />
@@ -154,18 +155,10 @@ export default function CompanionPage() {
   // A block that ends is saved by whichever window finishes it first (the shared timer state is claimed), exactly as on the Focus page.
   const [record] = useAction(recordFocus)
   const timer = useFocusTimer({
-    onFinish: async (t, completed) => {
+    onFinish: async (t) => {
       sound.play(t.mode === 'focus' ? 'focusDone' : 'notify')
       if (t.mode !== 'focus') return toast('Break over. Ready for the next focus block?')
-      const saved = await record({
-        plannedMinutes: t.plannedMinutes,
-        actualSeconds: t.plannedMinutes * 60,
-        completed,
-        taskId: t.taskId,
-        topicId: t.topicId,
-        label: t.label,
-        date: today,
-      })
+      const saved = await record(focusRecord(t, settings.timezone))
       if (saved) {
         toast.success('Focus session complete', { description: `${t.plannedMinutes} minutes recorded.` })
         celebrate({ count: 40 })
@@ -267,6 +260,7 @@ export default function CompanionPage() {
           snap={snap}
           timer={timer}
           today={today}
+          tz={settings.timezone}
           editing={editing}
           onCloseEdit={() => setEditing(false)}
           caps={caps}
