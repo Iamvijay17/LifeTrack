@@ -38,7 +38,7 @@ export function ProfileCompletionWidget({ className }) {
         <ProgressRing value={completion.percent} size={56} stroke={6} label={`${completion.percent}% of setup complete`}>
           <span className="text-[13px] font-semibold tabular-nums">{completion.percent}%</span>
         </ProgressRing>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-[11rem] flex-1">
           <h2 className="text-sm font-semibold tracking-tight">Finish setting up LifeTrack</h2>
           <p className="mt-0.5 text-[13px] text-muted-foreground">
             {next

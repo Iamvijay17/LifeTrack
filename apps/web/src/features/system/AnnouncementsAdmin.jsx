@@ -121,9 +121,7 @@ function AnnouncementDialog({ open, onOpenChange, editing, onSaved }) {
       <div aria-label="Preview">
         <p className="mb-1.5 text-xs font-medium text-muted-foreground">Preview</p>
         {preview ? (
-          <div className="overflow-hidden rounded-lg border border-border">
-            <BannerCard banner={preview} onAction={() => {}} onDismiss={() => {}} />
-          </div>
+          <BannerCard banner={preview} onAction={() => {}} onDismiss={() => {}} />
         ) : (
           <p className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
             Add a key and a title to see it.
