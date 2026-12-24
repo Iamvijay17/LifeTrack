@@ -12,6 +12,12 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - A module you locked stays private: it sends nothing, apart from the bedtime and wind-down reminders, which show no figures. With the lock on the whole app, a push about Finance, Jobs, Fitness or Health does not show its content.
 - For this the `send-reminders` function has to be deployed again. There is no migration.
 
+### Changed (the alert at the top)
+- Web: the alert is a quiet card under the top bar, in line with the page, instead of a coloured strip above everything.
+- Web: overdue tasks have a **Plan them** button that opens Smart Recovery with new times. Before, "Open" led to the Planner, where you often already were. The Planner lists these tasks itself, so the alert stays away there.
+- A task that comes back every day is named once, in the alert and in its notification: "Daily review, 8 times since 16 Dec".
+- Web: on a narrow screen, "Finish setting up LifeTrack" is no longer squeezed beside its buttons.
+
 ### Fixed (seen on a small Android screen)
 - Phone: "overdue tasks" on Home opens the Planner on today, where they are listed. Before, it opened the day the Planner was last left on.
 - Phone: pulling down in the Journal loads the journal again.

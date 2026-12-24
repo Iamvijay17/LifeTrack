@@ -30,8 +30,10 @@ describe('sourceCandidates', () => {
 
   it('overdue tasks are their own high-priority digest', () => {
     const c = byKey(run({ tasks: [task({ id: 'a', title: 'Old one', due_date: '2026-11-01' }), task({ id: 'b', title: 'Older', due_date: '2026-10-20', status: 'in_progress' }), task({ id: 'c', due_date: '2026-10-01', status: 'done' })] }))
-    expect(c[`src:tasks-overdue:${D}`]).toMatchObject({ title: '2 overdue tasks', priority: 'high', body: 'Old one · Older' })
+    expect(c[`src:tasks-overdue:${D}`]).toMatchObject({ title: '2 overdue tasks', priority: 'high', body: 'Older · Old one' })
     expect(byKey(run({ tasks: [task({ due_date: '2026-11-01' })] }))[`src:tasks-overdue:${D}`].title).toBe('1 overdue task')
+    const reviews = ['2026-11-09', '2026-11-08', '2026-11-10'].map((d) => task({ id: d, title: `Daily review: ${d}`, due_date: d }))
+    expect(byKey(run({ tasks: reviews }))[`src:tasks-overdue:${D}`].body).toBe('Daily review, 3 times since 8 Nov') // one task on three days
   })
 
   it('habits still to do arrive in the evening and only while some are left', () => {

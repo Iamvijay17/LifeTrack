@@ -7,6 +7,7 @@ import { addDays, dateStrInTz, fmtClock, fmtDay, formatMoney, localDayMinutes, m
 import { todayAgenda } from './agenda'
 import { isBill } from './bills'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
+import { overdueLine } from './overdueLine'
 import { healthCandidates } from './healthWellness'
 import { healthRecapCandidates, healthRecapPrefs } from './healthInsights'
 import { LOG_TABLES, loggingCandidates, logNudgeEnabled } from './logNudge'
@@ -104,7 +105,7 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
         kind: 'task',
         priority: 'high',
         title: plural(late.length, 'overdue task'),
-        body: names(late.map((t) => t.title)),
+        body: overdueLine(late),
         link: '/planner',
         dueMs: morning,
         expiresMs: endOfDay,

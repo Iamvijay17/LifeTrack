@@ -38,7 +38,8 @@ jest.mock('../src/lib/supabase', () => ({
   supabase: null,
   authService: { updateDisplayName: jest.fn(async () => {}) },
 }))
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useSegments: () => [], useLocalSearchParams: () => ({}), useFocusEffect: () => {} }))
+const mockPath = { value: '/' }
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, usePathname: () => mockPath.value, useSegments: () => [], useLocalSearchParams: () => ({}), useFocusEffect: () => {} }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }))
@@ -58,6 +59,7 @@ const wrap = (ui: React.ReactNode) => (
 const b = (o: Record<string, unknown> = {}) => ({ key: 'k1', kind: 'promo', severity: 'info', title: 'Hello there', body: 'Some body', icon: 'info', primary: null, secondary: null, ...o })
 
 beforeEach(async () => {
+  mockPath.value = '/'
   mockTables = {}
   mockSlow = {}
   mockBroken = []
@@ -150,6 +152,30 @@ const account = ({ budget = true, routine = true, career = true, weight = true }
 }
 const host = async () => await render(wrap(<><BannerSlot /><SmartUiHost delayMs={0} /></>))
 const slot = { timeout: 8000 }
+
+describe('overdue tasks', () => {
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const late = () => {
+    account()
+    mockTables.tasks = [3, 4, 5].map((n) => ({ id: `t${n}`, user_id: 'u', title: `Daily review: ${day(-n)}`, status: 'pending', priority: 'medium', due_date: day(-n) }))
+    mockTables.notifications = [{ id: 'n1', user_id: 'u', dedupe_key: `src:tasks-overdue:${day(0)}`, kind: 'task', priority: 'high', title: '3 overdue tasks', body: 'as it was this morning', link: '/planner', read_at: null, dismissed_at: null, snoozed_until: null, created_at: new Date().toISOString() }]
+  }
+  it('are named in one line, with a way to the Planner', async () => {
+    late()
+    await host()
+    expect(await screen.findByText('3 overdue tasks', {}, slot)).toBeTruthy()
+    expect(screen.getByText(/^Daily review, 3 times since /)).toBeTruthy()
+    await fireEvent.press(screen.getByLabelText('Open'))
+    expect(mockRouter.push).toHaveBeenCalledWith('/planner')
+  })
+  it('are not announced above the Planner, which lists them itself', async () => {
+    late()
+    mockPath.value = '/planner'
+    await host()
+    await act(async () => { await new Promise((r) => setTimeout(r, 1500)) })
+    expect(screen.queryByTestId('banner-slot')).toBeNull()
+  })
+})
 
 describe('missing information, end to end', () => {
   it('raises a banner naming what is missing; its button opens only that form; saving removes the banner', async () => {

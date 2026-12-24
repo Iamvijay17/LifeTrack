@@ -1,6 +1,6 @@
 # Smart UI: banners, announcements and setup help
 
-One banner slot at the top of the web app and of each phone tab, a "what is missing" engine behind it, an announcements table an administrator
+One banner slot, under the top bar of the web app and at the top of each phone tab, a "what is missing" engine behind it, an announcements table an administrator
 manages, and the notification centre and preferences it links into. Web and phone share the rules (`packages/core`) and the account's saved state.
 
 ## What it does
@@ -9,6 +9,9 @@ manages, and the notification centre and preferences it links into. Web and phon
   (important unread notifications, high-priority tasks due today or tomorrow, a goal due within 7 days, a goal behind pace or overdue) and one-off
   local messages ("Your profile is complete"). The engine (`selectBanners`) keeps the loudest tier only (critical > warning > info/success > promo),
   one banner per group, at most 3, shown as a carousel when there is more than one.
+- **Overdue tasks.** The morning notification about them becomes a banner counted from the tasks as they are now, with a task that comes back every day
+  named once (`overdueLine`). On the web its button is "Plan them" (Smart Recovery). It stays away from the Planner and Smart Recovery, which show the
+  tasks themselves, and any banner drops a button that leads to the page you are on.
 - **Missing information.** Setup sections: profile (name), routine (wake, bedtime), finance (monthly budget), fitness (weight), career (a Career goal).
   One open section raises a banner naming exactly what is missing; several raise ONE checklist banner. "Add now" opens a sheet/dialog with only the
   missing fields, validates, saves through the normal data layer and the banner leaves by itself because the rules now find nothing missing.

@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import Constants from 'expo-constants'
+import { usePathname } from 'expo-router'
 import { DAY_MS, selectBanners } from '@lifetrack/core/banners'
 import { announcementBanners, signalBanners } from '@lifetrack/core/bannerSources'
 import { setupBanners } from '@lifetrack/core/setupCompletion'
@@ -27,6 +28,7 @@ export function useBannerSource() {
   const locals = useLocalBanners()
   const today = useToday()
   const nowMs = useNow(30_000)
+  const path = usePathname() // what a tab shows by itself is not said again above it
   const tasks = useTable<any>('tasks')
   const goals = useTable<any>('goals')
   const milestones = useTable<any>('milestones')
@@ -50,8 +52,8 @@ export function useBannerSource() {
         : []),
       ...locals,
     ]
-    return (selectBanners as (...a: unknown[]) => { visible: any[]; hidden: any[] })(candidates, { nowMs, state, path: '/', session: bannerStore.session() })
-  }, [user, ready, completion, age, announcements, version, tasks, goals, milestones, sessions, notifications, today, nowMs, locals, state])
+    return (selectBanners as (...a: unknown[]) => { visible: any[]; hidden: any[] })(candidates, { nowMs, state, path, session: bannerStore.session() })
+  }, [user, ready, completion, age, announcements, version, tasks, goals, milestones, sessions, notifications, today, nowMs, locals, state, path])
 
   useEffect(() => { publishFeed(result) }, [result])
   useEffect(() => () => publishFeed({ visible: [], hidden: [] }), [])

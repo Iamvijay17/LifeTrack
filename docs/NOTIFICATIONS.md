@@ -178,6 +178,7 @@ press while the drawer is open. It still closes on Escape or a click outside, re
   closed phone is still unproven live, see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) U3.
 * A summary says how things stood when it was made. An open app brings it up to date or marks it read once its work is done; the server does neither.
 * An interview that is moved after its heads-up went out gets no second one.
+* The server writes a date as "14 Nov", whatever date format was chosen under Appearance.
 * Deleting a notification from History does not stop another device that has never seen it from making today's summary again, and a deleted budget warning is
   made again at the next morning or evening time while the budget is still over. Dismiss is the normal way.
 * Desktop notifications need an open tab. No Web Push.

@@ -247,6 +247,37 @@ describe('signals from the person’s own data', () => {
     expect(run({ notifications: [note({ created_at: new Date(NOW - 2 * DAY_MS).toISOString() })] })).toEqual([])
     expect(run({ notifications: [note({ link: 'https://evil.example' })] })[0].primary.action.to).toBe('/notifications')
   })
+  describe('the digest of overdue tasks', () => {
+    const digest = (o) => note({ dedupe_key: `src:tasks-overdue:${TODAY}`, title: '9 overdue tasks', body: 'as it was this morning', priority: 'high', link: '/planner', ...o })
+    const late = (title, due_date, o) => task({ id: `${title}${due_date}`, title, due_date, priority: 'medium', ...o })
+    const web = (data) => signalBanners(data, { today: TODAY, nowMs: NOW, recovery: '/recovery', bell: true })
+    const reviews = ['2026-12-12', '2026-12-10', '2026-12-11'].map((d) => late(`Daily review: ${d}`, d))
+    it('names a task that comes back every day once, and leads to new times', () => {
+      const [b] = web({ notifications: [digest()], tasks: reviews })
+      expect(b).toMatchObject({ title: '3 overdue tasks', body: 'Daily review, 3 times since 10 Dec', icon: 'clock', secondary: null })
+      expect(b.primary).toEqual({ label: 'Plan them', action: { type: 'route', to: '/recovery' } })
+    })
+    it('names the first two kinds, oldest first, and counts the rest', () => {
+      const tasks = [late('Call bank', '2026-12-14'), late('Pay rent', '2026-12-01'), ...reviews, late('Book flights', '2026-12-13')]
+      expect(web({ notifications: [digest()], tasks })[0].body).toBe('Pay rent · Daily review ×3 · +2 more')
+    })
+    it('counts the tasks as they are now, and one is named as it is', () => {
+      const tasks = [late('Pay rent', '2026-12-14'), late('Old', '2026-12-13', { status: 'done' }), late('Today', TODAY)]
+      expect(web({ notifications: [digest()], tasks })[0]).toMatchObject({ title: '1 overdue task', body: 'Pay rent' })
+    })
+    it('without the tasks (not loaded, locked) the notification speaks for itself', () => {
+      expect(web({ notifications: [digest()] })[0]).toMatchObject({ title: '9 overdue tasks', body: 'as it was this morning' })
+    })
+    it('stays away from the pages that show these tasks themselves', () => {
+      const shown = (path) => selectBanners(web({ notifications: [digest()], tasks: reviews }), { nowMs: NOW, path }).visible.length
+      expect([shown('/'), shown('/finance'), shown('/planner'), shown('/recovery')]).toEqual([1, 1, 0, 0])
+    })
+    it('an app without Smart Recovery opens the Planner, and one without a bell offers all notifications', () => {
+      const [b] = run({ notifications: [digest()], tasks: reviews })
+      expect(b.primary).toEqual({ label: 'Open', action: { type: 'route', to: '/planner' } })
+      expect(b.secondary.label).toBe('All notifications')
+    })
+  })
   it('high-priority tasks due today: one banner counting them; tomorrow only when none is due today', () => {
     const [b] = run({ tasks: [task(), task({ id: 't2', title: 'Book flights' }), task({ id: 't3', priority: 'low' }), task({ id: 't4', status: 'done' })] })
     expect(b).toMatchObject({ kind: 'deadline', title: '2 high-priority tasks due today' })
