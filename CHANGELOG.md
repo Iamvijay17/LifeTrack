@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (exercise progress on the phone)
+In Gym & Fitness → History, tap a personal record or **Exercise progress** to see how an exercise has moved over your training days: top weight, volume, top reps and estimated one-rep max. Any exercise you have trained can be picked. The same numbers as the web's Progress tab.
+
 ### Fixed (focus timer)
 - **Phone: a finished session is no longer lost without a connection.** It said "25 minutes recorded" even when saving had failed. Now it is kept on the phone, with "Save now", and saved the next time Focus is opened.
 - **Phone: the timer belongs to the person who started it.** On a shared phone it could be saved to the account of whoever signed in next. Signing out also cancels the timer notifications.
