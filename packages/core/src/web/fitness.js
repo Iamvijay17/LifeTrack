@@ -1,32 +1,19 @@
 // Pure fitness logic (no React, no Supabase): volume, weekly stats, plan labels, workout <-> form conversions.
 import { addDays, eachDay, fmtDay, weekday } from '@lifetrack/utils'
+import { volume } from '../workoutSets'
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-// ------------------------------------------------------------------- sets
-/** Total lifted: Σ reps × weight. */
-export const volume = (sets) => sets.reduce((a, s) => a + s.reps * Number(s.weight_kg), 0)
-
-const byOrder = (a, b) => a.order_index - b.order_index || a.set_number - b.set_number
-
-/** exercise_logs rows -> [{ name, sets: [{ reps, weight }] }] in the order they were performed. */
-export function groupSets(sets) {
-  const by = new Map()
-  for (const s of [...sets].sort(byOrder))
-    by.set(s.exercise_name, [...(by.get(s.exercise_name) ?? []), { reps: s.reps, weight: Number(s.weight_kg) }])
-  return [...by.entries()].map(([name, ss]) => ({ name, sets: ss }))
-}
-
-/** "8×60kg, 8×60kg" per exercise, for the history list. */
-export const summarizeSets = (sets) =>
-  groupSets(sets).map(({ name, sets: ss }) => ({ name, text: ss.map((s) => `${s.reps}×${s.weight}kg`).join(', ') }))
-
-/** exercise_logs rows indexed by workout id. */
-export function setsByWorkout(logs) {
-  const m = new Map()
-  for (const s of logs) m.set(s.workout_id, [...(m.get(s.workout_id) ?? []), s])
-  return m
-}
+// The sets themselves (volume, types, supersets, form <-> rows) are shared with the phone, under this module's own names.
+export {
+  exercisesFromSets as groupSets,
+  routineToExercises as routineToFormExercises,
+  setCountText,
+  setsByWorkout,
+  summarizeSets,
+  volume,
+  workoutRows as formExercisesToLogs,
+} from '../workoutSets'
 
 // ------------------------------------------------------------- weekly plan
 /** The plan for a date's weekday: a routine id, 'rest', or undefined (flexible). */
@@ -92,27 +79,7 @@ export function libraryGroups(exercises) {
   return groups.map((group) => ({ group, items: sorted.filter((e) => (e.muscle_group || 'Other') === group) }))
 }
 
-// ------------------------------------------------- workout form <-> database
-/** A routine's template -> the exercise rows of the workout form (each set pre-filled with the planned reps/weight). */
-export const routineToFormExercises = (routine) =>
-  routine.exercises.map((e) => ({
-    name: e.name,
-    sets: Array.from({ length: Math.max(1, Number(e.sets) || 1) }, () => ({ reps: Number(e.reps) || 0, weight: Number(e.weight_kg) || 0 })),
-  }))
-
-/** Workout form exercise rows -> exercise_logs rows (linking to the library by case-insensitive name). */
-export const formExercisesToLogs = (exercises, library) =>
-  exercises.flatMap((e, oi) =>
-    e.sets.map((s, si) => ({
-      exercise_name: e.name,
-      exercise_id: library.find((l) => l.name.toLowerCase() === e.name.toLowerCase())?.id ?? null,
-      order_index: oi,
-      set_number: si + 1,
-      reps: s.reps,
-      weight_kg: s.weight,
-    })),
-  )
-
+// -------------------------------------------------------- measurement form
 const MEASURE_FIELDS = ['chest_cm', 'waist_cm', 'hips_cm', 'arm_cm', 'thigh_cm', 'body_fat_pct']
 
 /**

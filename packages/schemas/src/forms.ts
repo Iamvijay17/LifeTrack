@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { dateStrInTz, isValidDay, lpaToPaise, paiseToInput, paiseToLpa, parseMoney, parseTags, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch, sleepMinutes, SLEEP_NUMBER_FIELDS, timeStrInTz, zonedToIso } from '@lifetrack/utils'
-import { MEAL_TYPES, NOTIFICATION_PRIORITIES, PRIORITY_VALUES, RECURRING_FREQUENCIES, REMINDER_REPEATS, TASK_CATEGORIES, TASK_RECURRENCES } from './tables'
+import { MEAL_TYPES, NOTIFICATION_PRIORITIES, PRIORITY_VALUES, RECURRING_FREQUENCIES, REMINDER_REPEATS, SET_TYPE_VALUES, TASK_CATEGORIES, TASK_RECURRENCES } from './tables'
 
 // Form-level validation + payload mapping shared by web and mobile. Forms hold strings ('' = empty);
 // *ToPayload converts them to the exact shape the database accepts (validated in tests against insertSchemas).
@@ -301,10 +301,12 @@ const optWhole = (max: number, label: string) => z.union([z.literal(''), whole(m
 export const exerciseFormSchema = z.object({ name: z.string().trim().min(1, 'Name the exercise').max(80), muscle_group: z.string(), equipment: z.string().max(60) })
 export const blankExercise = () => ({ name: '', muscle_group: 'Chest', equipment: '' })
 
+/** Exercises next to each other with the same number are one superset (see workoutSets.js in core). */
+const superset = z.number().int().positive().optional()
 export const routineFormSchema = z.object({
   name: z.string().trim().min(1, 'Name the routine').max(80),
   notes: z.string().max(1000),
-  exercises: z.array(z.object({ name: z.string().trim().min(1, 'Exercise name'), sets: whole(20, 'Sets'), reps: whole(1000, 'Reps'), weight_kg: nonNeg(1000, 'Weight') })).min(1, 'Add at least one exercise'),
+  exercises: z.array(z.object({ name: z.string().trim().min(1, 'Exercise name'), sets: whole(20, 'Sets'), reps: whole(1000, 'Reps'), weight_kg: nonNeg(1000, 'Weight'), superset })).min(1, 'Add at least one exercise'),
 })
 export type RoutineForm = z.input<typeof routineFormSchema>
 export const blankRoutine = (): RoutineForm => ({ name: '', notes: '', exercises: [{ name: '', sets: 3, reps: 10, weight_kg: 0 }] })
@@ -318,7 +320,7 @@ export const workoutFormSchema = z.object({
   cardio_minutes: optWhole(1440, 'Cardio minutes'),
   cardio_distance_km: optNum(1000, 'Distance'),
   notes: z.string().max(2000),
-  exercises: z.array(z.object({ name: z.string().trim().min(1, 'Exercise name'), sets: z.array(z.object({ reps: whole(1000, 'Reps'), weight: nonNeg(1000, 'Weight') })) })),
+  exercises: z.array(z.object({ name: z.string().trim().min(1, 'Exercise name'), superset, sets: z.array(z.object({ reps: whole(1000, 'Reps'), weight: nonNeg(1000, 'Weight'), type: z.enum(SET_TYPE_VALUES).optional() })) })),
 })
 export type WorkoutForm = z.input<typeof workoutFormSchema>
 export const blankWorkout = (date: string): WorkoutForm => ({ workout_date: date, routine_id: '', name: 'Workout', kind: 'strength', duration_minutes: '', cardio_minutes: '', cardio_distance_km: '', notes: '', exercises: [] })
