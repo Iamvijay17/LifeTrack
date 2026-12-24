@@ -9,7 +9,6 @@ const FILES = [
   ['packages/core/src/reminders.js', 'supabase/functions/_shared/reminders.js'],
   ['packages/core/src/notifications.js', 'supabase/functions/_shared/notifications.js'],
   ['packages/core/src/logNudge.js', 'supabase/functions/_shared/logNudge.js'],
-  ['packages/utils/src/dates.ts', 'supabase/functions/_shared/dates.ts'],
   ['packages/core/src/webauthn.js', 'supabase/functions/_shared/webauthn.js'],
   ['packages/core/src/devicekey.js', 'supabase/functions/_shared/devicekey.js'],
 ]
@@ -17,8 +16,13 @@ const FILES = [
 // ---- the routine automation job (supabase/functions/run-automations): the SAME executor, rules and report builders the apps use.
 // Their imports are written for a bundler (`./goals`, `@lifetrack/core/automation`); Deno wants real file names, so each copy gets its imports
 // rewritten, and everything lands flat in _shared/auto/. The people-facing code is never edited there: change the source and re-run this script.
-// send-reminders takes the calendar alert rules (calendarAlerts.js and what it imports) from the same folder.
-const AUTO_ENTRIES = ['packages/data/src/serverAutomation.js', 'packages/data/src/serverDb.js', 'packages/core/src/calendarAlerts.js']
+// send-reminders takes the calendar alert and smart notification rules (and what they import) from the same folder.
+const AUTO_ENTRIES = [
+  'packages/data/src/serverAutomation.js',
+  'packages/data/src/serverDb.js',
+  'packages/core/src/calendarAlerts.js',
+  'packages/core/src/notificationSources.js',
+]
 const AUTO_DIR = 'supabase/functions/_shared/auto/'
 const AUTO_RENAME = { 'packages/data/src/automation.js': 'executor.js' } // core/automation.js already owns that name
 const destName = (rel) => AUTO_RENAME[rel] ?? basename(rel)

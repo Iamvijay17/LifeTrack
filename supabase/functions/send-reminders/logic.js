@@ -1,5 +1,6 @@
-// Pure reminder → notification → push pipeline. No imports and no I/O: everything is injected, so it runs the same in
+// Pure reminder → notification → push pipeline. No I/O: everything is injected, so it runs the same in
 // Deno (index.ts) and in Node tests. The reminder rules themselves come from @lifetrack/core via `core` (see scripts/sync-function-core.mjs).
+import { smartNotifications } from './smart.js'
 
 export const CHUNK = 100 // Expo accepts up to 100 messages per request
 export const DEFAULT_TZ = 'Asia/Kolkata'
@@ -18,9 +19,12 @@ export const lockedModuleKeys = (sec) => (!sec?.app_lock_enabled ? [] : sec.lock
  *                  notifiedKeys(userIds, keys) → Set of `${userId}|${key}`, listLogRows(userIds, fromDate) → { transactions, food, health } rows with user_id.
  *                  Optional, for calendar alerts (they only run when both exist): listCalendarAlertRows(nowMs) → { tasks, events, exceptions } rows with
  *                  user_id, of everyone, that could have an alert due now; notifiedKeys as above.
+ *                  Optional, for smart notifications (smart.js; they only run when both exist, with listPushUserIds and listSecurity as above):
+ *                  readRows({ table, columns, ids, filters }) → the rows of those people; lastSmartAt() → the `smartAt` (ms) of the last run, or null.
  * @param deps.push { send(messages) → Promise<Array<{status:'ok'|'error', details?:{error?:string}}>> } (same order as messages)
  * @param deps.core { dueReminders, afterFire, reminderNotification, notificationSettings, mayInterrupt, todayStr, timeStrInTz, loggingCandidates, logNudgeEnabled,
- *                    dueCalendarAlerts, alertNotification, categoryEnabled }
+ *                    dueCalendarAlerts, alertNotification, categoryEnabled, deliveryMessages } and, for smart notifications, everything notificationSources.js
+ *                    exports, healthLogsWithDrinks, addDays, monthStart, monthEnd and weekday
  */
 export async function runReminders({ db, push, core, nowMs = Date.now() }) {
   const now = new Date(nowMs)
@@ -44,6 +48,15 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     }
     return zones.get(tz)
   }
+
+  // The people with a phone registered, with their settings loaded: read once a run, for the nudge and the smart notifications.
+  let phoneUsers
+  const phones = () => (phoneUsers ??= (async () => {
+    const ids = await db.listPushUserIds()
+    const unknown = ids.filter((id) => !settings.has(id))
+    if (unknown.length) for (const [id, row] of await db.listSettings(unknown)) settings.set(id, row)
+    return ids
+  })())
 
   for (const r of reminders) {
     try {
@@ -80,10 +93,23 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
   if (db.listPushUserIds && db.listSecurity && db.notifiedKeys && db.listLogRows) {
     stats.logNudges = 0
     try {
-      await logNudges({ db, core, settings, zoneOf, now, nowMs, stats, created })
+      await logNudges({ db, core, settings, phones, zoneOf, now, nowMs, stats, created })
     } catch {
       stats.failed++ // best effort: reminders above are already saved, and the next minute tries again
     }
+  }
+
+  // Tasks due, habits left, bills, interviews and the other smart notifications: the same rules and keys as the apps, so here too whichever comes first wins.
+  if (db.readRows && db.lastSmartAt) {
+    stats.smart = 0
+    const failed = stats.failed
+    try {
+      await smartNotifications({ db, core, settings, phones, zoneOf, nowMs, stats, created })
+    } catch {
+      stats.failed++
+    }
+    // Everything up to now is dealt with. The next run starts from here; without it, it looks back over the whole window again.
+    if (stats.failed === failed) stats.smartAt = now.toISOString()
   }
 
   // Quiet hours: the notification is in the inbox either way, but only an urgent one (if the person allows it) is pushed to their phone.
@@ -98,10 +124,7 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     const tokens = await db.listTokens([...new Set(toPush.map((n) => n.user_id))])
     const byUser = new Map()
     for (const t of tokens) byUser.set(t.user_id, [...(byUser.get(t.user_id) ?? []), t.token])
-    const messages = toPush.flatMap((n) => (byUser.get(n.user_id) ?? []).map((to) => ({
-      to, title: n.title, body: n.body || '', sound: 'default', priority: 'high', channelId: 'reminders',
-      data: { notificationId: n.id, kind: n.kind, link: n.link, priority: n.priority ?? 'normal' },
-    })))
+    const messages = pushMessages(toPush, core).flatMap(({ userId, ...message }) => (byUser.get(userId) ?? []).map((to) => ({ to, ...message })))
     const dead = new Set()
     for (let i = 0; i < messages.length; i += CHUNK) {
       const batch = messages.slice(i, i + CHUNK)
@@ -115,6 +138,25 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
     if (dead.size) { await db.deleteTokens([...dead]); stats.tokensRemoved = dead.size }
   }
   return stats
+}
+
+/**
+ * What to push for these notifications: one message each. The smart ones of a person's morning or evening fall due in the same minute, so more than three
+ * of them become a single message, as they do on the web, and those that would read the same (a locked module's) are sent once.
+ */
+function pushMessages(rows, core) {
+  const message = (n, data) => ({ userId: n.user_id, title: n.title, body: n.body || '', sound: 'default', priority: 'high', channelId: 'reminders', data })
+  const single = (n) => message(n, { notificationId: n.id, kind: n.kind, link: n.link, priority: n.priority ?? 'normal' })
+  const isSmart = (n) => n.dedupe_key?.startsWith('src:')
+  const out = rows.filter((n) => !isSmart(n)).map(single)
+  const smart = rows.filter(isSmart)
+  for (const userId of new Set(smart.map((n) => n.user_id))) {
+    const mine = smart.filter((n) => n.user_id === userId)
+    const distinct = mine.filter((n, i) => mine.findIndex((m) => m.title === n.title && m.body === n.body) === i)
+    for (const m of core.deliveryMessages({ announce: distinct, release: [] }))
+      out.push(m.rows.length === 1 ? single(m.rows[0]) : message({ user_id: userId, title: m.title, body: m.body }, { link: m.link, priority: m.priority }))
+  }
+  return out
 }
 
 /** How many alerts are looked up at once: their keys go in the URL. */
@@ -164,10 +206,8 @@ async function calendarAlerts({ db, core, settings, zoneOf, nowMs, stats, create
 }
 
 /** Raises the "not logged today" notification for people with a phone registered, in the first minutes after their evening time. */
-async function logNudges({ db, core, settings, zoneOf, now, nowMs, stats, created }) {
-  const ids = await db.listPushUserIds()
-  if (!ids.length) return
-  for (const [id, row] of await db.listSettings(ids)) settings.set(id, row) // quiet hours below need these too
+async function logNudges({ db, core, settings, phones, zoneOf, now, nowMs, stats, created }) {
+  const ids = await phones()
   const prefsOf = (id) => settings.get(id)?.notification_prefs ?? {}
   const settingsOf = (id) => core.notificationSettings(settings.get(id)?.notification_settings)
 

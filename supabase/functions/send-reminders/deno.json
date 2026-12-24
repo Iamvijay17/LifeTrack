@@ -1,6 +1,6 @@
 {
   "imports": {
-    "@lifetrack/utils": "../_shared/dates.ts",
+    "@lifetrack/utils": "../_shared/utils/index.ts",
     "date-fns": "npm:date-fns@4.4.0",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2.118.0"
   }
