@@ -81,6 +81,14 @@ describe('coalesce', () => {
     const { queue } = coalesce([ins({ id: 'r1', a: 1 }, { tried: true }), u('r1', { a: 2 })], u('r1', { a: 3 }))
     expect(queue.map((q) => q.rows?.[0].a ?? q.patch.a)).toEqual([1, 3])
   })
+  it('never takes a change past one it has to wait for: only those made after the one it would go into count', () => {
+    const [first, prev, goal] = [ins({ id: 'g0' }), ins({ id: 'r1' }), ins({ id: 'g1' })]
+    const link = u('r1', { goal_id: 'g1' })
+    const mentions = (id) => (later) => later.some((o) => o.rows[0].id === id)
+    expect(coalesce([first, prev, goal], link, mentions('g1')).merged).toBe(false)
+    expect(coalesce([first, prev, goal], del('r1'), mentions('g1')).merged).toBe(false)
+    expect(coalesce([first, prev, goal], link, mentions('g0')).queue).toHaveLength(3)
+  })
   it('an edit of something the server refused is taken over by it, and it is tried again', () => {
     const refused = { status: 'failed', attempts: 1, nextAt: 9, lastError: 'not allowed' }
     expect(only(coalesce([ins({ id: 'r1', a: 0 }, refused)], u('r1', { a: 5 })))).toMatchObject({
@@ -247,6 +255,15 @@ describe('planUpdate (never overwrite newer server data silently)', () => {
       fields: [{ key: 'title', mine: 'mine', theirs: 'theirs', base: base.title }],
       rest: { notes: 'my notes' },
     })
+  })
+  it('a link that was cleared there makes room for the new one: the database clears it when the row it points to is deleted', () => {
+    const linked = { id: 'r', goal_id: 'g1', note: 'n', updated_at: 'T1' }
+    const plan = (patch, there) => planUpdate({ base: linked, patch, server: { ...linked, ...there, updated_at: 'T2' } })
+    expect(plan({ goal_id: 'g2' }, { goal_id: null })).toEqual({ action: 'apply', patch: { goal_id: 'g2' }, ifUpdatedAt: 'T2' })
+    // Somebody chose something else there, or here: that is a question. And only links are cleared by themselves.
+    expect(plan({ goal_id: 'g2' }, { goal_id: 'g3' }).fields).toEqual([{ key: 'goal_id', mine: 'g2', theirs: 'g3', base: 'g1' }])
+    expect(plan({ goal_id: null }, { goal_id: 'g3' }).action).toBe('conflict')
+    expect(plan({ note: 'mine' }, { note: null }).action).toBe('conflict')
   })
   it('columns that only make sense together are asked about together, also when one of them is as it was', () => {
     const seen = { id: 'r', due_date: '2026-12-24', start_time: '09:00:00', end_time: '10:00:00', updated_at: 'T1' }

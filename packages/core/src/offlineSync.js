@@ -101,13 +101,19 @@ function fold(prev, change) {
 /**
  * Fold a new change into the last one waiting for the same row where that cannot change the outcome, so a burst of edits is sent as one request and a row that
  * was created and deleted offline never reaches the server. Never into one that may have reached the server (`tried` is not false, or it is being sent): a
- * repeat of that one counts as done as soon as the row is found there, and whatever was folded into it would be lost.
+ * repeat of that one counts as done as soon as the row is found there, and whatever was folded into it would be lost. Nor when that would take it ahead of one
+ * it has to wait for (`waitsFor`): a link would be sent before the row it points to, a delete before the note about what is deleted.
  * Returns { queue, merged }. merged=false means the change must be appended as its own entry.
+ * @param {any[]} queue
+ * @param {any} change
+ * @param {(later: any[], change: any) => boolean} [waitsFor] does it have to go behind one of these, made after the one it would be folded into?
+ * @returns {{ queue: any[], merged: boolean, cancelled?: boolean }}
  */
-export function coalesce(queue, change) {
+export function coalesce(queue, change, waitsFor = () => false) {
   const ix = queue.map((q) => sameRow(q, change)).lastIndexOf(true)
   const prev = queue[ix]
   if (!prev || prev.sending || prev.tried !== false || prev.status === 'conflict') return { queue, merged: false }
+  if (waitsFor(queue.slice(ix + 1), change)) return { queue, merged: false }
   const one = fold(prev, change)
   if (one === undefined) return { queue, merged: false }
   if (one === null) return { queue: queue.filter((_, i) => i !== ix), merged: true, cancelled: true }
@@ -251,7 +257,9 @@ export function planUpdate({ table, base, patch, server, merge = MERGE_COLUMNS[t
   const unchanged = !base || base.updated_at === server.updated_at
   for (const key of wanted) {
     if (!(key in mine) || same(server[key], mine[key])) continue // already what we want
-    if (unchanged || (key in base ? same(server[key], base[key]) : isBlank(server[key]))) send[key] = mine[key]
+    // A link that was cleared there: the database does that itself when the row it pointed to is deleted. The new one is not in its way, whoever cleared it.
+    const free = key.endsWith('_id') && server[key] == null
+    if (unchanged || free || (key in base ? same(server[key], base[key]) : isBlank(server[key]))) send[key] = mine[key]
     else clash(key, mine[key])
   }
   for (const set of sets) {

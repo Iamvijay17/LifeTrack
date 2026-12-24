@@ -195,6 +195,61 @@ describe('two tabs', () => {
     await reading
     expect(queue.all().map((o) => [o.rowId, o.rows[0].title])).toEqual([['t1', 'b'], ['t3', undefined]])
   })
+  it('nor one that was written, or erased, before the reading was over', async () => {
+    await queue.keep(insert('t1', { title: 'a' }))
+    await queue.keep(insert('t2'))
+    const read = disk.read
+    let go
+    const held = new Promise((r) => (go = r))
+    disk.read = async (u) => {
+      const found = await read(u)
+      await held
+      return found
+    }
+    const reading = queue.reload()
+    await new Promise((r) => setTimeout(r, 5))
+    const saved = [queue.enqueue(update('t1', { title: 'b' })), queue.enqueue(insert('t3')), queue.drop(queue.all()[1])]
+    await new Promise((r) => setTimeout(r, 5)) // a quick disk: nothing but the reading holds up these three
+    go()
+    await reading
+    const now = [['t1', 'b'], ['t3', undefined]]
+    expect(queue.all().map((o) => [o.rowId, o.rows[0].title])).toEqual(now)
+    expect(await Promise.all(saved)).toEqual([true, true, true])
+    expect((await reopened()).all().map((o) => [o.rowId, o.rows[0].title])).toEqual(now)
+  })
+  it('nor one that was being written when the reading began', async () => {
+    const { write, read } = disk
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+    disk.write = (entry) => wait(5).then(() => write(entry))
+    disk.read = async (u) => {
+      const found = await read(u)
+      await wait(20)
+      return found
+    }
+    void queue.enqueue(insert('t1'))
+    await wait(1)
+    await queue.reload()
+    expect(waiting()).toEqual([['insert', 't1']])
+  })
+  it('the other tab is told once the change is on the disk: that is where it looks', async () => {
+    const two = createQueue({ disk, shared: true })
+    const looks = []
+    const one = createQueue({ disk, shared: true, tell: () => looks.push(two.reload()) })
+    await one.open(A)
+    await two.open(A)
+    const { write, erase } = disk
+    const slowly = (work) => async (entry) => {
+      await new Promise((r) => setTimeout(r, 5))
+      return work(entry)
+    }
+    Object.assign(disk, { write: slowly(write), erase: slowly(erase) })
+    await one.enqueue(insert('t1'))
+    await Promise.all(looks)
+    expect(waiting(two)).toEqual([['insert', 't1']])
+    await one.drop(one.all()[0])
+    await Promise.all(looks)
+    expect(waiting(two)).toEqual([])
+  })
   it('signed out while the disk was read: nothing of it is shown', async () => {
     await queue.keep(insert('t1'))
     const next = createQueue({ disk })
@@ -202,6 +257,36 @@ describe('two tabs', () => {
     next.close()
     await opening
     expect(next.all()).toEqual([])
+  })
+})
+
+describe('folding never takes a change past one it has to wait for', () => {
+  const goal = (id) => ({ table: 'goals', kind: 'insert', rowId: id, rows: [{ id }] })
+  const about = (id, goalId) => ({ table: 'milestones', kind: 'insert', rowId: id, rows: [{ id, goal_id: goalId }] })
+  const all = async (...changes) => {
+    for (const c of changes) await queue.keep(c)
+    return waiting()
+  }
+  it('a link to a row that was made after the one it is in', async () => {
+    const link = update('t1', { goal_id: 'g1' })
+    expect(await all(insert('t1'), goal('g1'), link)).toEqual([['insert', 't1'], ['insert', 'g1'], ['update', 't1']])
+    // What does not mention it still becomes one request, and so does what is changed in the link.
+    expect(await all(update('t1', { title: 'a' }), update('t1', { goal_id: null }))).toHaveLength(3)
+    expect(queue.all()[2].patch).toEqual({ goal_id: null, title: 'a' })
+  })
+  it('the same for a row that is on the server', async () => {
+    expect(await all(update('t1', { title: 'a' }), goal('g1'), update('t1', { goal_id: 'g1' }))).toEqual([['update', 't1'], ['insert', 'g1'], ['update', 't1']])
+  })
+  it('a delete, with a change waiting that points to the row', async () => {
+    const gone = { table: 'goals', kind: 'remove', rowId: 'g1', base: { id: 'g1' } }
+    expect(await all(goal('g1'), about('m1', 'g1'), gone)).toEqual([['insert', 'g1'], ['insert', 'm1'], ['remove', 'g1']])
+    await queue.wipe()
+    const edit = { table: 'goals', kind: 'update', rowId: 'g1', patch: { title: 'a' }, base: { id: 'g1' } }
+    const moved = { table: 'milestones', kind: 'update', rowId: 'm2', patch: { goal_id: 'g2' }, base: { id: 'm2', goal_id: 'g1' } }
+    expect(await all(edit, moved, gone)).toEqual([['update', 'g1'], ['update', 'm2'], ['remove', 'g1']])
+  })
+  it('nothing in between that has to do with it: a new row that is deleted is never sent', async () => {
+    expect(await all(goal('g1'), goal('g2'), about('m1', 'g2'), { table: 'goals', kind: 'remove', rowId: 'g1', base: { id: 'g1' } })).toEqual([['insert', 'g2'], ['insert', 'm1']])
   })
 })
 
@@ -223,6 +308,14 @@ describe('what has to go behind a waiting change', () => {
     expect([queue.isBehind(note('t1')), queue.isBehind(note('t2'))]).toEqual([true, false])
     expect(queue.isBehind({ table: 'notes', kind: 'update', rowId: 'n', patch: { task_id: 't1' }, base: null })).toBe(true)
     expect(queue.isBehind({ table: 'tasks', kind: 'insert', rowId: 't3', rows: [{ id: 't3' }], copyOf: 't2' })).toBe(true)
+  })
+  it('a delete: one that points to the row, or did until then, but not one that is deleted too', async () => {
+    const link = (id, to, from) => ({ table: 'milestones', kind: 'update', rowId: id, patch: { goal_id: to }, base: { id, goal_id: from } })
+    const goal = (id) => ({ table: 'goals', kind: 'remove', rowId: id, base: { id } })
+    await queue.enqueue(link('m1', 'g1', 'g2'))
+    await queue.enqueue({ table: 'milestones', kind: 'remove', rowId: 'm2', base: { id: 'm2', goal_id: 'g3' } })
+    expect(['g1', 'g2', 'g3', 'g4'].map((id) => queue.isBehind(goal(id)))).toEqual([true, true, false, false])
+    expect(queue.isBehind({ table: 'goals', kind: 'update', rowId: 'g1', patch: { title: 'x' }, base: { id: 'g1' } })).toBe(false)
   })
   it('a change to the settings: only behind one that is about to be sent, not one that waits for the person', async () => {
     const change = { table: 'user_settings', kind: 'upsert', rowId: 's', rows: [{ id: 's', theme: 'dark' }], keys: ['user_id'], base: null }
