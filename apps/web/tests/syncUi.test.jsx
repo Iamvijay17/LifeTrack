@@ -118,7 +118,9 @@ describe('sync indicators', () => {
     server.rows = []
     render(<Harness />)
     go(false)
-    await act(() => mods.store.upsert('habit_logs', { habit_id: 'h1', log_date: '2026-12-24', status: 'done' }, { onConflict: 'habit_id,log_date' }))
+    await act(() =>
+      mods.store.upsert('habit_logs', { habit_id: 'h1', log_date: '2026-12-24', status: 'done' }, { onConflict: 'habit_id,log_date' }),
+    )
     await userEvent.click(await screen.findByTestId('sync-pill'))
     const entry = await screen.findByTestId('sync-entry')
     expect(entry).toHaveTextContent('Read')

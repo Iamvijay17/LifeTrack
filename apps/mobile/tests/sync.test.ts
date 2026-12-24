@@ -149,6 +149,17 @@ describe('without a connection', () => {
     expect(server.rows('tasks')).toMatchObject([{ status: 'done' }, { title: 'Water the garden', due_date: '2026-12-25', status: 'pending' }])
     expect(app.store.peek('tasks')).toEqual(server.rows('tasks'))
   })
+  it('a row of a list that was never opened: the caller gets back what was changed, and only that is sent', async () => {
+    const theirsNow = await theirs('tasks', { title: 'Milk', notes: 'two litres' })
+    const app = start()
+    server.online = false
+    expect(await app.store.update('tasks', theirsNow.id, { title: 'Bread' })).toEqual({ id: theirsNow.id, title: 'Bread' })
+    expect(app.store.shown('tasks')).toEqual([]) // half a row is not put on the screen
+    server.online = true
+    await wait(1000)
+    expect(app.sync.getStatus().total).toBe(0)
+    expect(server.rows('tasks')).toMatchObject([{ title: 'Bread', notes: 'two litres' }])
+  })
   it('several rows at once, and several deleted at once', async () => {
     const app = start()
     await app.store.load('notes')
