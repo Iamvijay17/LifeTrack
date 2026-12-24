@@ -63,7 +63,7 @@ export function useBannerSource() {
               sessions: progress(sessions),
               notifications: open('notifications', notifications),
             },
-            { today, nowMs },
+            { today, nowMs, recovery: '/recovery', bell: true },
           )
         : []),
       ...locals,

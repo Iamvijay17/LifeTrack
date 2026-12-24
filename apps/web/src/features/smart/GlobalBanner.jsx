@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { AnimatePresence, duration, ease, m, motionOff } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
@@ -8,8 +9,8 @@ import { bannerActions, bannerStore, useBannerFeed } from './state'
 import { BannerIcon, Illustration, TONE } from './visuals'
 
 /**
- * One banner: an icon (or small picture), a title and a line, up to two buttons and a close button. Colour follows the severity; nothing here knows
- * where the banner came from. The close button only exists when the banner may be dismissed. A critical notice is announced to screen readers at once;
+ * One banner: a card with an icon (or small picture), a title and a line, up to two buttons and a close button. The icon's colour follows the severity;
+ * nothing here knows where the banner came from. The close button only exists when the banner may be dismissed. A critical notice is announced to screen readers at once;
  * everything else politely.
  */
 export function BannerCard({ banner, onAction, onDismiss, className }) {
@@ -21,7 +22,7 @@ export function BannerCard({ banner, onAction, onDismiss, className }) {
       data-banner-key={banner.key}
       data-kind={banner.kind}
       data-severity={banner.severity}
-      className={cn('flex items-start gap-3 border-b px-4 py-3 md:items-center md:px-6', tone.box, className)}
+      className={cn('flex items-start gap-3 rounded-xl border bg-card px-3 py-2.5 shadow-card md:items-center', tone.box, className)}
     >
       {banner.illustration ? (
         <Illustration
@@ -43,7 +44,12 @@ export function BannerCard({ banner, onAction, onDismiss, className }) {
         {(banner.primary || banner.secondary) && (
           <div className="mt-2 flex flex-wrap items-center gap-2 md:mt-0 md:shrink-0">
             {banner.primary && (
-              <Button size="sm" onClick={() => onAction(banner.primary.action, banner)}>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="bg-mod/15 text-mod-text hover:bg-mod/25"
+                onClick={() => onAction(banner.primary.action, banner)}
+              >
                 {banner.primary.label}
               </Button>
             )}
@@ -151,12 +157,17 @@ export function BannerCarousel({ banners, onAction, onDismiss, rotateMs = ROTATE
   )
 }
 
+// On the page its button leads to, the button would do nothing.
+const withoutLinkToHere = (b, path) => (b.primary?.action.type === 'route' && b.primary.action.to === path ? { ...b, primary: null } : b)
+
 /**
- * The banner slot at the top of the app. It shows what the engine chose (see useBannerSource) and does three things about it: slides in and out as
+ * The banner slot under the top bar. It shows what the engine chose (see useBannerSource) and does three things about it: slides in and out as
  * the choice changes, counts each banner as seen once it has been on screen for a moment (that is what frequency limits count), and runs the buttons.
+ * `className` is the page's column, so the card lines up with the cards below it.
  */
-export function GlobalBanner() {
+export function GlobalBanner({ className }) {
   const { visible } = useBannerFeed()
+  const { pathname } = useLocation()
   const run = useBannerActions()
   const onAction = useCallback((action, banner) => run(action, banner), [run])
   const seen = useRef(new Set())
@@ -185,7 +196,14 @@ export function GlobalBanner() {
           transition={{ duration: duration.slow ?? 0.3, ease: ease.out }}
           className="overflow-hidden"
         >
-          <BannerCarousel banners={visible} onAction={onAction} onDismiss={bannerActions.dismiss} />
+          {/* The app's own colour on every page: in the page's, the button on Habits would be red. */}
+          <div data-module="dashboard" className={cn('pt-4 md:pt-5', className)}>
+            <BannerCarousel
+              banners={visible.map((b) => withoutLinkToHere(b, pathname))}
+              onAction={onAction}
+              onDismiss={bannerActions.dismiss}
+            />
+          </div>
         </m.div>
       )}
     </AnimatePresence>
