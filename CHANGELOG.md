@@ -17,6 +17,12 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - Discarding a new item that was refused also removes the edits made to it, and correcting it sends it again.
 - A short outage of the server is tried again by itself instead of showing up as refused.
 
+### Fixed (seen on a small Android screen)
+- Phone: "overdue tasks" on Home opens the Planner on today, where they are listed. Before, it opened the day the Planner was last left on.
+- Phone: pulling down in the Journal loads the journal again.
+- Phone: starting a focus block on a small screen shows the running clock, and one minute is recorded as "1 minute".
+- Phone: with large text, the labels in a row of tabs shrink to fit instead of being cut off.
+
 ### Fixed (the journal keeps what you wrote)
 - Phone: **Delete** in the journal asks first, like everywhere else. Before, one tap next to "Save entry" removed the day's entry for good.
 - Phone: text you are typing stays when the entry changes on another device. Before, it was replaced.
