@@ -526,13 +526,10 @@ export const nutritionGoalsToForm = (g?: { calorie_goal?: number | null; protein
   calorie_goal: g?.calorie_goal != null ? String(g.calorie_goal) : '', protein_goal_g: g?.protein_goal_g != null ? String(g.protein_goal_g) : '', carbs_goal_g: g?.carbs_goal_g != null ? String(g.carbs_goal_g) : '',
   fat_goal_g: g?.fat_goal_g != null ? String(g.fat_goal_g) : '', fiber_goal_g: g?.fiber_goal_g != null ? String(g.fiber_goal_g) : '', water_goal_ml: waterGoalMl ? String(waterGoalMl) : '',
 })
-/** `settings` goes to nutrition_settings (empty = null = no goal); `waterGoalMl` goes to user_settings.water_goal_ml, shared with Sleep & Health. */
+/** For `saveNutritionGoals`. Empty = null = no goal. */
 export const nutritionGoalsToPayload = (v: NutritionGoalsForm) => {
   const n = (s: string) => (s === '' ? null : Number(s))
-  return {
-    settings: { calorie_goal: n(v.calorie_goal), protein_goal_g: n(v.protein_goal_g), carbs_goal_g: n(v.carbs_goal_g), fat_goal_g: n(v.fat_goal_g), fiber_goal_g: n(v.fiber_goal_g) },
-    waterGoalMl: n(v.water_goal_ml),
-  }
+  return { calorie_goal: n(v.calorie_goal), protein_goal_g: n(v.protein_goal_g), carbs_goal_g: n(v.carbs_goal_g), fat_goal_g: n(v.fat_goal_g), fiber_goal_g: n(v.fiber_goal_g), water_goal_ml: n(v.water_goal_ml) }
 }
 
 export const waterAmountSchema = z.string().trim().refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 5000, 'Enter 1–5000 ml')

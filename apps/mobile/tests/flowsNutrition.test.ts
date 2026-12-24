@@ -36,13 +36,12 @@ describe('nutrition flows (mobile data path)', () => {
     expect(store.peek('water_logs')).toHaveLength(1)
     await expect(api.logWater(TODAY, 6000)).rejects.toThrow()
   })
-  it('targets save as null when empty; favourites and a starter-food copy are saved once', async () => {
+  it('targets save as null when empty; a starter-food copy is saved once', async () => {
     const { store, api, tables } = setup()
     await store.load('nutrition_settings'); await store.load('foods')
-    await api.saveNutritionGoals(nutritionGoalsToPayload(nutritionGoalsFormSchema.parse({ calorie_goal: '1800', protein_goal_g: '', carbs_goal_g: '', fat_goal_g: '', fiber_goal_g: '', water_goal_ml: '' })).settings)
-    await api.saveFavoriteFoods(['starter:dal'])
+    await api.saveNutritionGoals(nutritionGoalsToPayload(nutritionGoalsFormSchema.parse({ calorie_goal: '1800', protein_goal_g: '', carbs_goal_g: '', fat_goal_g: '', fiber_goal_g: '', water_goal_ml: '' })))
     expect(tables.nutrition_settings).toHaveLength(1)
-    expect(tables.nutrition_settings[0]).toMatchObject({ calorie_goal: 1800, protein_goal_g: null, favorite_foods: ['starter:dal'] })
+    expect(tables.nutrition_settings[0]).toMatchObject({ calorie_goal: 1800, protein_goal_g: null })
     await api.saveFoodCopy('dal', { name: 'Dal', kcal: 170 }); await api.saveFoodCopy('dal', { name: 'Dal', kcal: 175 })
     expect(tables.foods).toHaveLength(1)
     expect(tables.foods[0]).toMatchObject({ base_key: 'dal', kcal: 175 })

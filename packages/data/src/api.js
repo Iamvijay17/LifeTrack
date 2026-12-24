@@ -288,14 +288,18 @@ export function createApi(store) {
     store.patch('health_logs', [out.health])
     return out.entry
   }
-  /** Saves the user's targets; empty goals are stored as null ("not set"). `waterGoalMl` lives in user_settings, shared with Sleep & Health. */
-  async function saveNutritionGoals(settings, waterGoalMl) {
-    const row = await store.upsert('nutrition_settings', settings, { onConflict: CONFLICT_KEYS.nutrition_settings })
-    if (waterGoalMl !== undefined) await store.upsert('user_settings', { water_goal_ml: waterGoalMl ?? 0 }, { onConflict: 'user_id' })
+  /**
+   * Saves the daily targets; an empty one is stored as null ("not set"). `water_goal_ml` lives in user_settings, shared with Sleep & Health. `before`: the
+   * targets as the form was filled with them; then only those that were changed are sent (see saveHealth).
+   * @param {any} targets
+   * @param {object | null} [before]
+   */
+  async function saveNutritionGoals(targets, before = null) {
+    const { water_goal_ml, ...goals } = before ? changedFields('nutrition_settings', before, targets) : targets
+    const row = Object.keys(goals).length ? await store.upsert('nutrition_settings', goals, { onConflict: CONFLICT_KEYS.nutrition_settings }) : null
+    if (water_goal_ml !== undefined) await store.upsert('user_settings', { water_goal_ml: water_goal_ml ?? 0 }, { onConflict: 'user_id' })
     return row
   }
-  /** Replaces the favourite foods list (refs like "starter:idli" or "custom:<id>"). */
-  const saveFavoriteFoods = (favorites) => store.upsert('nutrition_settings', { favorite_foods: favorites }, { onConflict: CONFLICT_KEYS.nutrition_settings })
   /**
    * Saves the user's own copy of a built-in starter food (edit it, or favourite-and-tweak). One copy per starter food: if it already exists
    * it is updated, so double clicks or two devices never create two. `before` = the food as the form opened with it: an existing copy then gets
@@ -796,5 +800,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

@@ -230,17 +230,22 @@ describe('nutrition', () => {
   })
   it('targets: one row per user, empty goals are stored as null, and the water goal goes to user_settings', async () => {
     await store.insert('user_settings', { water_goal_ml: 3000 }).catch(() => {})
-    await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: null }, 2500)
-    await api.saveNutritionGoals({ calorie_goal: 2000, protein_goal_g: 80 }, 2500)
+    await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: null, water_goal_ml: 2500 })
+    await api.saveNutritionGoals({ calorie_goal: 2000, protein_goal_g: 80, water_goal_ml: 2500 })
     expect(db('nutrition_settings')).toHaveLength(1)
     expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 2000, protein_goal_g: 80, carbs_goal_g: null })
     expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(2500)
   })
-  it('favourites are saved on the same row as the targets, without erasing them', async () => {
-    await api.saveNutritionGoals({ calorie_goal: 1800 })
-    await api.saveFavoriteFoods(['starter:idli', 'custom:abc'])
-    expect(db('nutrition_settings')).toHaveLength(1)
-    expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 1800, favorite_foods: ['starter:idli', 'custom:abc'] })
+  it('targets saved from a form: only the changed ones are sent, and the water goal only when it was changed', async () => {
+    await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: 80, water_goal_ml: 2500 })
+    const before = { calorie_goal: 1800, protein_goal_g: 70, water_goal_ml: 3000 } // as the form was filled, before the two were changed elsewhere
+    await api.saveNutritionGoals({ ...before, calorie_goal: 2000 }, before)
+    expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 2000, protein_goal_g: 80 })
+    expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(2500)
+    expect(await api.saveNutritionGoals(before, before)).toBeNull()
+    await api.saveNutritionGoals({ ...before, water_goal_ml: null }, before)
+    expect(db('nutrition_settings')[0].calorie_goal).toBe(2000)
+    expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(0)
   })
   it('editing a starter food saves ONE copy per user, however many times (or from how many devices) it is saved', async () => {
     await store.load('foods')

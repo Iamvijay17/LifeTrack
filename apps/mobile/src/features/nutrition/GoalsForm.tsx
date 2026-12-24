@@ -13,13 +13,12 @@ const FIELDS: [keyof ReturnType<typeof nutritionGoalsToForm>, string][] = [['cal
 /** Daily targets. Every field is optional; empty means "no goal". The app never suggests a number. */
 export function GoalsForm({ visible, settingsRow, onClose }: { visible: boolean; settingsRow: any | null; onClose: () => void }) {
   const { settings } = useSettings()
-  const { values, errors, set, reset, validate } = useZodForm(nutritionGoalsFormSchema, nutritionGoalsToForm(null, null))
-  useEffect(() => { if (visible) reset(nutritionGoalsToForm(settingsRow, settings.water_goal_ml)) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(nutritionGoalsFormSchema, nutritionGoalsToForm(null, null))
+  useEffect(() => { if (visible) reset(nutritionGoalsToForm(settingsRow, settings.water_goal_ml), settingsRow ?? {}) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    const { settings: goals, waterGoalMl } = nutritionGoalsToPayload(v)
-    await api.saveNutritionGoals(goals, waterGoalMl)
+    await api.saveNutritionGoals(nutritionGoalsToPayload(v), edit(nutritionGoalsToPayload).before)
     onClose()
   })
   return (

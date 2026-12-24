@@ -29,7 +29,6 @@ export const {
   removeWaterLog,
   editWaterLog,
   saveNutritionGoals,
-  saveFavoriteFoods,
   saveFoodCopy,
   deleteFood,
   setApplicationStatus,

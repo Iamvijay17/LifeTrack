@@ -7,13 +7,22 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (food and daily targets keep what you enter)
+- Saving one daily target no longer puts back the others, or the water goal, as they were before a change on another device.
+- Web: **Targets** and **Log food** open once your targets and foods have loaded. Before, the targets looked empty, and a food you had edited could be logged with the built-in numbers.
+- Web: first targets that could not be saved stay in the form.
+- Favourites: two stars given one after the other are both kept, and so are those given on another device.
+- A built-in food keeps its star when you edit its numbers, and when you reset it.
+- Quick add: a second food tapped while the first is still being saved is logged too. Before, that tap did nothing.
+- Going back to the food list while a food is still being saved keeps the picker open, with what you have picked since.
+
 ### Fixed (health and water keep what you enter)
 - Saving a weight, a mood or a note no longer puts back, or empties, what another device saved for the same day: the daily log and the mood check-in send only what you changed.
 - A half-filled mood check-in is still there after a look at another tab. Before, it was gone.
 - Web: a day's first log, check-in or journal entry stays in the form when the save is refused. Before, the form was emptied.
 - Web: a check-in that is still being saved no longer shows up on the day you moved to.
 - Web: a nap form left open past midnight keeps what you typed.
-- An amount of water typed while the last one is being saved stays in the field.
+- An amount of water typed while the last one is being saved stays in the field, in Sleep & Health and in Food & Nutrition.
 - **Delete** in the daily log says that the day's mood check-in is deleted too, because both are one record.
 - A nap moved to another time always saves its length with its times.
 
