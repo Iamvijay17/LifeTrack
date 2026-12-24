@@ -73,6 +73,8 @@ const headsUpMs = (e, leadMinutes) => Math.max(Date.parse(e.scheduled_at) - lead
  *
  * Locks: a module locked by name says nothing (only Health still says bedtime and winding down, which go by the clock alone). With the whole-app lock
  * everything is told, but no push shows what a lockable module holds, and Finance, which a locked session cannot read, is not spelled out in the inbox either.
+ *
+ * @returns true when all of it was dealt with, so the next run can start from here.
  */
 export async function smartNotifications({ db, core, settings, phones, zoneOf, nowMs, stats, created }) {
   const people = []
@@ -82,7 +84,7 @@ export async function smartNotifications({ db, core, settings, phones, zoneOf, n
       const ctx = { nowMs, tz: zoneOf(user), settings: core.notificationSettings(user.notification_settings), prefs: user.notification_prefs ?? {}, user }
       if (ctx.settings.smart) people.push({ id, user, ctx, today: core.todayStr(ctx.tz, new Date(nowMs)), times: core.sourceTimes(ctx) })
     } catch {
-      stats.failed++ // one person's unreadable settings never stop the others
+      stats.failed++ // one person's unreadable settings never stop the others, and looking again would not help
     }
   }
   const withJobs = people.filter((p) => core.categoryEnabled(p.ctx.prefs, 'job'))
@@ -101,10 +103,10 @@ export async function smartNotifications({ db, core, settings, phones, zoneOf, n
       .filter((p) => p.kinds.size || p.interviews.length)
   }
   let since = nowMs - SMART_WINDOW_MS
-  if (!look(since).length) return // most runs end here
+  if (!look(since).length) return true // most runs end here
   since = Math.max(since, (await db.lastSmartAt()) ?? 0)
   let due = look(since)
-  if (!due.length) return
+  if (!due.length) return true
 
   const security = await db.listSecurity(due.map((p) => p.id)) // when this cannot be read nobody is told anything; the next run tries again
   due = due
@@ -116,7 +118,7 @@ export async function smartNotifications({ db, core, settings, phones, zoneOf, n
       return { ...p, closed, wholeApp: on && lock.lock_scope !== 'modules', kinds: new Set([...p.kinds].filter(open)), interviews: open('job') ? p.interviews : [] }
     })
     .filter((p) => p.kinds.size || p.interviews.length)
-  if (!due.length) return
+  if (!due.length) return true
 
   const rows = {} // name → person → rows
   const unread = new Set() // categories whose rows could not be read: that is not "nothing there", so they wait for the next run
@@ -140,6 +142,7 @@ export async function smartNotifications({ db, core, settings, phones, zoneOf, n
   const budgeting = due.filter((p) => p.kinds.has('bill') && (p.user.monthly_budget_paise > 0 || budgetsOf(p).length))
   if (budgeting.length) await load(spendingRead(due, budgeting.map((p) => p.id), core))
 
+  let done = !unread.size
   for (const p of due) {
     try {
       const looked = (kind) => !unread.has(kind) && (p.kinds.has(kind) || (kind === 'job' && p.interviews.length > 0))
@@ -177,6 +180,8 @@ export async function smartNotifications({ db, core, settings, phones, zoneOf, n
       }
     } catch {
       stats.failed++ // the others go on; the next run looks at this person again
+      done = false
     }
   }
+  return done
 }

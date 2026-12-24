@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error plain JS module shared with the apps
 import * as sources from '../../../packages/core/src/notificationSources.js'
@@ -129,12 +130,15 @@ describe('every read of the job, on the real tables', () => {
   })
 })
 
+// The columns index.ts reads. Reminders need this read too, so a name that is not in the table would stop everything.
+const SETTINGS = /const SETTINGS = '([^']+)'/.exec(readFileSync(new URL('../../functions/send-reminders/index.ts', import.meta.url), 'utf8'))![1]
+
 describe('the whole job on the real tables', () => {
   let A: string, pushed: Row[]
   /** What index.ts gives the job. */
   const db = {
     listActiveReminders: async () => [],
-    listSettings: async (ids: string[]) => new Map((await ctx.asService((q) => json(q, `select * from user_settings where user_id = any ($1)`, [ids]))).map((r) => [r.user_id, r])),
+    listSettings: async (ids: string[]) => new Map((await ctx.asService((q) => json(q, `select ${SETTINGS} from user_settings where user_id = any ($1)`, [ids]))).map((r) => [r.user_id, r])),
     listPushUserIds: async () => (await ctx.asService((q) => json(q, `select distinct user_id from device_push_tokens`))).map((r) => r.user_id),
     listTokens: async (ids: string[]) => ctx.asService((q) => json(q, `select user_id, token from device_push_tokens where user_id = any ($1)`, [ids])),
     listSecurity: async (ids: string[]) =>

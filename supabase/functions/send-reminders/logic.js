@@ -102,14 +102,12 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
   // Tasks due, habits left, bills, interviews and the other smart notifications: the same rules and keys as the apps, so here too whichever comes first wins.
   if (db.readRows && db.lastSmartAt) {
     stats.smart = 0
-    const failed = stats.failed
     try {
-      await smartNotifications({ db, core, settings, phones, zoneOf, nowMs, stats, created })
+      // Everything up to now is dealt with: the next run starts from here. Without a smartAt it looks back over the whole window again.
+      if (await smartNotifications({ db, core, settings, phones, zoneOf, nowMs, stats, created })) stats.smartAt = now.toISOString()
     } catch {
       stats.failed++
     }
-    // Everything up to now is dealt with. The next run starts from here; without it, it looks back over the whole window again.
-    if (stats.failed === failed) stats.smartAt = now.toISOString()
   }
 
   // Quiet hours: the notification is in the inbox either way, but only an urgent one (if the person allows it) is pushed to their phone.
@@ -141,8 +139,8 @@ export async function runReminders({ db, push, core, nowMs = Date.now() }) {
 }
 
 /**
- * What to push for these notifications: one message each. The smart ones of a person's morning or evening fall due in the same minute, so more than three
- * of them become a single message, as they do on the web, and those that would read the same (a locked module's) are sent once.
+ * What to push for these notifications: one message each. The smart ones of a person's morning or evening fall due in the same minute, so those that would
+ * read the same (a locked module's) are sent once, and more than three become a single message, as they do on the web. That one counts them all.
  */
 function pushMessages(rows, core) {
   const message = (n, data) => ({ userId: n.user_id, title: n.title, body: n.body || '', sound: 'default', priority: 'high', channelId: 'reminders', data })
@@ -153,7 +151,10 @@ function pushMessages(rows, core) {
   for (const userId of new Set(smart.map((n) => n.user_id))) {
     const mine = smart.filter((n) => n.user_id === userId)
     const distinct = mine.filter((n, i) => mine.findIndex((m) => m.title === n.title && m.body === n.body) === i)
-    for (const m of core.deliveryMessages({ announce: distinct, release: [] }))
+    const messagesFor = (announce) => core.deliveryMessages({ announce, release: [] })
+    const separate = messagesFor(distinct)
+    const messages = separate.length < distinct.length ? messagesFor([...distinct, ...mine.filter((n) => !distinct.includes(n))]) : separate
+    for (const m of messages)
       out.push(m.rows.length === 1 ? single(m.rows[0]) : message({ user_id: userId, title: m.title, body: m.body }, { link: m.link, priority: m.priority }))
   }
   return out

@@ -476,9 +476,12 @@ describe('locks', () => {
     else if (kind === 'health') expect(shown).toEqual([[title, '']]) // the reminder they asked for, without the figure
     else expect(shown).toEqual([[title, body]]) // tasks, habits, goals and learning cannot be locked: like reminders and calendar alerts they keep their words
   })
-  it('that holds for a whole day too, with its summary', async () => {
-    const { texts, pushes } = await live(day(wholeApp))
-    expect(pushes.map((m) => m.title)).toContain('8 new notifications')
+  it('that holds for a whole day too, with its summary, which counts every one of them', async () => {
+    const w = day(wholeApp)
+    const { texts, pushes } = await live(w)
+    const morning = w.notifications.filter((n) => n.created_at === iso(at('08:00'))).length
+    expect(pushes.map((m) => m.title)).toContain(`${morning} new notifications`)
+    expect(pushes.find((m) => m.title === `${morning} new notifications`).body).toBe(`2 tasks due today · 1 overdue task · Fitness reminder · +${morning - 3} more`)
     for (const secret of ['Rent', '₹', 'Food', 'Acme', 'Round 2', 'Push day', 'ml', 'budget', 'bill', '%']) expect(texts, secret).not.toContain(secret)
   })
   it('with the whole-app lock the inbox names nothing of Finance, which a locked session cannot read; the rest is there in full', async () => {
@@ -576,6 +579,7 @@ describe('when something goes wrong', () => {
     const { titles, stats } = await w.run(at('08:00'))
     expect(titles).toEqual(['Rent is due today', 'Revise Graphs'])
     expect(stats).toMatchObject({ smart: 2, failed: 1 })
+    expect(stats.smartAt).toBeUndefined() // so the next run looks at this time again
     w.db.readRows = readRows
     expect((await w.run(at('08:01'))).titles).toEqual(['Due today: A task'])
   })
@@ -604,6 +608,12 @@ describe('when something goes wrong', () => {
     const late = async (time) => { const w = world({ rows: { tasks: [task()] } }); w.lastSmartAt = at('07:30'); return (await w.run(at(time))).titles }
     expect(await late('08:14')).toEqual(['Due today: A task'])
     expect(await late('08:15')).toEqual([])
+  })
+  it('settings that cannot be read are that person’s problem only: the next runs still start from where this one stopped', async () => {
+    const w = world({ rows: { tasks: [task({ user_id: 'user-2' })] }, phones: [ME, 'user-2'], settings: { [ME]: { notification_settings: { get smart() { throw new Error('unreadable') } } } } })
+    expect((await w.run(at('08:00'))).stats).toMatchObject({ smart: 1, failed: 1, smartAt: iso(at('08:00')) })
+    expect((await w.run(at('08:01'))).stats).toMatchObject({ smart: 0, duplicates: 0, failed: 1 })
+    expect(w.reads).toEqual(['interview_events', 'job_runs']) // the tasks are not read again
   })
   it('a failure here never loses the reminders, and people whose settings make no sense do not stop the others', async () => {
     const w = world({ rows: { tasks: [task({ user_id: 'user-2' })] }, phones: [ME, 'user-2'], settings: { [ME]: { habit_prefs: { health_reminders: 'yes please' }, workout_plan: null, notification_settings: [], notification_prefs: null } } })
