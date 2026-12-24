@@ -32,6 +32,27 @@ describe('workout form', () => {
     expect(routineFormSchema.safeParse({ ...blankRoutine(), name: 'x', exercises: [{ name: 'a', sets: '2.5', reps: 1, weight_kg: 0 }] }).success).toBe(false)
   })
 })
+describe('set types and supersets', () => {
+  const parse = (exercise: object) => workoutFormSchema.parse({ ...blankWorkout('2026-11-02'), exercises: [{ name: 'Bench', sets: [{ reps: '10', weight: '60' }], ...exercise }] }).exercises[0]
+  it('are optional; a tick is only for the rest timer and never leaves the form', () => {
+    expect(parse({})).toEqual({ name: 'Bench', sets: [{ reps: 10, weight: 60 }] })
+    expect(parse({ superset: 1, sets: [{ reps: '12', weight: '20', type: 'warmup', done: true }] })).toEqual({ name: 'Bench', superset: 1, sets: [{ reps: 12, weight: 20, type: 'warmup' }] })
+    expect(() => parse({ sets: [{ reps: 1, weight: 1, type: 'amrap' }] })).toThrow()
+  })
+  it('a routine keeps its supersets, and one without them is stored as before', () => {
+    const exercise = { name: 'Bench', sets: '3', reps: '10', weight_kg: '60' }
+    const v = routineFormSchema.parse({ ...blankRoutine(), name: 'Push', exercises: [{ ...exercise, superset: 1 }, { ...exercise, name: 'Row', superset: 1 }, exercise] })
+    expect(v.exercises.map((e) => e.superset)).toEqual([1, 1, undefined])
+    expect('superset' in v.exercises[2]).toBe(false)
+    expect(insertSchemas.routines.safeParse(v).success).toBe(true)
+  })
+  it('the table takes the four types and a group number', () => {
+    const row = { workout_id: '11111111-1111-4111-8111-111111111111', exercise_name: 'Bench' }
+    for (const set_type of ['warmup', 'normal', 'drop', 'failure', null]) expect(insertSchemas.exercise_logs.safeParse({ ...row, set_type, superset: 1 }).success).toBe(true)
+    expect(insertSchemas.exercise_logs.safeParse({ ...row, set_type: 'amrap' }).success).toBe(false)
+    expect(insertSchemas.exercise_logs.safeParse({ ...row, superset: 0 }).success).toBe(false)
+  })
+})
 describe('measurement form', () => {
   const base = blankMeasurement('2026-11-02')
   it('needs at least one value; splits tape measurements from weight', () => {

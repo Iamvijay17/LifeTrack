@@ -101,15 +101,16 @@ flowchart TD
   D --> R{"Start from a routine?"}
   R -- yes --> T["routineToFormExercises(routine): one set row per planned set"]
   R -- no --> X["Add exercises via ExercisePicker<br/>(my exercises first, then Free Exercise DB matches)"]
-  T --> E["Edit sets: reps × weight (kg)"]
+  T --> E["Edit sets: reps × weight (kg), type; join exercises into a superset"]
   X --> E
   E --> V["Zod validation (reps/weight ≥ 0, ≤ 1000)"]
+  E -. "✓ on a set" .-> Rest["Rest timer (restOnTick; not saved)"]
   V --> W{"Existing workout?"}
   W -- new --> I["INSERT workouts → INSERT exercise_logs (rolls back the workout if sets fail)"]
   W -- edit --> U["UPDATE workouts → RPC replace_exercise_logs (one transaction)"]
   I --> DB[("workouts + exercise_logs")]
   U --> DB
-  DB --> Derived["History, week tiles, personal records, per-exercise progress,<br/>steps estimate from cardio, daily score (all derived on read)"]
+  DB --> Derived["History, week tiles, personal records, per-exercise progress<br/>(without warm-up sets), steps estimate from cardio, daily score (all derived on read)"]
 ```
 
 `workoutRows()` links each set to a library exercise by case-insensitive name (`exercise_id` stays `null` when the name came from the database catalog and
