@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: a slow save no longer closes the next form)
+- If you close a form while it is still being saved and open it for the next entry, it stays open with what you are typing. Before, it closed when the first save ended, and the text was gone. This is for the forms of Finance, Food & Nutrition, Sleep & Health and Job Switch.
+
 ### Fixed (Job Switch keeps what you enter)
 - The preparation list no longer puts back or removes items that another device has added or ticked meanwhile.
 - A preparation item that could not be saved stays in the field instead of being lost. Phone: a second item added, or ticked, while the first is still being saved is saved too, and a text typed for one application no longer shows up in the next.

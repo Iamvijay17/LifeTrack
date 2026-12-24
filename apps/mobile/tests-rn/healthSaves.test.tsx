@@ -1,6 +1,6 @@
 // The phone's Sleep & Health with the real store: what has been entered is not lost to a slow connection, another device or another tab, and a save sends
 // only what was changed. (That typed text stays when the stored day changes is in healthForms.test.tsx.)
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native'
 import { Alert } from 'react-native'
 
 jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableServer'))
@@ -10,7 +10,7 @@ jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jes
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 import { addedElsewhere, elsewhere, server } from '@lifetrack/data/testing/tableServer'
-import { TODAY, endClean, heard, open, row, slow, tap, type, value } from './savesKit'
+import { TODAY, endClean, heard, open, press, row, slow, tap, type, value } from './savesKit'
 import Health from '../app/(app)/module/health'
 import { BodyCard } from '../src/features/health/BodyCard'
 import { InsightsTab } from '../src/features/health/InsightsTab'
@@ -87,8 +87,6 @@ describe('the health settings', () => {
     await waitFor(() => expect(prefs().body.target_weight_kg).toBe(68))
     expect(prefs().body.height_cm).toBe(172)
   })
-  // The handlers are called, not the events fired, so that something can be changed while a save is on its way.
-  const press = (name: string) => act(async () => { (screen.getByRole('button', { name }) as any).props.onClick({ stopPropagation() {}, nativeEvent: {} }) })
   const flip = (name: string) => fireEvent(screen.getByLabelText(name), 'valueChange', true)
   it('reminders: a change made while the last one is being saved stays, and is saved next', async () => {
     await open({ user_settings: [{}] }, 'user_settings', () => <RemindersTab />, 'Save reminders')

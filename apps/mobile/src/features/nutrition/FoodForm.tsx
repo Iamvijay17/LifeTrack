@@ -4,7 +4,7 @@ import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { findDuplicateFood } from '@lifetrack/core/nutrition'
 import { blankCustomFood, customFoodFormSchema, customFoodToForm, customFoodToPayload } from '@lifetrack/schemas'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { SelectField } from '../../ui/controls'
@@ -16,7 +16,7 @@ export function FoodForm({ visible, food, catalog, categories, onClose }: { visi
   useEffect(() => { if (visible) setDuplicate(undefined)
     if (visible) reset(food ? customFoodToForm({ ...food, aliases: food.own_aliases, source: food.numbers_from }) : blankCustomFood(), food ? { id: food.id } : null) }, [visible, food?.ref]) // eslint-disable-line react-hooks/exhaustive-deps
   const [duplicate, setDuplicate] = useState<string | undefined>()
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     setDuplicate(undefined)
     const v = validate()
     if (!v) return
@@ -27,7 +27,7 @@ export function FoodForm({ visible, food, catalog, categories, onClose }: { visi
     if (!food) await store.insert('foods', row)
     else if (food.source === 'starter') await api.saveFoodCopy(food.base_key, { ...row, variants: food.variants }, { ...edit(customFoodToPayload).before, variants: food.variants })
     else await api.saveEdit('foods', edit(customFoodToPayload), row)
-    onClose()
+    return true
   })
   const cats = [...new Set([...(categories.length ? categories : FOOD_CATEGORIES), values.category].filter(Boolean))]
   const num = (key: 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g', label: string) => <View style={{ flexBasis: '30%', flexGrow: 1 }}><Field label={label} value={values[key]} onChangeText={(t) => set(key, t)} error={errors[key]} keyboardType="decimal-pad" /></View>

@@ -5,7 +5,7 @@ import { FREQUENCIES } from '@lifetrack/core/recurring'
 import { CURRENCIES, parseMoney } from '@lifetrack/utils'
 import { blankRecurringRule, blankSavingsGoal, blankTransaction, parseAmountOrThrow, recurringRuleFormSchema, recurringRuleToForm, recurringRuleToPayload, savingsGoalFormSchema, savingsGoalToForm, savingsGoalToPayload, transactionFormSchema, transactionToForm, transactionToPayload } from '@lifetrack/schemas'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -42,12 +42,12 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
   const { values, errors, set, reset, validate, edit } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
   // Not again when the day changes while it is open: that would clear what has been typed.
   useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const row = transactionToPayload(v)
     if (txn) await api.saveEdit('transactions', edit(transactionToPayload), row); else await store.insert('transactions', row)
-    onClose()
+    return true
   })
   const type = values.type as TxType
   return (
@@ -69,13 +69,13 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   const blank = () => blankRecurringRule(category ?? first('expense'), today)
   const { values, errors, set, reset, validate, edit } = useZodForm(recurringRuleFormSchema, blank())
   useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const from = rule ? edit(recurringRuleToPayload) : null
     const row = recurringRuleToPayload(v, from?.row)
     if (from) await api.saveEdit('recurring_rules', from, row); else await store.insert('recurring_rules', row)
-    onClose()
+    return true
   })
   const type = values.type as TxType
   return (
@@ -102,12 +102,12 @@ export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; 
     opened.current = goal ? savingsGoalToForm(goal) : null
     reset(opened.current ?? blankSavingsGoal(), goal)
   }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const row = savingsGoalToPayload(v, opened.current)
     if (goal) await api.saveEdit('savings_goals', edit((x) => savingsGoalToPayload(x)), row); else await store.insert('savings_goals', row)
-    onClose()
+    return true
   })
   return (
     <Sheet visible={visible} title={goal ? 'Edit savings goal' : 'New savings goal'} onClose={onClose} footer={<Button title={goal ? 'Save changes' : 'Create goal'} onPress={save} loading={pending} />}>
@@ -126,11 +126,11 @@ export function AmountSheet({ visible, title, description, label, initial = '', 
   const [error, setError] = useState('')
   // Filled when it opens. `initial` may change while it is open (a budget set on another device): what is being typed stays.
   useEffect(() => { if (visible) { setV(initial); setOpened(initial); setError('') } }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [submit, pending] = useAction(async () => {
+  const [submit, pending] = useSheetSave(visible, onClose, async () => {
     let paise: number
     try { paise = parseAmountOrThrow(v, errorText, { allowZero }) } catch (e) { setError((e as Error).message); return }
     await onSubmit(paise, paise === parseMoney(opened))
-    onClose()
+    return true
   })
   return (
     <Sheet visible={visible} title={title} onClose={onClose} footer={<Button title={submitLabel} onPress={submit} loading={pending} />}>
