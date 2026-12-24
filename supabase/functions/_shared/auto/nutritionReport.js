@@ -31,6 +31,9 @@ const score = (rows, met) => {
   return { hit, of: rows.length, rate: rows.length ? hit / rows.length : null }
 }
 
+/** "3 of 7 days logged". There are no days yet when the period is only today and nothing was eaten so far. */
+export const loggedDaysText = (food) => (food.days ? `${food.loggedDays} of ${food.days} days logged` : 'nothing logged yet today')
+
 /**
  * Food and water for from..to (cut at today), or null when no food had been logged by then. Water is read from `healthLogs`, which must already
  * carry the drinks (healthLogsWithDrinks). Targets are the ones set now: they keep no history. A target that is not set gives null, not 0%.

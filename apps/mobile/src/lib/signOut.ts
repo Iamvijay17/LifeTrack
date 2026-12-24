@@ -1,4 +1,5 @@
-import { pushService } from '../features/notifications'
+import { restTimer } from '../features/fitness/useRestTimer'
+import { pushService, timerNotifier } from '../features/notifications'
 import { quickLogs } from '../features/quicklog'
 import { recentSearches } from '../features/search'
 import { forgetBannerState, stopBannerStore } from '../features/smart/state'
@@ -10,6 +11,9 @@ export async function signOutCleanly() {
   // Best effort and bounded: an offline phone must still be able to sign out.
   await Promise.race([pushService.unregister().catch(() => {}), new Promise((r) => setTimeout(r, 3000))])
   await quickLogs.signOut().catch(() => {}) // the next person on a shared phone must not get this person's reminders (or log water into their account)
+  // Neither may a timer end on the next person's screen. The focus timer itself stays, under its own account, and is saved when they are back.
+  await timerNotifier.sync(null).catch(() => {})
+  restTimer.skip()
   await recentSearches.wipe() // never throws
   // This phone keeps nothing about what the person dismissed or skipped (it stays on their account for next time).
   const id = (await authService!.getSession().catch(() => null))?.user?.id

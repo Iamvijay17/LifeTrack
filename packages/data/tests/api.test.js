@@ -308,6 +308,13 @@ describe('health, water, jobs, goals, focus', () => {
     await api.recordFocus({ ...base, actualSeconds: 10 }) // a completed block is kept even if short
     expect(db('focus_sessions')).toHaveLength(2)
   })
+  it('a focus block keeps the time it was started, and trying again does not save it twice', async () => {
+    const block = { id: '00000000-0000-4000-8000-0000000000f1', plannedMinutes: 25, actualSeconds: 1500, completed: true, date: TODAY, startedAt: Date.parse('2026-11-01T03:30:00Z') }
+    await api.recordFocus(block)
+    expect(db('focus_sessions')[0]).toMatchObject({ id: block.id, started_at: '2026-11-01T03:30:00.000Z' })
+    expect(await api.recordFocus(block)).toMatchObject({ id: block.id }) // the first try had arrived, only its answer was lost
+    expect(db('focus_sessions')).toHaveLength(1)
+  })
 })
 
 describe('recurring transactions', () => {

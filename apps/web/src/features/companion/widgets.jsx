@@ -4,6 +4,7 @@ import { Bell, Check, Coffee, Pause, Play, Plus, Square, Timer } from 'lucide-re
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
+import { focusRecord } from '@lifetrack/core/focusTimer'
 import { dueLabel } from '@lifetrack/core/upcoming'
 import { fmtClock, MODE_LABEL } from '@/domain/focus'
 import { createTask, recordFocus, setHabitStatus, setTaskStatus } from '@/services/api'
@@ -133,22 +134,14 @@ const QUICK = [15, 25, 50]
  * A small focus timer. It is the SAME timer as the Focus page: one saved state per account on this device, so starting here shows there, and it
  * keeps running when this window is closed (it counts to an end time, not by ticking). A block that ends is saved by whichever window finishes it first.
  */
-export function TimerWidget({ timer, today }) {
+export function TimerWidget({ timer, tz }) {
   const [minutes, setMinutes] = useState(25)
   const active = timer.timer
   const [stop] = useAction(async () => {
     const t = timer.timer
     const spent = timer.stop()
     if (t.mode !== 'focus') return
-    const saved = await recordFocus({
-      plannedMinutes: t.plannedMinutes,
-      actualSeconds: spent,
-      completed: false,
-      taskId: t.taskId,
-      topicId: t.topicId,
-      label: t.label,
-      date: today,
-    })
+    const saved = await recordFocus(focusRecord({ ...t, spent, endsAt: Date.now() }, tz))
     // Only a session that was actually recorded is "saved" (a stopped break, or under a minute, records nothing).
     if (saved) toast.success('Stopped and saved')
     else toast('Stopped. Under a minute, so nothing was recorded.')

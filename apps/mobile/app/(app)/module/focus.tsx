@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
 import { fmtDay, fmtDuration, fmtTimeOfDay, timeStrInTz } from '@lifetrack/utils'
 import { completedCount, dailyFocus, fmtClock, focusMinutes, nextBreak, PRESETS, weekRange } from '@lifetrack/core/focus'
-import { FOCUS_MODE_LABEL, focusMinutesFor, focusSessionName, isValidFocusMinutes, parseFocusTarget } from '@lifetrack/core/focusTimer'
+import { FOCUS_MODE_LABEL, focusMinutesFor, focusRecord, focusSessionName, isValidFocusMinutes, parseFocusTarget } from '@lifetrack/core/focusTimer'
 import { api, store } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
 import { useTables } from '../../../src/hooks/useTables'
@@ -41,7 +41,7 @@ function Dial({ left, total, mode }: { left: number; total: number; mode: Mode }
 export default function Focus() {
   const { colors } = useTheme()
   const today = useToday()
-  const { settings } = useSettings()
+  const { settings, row } = useSettings()
   const prefs = settings.focus_prefs as { short_break: number; long_break: number; long_every: number }
   const { data, loading, refreshing, error, refetch } = useTables('focus_sessions', 'tasks', 'learning_topics')
   const [mode, setMode] = useState<Mode>('focus')
@@ -55,14 +55,17 @@ export default function Focus() {
   const [save] = useAction(api.recordFocus)
 
   const timer = useFocusTimer({
-    onFinish: async (t, completed) => {
-      Vibration.vibrate([0, 300, 150, 300])
-      haptics.success()
-      if (t.mode === 'focus') {
-        await save({ plannedMinutes: t.plannedMinutes, actualSeconds: t.plannedMinutes * 60, completed, taskId: t.taskId, topicId: t.topicId, label: t.label, date: today })
-        setMode(nextBreak(doneToday + 1, prefs.long_every) as Mode)
-        Alert.alert('Focus session complete', `${t.plannedMinutes} minutes recorded.`)
-      } else { setMode('focus'); Alert.alert('Break over', 'Ready for the next focus block?') }
+    canSave: !!row,
+    onFinish: async (t) => {
+      const early = t.spent != null
+      if (!early) { Vibration.vibrate([0, 300, 150, 300]); haptics.success() }
+      if (t.mode !== 'focus') { setMode('focus'); Alert.alert('Break over', 'Ready for the next focus block?'); return true }
+      const saved = await save(focusRecord(t, settings.timezone))
+      if (saved === undefined) return false // it has said why
+      if (early) { if (!saved) Alert.alert('Stopped', 'Under a minute, so nothing was recorded.'); return true }
+      setMode(nextBreak(doneToday + 1, prefs.long_every) as Mode)
+      Alert.alert('Focus session complete', `${t.plannedMinutes} minutes recorded.`)
+      return true
     },
   })
 
@@ -72,14 +75,6 @@ export default function Focus() {
     if (!valid) { Alert.alert('Check the duration', 'Choose a duration between 1 and 240 minutes.'); return }
     timer.start({ mode, plannedMinutes: minutes, ...parseFocusTarget(target), label })
   }
-  const [stopEarly] = useAction(async () => {
-    const t = timer.timer
-    if (!t) return
-    const spent = timer.stop()
-    if (t.mode !== 'focus') return
-    const r = await api.recordFocus({ plannedMinutes: t.plannedMinutes, actualSeconds: spent, completed: false, taskId: t.taskId, topicId: t.topicId, label: t.label, date: today })
-    if (!r) Alert.alert('Stopped', 'Under a minute, so nothing was recorded.')
-  })
   const [remove] = useAction((id: string) => store.remove('focus_sessions', id))
 
   const { from, to } = weekRange(today, settings.week_starts_on)
@@ -117,12 +112,20 @@ export default function Focus() {
                   </>) : <Txt muted style={{ textAlign: 'center' }}>{minutes}-minute break. Change break lengths in Settings.</Txt>}
                   <Button title={`Start ${FOCUS_MODE_LABEL[mode].toLowerCase()}`} onPress={begin} disabled={!valid} />
                 </View>
+              ) : timer.over ? (
+                !timer.failed ? <Txt muted style={{ textAlign: 'center' }}>Saving…</Txt> : (
+                  <View style={{ gap: 8 }}>
+                    <Txt style={{ textAlign: 'center' }}>This session is not saved yet. It is kept on this phone and tried again the next time you open Focus.</Txt>
+                    <Button title="Save now" onPress={timer.retry} />
+                    <Button title="Discard" variant="ghost" onPress={async () => { if (await confirm('Discard this session?', 'It will not be recorded.', 'Discard')) timer.discard() }} />
+                  </View>
+                )
               ) : (
                 <View style={{ gap: 8 }}>
                   {timer.running ? <Button title="Pause" variant="ghost" onPress={timer.pause} /> : <Button title="Resume" onPress={timer.resume} />}
                   {active.mode === 'focus'
-                    ? <Button title="Stop & save" variant="ghost" onPress={() => stopEarly()} />
-                    : <Button title="Skip break" variant="ghost" onPress={async () => { if (await confirm('Skip this break?', undefined, 'Skip')) { timer.stop(); setMode('focus') } }} />}
+                    ? <Button title="Stop & save" variant="ghost" onPress={timer.stop} />
+                    : <Button title="Skip break" variant="ghost" onPress={async () => { if (await confirm('Skip this break?', undefined, 'Skip')) { timer.discard(); setMode('focus') } }} />}
                 </View>
               )}
             </View>

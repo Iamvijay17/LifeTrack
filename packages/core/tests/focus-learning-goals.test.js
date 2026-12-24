@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FOCUS_MODE_LABEL, focusLeft, focusMinutesFor, focusSessionName, isFinished, isValidFocusMinutes, pauseFocus, parseFocusTarget, resumeFocus, spentSeconds, startFocus } from '../src/focusTimer'
+import { FOCUS_MODE_LABEL, focusLeft, focusMinutesFor, focusRecord, focusSessionName, isFinished, isValidFocusMinutes, pauseFocus, parseFocusTarget, resumeFocus, spentSeconds, startFocus, stopFocus } from '../src/focusTimer'
 import { fmtHms, parseRevisionDates, parseStudyTarget, sessionName, studyOverview, topicRevision, isGoalOverdue } from '../src/learning'
 import { daysLeftLabel, goalList, goalsSummary, goalSourceLabel, orderedMilestones, periodLabel } from '../src/goals'
 
@@ -29,6 +29,21 @@ describe('focus timer state machine', () => {
     const t = startFocus(cfg, T0)
     expect(spentSeconds(t, T0 + 300_000)).toBe(300)
     expect(spentSeconds(null, T0)).toBe(0)
+  })
+  it('stopped early it has ended, with the time really spent; a pause does not count', () => {
+    const t = stopFocus(startFocus(cfg, T0), T0 + 300_000)
+    expect(isFinished(t, T0 + 300_000)).toBe(true)
+    expect(focusRecord(t, 'Asia/Kolkata')).toMatchObject({ plannedMinutes: 25, actualSeconds: 300, completed: false })
+    const paused = pauseFocus(startFocus(cfg, T0), T0 + 600_000)
+    expect(stopFocus(paused, T0 + 9_000_000).spent).toBe(600)
+  })
+  it('is saved under the day it ended on, with its own start, however late that happens', () => {
+    const start = Date.parse('2026-11-16T18:00:00Z') // 23:30 in Kolkata, still the 16th
+    const t = startFocus({ ...cfg, id: 'a', plannedMinutes: 25 }, start)
+    expect(focusRecord(t, 'Asia/Kolkata')).toEqual({
+      id: 'a', plannedMinutes: 25, actualSeconds: 1500, completed: true, taskId: null, topicId: null, label: '', startedAt: start, date: '2026-11-16',
+    })
+    expect(focusRecord(startFocus(cfg, start + 10 * 60_000), 'Asia/Kolkata').date).toBe('2026-11-17') // ended five past midnight
   })
   it('resolves minutes, targets, validity and names', () => {
     const prefs = { short_break: 5, long_break: 15 }

@@ -174,7 +174,7 @@ export function reportToRows(r, money) {
     ['Average sleep (h)', num(s.sleepAvgHours)],
     ['Average water (ml)', num(s.waterAvgMl, 0)],
     ['Average steps', num(s.stepsAvg, 0)],
-    ['Days food logged', f ? `${f.loggedDays} of ${f.days}` : ''],
+    ['Days food logged', daysOf(f && { hit: f.loggedDays, of: f.days })],
     ['Average calories (kcal)', num(f?.kcalAvg, 0)],
     ['Average protein (g)', num(f?.proteinAvg)],
     ['Days on calorie target', daysOf(f?.calorieDays)],

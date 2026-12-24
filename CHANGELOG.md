@@ -7,6 +7,12 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (focus timer)
+- **Phone: a finished session is no longer lost without a connection.** It said "25 minutes recorded" even when saving had failed. Now it is kept on the phone, with "Save now", and saved the next time Focus is opened.
+- **Phone: the timer belongs to the person who started it.** On a shared phone it could be saved to the account of whoever signed in next. Signing out also cancels the timer notifications.
+- A session that ended while LifeTrack was closed counts for the day it ended on, not the day the app is opened again. The list shows when a session was started, not when it was saved.
+- Reports and Insights say "nothing logged yet today" instead of "0 of 0 days logged".
+
 ### Added (everyday shortcuts on the phone)
 - **Home opens the record itself**: tap a task, event, interview, follow-up, goal, reminder, bill or topic under Today or Upcoming and its own sheet opens. For a repeating event it is the day you tapped.
 - **Undo after completing a task**, on Home and in the Planner. It puts back the status the task had. As on the web, a repeating task has no Undo, because its next one has already been made.

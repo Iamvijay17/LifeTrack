@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { averageWater, foodBucket, foodPeriod, onCalorieTarget } from '../src/nutritionReport'
+import { averageWater, foodBucket, foodPeriod, loggedDaysText, onCalorieTarget } from '../src/nutritionReport'
 import { buildInsightsReport, periodFor } from '../src/insights'
 import { buildReport, reportToRows } from '../src/report'
 import { healthLogsWithDrinks } from '../src/nutrition'
@@ -52,6 +52,7 @@ describe('foodPeriod', () => {
     expect(foodPeriod({ foodLogs: [], healthLogs: [water('2026-11-16', 2000)], ...range })).toBeNull()
     expect(foodPeriod({ foodLogs: [ate('2026-11-16', 2000)], from: '2026-11-01', to: '2026-11-07', today: TODAY })).toBeNull()
     expect(foodPeriod({ foodLogs: [ate('2026-11-16', 2000)], from: '2026-12-01', to: '2026-12-07', today: TODAY })).toBeNull()
+    expect(loggedDaysText(foodPeriod({ foodLogs: [ate('2026-11-01', 2000)], ...range, from: range.today, to: range.today }))).toBe('nothing logged yet today') // not "0 of 0"
     expect(foodPeriod({ foodLogs: [ate('2026-11-01', 2000)], ...range })).toMatchObject({ loggedDays: 0, days: 2, kcalAvg: null, proteinAvg: null, waterAvgMl: null })
   })
   it('a logged 0 kcal day is a real zero', () => {
