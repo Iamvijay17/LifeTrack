@@ -52,6 +52,19 @@ A phone with an older app keeps the marks of a workout it edits. Until it is upd
 - Food matches are visible while you type; the categories are one line now.
 - The whole PIN pad fits on a small screen, with 0, Delete and "Forgot PIN?".
 
+### Fixed (changes made without a connection, on the web)
+- A habit ticked and then unticked offline stays unticked. Before, it came back as done.
+- A new item whose confirmation got lost on the way keeps what you did to it next. Before, an edit was lost, and a deleted item came back.
+- After more than an hour offline your changes are sent. Before, the first one could be refused with "You do not have permission to do that".
+- When the same field was changed on two devices, answering that question keeps the other fields of the same edit.
+- While LifeTrack is locked, waiting changes wait and go out after you unlock. Before, an edit was reported as deleted on another device, and a delete was dropped.
+- A repeating task completed offline here and also on another device gives one next task, without an error or a question.
+- Discarding a new item that was refused also removes the edits made to it, and correcting it sends it again.
+- A short outage of the server is tried again by itself instead of showing up as refused.
+- Something linked offline to a goal, task or topic made after it is saved with its link. Before, the edit was refused.
+- Deleting something offline no longer has the items you just added to it, or moved away from it, refused or deleted along with it.
+- With two tabs open, each shows what is still waiting in the other. Before, one could miss it until the connection was back.
+
 ### Fixed (editing the same thing on two devices)
 - Editing a task, transaction, habit, goal, note, reminder or other record no longer undoes what was changed on another device while the form was open: only the fields you changed are saved.
 - Saving a form without changing anything just closes it.

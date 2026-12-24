@@ -15,18 +15,20 @@ The only new package is `fake-indexeddb` (dev dependency, tests only).
 
 Existing: Supabase is the source of truth. `hooks/store.js` is an in-memory cache with optimistic writes; `@lifetrack/data` adapters (Supabase, and an in-browser dev adapter) do the I/O; RLS enforces ownership and module locks; every table has a server-owned `updated_at` (trigger `set_updated_at`); inserts already carried client-made UUIDs.
 
-Added (all under `apps/web/src/sync/` unless noted):
+The queue and the engine are in `packages/data` since December 2026 (they were the web's own), so that both apps follow the same rules. What is left in
+`apps/web/src/sync/` is where the web keeps things and when it sends them:
 
 | File | Role |
 | --- | --- |
-| `packages/core/src/offlineSync.js` | Pure rules: error classification, backoff, queue merging, conflict planning, per-field resolution |
+| `packages/core/src/offlineSync.js` | Pure rules: error classification, backoff, queue merging, waiting changes laid over rows, conflict planning, per-field resolution |
+| `packages/core/src/offlineDescribe.js` | A waiting change in plain words, for the Sync Center |
+| `packages/data/src/offlineQueue.js` | The queue: what waits, in which order, what has to go behind what, whose it is. The app gives it a `disk` (read, write, erase, wipe) |
+| `packages/data/src/offlineEngine.js` | Sends the queue in order; retry, backoff, conflicts, resolution. The app gives it the adapter, "am I online", "is this table open" |
 | `idb.js` | Tiny IndexedDB wrapper (4 stores: keys, snapshots, outbox, meta) |
 | `vault.js` | AES-GCM encryption at rest, non-extractable key held in IndexedDB |
 | `snapshots.js` | Encrypted read cache, per user and table |
-| `outbox.js` | Durable queue of unsent changes, shared between tabs (BroadcastChannel) |
-| `engine.js` | Sends the queue in order; retry, backoff, conflicts, resolution |
-| `index.js` | Front door used by the store and the UI (`useSyncStatus`, `useQueue`, actions) |
-| `describe.js` | Plain-language descriptions for the Sync Center |
+| `outbox.js` | This browser's queue: encrypted in IndexedDB, shared between tabs (BroadcastChannel) |
+| `index.js` | Front door used by the store and the UI (`useSyncStatus`, `useQueue`, actions); starts the engine and says when to send |
 | `components/sync/SyncCenter.jsx` | Sync Center dialog |
 | `components/layout/StatusIndicators.jsx` | `SyncPill`, updated offline banner |
 | `public/sw-sync.js` | Service-worker Background Sync hook (wakes open windows only) |
@@ -40,20 +42,26 @@ Changed: `hooks/store.js` (queue instead of roll back on connection loss, overla
 3. **Offline access to loaded pages** – shell from the precache, data from the encrypted per-table snapshot (`load()` falls back to it on a connection failure and lays waiting changes over it). Verified with the server stopped (see testing).
 4. **Local storage of changes** – IndexedDB outbox, encrypted, survives reload/restart, shared across tabs.
 5. **Reliable queue** – strict order per row; a failing or conflicting change blocks only later changes to the same row; one request for a burst of edits to one row (coalescing); a row created and deleted offline never reaches the server; deletes of rows already gone count as done.
+   - **What goes behind what** (`createLine` in `offlineQueue.js`): a change waits for an earlier one about the same row, about the same unique key (a habit has one log a day, whatever its id) or that makes a row it mentions (a note about a task made offline). A delete also waits for the ones that point to the row, or did until then: sent first, it would take their rows along (a milestone just moved to another goal) or have them refused. The store asks the same question, so a change made with a connection goes behind one that is still waiting. Settings are one row but merged key by key: one that waits for the person holds up no other.
+   - **Folding** (`coalesce`): a change is folded into the last one for the same row only while it is certain that this one never left the device (`tried: false`, written down before anything is sent). A repeat of a change that may have arrived counts as done as soon as the row is found, so whatever was folded into it would be lost. Nor past a change it has to go behind: new task, new goal, then a link from the one to the other stay three requests.
+   - **A stand-in that turns out to have another id** (the habit was ticked on another device too): everything that waits is moved to the row that is really there.
 6. **Automatic sync** – on `online`, on tab focus, on a timer for the earliest retry, every 60 s while something is waiting, at startup, and via Background Sync where supported (it wakes open windows; see Limits).
 7. **Conflict detection and safe resolution** – optimistic concurrency on `updated_at`, no database change needed:
    - the engine reads the server row, then writes with `ifUpdatedAt` (`UPDATE … WHERE updated_at = <seen>`); a write that loses the race cannot overwrite;
    - **different fields changed** on both sides → both edits are kept automatically;
-   - **same field, different values** → the change stops, the server value stays, the person picks per field (this device / other device) in the Sync Center;
+   - **same field, different values** → the change stops, the server value stays, the person picks per field (this device / other device) in the Sync Center. The other fields of the same edit are sent with the answer, whichever it is. Columns that belong together (`FIELD_SETS`: a start and an end time) are asked about together, and the times the app notes along with a status (`FOLLOWS`) are never asked about. A link (`…_id`) that is empty there is no question either: the database empties it itself when the row it points to is deleted, and the new one stands;
    - edited here, deleted elsewhere → restore my version, or let it stay deleted;
    - deleted here, edited elsewhere → keep it, or delete anyway;
+   - the next occurrence of a repeating task is made from the task as the server has it by then (`copyOf`), and one that another device made first stands;
    - keyed upserts (journal day, habit log, settings) resolve to insert-or-edit with the same rules; a row another device created for the same key while offline is a conflict, not an overwrite.
    - An edit form sends only the fields that differ from the row it was filled from (`saveEdit` in `packages/data/src/api.js`, the rule and the columns that go together in `packages/core/src/formChanges.js`), so a value another device saved while the form was open is not put back, online or from the queue. The form hooks keep that row: `useDialogForm({ record })` on the web, `reset(values, row)` of `useZodForm` on the phone; a refetch never replaces it. A new edit form must use them.
    - Settings kept as JSON (`MERGE_COLUMNS`: notifications, `habit_prefs`, calendar, workout plan, focus, saved reports, look) are compared key by key, and lists of things with ids (quick-log reminders, saved reports) item by item: changes to different settings are both kept, the same setting changed on two devices is a conflict. A settings change made while earlier ones are still waiting goes behind them. Online saves follow the same rule: `saveSettings` (`hooks/settingsSave.js`, on the phone `hooks/useSettings.ts`) reads the account's row first and lays only what the person changed over it.
    - Choosing "mine" re-sends against the server row as it is *now*, so even that cannot overwrite something newer.
 8. **Sync status** – header pill (offline with count, waiting, syncing, needs attention, sign in), offline banner, Sync Center with last-synced time and per-change status; the existing "All changes saved" indicator is untouched.
-9. **No duplicate submissions** – every insert carries its final id; a repeat that hits "already exists" and finds the row counts as done; a single flush per tab (single-flight) and per browser (Web Locks); realtime echoes of rows with waiting changes are ignored; the outbox entry is removed only after the server confirms.
-10. **Retry and backoff** – no connection: waits for `online`, not counted as an attempt, spacing 2 s up to 30 s; server hiccup (5xx, 429, timeout, connection-class SQLSTATE): 2 s, 4 s, 8 s … capped at 5 min, ±20 % jitter, 8 attempts; expired session: pauses without losing anything, resumes after sign-in; anything the server will never accept (validation, permission, locked module): stops, keeps the change, shows the reason with Try again / Discard (Discard asks first).
+9. **No duplicate submissions** – every insert carries its final id, and unless it certainly never left the device the engine looks for the row before sending it; a repeat that finds the row counts as done; a single flush per tab (single-flight) and per browser (Web Locks); realtime echoes of rows with waiting changes are ignored; the outbox entry is removed only after the server confirms.
+10. **Retry and backoff** – no connection: waits for `online`, not counted as an attempt, spacing 2 s up to 30 s; server hiccup (5xx, 429, timeout, connection-class SQLSTATE): 2 s, 4 s, 8 s … capped at 5 min, ±20 % jitter, 8 attempts; expired session: pauses without losing anything, resumes after sign-in; anything the server will never accept (validation, permission): stops, keeps the change, shows the reason with Try again / Discard (Discard asks first, and takes the later changes to a refused new row along). Correcting a refused change sends it again.
+    - **Locked app or module:** the server answers a locked session with nothing, and refuses its writes. Before "not there" is taken for "deleted elsewhere", or "no permission" for a refusal, the engine asks the server whether the table is locked (`isOpen`). If so the change waits and goes out after unlocking.
+    - **No sign-in at hand:** after more than an hour offline supabase-js sends its first requests with the public key, which the database refuses. While somebody is signed in, `createSupabaseClient` does not let such a request to the database out; it counts as no connection yet.
 11. **Protecting tokens and data**
     - No sign-in token is ever written by this feature (a test scans every store for token patterns). The session stays where Supabase keeps it; the service worker never sees it (that is why Background Sync only wakes the page).
     - Cached rows and queued changes are **AES-GCM encrypted** with a non-extractable key; each blob is bound to its own key name (swapping or tampering fails to decrypt).
@@ -81,16 +89,20 @@ Until December 2026 the copy was used only with no connection, so every online o
 
 Automated (all run with `VITE_SUPABASE_URL=` blanked so nothing touches the real project):
 
-- `packages/core/tests/offlineSync.test.js` – 20 tests: error classes, backoff curve and jitter, queue merging, conflict planning for edits and deletes, per-field resolution.
-- `packages/data` adapter contract (now 3 more cases: `get`/`find`, guarded update, guarded remove) – runs against the Supabase adapter over the fake client and, in `apps/web`, against the dev adapter.
-- `apps/web/tests/offlineSync.test.js` – 50 tests against a shared in-memory "server" with a second device writing to it:
+- `packages/core/tests/offlineSync.test.js` – error classes, backoff curve and jitter, queue merging, conflict planning for edits and deletes, per-field resolution.
+- `packages/data/tests/offlineQueue.test.js` and `offlineEngine.test.js` – the queue and the engine over a disk and a server that can fail in every way that matters (`src/testing/offlineDevice.js`): lost answers, restarts, two tabs, locks, another account, conflicts, repeating tasks.
+- `packages/data/tests/offlineRandom.test.js` – hundreds of random days: taps, lost answers, restarts, locks, and a second device. With one device the account must end exactly as the screen showed it; with two, nothing may be lost unasked, doubled or refused. Rows that point to each other (goals, milestones, events; the test server has foreign keys then) must end up as if the connection had always been there.
+- `packages/data` adapter contract (`get`/`find`, guarded update, guarded remove, an insert that waited on the device) – runs against the Supabase adapter over the fake client and, in `apps/web`, against the dev adapter.
+- `apps/web/tests/offlineSync.test.js` – the web's store, queue and engine together, against a shared in-memory "server" with a second device writing to it:
   - vault round trip, tamper/rebind refusal, non-extractable key, no tokens anywhere in IndexedDB;
   - create/edit/delete offline then sync; burst coalescing; create-then-delete cancels; refresh keeps waiting changes; real rejections still roll back immediately; database functions refuse offline honestly; online-only fallback without IndexedDB;
   - restart: queue read back after "closing the tab"; offline open from the encrypted copy; cache wipe; another account never sees or sends the queue;
   - duplicate prevention (reply lost, three simultaneous flushes);
   - retry: growing backoff, permanent failure kept and retried/discarded, expired session pause/resume, connection drop mid-queue keeps order;
   - multi-device conflicts: different field merges, same field asks, keep theirs, keep mine, per-field, edited-vs-deleted both ways, both-deleted, blocked row does not block others, realtime does not overwrite waiting rows; keyed upserts incl. same-day journal entry created elsewhere;
+  - what the queue used to get wrong until December 2026, one test each;
   - status transitions.
+- `apps/web/e2e/offline.spec.js` – in a real browser whose connection is cut: added and ticked offline, closed before the connection is back, the same field changed on two devices, two tabs.
 - `apps/web/tests/syncUi.test.jsx` – 3 tests: pill and banner states through offline → synced, Sync Center listing, and the conflict chooser end to end.
 
 Real browser (Chromium in the app's browser pane, production build with the local backend, `vite preview`):
@@ -109,6 +121,7 @@ Full-suite results: see the final message for the numbers and the failures that 
 - **Background Sync only wakes an open window.** The service worker cannot send because it deliberately never gets the session. With no window open, the queue is sent at the next visit.
 - **Write-ahead is on failure, not before every request.** A change is queued when the request fails or the browser reports offline. A tab closed in the middle of a live request still triggers the existing "unsaved changes" prompt.
 - **Locked apps cannot be opened offline** (the lock and PIN are verified by the server). Intentional.
+- **A server error while saving with a connection is not queued:** the person is told, and nothing is saved. Only a missing connection is.
 - Notifications are never queued (the app raises them itself; a replay would announce twice).
 - A person who signs out with unsent changes keeps them (encrypted) for their next sign-in on this device; a shared-computer user should sync before signing out. The sign-out dialog does not yet warn about this.
 - Safari/iOS has no Background Sync; everything else works the same.

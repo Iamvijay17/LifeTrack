@@ -74,6 +74,15 @@ export function adapterContract(t, label, setup) {
       as(B)
       expect(await adapter.list('tasks')).toEqual([])
     })
+    it('a change that waited on the device keeps its id and the time it was made, and is refused once somebody else is signed in', async () => {
+      const waited = { id: uuid(), created_at: '2026-11-01T08:00:00.000Z' }
+      const [row] = await adapter.insert('tasks', [task('made offline', waited)], { as: A })
+      expect(row).toMatchObject({ id: waited.id, user_id: A })
+      expect(Date.parse(row.created_at)).toBe(Date.parse(waited.created_at))
+      as(B)
+      await failsWith(expect, adapter.insert('tasks', [task('private', { id: uuid() })], { as: A }), '42501')
+      expect(await adapter.list('tasks')).toEqual([])
+    })
     it('list returns only the signed-in user\'s rows, oldest first', async () => {
       await adapter.insert('tasks', [task('a1')]); await adapter.insert('tasks', [task('a2')])
       as(B); await adapter.insert('tasks', [task('b1')])

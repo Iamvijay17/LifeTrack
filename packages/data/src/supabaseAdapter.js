@@ -8,8 +8,9 @@ const ORDER_COLUMN = { application_history: 'changed_at' }
 const PAGE = 1000 // PostgREST returns at most 1000 rows per request: page through everything.
 const DELETE_SLICE = 100 // ids per delete request (~4 KB of URL)
 
-const check = ({ data, error }) => {
-  if (error) throw toAppError(error)
+// `status` goes along: a gateway's error page has no code, and only the status says that it is a hiccup and not a refusal (see classifyError).
+const check = ({ data, error, status }) => {
+  if (error) throw toAppError(status ? Object.assign(error, { status }) : error)
   return data
 }
 // A row that Row Level Security lets you see but not delete (a module locked by another device or the server's auto-lock) makes a delete
@@ -65,10 +66,11 @@ export const createSupabaseAdapter = (supabase) => ({
   /** One bounded page of a large list (offset or cursor, sort, filters, search, count). See @lifetrack/core/pagination for the request shape. */
   listPage: (table, params) => guard(() => listPageSupabase(supabase, table, params)),
 
-  insert: (table, rows) =>
+  insert: (table, rows, { as } = {}) =>
     guard(async () => {
-      // user_id is filled by the column default (auth.uid()) and enforced by RLS; the client never sets it.
-      const list = rows.map(({ user_id: _ignored, ...r }) => r)
+      // user_id is filled by the column default (auth.uid()) and enforced by RLS; the client never sets it. Except for a change that waited on the device
+      // (`as` = whose it is): with that, the database itself refuses it when somebody else is signed in by the time it is sent.
+      const list = rows.map(({ user_id: _ignored, ...r }) => (as ? { ...r, user_id: as } : r))
       return check(await supabase.from(table).insert(list).select())
     }),
 

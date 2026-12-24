@@ -7,6 +7,7 @@ import { auth } from '@/services/auth'
 import { markLogin } from '@/services/localSecurity'
 import { security } from '@/services/security'
 import { getUserId } from '@/services/session'
+import * as sync from '@/sync'
 import { softAuthenticator } from '../../../packages/core/tests/fixtures/softAuthenticator'
 import { db, freshBackend, renderApp, signedInUser } from './components/helpers'
 import { pickOption } from './pickers'
@@ -210,6 +211,20 @@ describe('the gate', () => {
     act(() => hideTab(false))
     await press(user, PIN)
     expect(await screen.findByText('Secret plans', undefined, { timeout: 5000 })).toBeInTheDocument()
+  })
+})
+
+describe('changes that waited for the unlocking', () => {
+  it('are told to go once everything is open, and not while it is locked', async () => {
+    const user = userEvent.setup()
+    const resume = vi.spyOn(sync, 'resume')
+    await lockedAccount()
+    renderApp('/')
+    await screen.findByRole('dialog', { name: 'LifeTrack is locked' })
+    expect(resume).not.toHaveBeenCalled()
+    await press(user, PIN)
+    await screen.findByRole('navigation', { name: 'Main' }, { timeout: 5000 })
+    expect(resume).toHaveBeenCalledTimes(1)
   })
 })
 

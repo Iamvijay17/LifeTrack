@@ -46,7 +46,7 @@ export async function saveSettingsQuietly(patch, shown) {
   const before = tail
   const run = tracked(async () => {
     await before
-    if (sync.knownOffline() || sync.mustWait(TABLE)) return false
+    if (sync.knownOffline() || sync.isWaiting(TABLE)) return false
     try {
       const now = full((await db.list(TABLE))[0])
       showRows(TABLE, await db.upsert(TABLE, [mergeSettings(patch, shown, now)], ONE_ROW))

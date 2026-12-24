@@ -13,6 +13,7 @@ import {
   moduleOfWidget,
   normalizeModules,
   tableClosed,
+  tableOpen,
   tablesOf,
 } from '../src/moduleLocks'
 
@@ -101,6 +102,17 @@ describe('tables', () => {
     expect(tableClosed([], 'transactions')).toBe(false)
     expect(tableClosed(undefined, 'transactions')).toBe(false)
     expect(tableClosed(['banking'], 'transactions')).toBe(false)
+  })
+})
+
+describe('tableOpen', () => {
+  it('is false for everything behind a locked app, and for the tables of a closed module', () => {
+    const state = { appLockEnabled: true, lockScope: 'modules', lockedModules: ['finance'], sessionUnlocked: false, locked: false }
+    expect([tableOpen(state, 'transactions'), tableOpen(state, 'tasks')]).toEqual([false, true])
+    expect(tableOpen({ ...state, sessionUnlocked: true }, 'transactions')).toBe(true)
+    expect(tableOpen({ ...state, lockScope: 'app', locked: true }, 'tasks')).toBe(false)
+    expect(tableOpen({ appLockEnabled: false, locked: false }, 'transactions')).toBe(true)
+    expect(tableOpen(null, 'transactions')).toBe(true) // a database without locks
   })
 })
 

@@ -11,7 +11,7 @@ async function newestRow() {
   if (!sync.knownOffline()) {
     try {
       const rows = await db.list(TABLE)
-      if (!sync.mustWait(TABLE)) return rows[0] ?? {}
+      if (!sync.isWaiting(TABLE)) return rows[0] ?? {}
     } catch (e) {
       if (!toAppError(e).isNetwork) throw e
     }
