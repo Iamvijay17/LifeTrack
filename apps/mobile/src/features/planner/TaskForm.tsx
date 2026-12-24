@@ -2,25 +2,26 @@ import { useEffect } from 'react'
 import { RECURRENCES } from '@lifetrack/core/recurrence'
 import { PRIORITIES } from '@lifetrack/constants/defaults'
 import { TASK_CATEGORIES, blankTask, type TaskForm as TaskFormValues, taskFormSchema, taskFormToPayload, taskToForm } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
+import { api } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
 
+// A time of day (set in the calendar) needs a date, so clearing the date clears the time with it.
+const taskRow = (v: Parameters<typeof taskFormToPayload>[0]) => { const row = taskFormToPayload(v); return row.due_date ? row : { ...row, start_time: null, end_time: null } }
+
 export function TaskForm({ visible, task, defaultDate, onClose }: { visible: boolean; task: any | null; defaultDate: string; onClose: () => void }) {
   const form = useZodForm(taskFormSchema, blankTask(defaultDate))
-  const { values, errors, set, reset, validate } = form
-  useEffect(() => { if (visible) reset(task ? taskToForm(task) : blankTask(defaultDate)) }, [visible, task?.id, defaultDate]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = form
+  useEffect(() => { if (visible) reset(task ? taskToForm(task) : blankTask(defaultDate), task) }, [visible, task?.id, defaultDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    const payload = taskFormToPayload(v)
-    // A time of day (set in the calendar) needs a date, so clearing the date clears the time with it.
-    if (task) await store.update('tasks', task.id, payload.due_date ? payload : { ...payload, start_time: null, end_time: null })
-    else await api.createTask(payload)
+    if (task) await api.saveEdit('tasks', edit(taskRow), taskRow(v))
+    else await api.createTask(taskFormToPayload(v))
     onClose()
   })
   return (

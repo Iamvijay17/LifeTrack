@@ -7,6 +7,7 @@ import { optionalDay } from '@/lib/validation'
 import { lpaToPaise, paiseToLpa, parseMoney } from '@/lib/money'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z.object({
@@ -52,28 +53,35 @@ export function ApplicationDialog({ open, onOpenChange, app, today, defaultStatu
   const {
     register,
     handleSubmit,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
     schema,
+    record: app,
     recordKey: `${app?.id ?? 'new'}|${defaultStatus}`,
     valuesFor: () => (app ? fromApplication(app) : blank),
   })
 
+  const toRow = (v, from = null) => {
+    const { salary_lpa, ...rest } = v
+    const row = {
+      ...rest,
+      applied_date: v.applied_date || null,
+      followup_date: v.followup_date || null,
+      salary_paise: salary_lpa.trim() ? lpaToPaise(salary_lpa) : null,
+    }
+    // Changing the status here follows the same rule as moving the card (setApplicationStatus): becoming "applied" with no applied date
+    // fills in today.
+    if (row.status === 'applied' && row.status !== from?.status && !row.applied_date) row.applied_date = today
+    return row
+  }
   const [save, pending] = useAction(
     async (v) => {
-      const { salary_lpa, ...rest } = v
-      const row = {
-        ...rest,
-        applied_date: v.applied_date || null,
-        followup_date: v.followup_date || null,
-        salary_paise: salary_lpa.trim() ? lpaToPaise(salary_lpa) : null,
-      }
-      // Changing the status here follows the same rule as moving the card (setApplicationStatus): becoming "applied" with no applied date
-      // fills in today.
-      if (row.status === 'applied' && row.status !== app?.status && !row.applied_date) row.applied_date = today
-      if (app) await store.update('job_applications', app.id, row)
-      else await store.insert('job_applications', row)
+      if (app) {
+        const from = edit(toRow)
+        await saveEdit('job_applications', from, toRow(v, from.row))
+      } else await store.insert('job_applications', toRow(v))
       onOpenChange(false)
     },
     { success: app ? 'Application updated' : 'Application added' },

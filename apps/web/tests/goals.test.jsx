@@ -25,7 +25,11 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
 }))
 vi.mock('@/hooks/store', () => ({ insert: mocks.insert, update: mocks.update, remove: mocks.remove }))
-vi.mock('@/services/api', () => ({ setGoalStatus: mocks.setStatus, toggleMilestone: mocks.toggle }))
+vi.mock('@/services/api', async (orig) => ({
+  saveEdit: (await orig()).saveEdit,
+  setGoalStatus: mocks.setStatus,
+  toggleMilestone: mocks.toggle,
+}))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => mocks.confirm }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -239,14 +243,10 @@ describe('GoalDialog', () => {
     expect(screen.getByLabelText('Study target (hours)')).toHaveValue(10)
     expect(screen.getByLabelText('Manual progress (%)')).toHaveValue(40)
     expect(screen.getByLabelText('Category')).toHavePickerValue('Fitness')
+    await user.clear(screen.getByLabelText('Manual progress (%)'))
+    await user.type(screen.getByLabelText('Manual progress (%)'), '55')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith(
-        'goals',
-        'g1',
-        expect.objectContaining({ target_minutes: 600, manual_progress: 40, due_date: '2026-12-31' }),
-      ),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('goals', 'g1', { manual_progress: 55 }))
   })
   it('keeps what you typed when the page re-renders', async () => {
     const user = userEvent.setup()

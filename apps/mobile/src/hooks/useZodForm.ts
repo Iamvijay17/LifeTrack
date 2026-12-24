@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { z } from 'zod'
+import { formBaseline } from '@lifetrack/core/formChanges'
 
 /** Minimal form state for a Zod schema: string-friendly values, per-field errors, validate() → parsed output or null. */
 export function useZodForm<S extends z.ZodTypeAny>(schema: S, initial: z.input<S>) {
@@ -9,7 +10,12 @@ export function useZodForm<S extends z.ZodTypeAny>(schema: S, initial: z.input<S
     setValues((v: z.input<S>) => ({ ...(v as object), [key]: value } as z.input<S>))
     setErrors((e) => { if (!(key as string in e)) return e; const { [key as string]: _drop, ...rest } = e; return rest })
   }, [])
-  const reset = useCallback((next: z.input<S>) => { setValues(next); setErrors({}) }, [])
+  // What the form was filled from: an edit is compared with this, never with the row as the list has it now.
+  const [filled, setFilled] = useState<{ row: any; values: z.input<S> }>({ row: null, values: initial })
+  /** Fill the form. `row` = the row being edited (leave it out for a new one). */
+  const reset = useCallback((next: z.input<S>, row: any = null) => { setValues(next); setErrors({}); setFilled({ row, values: next }) }, [])
+  /** For `api.saveEdit(table, edit(toRow), toRow(v))`, which sends only what was changed. `toRow(values, row)` builds the stored columns from validated values. */
+  const edit = useCallback((toRow: (v: any, row: any) => object = (v) => v) => ({ row: filled.row, before: formBaseline(filled.row, () => toRow(schema.parse(filled.values), filled.row)) }), [schema, filled])
   // `over`: validate these values instead of the current ones (e.g. without fields the form hides), still reporting errors by field.
   const validate = useCallback((over?: z.input<S>): z.output<S> | null => {
     const r = schema.safeParse(over ?? values)
@@ -19,5 +25,5 @@ export function useZodForm<S extends z.ZodTypeAny>(schema: S, initial: z.input<S
     setErrors(out)
     return null
   }, [schema, values])
-  return { values, errors, set, reset, validate }
+  return { values, errors, set, reset, validate, edit }
 }

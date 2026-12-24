@@ -30,12 +30,12 @@ export function ExerciseForm({ visible, onClose }: { visible: boolean; onClose: 
 
 export function RoutineForm({ visible, routine, library, onClose }: { visible: boolean; routine: any | null; library: any[]; onClose: () => void }) {
   const { colors } = useTheme()
-  const { values, errors, set, reset, validate } = useZodForm(routineFormSchema, blankRoutine())
-  useEffect(() => { if (visible) reset(routine ? { name: routine.name, notes: routine.notes ?? '', exercises: routine.exercises } : blankRoutine()) }, [visible, routine?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit: filled } = useZodForm(routineFormSchema, blankRoutine())
+  useEffect(() => { if (visible) reset(routine ? { name: routine.name, notes: routine.notes ?? '', exercises: routine.exercises } : blankRoutine(), routine) }, [visible, routine?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    if (routine) await store.update('routines', routine.id, v); else await store.insert('routines', v)
+    if (routine) await api.saveEdit('routines', filled(), v); else await store.insert('routines', v)
     onClose()
   })
   const rows = values.exercises as any[]

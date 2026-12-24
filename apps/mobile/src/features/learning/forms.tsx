@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { parseRevisionDates, parseStudyTarget } from '@lifetrack/core/learning'
 import { blankLearningGoal, blankSession, blankTopic, learningGoalFormSchema, learningGoalToForm, learningGoalToPayload, sessionFormSchema, sessionFormToPayload, sessionToForm, topicFormSchema, topicToForm, topicToPayload } from '@lifetrack/schemas'
-import { store } from '../../data/client'
+import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -12,13 +12,14 @@ import { studyTargetOptions } from './StudyTimer'
 const multiline = { multiline: true, numberOfLines: 3, style: { minHeight: 80, textAlignVertical: 'top' as const, paddingTop: 12 } }
 
 export function SessionForm({ visible, session, goals, topics, today, onClose }: { visible: boolean; session: any | null; goals: any[]; topics: any[]; today: string; onClose: () => void }) {
-  const { values, errors, set, reset, validate } = useZodForm(sessionFormSchema(today), blankSession(today))
-  useEffect(() => { if (visible) reset(session ? sessionToForm(session) : blankSession(today)) }, [visible, session?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(sessionFormSchema(today), blankSession(today))
+  useEffect(() => { if (visible) reset(session ? sessionToForm(session) : blankSession(today), session) }, [visible, session?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate() as any
     if (!v) return
-    const row = sessionFormToPayload(v, parseStudyTarget(v.target, goals), !!session)
-    if (session) await store.update('study_sessions', session.id, row); else await store.insert('study_sessions', row)
+    const toRow = (x: any) => sessionFormToPayload(x, parseStudyTarget(x.target, goals), !!session)
+    const row = toRow(v)
+    if (session) await api.saveEdit('study_sessions', edit(toRow), row); else await store.insert('study_sessions', row)
     onClose()
   })
   return (
@@ -33,13 +34,13 @@ export function SessionForm({ visible, session, goals, topics, today, onClose }:
 }
 
 export function LearningGoalForm({ visible, goal, topics, onClose }: { visible: boolean; goal: any | null; topics: any[]; onClose: () => void }) {
-  const { values, errors, set, reset, validate } = useZodForm(learningGoalFormSchema, blankLearningGoal())
-  useEffect(() => { if (visible) reset(goal ? learningGoalToForm(goal) : blankLearningGoal()) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(learningGoalFormSchema, blankLearningGoal())
+  useEffect(() => { if (visible) reset(goal ? learningGoalToForm(goal) : blankLearningGoal(), goal) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = learningGoalToPayload(v, topics)
-    if (goal) await store.update('goals', goal.id, row); else await store.insert('goals', row)
+    if (goal) await api.saveEdit('goals', edit((x) => learningGoalToPayload(x, topics)), row); else await store.insert('goals', row)
     onClose()
   })
   return (
@@ -56,15 +57,15 @@ export function LearningGoalForm({ visible, goal, topics, onClose }: { visible: 
 
 export function TopicForm({ visible, topic, groups, today, onClose }: { visible: boolean; topic: any | null; groups: string[]; today: string; onClose: () => void }) {
   const first = groups[0] ?? 'Frontend'
-  const { values, errors, set, reset, validate } = useZodForm(topicFormSchema, blankTopic(first))
-  useEffect(() => { if (visible) reset(topic ? topicToForm(topic) : blankTopic(first)) }, [visible, topic?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(topicFormSchema, blankTopic(first))
+  useEffect(() => { if (visible) reset(topic ? topicToForm(topic) : blankTopic(first), topic) }, [visible, topic?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     let dates: string[]
     try { dates = parseRevisionDates(v.revision_dates) } catch (e) { throw e }
     const row = topicToPayload(v, dates)
-    if (topic) await store.update('learning_topics', topic.id, row); else await store.insert('learning_topics', row)
+    if (topic) await api.saveEdit('learning_topics', edit((x) => topicToPayload(x, parseRevisionDates(x.revision_dates))), row); else await store.insert('learning_topics', row)
     onClose()
   })
   return (

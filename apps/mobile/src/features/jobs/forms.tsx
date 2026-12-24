@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { JOB_STATUSES, STATUS_LABEL } from '@lifetrack/core/jobs'
 import { APPLICATION_SOURCES } from '@lifetrack/constants/defaults'
 import { applicationFormSchema, applicationToForm, applicationToPayload, blankApplication, blankInterview, interviewFormSchema, interviewToForm, interviewToPayload } from '@lifetrack/schemas'
-import { store } from '../../data/client'
+import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -14,13 +14,13 @@ const multiline = { multiline: true, numberOfLines: 3, style: { minHeight: 80, t
 
 export function ApplicationForm({ visible, app, defaultStatus, today, onClose }: { visible: boolean; app: any | null; defaultStatus: string; today: string; onClose: () => void }) {
   const initial = () => blankApplication(defaultStatus as any, today)
-  const { values, errors, set, reset, validate } = useZodForm(applicationFormSchema, initial())
-  useEffect(() => { if (visible) reset(app ? applicationToForm(app) : initial()) }, [visible, app?.id, defaultStatus]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(applicationFormSchema, initial())
+  useEffect(() => { if (visible) reset(app ? applicationToForm(app) : initial(), app) }, [visible, app?.id, defaultStatus]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = applicationToPayload(v)
-    if (app) await store.update('job_applications', app.id, row); else await store.insert('job_applications', row)
+    if (app) await api.saveEdit('job_applications', edit(applicationToPayload), row); else await store.insert('job_applications', row)
     onClose()
   })
   return (
@@ -43,13 +43,13 @@ export function ApplicationForm({ visible, app, defaultStatus, today, onClose }:
 
 export function InterviewForm({ visible, event, applicationId, apps, tz, today, onClose }: { visible: boolean; event: any | null; applicationId: string | null; apps: any[]; tz: string; today: string; onClose: () => void }) {
   const initial = () => blankInterview(applicationId ?? apps[0]?.id ?? '', today)
-  const { values, errors, set, reset, validate } = useZodForm(interviewFormSchema, initial())
-  useEffect(() => { if (visible) reset(event ? interviewToForm(event, tz) : initial()) }, [visible, event?.id, applicationId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(interviewFormSchema, initial())
+  useEffect(() => { if (visible) reset(event ? interviewToForm(event, tz) : initial(), event) }, [visible, event?.id, applicationId]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = interviewToPayload(v, tz)
-    if (event) await store.update('interview_events', event.id, row); else await store.insert('interview_events', row)
+    if (event) await api.saveEdit('interview_events', edit((x) => interviewToPayload(x, tz)), row); else await store.insert('interview_events', row)
     onClose()
   })
   return (

@@ -4,6 +4,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { Field, Input, Select } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 import { CATEGORIES } from '@/domain/lifeMap'
 import { cn } from '@/lib/utils'
@@ -24,10 +25,12 @@ export function NodeDialog({ open, onOpenChange, node, defaultKind = 'project', 
     register,
     control,
     handleSubmit,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
     schema,
+    record: node,
     recordKey: node?.id ?? defaultKind,
     valuesFor: () =>
       node
@@ -42,7 +45,7 @@ export function NodeDialog({ open, onOpenChange, node, defaultKind = 'project', 
   })
   const [save, pending] = useAction(
     async (v) => {
-      const row = node ? await store.update('life_map_nodes', node.id, v) : await store.insert('life_map_nodes', v)
+      const row = node ? await saveEdit('life_map_nodes', edit(), v) : await store.insert('life_map_nodes', v)
       onOpenChange(false)
       onSaved?.(row)
     },

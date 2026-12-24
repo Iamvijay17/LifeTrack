@@ -4,7 +4,7 @@ import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { blankCustomFood, customFoodFormSchema, customFoodToForm, customFoodToPayload } from '@lifetrack/schemas'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
-import { saveFoodCopy, saveRow } from '@/services/api'
+import { saveEdit, saveFoodCopy, saveRow } from '@/services/api'
 import { findDuplicateFood } from '@/domain/nutrition'
 
 const NUTRIENT_FIELDS = [
@@ -24,6 +24,7 @@ export function CustomFoodDialog({ open, onOpenChange, food, catalog = [], categ
     open,
     schema: customFoodFormSchema,
     recordKey: food?.ref ?? 'new',
+    record: food ? { id: food.id } : null,
     valuesFor: () => (food ? customFoodToForm({ ...food, aliases: food.own_aliases, source: food.numbers_from }) : blankCustomFood()),
   })
   const {
@@ -38,8 +39,13 @@ export function CustomFoodDialog({ open, onOpenChange, food, catalog = [], categ
 
       let row
       if (!food) row = await saveRow('foods', null, values)
-      else if (food.source === 'starter') row = await saveFoodCopy(food.base_key, { ...values, variants: food.variants })
-      else row = await saveRow('foods', { id: food.id }, values)
+      else if (food.source === 'starter')
+        row = await saveFoodCopy(
+          food.base_key,
+          { ...values, variants: food.variants },
+          { ...form.edit(customFoodToPayload).before, variants: food.variants },
+        )
+      else row = await saveEdit('foods', form.edit(customFoodToPayload), values)
       onSaved?.(row)
       onOpenChange(false)
     },
