@@ -5,6 +5,7 @@ import { topicGroups } from '@/domain/learning'
 import { optionalDay } from '@/lib/validation'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z.object({
@@ -30,25 +31,30 @@ export function StudyGoalDialog({ open, onOpenChange, goal, topics }) {
   const {
     register,
     handleSubmit,
+    edit,
     formState: { errors },
-  } = useDialogForm({ open, schema, recordKey: goal?.id, valuesFor: () => (goal ? fromGoal(goal) : blank) })
+  } = useDialogForm({ open, schema, record: goal, recordKey: goal?.id, valuesFor: () => (goal ? fromGoal(goal) : blank) })
 
+  const toRow = (v, from = null) => {
+    const topic = topics.find((t) => t.id === v.topic_id)
+    // The category follows the topic; an edit that leaves the topic alone keeps the goal's own category (it may have been set in Goals).
+    const topicChanged = !from || (from.topic_id ?? '') !== v.topic_id
+    return {
+      title: v.title,
+      topic_id: v.topic_id || null,
+      category: topicChanged ? (topic?.group_name ?? 'Learning') : from.category,
+      target_minutes: Math.round(v.target_hours * 60),
+      due_date: v.due_date || null,
+      status: v.status,
+      notes: v.notes,
+    }
+  }
   const [save, pending] = useAction(
     async (v) => {
-      const topic = topics.find((t) => t.id === v.topic_id)
-      // The category follows the topic; an edit that leaves the topic alone keeps the goal's own category (it may have been set in Goals).
-      const topicChanged = !goal || (goal.topic_id ?? '') !== v.topic_id
-      const row = {
-        title: v.title,
-        topic_id: v.topic_id || null,
-        category: topicChanged ? (topic?.group_name ?? 'Learning') : goal.category,
-        target_minutes: Math.round(v.target_hours * 60),
-        due_date: v.due_date || null,
-        status: v.status,
-        notes: v.notes,
-      }
-      if (goal) await store.update('goals', goal.id, row)
-      else await store.insert('goals', row)
+      if (goal) {
+        const from = edit(toRow)
+        await saveEdit('goals', from, toRow(v, from.row))
+      } else await store.insert('goals', toRow(v))
       onOpenChange(false)
     },
     { success: goal ? 'Goal updated' : 'Goal created' },

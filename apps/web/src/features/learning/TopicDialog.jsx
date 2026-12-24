@@ -7,6 +7,7 @@ import { TOPIC_GROUPS } from '@/domain/defaults'
 import { fmtDay, isValidDay } from '@/lib/dates'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z.object({
@@ -22,6 +23,13 @@ export function parseRevisionDates(text) {
   return { dates: [...new Set(raw.filter(isValidDay))].sort(), invalid: raw.find((d) => !isValidDay(d)) ?? null }
 }
 
+const toRow = (v) => ({
+  group_name: v.group_name,
+  name: v.name,
+  notes: v.notes,
+  revision_dates: parseRevisionDates(v.revision_dates).dates,
+})
+
 export function TopicDialog({ open, onOpenChange, topic, groups = TOPIC_GROUPS, today }) {
   const blank = { group_name: groups[0] ?? 'Frontend', name: '', notes: '', revision_dates: '' }
   const fromTopic = (t) => ({
@@ -35,19 +43,19 @@ export function TopicDialog({ open, onOpenChange, topic, groups = TOPIC_GROUPS, 
     handleSubmit,
     watch,
     setValue,
+    edit,
     formState: { errors },
-  } = useDialogForm({ open, schema, recordKey: topic?.id, valuesFor: () => (topic ? fromTopic(topic) : blank) })
+  } = useDialogForm({ open, schema, record: topic, recordKey: topic?.id, valuesFor: () => (topic ? fromTopic(topic) : blank) })
   const [picking, setPicking] = useState('')
   const { dates } = parseRevisionDates(watch('revision_dates') ?? '')
   const writeDates = (next) => setValue('revision_dates', [...new Set(next)].sort().join(', '), { shouldDirty: true })
 
   const [save, pending] = useAction(
     async (v) => {
-      const { dates, invalid } = parseRevisionDates(v.revision_dates)
+      const { invalid } = parseRevisionDates(v.revision_dates)
       if (invalid) throw new Error(`"${invalid}" isn't a valid date. Use YYYY-MM-DD, separated by commas.`)
-      const row = { group_name: v.group_name, name: v.name, notes: v.notes, revision_dates: dates }
-      if (topic) await store.update('learning_topics', topic.id, row)
-      else await store.insert('learning_topics', row)
+      if (topic) await saveEdit('learning_topics', edit(toRow), toRow(v))
+      else await store.insert('learning_topics', toRow(v))
       onOpenChange(false)
     },
     { success: 'Topic saved' },

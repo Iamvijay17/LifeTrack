@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { MEALS } from '@lifetrack/core/nutrition'
 import { foodLogFormSchema, foodLogFormToPayload, foodLogFormTotals, type FoodLogForm } from '@lifetrack/schemas'
-import { store } from '../../data/client'
+import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -12,13 +12,13 @@ import { Button, Field, Txt } from '../../ui'
 
 /** Add, edit or duplicate a food entry. Nutrition is typed per serving; the total for the quantity is shown live and is what is stored. */
 export function EntryForm({ visible, entry, values: start, title, categories, onClose }: { visible: boolean; entry: any | null; values: FoodLogForm; title: string; categories: string[]; onClose: () => void }) {
-  const { values, errors, set, reset, validate } = useZodForm(foodLogFormSchema, start)
-  useEffect(() => { if (visible) reset(start) }, [visible, entry?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(foodLogFormSchema, start)
+  useEffect(() => { if (visible) reset(start, entry) }, [visible, entry?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = foodLogFormToPayload(v)
-    if (entry) await store.update('food_logs', entry.id, row)
+    if (entry) await api.saveEdit('food_logs', edit(foodLogFormToPayload), row)
     else await store.insert('food_logs', row)
     onClose()
   })

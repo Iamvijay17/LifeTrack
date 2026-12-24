@@ -8,10 +8,9 @@ import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { useTables } from '@/hooks/store'
-import * as store from '@/hooks/store'
 import { addDays, diffDays, fmtDay, uid, weekday } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { createCalendarEvent, createTask, saveCalendarEvent } from '@/services/api'
+import { createCalendarEvent, createTask, saveCalendarEvent, saveEdit } from '@/services/api'
 import { AlertsField, TimeSelect } from './fields'
 import { LINK_TYPES, blankValues, ruleChanged, ruleFromValues, schema, toPayload, valuesFromItem } from './itemForm'
 
@@ -234,6 +233,7 @@ export function ItemDialog({ open, onOpenChange, state, prefs, today, askScope, 
     open,
     schema,
     recordKey,
+    record: item?.kind === 'task' ? item.row : null,
     valuesFor: () => (item ? valuesFromItem(item) : blankValues({ kind: state?.kind ?? 'event', at: state?.at, prefs, today })),
   })
   const { register, handleSubmit, watch, setValue, getValues, formState } = form
@@ -271,7 +271,11 @@ export function ItemDialog({ open, onOpenChange, state, prefs, today, askScope, 
         if (k === 'task') await createTask(row)
         else await createCalendarEvent({ ...row, id: newId })
       } else if (k === 'task') {
-        await store.update('tasks', item.id, row)
+        await saveEdit(
+          'tasks',
+          form.edit((x) => toPayload(x, { tz }).values),
+          row,
+        )
       } else {
         await saveCalendarEvent(item.row, row, { scope, occurrenceDate: item.occurrenceDate })
       }

@@ -23,7 +23,7 @@ vi.mock('@/hooks/store', () => ({
   insert: mocks.insert,
   remove: mocks.remove,
 }))
-vi.mock('@/services/api', () => ({ createTask: mocks.createTask }))
+vi.mock('@/services/api', async (orig) => ({ saveEdit: (await orig()).saveEdit, createTask: mocks.createTask }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { Journal } from '@/features/notes/Journal'
@@ -172,9 +172,7 @@ describe('TaskDialog', () => {
     await user.clear(screen.getByLabelText('Title'))
     await user.type(screen.getByLabelText('Title'), 'Renamed')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('tasks', 't1', expect.objectContaining({ title: 'Renamed', priority: 'high' })),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('tasks', 't1', { title: 'Renamed' }))
   })
   it('saves every priority and repeat the pickers offer (urgent, yearly)', async () => {
     const user = userEvent.setup()
@@ -212,9 +210,9 @@ describe('TaskDialog', () => {
         recurrence_until: null,
       },
     })
+    await user.type(screen.getByLabelText('Title'), '!')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
-    expect(mocks.update.mock.calls.at(-1)[2]).toMatchObject({ start_time: '14:30', end_time: '15:00', alert_minutes: [10] })
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('tasks', 't2', { title: 'Timed!' }))
     await user.click(screen.getByRole('switch', { name: 'Set a time' }))
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(mocks.update.mock.calls.at(-1)[2]).toMatchObject({ start_time: null, end_time: null }))
@@ -253,10 +251,10 @@ describe('NoteDialog', () => {
     })
     expect(screen.getByLabelText('Tags')).toHaveValue('a, b')
     expect(screen.getByLabelText('Attach to goal')).toHavePickerValue('g1')
+    await user.clear(screen.getByLabelText('Tags'))
+    await user.type(screen.getByLabelText('Tags'), 'a, c')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('notes', 'n1', expect.objectContaining({ pinned: true, goal_id: 'g1', category: 'Ideas' })),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('notes', 'n1', { tags: ['a', 'c'] }))
   })
 })
 

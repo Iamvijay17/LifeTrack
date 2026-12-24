@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Switch, View, Text } from 'react-native'
 import { NOTE_CATEGORIES } from '@lifetrack/core/notes'
 import { blankNote, noteFormSchema, noteToForm, noteToPayload } from '@lifetrack/schemas'
-import { store } from '../../data/client'
+import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -13,14 +13,14 @@ import { Button, Field } from '../../ui'
 
 export function NoteForm({ visible, note, goals, tasks, categories, onClose }: { visible: boolean; note: any | null; goals: any[]; tasks: any[]; categories: string[]; onClose: () => void }) {
   const { colors } = useTheme()
-  const { values, errors, set, reset, validate } = useZodForm(noteFormSchema, blankNote())
+  const { values, errors, set, reset, validate, edit } = useZodForm(noteFormSchema, blankNote())
   const [mode, setMode] = useState<'write' | 'preview'>('write')
-  useEffect(() => { if (visible) { setMode('write'); reset(note ? noteToForm(note) : blankNote()) } }, [visible, note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setMode('write'); reset(note ? noteToForm(note) : blankNote(), note) } }, [visible, note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = noteToPayload(v)
-    if (note) await store.update('notes', note.id, row); else await store.insert('notes', row)
+    if (note) await api.saveEdit('notes', edit(noteToPayload), row); else await store.insert('notes', row)
     onClose()
   })
   const cats = [...new Set([...NOTE_CATEGORIES, ...categories, values.category])].filter(Boolean)

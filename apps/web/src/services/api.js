@@ -5,6 +5,7 @@ import * as store from '@/hooks/store'
 
 export const {
   saveRow,
+  saveEdit,
   deleteRow,
   createTask,
   setTaskStatus,

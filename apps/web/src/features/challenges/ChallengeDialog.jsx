@@ -14,6 +14,7 @@ import {
   challengeProblems,
   normalizeMilestones,
 } from '@/domain/challenges'
+import { changedFields } from '@lifetrack/core/formChanges'
 import { createChallenge, updateChallenge } from '@/services/api'
 
 const KIND_OPTIONS = CHALLENGE_KINDS.map((k) => ({ value: k.key, label: k.label }))
@@ -82,7 +83,13 @@ export function ChallengeDialog({ open, onOpenChange, challenge, prefill, templa
   const [save, pending] = useAction(
     async () => {
       const row = { ...values, template_key: v.template_key ?? null }
-      const out = challenge ? await updateChallenge(challenge.id, row) : await createChallenge(row)
+      // The form is filled again whenever the challenge changes, so `challenge` is always what it was filled from.
+      const before = challenge && {
+        ...challenge,
+        target: Number(challenge.target),
+        milestones: parseMilestones(milestonesText(challenge.milestones)),
+      }
+      const out = challenge ? await updateChallenge(challenge.id, changedFields('challenges', before, row)) : await createChallenge(row)
       onOpenChange(false)
       if (!challenge) onCreated?.(out)
     },

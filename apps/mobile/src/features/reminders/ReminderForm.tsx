@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
+import { reminderEdit } from '@lifetrack/core/formChanges'
 import { REMINDER_KINDS, REPEATS, clientNowTime, withAnchorDay } from '@lifetrack/core/reminders'
 import { PRIORITIES } from '@lifetrack/core/notifications'
 import { blankReminder, reminderFormSchema, reminderToForm, reminderToPayload } from '@lifetrack/schemas'
@@ -12,15 +13,18 @@ import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, TimeField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
 
+// A new time, or saving a reminder that is off, re-arms it.
+const reminderRow = (v: Parameters<typeof reminderToPayload>[0]) => withAnchorDay(reminderToPayload(v))
+
 export function ReminderForm({ visible, reminder, today, onClose }: { visible: boolean; reminder: any | null; today: string; onClose: () => void }) {
   const { settings } = useSettings()
-  const { values, errors, set, reset, validate } = useZodForm(reminderFormSchema, blankReminder(today))
-  useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today)) }, [visible, reminder?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(reminderFormSchema, blankReminder(today))
+  useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today), reminder) }, [visible, reminder?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    const row = withAnchorDay(reminderToPayload(v)) // saving re-arms the reminder
-    if (reminder) await store.update('reminders', reminder.id, row); else await store.insert('reminders', row)
+    const row = reminderRow(v)
+    if (reminder) await api.saveEdit('reminders', reminderEdit(edit(reminderRow)), row); else await store.insert('reminders', row)
     onClose()
     // A reminder that is already due notifies immediately, as on web (an explicit action, so no grace period).
     const tz = settings.timezone

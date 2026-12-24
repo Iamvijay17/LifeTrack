@@ -60,9 +60,11 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
     register,
     handleSubmit,
     watch,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
+    record: entry,
     schema: running ? schema.extend({ endTime: z.string() }) : schema,
     recordKey: `${entry?.id ?? 'new'}|${range?.start_at ?? ''}|${date}`,
     valuesFor: () => (entry ? fromEntry(entry) : blank()),
@@ -73,13 +75,16 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
   const span = times && localParts(times, tz)
   const past = !!span && span.endDate !== span.date
 
-  const [save, pending] = useAction(async (values, fit = false) => {
-    const times = timesFromForm(entry ?? range, values, tz)
+  const toRow = (values, from = null) => {
+    const times = timesFromForm(from ?? range, values, tz)
     if (!times) throw new AppError('Check the date and the times.')
-    const row = { ...columnsOf(values.category), note: values.note, start_at: times.start_at }
-    if (!running) row.end_at = times.end_at
+    return { ...columnsOf(values.category), note: values.note, start_at: times.start_at, ...(running ? {} : { end_at: times.end_at }) }
+  }
+  const [save, pending] = useAction(async (values, fit = false) => {
+    const from = entry ? edit(toRow) : null
+    const row = toRow(values, from?.row)
     try {
-      await saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now() })
+      await saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now(), before: from?.before })
     } catch (e) {
       if (e?.code === '23P01' && e.overlaps) {
         setClash({ message: e.message, fit: e.fit, values })
