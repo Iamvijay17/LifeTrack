@@ -8,10 +8,11 @@ import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { REMINDER_KINDS, REPEATS } from '@/domain/reminders'
 import { requiredDay } from '@/lib/validation'
 import { useAction } from '@/hooks/useAction'
+import { reminderEdit } from '@lifetrack/core/formChanges'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import * as store from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
-import { fireDueReminders } from '@/services/api'
+import { fireDueReminders, saveEdit } from '@/services/api'
 import { timeStrInTz, todayStr } from '@/lib/dates'
 
 const schema = z.object({
@@ -23,6 +24,8 @@ const schema = z.object({
   priority: z.enum(PRIORITIES.map((p) => p.value)),
   body: z.string().trim().max(500, 'Keep the note under 500 characters'),
 })
+
+const toRow = (v) => ({ ...withAnchorDay(v), title: v.title.trim(), body: v.body.trim(), active: true, last_fired_on: null })
 
 export function ReminderDialog({ open, onOpenChange, reminder, today }) {
   const { settings } = useSettings()
@@ -41,16 +44,23 @@ export function ReminderDialog({ open, onOpenChange, reminder, today }) {
     register,
     control,
     handleSubmit,
+    edit,
     formState: { errors },
-  } = useDialogForm({ open, schema, recordKey: reminder?.id, valuesFor: () => (reminder ? fromReminder(reminder) : blank) })
+  } = useDialogForm({
+    open,
+    schema,
+    record: reminder,
+    recordKey: reminder?.id,
+    valuesFor: () => (reminder ? fromReminder(reminder) : blank),
+  })
   const [date, time] = useWatch({ control, name: ['remind_date', 'remind_time'] })
   // A time that has already gone is allowed (it notifies at once), but say so rather than let it look like a mistake later.
   const passed = /^\d{4}-\d{2}-\d{2}$/.test(date ?? '') && /^\d{2}:\d{2}$/.test(time ?? '') && zonedToMs(date, time, tz) < Date.now()
   const [save, pending] = useAction(
     async (v) => {
-      // Editing re-arms the reminder: clear "already fired" and make it active again.
-      const row = { ...withAnchorDay(v), title: v.title.trim(), body: v.body.trim(), active: true, last_fired_on: null }
-      if (reminder) await store.update('reminders', reminder.id, row)
+      // A new time, or saving a reminder that is off, re-arms it: clear "already fired" and make it active again.
+      const row = toRow(v)
+      if (reminder) await saveEdit('reminders', reminderEdit(edit(toRow)), row)
       else await store.insert('reminders', row)
       onOpenChange(false)
       // a reminder that is already due should notify right away, not on the next minute tick

@@ -564,3 +564,29 @@ describe('defaults, reminders, notifications, finance', () => {
     for (const bad of [0, -5, 12.5, NaN]) await expect(api.addSavingsFunds(g, bad)).rejects.toThrow('Enter an amount greater than 0.')
   })
 })
+
+describe('saving an edit form (saveEdit)', () => {
+  const task = { title: 'A', category: 'Personal', priority: 'medium', due_date: '2026-11-02' }
+  it('sends only what changed since the form was filled, not what differs from the row by now', async () => {
+    const row = await api.createTask(task)
+    await adapter.update('tasks', row.id, { due_date: '2026-11-20' }) // another device
+    await store.refetch('tasks')
+    await api.saveEdit('tasks', { row, before: row }, { ...task, title: 'B' })
+    expect(db('tasks')[0]).toMatchObject({ title: 'B', due_date: '2026-11-20' })
+  })
+  it('sends nothing when nothing was changed', async () => {
+    const row = await api.createTask(task)
+    const update = vi.spyOn(adapter, 'update')
+    expect(await api.saveEdit('tasks', { row, before: row }, task)).toBe(row)
+    expect(update).not.toHaveBeenCalled()
+  })
+  it("a food you already have your own copy of gets only the change; a first copy gets everything", async () => {
+    const food = { name: 'Idli', category: 'South Indian', serving_label: '1 idli', kcal: 58, notes: '' }
+    const copy = await api.saveFoodCopy('idli', { ...food, kcal: 60 }, food)
+    expect(copy).toMatchObject({ name: 'Idli', kcal: 60, base_key: 'idli' })
+    await adapter.update('foods', copy.id, { notes: 'from the phone' })
+    await api.saveFoodCopy('idli', { ...food, kcal: 60, name: 'My idli' }, { ...food, kcal: 60 })
+    expect(db('foods')).toHaveLength(1)
+    expect(db('foods')[0]).toMatchObject({ name: 'My idli', kcal: 60, notes: 'from the phone' })
+  })
+})

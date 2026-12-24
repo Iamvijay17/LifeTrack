@@ -5,6 +5,7 @@ import { Field, Input, Select } from '@/components/ui/form'
 import { requiredDay } from '@/lib/validation'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 import { cn } from '@/lib/utils'
 
@@ -30,6 +31,12 @@ const schema = z
     start_date: requiredDay('Pick a start date'),
   })
   .refine((v) => v.frequency !== 'custom' || v.days_of_week.length > 0, { path: ['days_of_week'], message: 'Pick at least one day' })
+
+// Rest days need migration 0018; leave the column out unless it matters, so saving a habit never depends on it.
+const toRow = ({ rest_days, ...rest }, habit = null) => {
+  const days = rest.frequency === 'daily' ? rest_days : []
+  return days.length || (habit?.rest_days ?? []).length ? { ...rest, rest_days: days } : rest
+}
 
 export function HabitDialog({ open, onOpenChange, habit, today }) {
   const blank = {
@@ -57,18 +64,16 @@ export function HabitDialog({ open, onOpenChange, habit, today }) {
     control,
     handleSubmit,
     watch,
+    edit,
     formState: { errors },
-  } = useDialogForm({ open, schema, recordKey: habit?.id, valuesFor: () => (habit ? fromHabit(habit) : blank) })
+  } = useDialogForm({ open, schema, record: habit, recordKey: habit?.id, valuesFor: () => (habit ? fromHabit(habit) : blank) })
   const frequency = watch('frequency')
   const [save, pending] = useAction(
     async (v) => {
-      // Rest days need migration 0018; leave the column out unless it matters, so saving a habit never depends on it.
-      const { rest_days, ...rest } = v
-      const days = v.frequency === 'daily' ? rest_days : []
-      const body = days.length || (habit?.rest_days ?? []).length ? { ...rest, rest_days: days } : rest
-      if (habit)
-        await store.update('habits', habit.id, body) // logs are untouched: history is preserved
-      else await store.insert('habits', body)
+      if (habit) {
+        const from = edit(toRow)
+        await saveEdit('habits', from, toRow(v, from.row)) // logs are untouched: history is preserved
+      } else await store.insert('habits', toRow(v))
       onOpenChange(false)
     },
     { success: habit ? 'Habit updated' : 'Habit created' },

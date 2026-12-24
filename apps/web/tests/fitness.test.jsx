@@ -39,7 +39,11 @@ vi.mock('@/hooks/store', () => ({
   removeMany: mocks.removeMany,
   upsert: mocks.upsert,
 }))
-vi.mock('@/services/api', () => ({ saveWorkout: mocks.saveWorkout, saveHealth: mocks.saveHealth }))
+vi.mock('@/services/api', async (orig) => ({
+  saveEdit: (await orig()).saveEdit,
+  saveWorkout: mocks.saveWorkout,
+  saveHealth: mocks.saveHealth,
+}))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => mocks.confirm }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: mocks.toastError } }))
 
@@ -406,8 +410,10 @@ describe('RoutineDialog', () => {
     unmount()
     render(<RoutineDialog open onOpenChange={() => {}} library={[]} routine={{ ...routine, notes: '' }} />)
     expect(screen.getByLabelText('Exercise 2 name')).toHaveValue('Dip')
+    await user.clear(screen.getByLabelText('Name'))
+    await user.type(screen.getByLabelText('Name'), 'Push A')
     await user.click(document.querySelector('button[type=submit]'))
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('routines', 'r1', expect.objectContaining({ name: 'Push day' })))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('routines', 'r1', { name: 'Push A' }))
   })
 })
 

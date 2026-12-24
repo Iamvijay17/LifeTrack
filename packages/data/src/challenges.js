@@ -68,7 +68,8 @@ export function createChallengeApi(store) {
     const stray = own.filter((k) => k.checkin_date < next.start_date || k.checkin_date > next.end_date).length
     if (stray) throw new AppError(`${stray} check-in${stray === 1 ? '' : 's'} would fall outside the new dates. Remove ${stray === 1 ? 'it' : 'them'} first.`)
     if (patch.habit_id !== undefined && patch.habit_id !== c.habit_id) checkHabit(next.habit_id)
-    return store.update('challenges', id, clean(patch))
+    const row = clean(patch)
+    return Object.keys(row).length ? store.update('challenges', id, row) : c // a form saved without a change sends nothing
   }
 
   const deleteChallenge = (id) => store.remove('challenges', id)

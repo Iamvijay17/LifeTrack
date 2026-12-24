@@ -16,9 +16,11 @@ const mocks = vi.hoisted(() => ({
   deleteFood: vi.fn(),
   confirm: vi.fn(),
   remove: vi.fn(),
+  update: vi.fn(),
   tables: {},
 }))
-vi.mock('@/services/api', () => ({
+vi.mock('@/services/api', async (orig) => ({
+  saveEdit: (await orig()).saveEdit,
   saveRow: mocks.saveRow,
   deleteRow: mocks.deleteRow,
   logWater: mocks.logWater,
@@ -30,6 +32,7 @@ vi.mock('@/services/api', () => ({
 }))
 vi.mock('@/hooks/store', () => ({
   remove: mocks.remove,
+  update: mocks.update,
   useTable: (t) => ({ rows: mocks.tables[t] ?? [] }),
   useTables: (...names) => ({
     data: Object.fromEntries(names.map((t) => [t, mocks.tables[t] ?? []])),
@@ -428,7 +431,11 @@ describe('create / edit food dialog', () => {
     await user.type(screen.getByLabelText('Calories (kcal)'), '62')
     await user.click(screen.getByRole('button', { name: /save|create/i }))
     await waitFor(() =>
-      expect(mocks.saveFoodCopy).toHaveBeenCalledWith('idli', expect.objectContaining({ name: 'Idli', kcal: 62, aliases: [] })),
+      expect(mocks.saveFoodCopy).toHaveBeenCalledWith(
+        'idli',
+        expect.objectContaining({ name: 'Idli', kcal: 62, aliases: [] }),
+        expect.objectContaining({ kcal: 58 }), // what the form opened with, so your own copy gets only the change
+      ),
     )
   })
 })
@@ -485,9 +492,10 @@ describe('entry form', () => {
     await user.clear(screen.getByLabelText('Quantity'))
     await user.type(screen.getByLabelText('Quantity'), '3')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(mocks.saveRow).toHaveBeenCalled())
-    expect(mocks.saveRow.mock.calls[0][1]).toBe(entry)
-    expect(mocks.saveRow.mock.calls[0][2]).toMatchObject({ quantity: 3, kcal: 174, food_id: entry.food_id, base_key: 'idli' })
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0].slice(0, 2)).toEqual(['food_logs', 'e9'])
+    expect(mocks.update.mock.calls[0][2]).toMatchObject({ quantity: 3, kcal: 174 })
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('food_id')
   })
   it('lets the meal and category be changed', async () => {
     const user = userEvent.setup()

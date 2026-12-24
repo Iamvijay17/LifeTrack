@@ -7,7 +7,7 @@ import { foodLogFormSchema, foodLogFormToPayload, foodLogFormTotals } from '@lif
 import { MEALS, MEAL_LABEL } from '@/domain/nutrition'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { useAction } from '@/hooks/useAction'
-import { saveRow } from '@/services/api'
+import { saveEdit } from '@/services/api'
 import { logEntry } from './logEntry'
 
 const NUTRIENT_FIELDS = [
@@ -27,6 +27,7 @@ export function FoodEntryForm({ open, onOpenChange, entry, values, categories = 
     open,
     schema: foodLogFormSchema,
     recordKey: entry?.id ?? title ?? 'new',
+    record: entry,
     valuesFor: () => values,
   })
   const {
@@ -38,7 +39,7 @@ export function FoodEntryForm({ open, onOpenChange, entry, values, categories = 
   const [save, pending] = useAction(
     async (v) => {
       const payload = foodLogFormToPayload(v)
-      if (entry) await saveRow('food_logs', entry, payload)
+      if (entry) await saveEdit('food_logs', form.edit(foodLogFormToPayload), payload)
       else await logEntry(payload)
       onDone?.(payload)
       onOpenChange(false)

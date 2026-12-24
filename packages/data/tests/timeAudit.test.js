@@ -207,3 +207,22 @@ describe('deleting', () => {
     expect(dump('time_entries')).toHaveLength(0)
   })
 })
+
+describe('saving an edit form', () => {
+  it('an entry: a new note keeps the times moved on another device, and no change sends nothing', async () => {
+    const e = await save('09:00', '10:00', { note: 'a' })
+    const form = { category: 'work', custom_category_id: null, note: 'a', start_at: e.start_at, end_at: e.end_at }
+    const other = createApi(makeStore(createSupabaseAdapter(client)))
+    await other.saveTimeEntry(e, block('11:00', '12:00', { note: 'a' }), { nowMs: NOW })
+    await api.saveTimeEntry(e, { ...form, note: 'b' }, { nowMs: NOW, before: form })
+    expect(dump('time_entries')[0]).toMatchObject({ note: 'b', start_at: new Date(T('11:00')).toISOString(), end_at: new Date(T('12:00')).toISOString() })
+    expect(await api.saveTimeEntry(e, form, { nowMs: NOW, before: form })).toBe(e)
+  })
+  it('a category: a new name keeps the colour changed on another device, and no change sends nothing', async () => {
+    const c = await api.saveCategory(null, { name: 'Garden', color: '#111111', productive: false })
+    await createApi(makeStore(createSupabaseAdapter(client))).saveCategory(c, { name: 'Garden', color: '#222222', productive: false })
+    await api.saveCategory(c, { name: 'Yard', color: '#111111', productive: false })
+    expect(dump('time_categories')[0]).toMatchObject({ name: 'Yard', color: '#222222' })
+    expect(await api.saveCategory(c, { name: 'Garden', color: '#111111', productive: false })).toBe(c)
+  })
+})

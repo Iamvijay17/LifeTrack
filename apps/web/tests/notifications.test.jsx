@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('@/hooks/store', () => ({ insert: mocks.insert, update: mocks.update, remove: mocks.remove }))
 vi.mock('@/hooks/useSettings', () => ({ useSettings: () => ({ settings: mocks.settings, row: mocks.row }) }))
-vi.mock('@/services/api', () => ({ fireDueReminders: mocks.fireDue }))
+vi.mock('@/services/api', async (orig) => ({ saveEdit: (await orig()).saveEdit, fireDueReminders: mocks.fireDue }))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => mocks.confirm }))
 vi.mock('sonner', () => {
   const toast = Object.assign(mocks.toast, { success: vi.fn(), error: vi.fn(), warning: vi.fn() })
@@ -198,12 +198,13 @@ describe('ReminderDialog', () => {
     expect(screen.getByLabelText('Repeat')).toHavePickerValue('weekly')
     expect(screen.getByLabelText('Priority')).toHavePickerValue('high')
     expect(screen.getByLabelText('Note (optional)')).toHaveValue('Leg day')
+    await pickOption(user, screen.getByLabelText('Repeat'), 'daily')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() =>
       expect(mocks.update).toHaveBeenCalledWith(
         'reminders',
         'r9',
-        expect.objectContaining({ title: 'Gym', active: true, last_fired_on: null }),
+        expect.objectContaining({ repeat: 'daily', remind_time: '18:30', active: true, last_fired_on: null }),
       ),
     )
   })

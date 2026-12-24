@@ -12,7 +12,8 @@ import { Field, Input, Select } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useTables } from '@/hooks/store'
-import { saveRow } from '@/services/api'
+import { sleepEdit } from '@lifetrack/core/formChanges'
+import { saveEdit, saveRow } from '@/services/api'
 import { fmtDay, fmtDuration, fmtTimeOfDay } from '@/lib/dates'
 import { Facts } from './common'
 
@@ -28,7 +29,7 @@ function SessionDialog({ editing, onClose, today, logs, sessions }) {
   }, [editing, today])
   const [submit, saving] = useAction(
     async (row) => {
-      await saveRow('sleep_sessions', editing.id ? editing : null, row)
+      await (editing.id ? saveEdit('sleep_sessions', sleepEdit(editing), row) : saveRow('sleep_sessions', null, row))
       onClose()
     },
     { success: 'Sleep saved' },

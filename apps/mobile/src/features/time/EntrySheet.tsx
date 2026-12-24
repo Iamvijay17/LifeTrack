@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
+import { formBaseline } from '@lifetrack/core/formChanges'
 import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
 import { fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
@@ -23,13 +24,16 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
   const [form, setForm] = useState<Form>({ date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
   const [clash, setClash] = useState<Clash | null>(null)
   const [problem, setProblem] = useState('')
+  const [opened, setOpened] = useState<{ entry: any; form: Form } | null>(null) // the entry and the fields as they were when the sheet was filled
   useEffect(() => {
     if (!visible) return
     setClash(null)
     setProblem('')
     if (entry) {
       const p = localParts(entry, tz)
-      setForm({ date: p.date, startTime: p.startTime, endTime: p.endTime || '', category: fieldValue(entry), note: entry.note ?? '' })
+      const filled = { date: p.date, startTime: p.startTime, endTime: p.endTime || '', category: fieldValue(entry), note: entry.note ?? '' }
+      setForm(filled)
+      setOpened({ entry, form: filled })
     } else if (range) {
       const p = localParts(range, tz)
       setForm({ date: p.date, startTime: p.startTime, endTime: p.endTime, category: 'work', note: '' })
@@ -46,11 +50,15 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
   const crosses = !!span && span.endDate !== span.date
 
   const [save, pending] = useAction(async (f: Form, fit: boolean = false) => {
-    const times = timesFromForm(entry ?? range, f, tz)
-    if (!times) { setProblem('Check the date and the times.'); return }
-    const row: { start_at: string; end_at?: string; category: string; custom_category_id: string | null; note: string } = { ...columnsOf(f.category), note: f.note, start_at: times.start_at }
-    if (!running) row.end_at = times.end_at!
-    try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now() }) }
+    const from = entry ? opened : null
+    const toRow = (x: Form) => {
+      const times = timesFromForm(from?.entry ?? range, x, tz)
+      return times && { ...columnsOf(x.category), note: x.note, start_at: times.start_at as string, ...(running ? {} : { end_at: times.end_at as string }) }
+    }
+    const row = toRow(f)
+    if (!row) { setProblem('Check the date and the times.'); return }
+    const before = from && formBaseline(from.entry, () => toRow(from.form))
+    try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now(), before }) }
     catch (e: any) {
       if (e?.code === '23P01' && e.overlaps) { setClash({ message: e.message, fit: e.fit, form: f }); return }
       if (e?.name === 'AppError' && !e.code) { setProblem(e.message); return }

@@ -11,6 +11,7 @@ import { uid, localDayMinutes, isValidDay, zonedToMs, addDays, diffDays } from '
 import { carryOccurrence, exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftRule, shiftSeries } from '@lifetrack/core/calendarRecurrence'
 import { checkPlacement, dismissKey, rescheduleKey, sameSlot } from '@lifetrack/core/recovery'
 import { isOpen } from '@lifetrack/core/tasks'
+import { changedFields } from '@lifetrack/core/formChanges'
 import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
 import { AppError } from './errors'
 import { createAutomationApi } from './automation'
@@ -28,6 +29,17 @@ export function createApi(store) {
   // ------------------------------------------------------------ generic rows
   /** Create (no `entity`) or update (with `entity`) a row. Forms call this instead of reaching into the store. */
   const saveRow = (table, entity, values) => (entity ? store.update(table, entity.id, values) : store.insert(table, values))
+  /**
+   * Save an edit form: only what differs from `before` is sent, so a value another device saved while the form was open stays. Nothing changed: no request.
+   * `edit` comes from the form hook (`form.edit(toRow)`) and holds the row as it was when the form was filled, never the row as the list has it now.
+   * @param {string} table
+   * @param {{ row: any, before: object }} edit
+   * @param {object} values
+   */
+  async function saveEdit(table, edit, values) {
+    const patch = changedFields(table, edit.before, values)
+    return Object.keys(patch).length ? store.update(table, edit.row.id, patch) : edit.row
+  }
   const deleteRow = (table, id) => store.remove(table, id)
 
   // ------------------------------------------------------------------- tasks
@@ -267,18 +279,23 @@ export function createApi(store) {
   const saveFavoriteFoods = (favorites) => store.upsert('nutrition_settings', { favorite_foods: favorites }, { onConflict: CONFLICT_KEYS.nutrition_settings })
   /**
    * Saves the user's own copy of a built-in starter food (edit it, or favourite-and-tweak). One copy per starter food: if it already exists
-   * it is updated, so double clicks or two devices never create two.
+   * it is updated, so double clicks or two devices never create two. `before` = the food as the form opened with it: an existing copy then gets
+   * only what was changed (see saveEdit).
+   * @param {string} baseKey
+   * @param {any} values
+   * @param {object | null} [before]
    */
-  async function saveFoodCopy(baseKey, values) {
+  async function saveFoodCopy(baseKey, values, before = null) {
     const existing = store.peek('foods').find((f) => f.base_key === baseKey)
-    if (existing) return store.update('foods', existing.id, values)
+    const update = (row) => (before ? saveEdit('foods', { row, before }, values) : store.update('foods', row.id, values))
+    if (existing) return update(existing)
     try { return await store.insert('foods', { ...values, base_key: baseKey }) }
     catch (e) {
       if (e?.code !== '23505') throw e // another device saved a copy first: update that one instead
       await store.refetch('foods')
       const theirs = store.peek('foods').find((f) => f.base_key === baseKey)
       if (!theirs) throw e
-      return store.update('foods', theirs.id, values)
+      return update(theirs)
     }
   }
   /** Deleting a user's copy of a starter food brings the original back; deleting a custom food keeps the entries already logged with it. */
@@ -760,5 +777,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

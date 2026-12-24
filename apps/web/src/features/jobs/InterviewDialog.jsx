@@ -5,6 +5,7 @@ import { requiredDay } from '@/lib/validation'
 import { zonedToIso, dateStrInTz, timeStrInTz } from '@/lib/dates'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z.object({
@@ -43,20 +44,21 @@ export function InterviewDialog({ open, onOpenChange, event, applicationId, apps
   const {
     register,
     handleSubmit,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
     schema,
+    record: event,
     recordKey: `${event?.id ?? 'new'}|${applicationId ?? ''}`,
     valuesFor: () => (event ? fromEvent(event) : blank),
   })
 
+  const toRow = ({ date, time, ...rest }) => ({ ...rest, scheduled_at: zonedToIso(date, time, tz) })
   const [save, pending] = useAction(
     async (v) => {
-      const { date, time, ...rest } = v
-      const row = { ...rest, scheduled_at: zonedToIso(date, time, tz) }
-      if (event) await store.update('interview_events', event.id, row)
-      else await store.insert('interview_events', row)
+      if (event) await saveEdit('interview_events', edit(toRow), toRow(v))
+      else await store.insert('interview_events', toRow(v))
       onOpenChange(false)
     },
     { success: event ? 'Interview updated' : 'Interview scheduled' },

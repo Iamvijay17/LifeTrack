@@ -6,6 +6,7 @@
 //     timer is only stopped by the person (or by `stopCurrent: true` when they asked to switch).
 //   * A race the cached rows could not see (another device logged the same time) is refused by the database with 23P01 / 23505; the cache is
 //     refreshed and the person gets the same kind of sentence.
+import { changedFields } from '@lifetrack/core/formChanges'
 import { categoryProblems, entryProblems, fitToFreeTime, findOverlaps, overlapMessage, categoryIndex, entryKey, stopTimeFor } from '@lifetrack/core/timeAudit'
 import { AppError } from './errors'
 
@@ -44,11 +45,13 @@ export function createTimeAuditApi(store) {
    * of the block, or null); with `fit: true` the block is shortened to that free time instead, so the person decides, not the code.
    * @param {object | null} existing the cached row being edited
    * @param {{ start_at: string, end_at?: string | null, category?: string, custom_category_id?: string | null, note?: string }} values
-   * @param {{ fit?: boolean, nowMs?: number, tz?: string }} [opts] `tz` words the clash message in the person's local times
+   * @param {{ fit?: boolean, nowMs?: number, tz?: string, before?: object | null }} [opts] `tz` words the clash message in the person's local times;
+   *   `before` = what an edit form opened with (see saveEdit): only what differs from it is saved
    */
-  async function saveTimeEntry(existing, values, { fit = false, nowMs = Date.now(), tz } = {}) {
+  async function saveTimeEntry(existing, values, { fit = false, nowMs = Date.now(), tz, before = null } = {}) {
     await loadAll()
-    const row = normalise(values)
+    const row = normalise(before ? changedFields('time_entries', before, values) : values)
+    if (existing && !Object.keys(row).length) return existing
     const cand = { ...(existing ?? {}), ...row, id: existing?.id }
     if (!existing && !cand.end_at) throw new AppError('Start a timer to log time that is still running.')
     const problem = first(entryProblems(cand, { nowMs, custom: categories() }))
@@ -109,12 +112,15 @@ export function createTimeAuditApi(store) {
   }
 
   // ------------------------------------------------------------------------------------------------- categories
+  /** `existing` = the category as it was when the form was opened: only what differs from it is saved. */
   async function saveCategory(existing, values) {
     await loadAll()
     const row = { name: String(values.name ?? '').trim(), color: values.color || existing?.color || '#7c5cff', productive: !!values.productive }
     const problem = first(categoryProblems(row, categories(), existing?.id ?? null))
     if (problem) throw new AppError(problem)
-    try { return existing ? await store.update('time_categories', existing.id, row) : await store.insert('time_categories', row) }
+    const patch = existing ? changedFields('time_categories', existing, row) : row
+    if (!Object.keys(patch).length) return existing
+    try { return existing ? await store.update('time_categories', existing.id, patch) : await store.insert('time_categories', row) }
     catch (e) { if (e?.code === '23505') throw new AppError('A category with that name already exists.', { code: '23505', cause: e }); throw e }
   }
   const archiveCategory = (category, archived = true) => store.update('time_categories', category.id, { archived })

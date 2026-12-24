@@ -41,13 +41,13 @@ function CategoryPicker({ type, value, onChange }: { type: TxType; value: string
 export function TransactionForm({ visible, txn, defaultType, today, onClose }: { visible: boolean; txn: any | null; defaultType: TxType; today: string; onClose: () => void }) {
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
-  const { values, errors, set, reset, validate } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
-  useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today)) }, [visible, txn?.id, defaultType, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
+  useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = transactionToPayload(v)
-    if (txn) await store.update('transactions', txn.id, row); else await store.insert('transactions', row)
+    if (txn) await api.saveEdit('transactions', edit(transactionToPayload), row); else await store.insert('transactions', row)
     onClose()
   })
   const type = values.type as TxType
@@ -68,13 +68,14 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
   const blank = () => blankRecurringRule(category ?? first('expense'), today)
-  const { values, errors, set, reset, validate } = useZodForm(recurringRuleFormSchema, blank())
-  useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank()) }, [visible, rule?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(recurringRuleFormSchema, blank())
+  useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    const row = recurringRuleToPayload(v, rule)
-    if (rule) await store.update('recurring_rules', rule.id, row); else await store.insert('recurring_rules', row)
+    const from = rule ? edit(recurringRuleToPayload) : null
+    const row = recurringRuleToPayload(v, from?.row)
+    if (from) await api.saveEdit('recurring_rules', from, row); else await store.insert('recurring_rules', row)
     onClose()
   })
   const type = values.type as TxType
@@ -94,19 +95,19 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
 }
 
 export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; goal: any | null; onClose: () => void }) {
-  const { values, errors, set, reset, validate } = useZodForm(savingsGoalFormSchema, blankSavingsGoal())
+  const { values, errors, set, reset, validate, edit } = useZodForm(savingsGoalFormSchema, blankSavingsGoal())
   // The values the sheet opened with: an unchanged "saved so far" is left out of the update, so money another device added meanwhile stays.
   const opened = useRef<ReturnType<typeof savingsGoalToForm> | null>(null)
   useEffect(() => {
     if (!visible) return
     opened.current = goal ? savingsGoalToForm(goal) : null
-    reset(opened.current ?? blankSavingsGoal())
+    reset(opened.current ?? blankSavingsGoal(), goal)
   }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = savingsGoalToPayload(v, opened.current)
-    if (goal) await store.update('savings_goals', goal.id, row); else await store.insert('savings_goals', row)
+    if (goal) await api.saveEdit('savings_goals', edit((x) => savingsGoalToPayload(x)), row); else await store.insert('savings_goals', row)
     onClose()
   })
   return (

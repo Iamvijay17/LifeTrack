@@ -36,7 +36,7 @@ vi.mock('@/hooks/store', () => ({
     refetch: () => {},
   }),
 }))
-vi.mock('@/services/api', () => ({ setApplicationStatus: mocks.setStatus }))
+vi.mock('@/services/api', async (orig) => ({ saveEdit: (await orig()).saveEdit, setApplicationStatus: mocks.setStatus }))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => mocks.confirm }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -245,10 +245,10 @@ describe('ApplicationDialog', () => {
   it('a date already there is kept, and an unchanged status never fills one in', async () => {
     const user = userEvent.setup()
     open({ app: A({ id: 'j8', status: 'applied', applied_date: null }) })
+    await user.type(screen.getByLabelText('Source'), 'Referral')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('job_applications', 'j8', expect.objectContaining({ applied_date: null })),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('applied_date')
   })
   it('the Source label is wired to its input (the suggestions list sits outside the field)', () => {
     open()
@@ -265,14 +265,10 @@ describe('ApplicationDialog', () => {
     open({ app: A({ id: 'j1', company: 'Globex', salary_paise: 120000000, status: 'interview' }) })
     expect(screen.getByLabelText('Company')).toHaveValue('Globex')
     expect(screen.getByLabelText('Package (LPA)')).toHaveValue('12')
+    await user.clear(screen.getByLabelText('Package (LPA)'))
+    await user.type(screen.getByLabelText('Package (LPA)'), '15')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith(
-        'job_applications',
-        'j1',
-        expect.objectContaining({ salary_paise: 120000000, status: 'interview' }),
-      ),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('job_applications', 'j1', { salary_paise: 150000000 }))
   })
 })
 

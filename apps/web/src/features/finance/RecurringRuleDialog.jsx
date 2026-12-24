@@ -42,7 +42,7 @@ export function RecurringRuleDialog({
     blank: blankRecurringRule(category, today),
     table: 'recurring_rules',
     fromEntity: recurringRuleToForm,
-    toRow: (v) => recurringRuleToPayload(v, rule),
+    toRow: recurringRuleToPayload,
     success: `${bill ? 'Bill' : 'Recurring rule'} ${rule ? 'updated' : 'added'}`,
     onDone: () => onOpenChange(false),
   })

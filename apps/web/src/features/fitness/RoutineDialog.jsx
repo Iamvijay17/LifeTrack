@@ -8,6 +8,7 @@ import { ExercisePicker } from './catalog/ExercisePicker'
 import { nonNegativeNumber, wholeNumber } from '@/lib/validation'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z.object({
@@ -35,10 +36,12 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
     register,
     control,
     handleSubmit,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
     schema,
+    record: routine,
     recordKey: routine?.id,
     valuesFor: () => (routine ? { name: routine.name, notes: routine.notes ?? '', exercises: routine.exercises } : BLANK),
   })
@@ -46,7 +49,7 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
 
   const [save, pending] = useAction(
     async (v) => {
-      if (routine) await store.update('routines', routine.id, v)
+      if (routine) await saveEdit('routines', edit(), v)
       else await store.insert('routines', v)
       onOpenChange(false)
     },

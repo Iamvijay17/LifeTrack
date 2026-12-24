@@ -46,3 +46,17 @@ describe('useZodForm (mobile forms)', () => {
     expect(f.validate()).toEqual({ name: 'Swim', kind: 'b', items: ['x'] })
   })
 })
+
+describe('edit(): what a save is compared with', () => {
+  const row = { id: '1', name: 'Run', kind: 'a', items: ['x'], at: '09:00:00' }
+  it('is the row the form was filled from, written the way the form writes it, whatever was typed since', () => {
+    render().reset({ name: 'Run', kind: 'a', items: ['x'] }, row)
+    render().set('name', 'Walk')
+    expect(render().edit()).toEqual({ row, before: row })
+    expect(render().edit((v, from) => ({ ...v, at: from.at.slice(0, 5) })).before).toEqual({ ...row, at: '09:00' })
+  })
+  it('is the stored row itself when the form would refuse it', () => {
+    render().reset({ name: '', kind: 'a', items: ['x'] }, row)
+    expect(render().edit(() => ({ at: '09:00' })).before).toEqual(row)
+  })
+})
