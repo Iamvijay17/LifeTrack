@@ -14,8 +14,12 @@ When your settings could not be loaded at first (a server error, or the connecti
 - Web: with Gym & fitness locked by name, the inbox no longer names today's workout.
 - Help, web and phone: "Why did my reminder not go off?" says how it works today (a push on the phone, also with LifeTrack closed).
 
+### Fixed (phone: a slow save no longer closes the next form)
+- If you close a form while it is still being saved and open it for the next entry, it stays open with what you are typing. Before, it closed when the first save ended, and the text was gone. This is for the forms of Finance, Food & Nutrition, Sleep & Health and Job Switch.
+
 ### Fixed (Job Switch keeps what you enter)
 - The preparation list no longer puts back or removes items that another device has added or ticked meanwhile.
+- Removing a preparation item asks first, like removing an interview or a goal's milestone. Before, one tap on ✕ next to the item was enough.
 - A preparation item that could not be saved stays in the field instead of being lost. Phone: a second item added, or ticked, while the first is still being saved is saved too, and a text typed for one application no longer shows up in the next.
 - Phone: an application you save as **Applied** without a date gets today's date, as on the web. Before, it had none and was missing from the applications per week.
 - Web: undoing a move to **Applied** also takes back the applied date that the move had filled in.

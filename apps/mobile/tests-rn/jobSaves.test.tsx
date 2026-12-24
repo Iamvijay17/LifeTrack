@@ -8,7 +8,7 @@ jest.mock('@react-native-async-storage/async-storage', () => require('@react-nat
 
 import { Alert } from 'react-native'
 import { elsewhere, refuse, server } from '@lifetrack/data/testing/tableServer'
-import { TODAY, endClean, open, row, slow, tap, type, value } from './savesKit'
+import { TODAY, endClean, open, press, row, slow, tap, type, value } from './savesKit'
 import { ApplicationDetail } from '../src/features/jobs/ApplicationDetail'
 import { ApplicationForm } from '../src/features/jobs/forms'
 
@@ -63,6 +63,18 @@ describe('the preparation list', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Resume' }))
     await waitFor(() => expect(list()[0].done).toBe(true))
     expect(list()).toEqual([item('p1', 'Resume', true), item('p2', 'System design', true), item('p3', 'From the web')])
+  })
+  it('asks before it removes an item', async () => {
+    await show([app({ prep_checklist: [item('p1', 'Resume'), item('p2', 'System design')] })])
+    const ask = async (answer: number) => {
+      await press('Remove System design')
+      expect(Alert.alert).toHaveBeenLastCalledWith('Remove this item?', 'System design', expect.anything(), expect.anything())
+      await act(async () => jest.mocked(Alert.alert).mock.lastCall![2]![answer]!.onPress!())
+    }
+    await ask(0) // Cancel
+    expect(list()).toHaveLength(2)
+    await ask(1)
+    await waitFor(() => expect(list()).toEqual([item('p1', 'Resume')]))
   })
   it('two items ticked one after the other are both ticked', async () => {
     await show([app({ prep_checklist: [item('p1', 'Resume'), item('p2', 'System design')] })])

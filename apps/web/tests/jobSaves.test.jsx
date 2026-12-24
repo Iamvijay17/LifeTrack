@@ -43,10 +43,21 @@ describe('the preparation list', () => {
     await waitFor(() => expect(texts()).toEqual(['Resume', 'System design', 'Mock interview']))
     expect(screen.getByLabelText('New prep item')).toHaveValue('')
     await click('Remove System design')
+    await click('Remove')
     await waitFor(() => expect(list()).toMatchObject([{ text: 'Resume', done: true }, { text: 'Mock interview' }]))
     const sent = server.sent.length
     await add('   ')
     expect(server.sent).toHaveLength(sent)
+  })
+  it('asks before it removes an item', async () => {
+    await show([app({ prep_checklist: two })])
+    await click('Remove System design')
+    expect(await screen.findByRole('dialog')).toHaveTextContent('System design')
+    await click('Cancel')
+    expect(texts()).toEqual(['Resume', 'System design'])
+    await click('Remove System design')
+    await click('Remove')
+    await waitFor(() => expect(texts()).toEqual(['Resume']))
   })
   it('the template joins what another device has added meanwhile', async () => {
     await show([app()])

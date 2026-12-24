@@ -77,6 +77,18 @@ it('the month’s budget saved unchanged keeps the amount set on another device'
   await waitFor(() => expect(done).toHaveBeenCalledWith(false))
   expect(row('budgets').amount_paise).toBe(800000)
 })
+it('the month’s budget, opened again after a change, is compared with what it shows then', async () => {
+  const at = (paise, isOpen) => () => <BudgetDialog open={isOpen} month="2026-12-01" currentPaise={paise} own onOpenChange={() => {}} />
+  const { rerender } = await open({ budgets: [budget('2026-12-01', '', 700000)] }, null, at(500000, false))
+  rerender(at(700000, false))
+  rerender(at(700000, true))
+  const amount = await screen.findByRole('textbox')
+  expect(amount).toHaveValue('7000')
+  await userEvent.clear(amount)
+  await userEvent.type(amount, '5000')
+  await click('Save')
+  await waitFor(() => expect(row('budgets').amount_paise).toBe(500000))
+})
 it('the usual budget, saved as it is, is set for this month', async () => {
   await open({ budgets: [] }, null, () => <BudgetDialog open month="2026-12-01" currentPaise={3000000} onOpenChange={() => {}} />, 'Save')
   await click('Save')

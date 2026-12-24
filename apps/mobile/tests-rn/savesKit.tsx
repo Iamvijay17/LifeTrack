@@ -13,6 +13,8 @@ export const YESTERDAY = '2026-12-23'
 export const endClean = async () => { await cleanup(); queryClient.clear(); resetServer() }
 export const row = (table: string, i = 0) => server.rows[table][i]
 export const tap = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }))
+/** The same, for a test that goes on while the save is on its way: the handler is called, because fireEvent waits for it. */
+export const press = (name: string | RegExp) => act(async () => { (screen.getByRole('button', { name }) as any).props.onClick({ stopPropagation() {}, nativeEvent: {} }) })
 export const type = (label: string | RegExp, text: string) => fireEvent.changeText(screen.getByLabelText(label), text)
 export const value = (label: string | RegExp) => screen.queryByLabelText(label)?.props.value
 /** A slow connection from now on, until the function it returns is awaited. */
