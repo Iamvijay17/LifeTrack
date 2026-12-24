@@ -61,7 +61,7 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
         ))}
         <Button title="Add sleep" onPress={() => open(null)} />
       </Card>
-      <Sheet visible={!!editing} title={editing?.id ? 'Edit sleep' : 'Add a nap or other sleep'} onClose={() => setEditing(null)}>
+      <Sheet visible={!!editing} title={editing?.id ? 'Edit sleep' : 'Add a nap or other sleep'} onClose={() => setEditing(null)} footer={<Button title="Save" loading={saving} onPress={save} />}>
         <Txt muted>The night’s main sleep stays in the daily log. Use the date this sleep ended.</Txt>
         <DateField label="Date" value={form.log_date} onChange={(log_date) => set({ log_date })} />
         <ChipGroup label="Type" value={form.kind} options={SESSION_KINDS} onChange={(kind) => set({ kind })} />
@@ -71,7 +71,6 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
         </View>
         {length != null ? <Txt>Duration: {fmtDuration(length)}</Txt> : null}
         <Field label="Notes" value={form.notes} onChangeText={(notes) => set({ notes })} maxLength={500} />
-        <Button title="Save" loading={saving} onPress={save} />
       </Sheet>
     </View>
   )

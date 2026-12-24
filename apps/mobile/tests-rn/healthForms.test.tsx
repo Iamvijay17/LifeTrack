@@ -9,7 +9,7 @@ import Health from '../app/(app)/module/health'
 
 // A change to the day's saved log (water added, another device) must not wipe what is being typed.
 jest.mock('../src/lib/supabase', () => ({
-  db: { list: async () => [], rpc: async () => null, insert: async () => [], update: async () => [], upsert: async () => [], remove: async () => {}, removeMany: async () => {} },
+  db: { list: async () => [], rpc: jest.fn(async () => null), insert: async () => [], update: async () => [], upsert: async () => [], remove: async () => {}, removeMany: async () => {} },
   supabase: null,
   authService: null,
 }))
@@ -59,4 +59,22 @@ it('water in the daily log never goes below the logged drinks', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Update log' }))
   await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not save', expect.stringMatching(/750 ml.*Water tab/)))
   alert.mockRestore()
+}, 30000)
+
+it('a typed amount of water can be added from the keyboard', async () => {
+  // On a small screen the keyboard covered the Add button, and its own key did nothing.
+  const { db } = require('../src/lib/supabase')
+  const rpc = db.rpc as jest.Mock
+  const entry = { id: 'w9', log_date: row({}).log_date, amount_ml: 330, log_time: null }
+  rpc.mockImplementation(async (name: string) => (name === 'log_water' ? { entry, health: row({ water_ml: 330 }) } : null))
+  await show()
+  await fireEvent.press(await screen.findByRole('button', { name: 'Log water' }, { timeout: 8000 }))
+  const amount = await screen.findByLabelText('Custom amount (ml)')
+  await fireEvent(amount, 'submitEditing') // nothing typed yet: nothing to add
+  await fireEvent.changeText(amount, '330')
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled())
+  await fireEvent(amount, 'submitEditing')
+  await waitFor(() => expect(rpc).toHaveBeenCalledWith('log_water', expect.objectContaining({ p_ml: 330 })))
+  await waitFor(() => expect(screen.getByLabelText('Custom amount (ml)').props.value).toBe(''))
+  expect(rpc.mock.calls.filter(([name]: any) => name === 'log_water')).toHaveLength(1)
 }, 30000)
