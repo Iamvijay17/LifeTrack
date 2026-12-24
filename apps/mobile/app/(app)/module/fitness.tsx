@@ -14,6 +14,7 @@ import { useTheme } from '../../../src/providers/ThemeProvider'
 import { ExerciseDatabase } from '../../../src/features/fitness/ExerciseDatabase'
 import { ExerciseProgressSheet } from '../../../src/features/fitness/ExerciseProgressSheet'
 import { ExerciseForm, MeasurementForm, RoutineForm, WorkoutForm } from '../../../src/features/fitness/forms'
+import { SupersetBlocks } from '../../../src/features/fitness/Superset'
 import { BarChart, LineChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
@@ -133,7 +134,7 @@ export default function Fitness() {
               : routines.map((r) => (
                 <Card key={r.id} onPress={() => setMenu({ kind: 'routine', item: r })}>
                   <Text style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{r.name}</Text>
-                  {r.exercises.map((e: any, i: number) => <Txt key={i} variant="small" muted>{e.name} · {e.sets}×{e.reps}{Number(e.weight_kg) ? ` @ ${e.weight_kg}kg` : ''}</Txt>)}
+                  <SupersetBlocks exercises={r.exercises}>{(e, i) => <Txt key={i} variant="small" muted>{e.name} · {e.sets}×{e.reps}{Number(e.weight_kg) ? ` @ ${e.weight_kg}kg` : ''}</Txt>}</SupersetBlocks>
                 </Card>
               ))}
           </>) : null}
@@ -173,7 +174,7 @@ export default function Fitness() {
                     <Txt variant="small" muted>{workoutMeta(x, sets)}</Txt>
                   </Pressable>
                   {open ? (<View style={{ gap: 4, marginTop: 6 }}>
-                    {(summarizeSets(sets) as any[]).map((e) => <Text key={e.name} style={{ color: colors.foreground }}><Text style={{ fontWeight: '700' }}>{e.name}</Text> <Text style={{ color: colors.mutedForeground }}>{e.text}</Text></Text>)}
+                    <SupersetBlocks exercises={summarizeSets(sets)}>{(e, i) => <Text key={i} style={{ color: colors.foreground }}><Text style={{ fontWeight: '700' }}>{e.name}</Text> <Text style={{ color: colors.mutedForeground }}>{e.text}</Text></Text>}</SupersetBlocks>
                     {!sets.length ? <Txt muted>{x.notes || 'No sets recorded.'}</Txt> : null}
                     <Button title="Actions…" variant="ghost" onPress={() => setMenu({ kind: 'workout', item: x })} />
                   </View>) : null}

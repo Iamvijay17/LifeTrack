@@ -65,7 +65,12 @@ export function withSupersets(exercises) {
   return exercises.map(({ superset: _old, ...e }, i) => (numbers[i] ? { ...e, superset: numbers[i] } : e))
 }
 
-/** How to draw a list: a superset is one block, any other exercise a block of its own. [{ superset: 1 | null, items: [{ exercise, index }] }] */
+/**
+ * How to draw a list: a superset is one block, any other exercise a block of its own.
+ * @template E
+ * @param {E[]} exercises
+ * @returns {{ superset: number | null, items: { exercise: E, index: number }[] }[]}
+ */
 export function supersetBlocks(exercises) {
   const blocks = []
   supersetNumbers(exercises).forEach((superset, index) => {
@@ -76,7 +81,8 @@ export function supersetBlocks(exercises) {
   return blocks
 }
 
-/** What exercise `i` can still be joined with: [{ index, label: '2. Row' }]. */
+/** What exercise `i` can still be joined with: [{ index, label: '2. Row' }].
+ * @returns {{ index: number, label: string }[]} */
 export function supersetChoices(exercises, i) {
   const numbers = supersetNumbers(exercises)
   return exercises
