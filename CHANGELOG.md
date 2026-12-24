@@ -7,6 +7,14 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (the journal keeps what you wrote)
+- Phone: **Delete** in the journal asks first, like everywhere else. Before, one tap next to "Save entry" removed the day's entry for good.
+- Phone: text you are typing stays when the entry changes on another device. Before, it was replaced.
+- Saving a mood or a win no longer puts back, or empties, a reflection written on another device: only what you changed is saved.
+- The form opens once the journal has loaded. On a slow connection it used to look empty, and saving into it replaced what was there.
+- Web: moving to another day while a journal entry or health log is still being saved no longer shows the first day's text on the other day, and what you type during a save stays.
+- Phone: values typed in Settings (goals, score weights, break lengths) stay when another setting is saved.
+
 ### Fixed (older phone screens, tried on an Android emulator)
 - The keyboard opens by itself with every form on Android. Before, forms that start in a field needed an extra tap.
 - The Planner scrolls as one page, so more tasks fit on a small screen.

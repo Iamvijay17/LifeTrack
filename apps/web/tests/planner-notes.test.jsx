@@ -23,7 +23,10 @@ vi.mock('@/hooks/store', () => ({
   insert: mocks.insert,
   remove: mocks.remove,
 }))
-vi.mock('@/services/api', async (orig) => ({ saveEdit: (await orig()).saveEdit, createTask: mocks.createTask }))
+vi.mock('@/services/api', async (orig) => {
+  const { saveEdit, saveJournal } = await orig()
+  return { saveEdit, saveJournal, createTask: mocks.createTask }
+})
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { Journal } from '@/features/notes/Journal'
@@ -277,7 +280,7 @@ describe('Journal', () => {
     expect(screen.getByRole('button', { name: 'Save entry' })).toBeDisabled()
     expect(screen.getByText('Saved')).toBeInTheDocument()
   })
-  it('saves the typed values and returns to a clean state', async () => {
+  it('saves what was typed, and only that, and returns to a clean state', async () => {
     const user = userEvent.setup()
     render(<Journal date="2026-11-02" />)
     await user.type(screen.getByLabelText('Reflection'), 'Good day')
@@ -287,7 +290,7 @@ describe('Journal', () => {
     await waitFor(() =>
       expect(mocks.upsert).toHaveBeenCalledWith(
         'journal_entries',
-        { entry_date: '2026-11-02', mood: 5, content: 'Good day', wins: '' },
+        { entry_date: '2026-11-02', mood: 5, content: 'Good day' },
         expect.anything(),
       ),
     )

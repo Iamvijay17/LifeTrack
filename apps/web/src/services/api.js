@@ -23,6 +23,7 @@ export const {
   discardStudy,
   saveWorkout,
   saveHealth,
+  saveJournal,
   addWater,
   logWater,
   removeWaterLog,

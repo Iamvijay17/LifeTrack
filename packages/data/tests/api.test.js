@@ -565,6 +565,25 @@ describe('defaults, reminders, notifications, finance', () => {
   })
 })
 
+describe('saving a journal entry (saveJournal)', () => {
+  const day = '2026-11-02'
+  const blank = { mood: null, content: '', wins: '' }
+  it('sends only what differs from the entry as it was shown, and nothing when nothing does', async () => {
+    await store.load('journal_entries')
+    await api.saveJournal(day, blank, { ...blank, content: 'Calm' })
+    const [row] = db('journal_entries')
+    await adapter.update('journal_entries', row.id, { content: 'Calm, then rain' }) // another device
+    const before = { mood: null, content: 'Calm', wins: '' }
+    await api.saveJournal(day, before, { ...before, mood: 4 })
+    expect(db('journal_entries')).toHaveLength(1)
+    expect(db('journal_entries')[0]).toMatchObject({ entry_date: day, mood: 4, content: 'Calm, then rain' })
+    const upsert = vi.spyOn(adapter, 'upsert')
+    expect(await api.saveJournal(day, before, before)).toBeNull()
+    expect(upsert).not.toHaveBeenCalled()
+    upsert.mockRestore()
+  })
+})
+
 describe('saving an edit form (saveEdit)', () => {
   const task = { title: 'A', category: 'Personal', priority: 'medium', due_date: '2026-11-02' }
   it('sends only what changed since the form was filled, not what differs from the row by now', async () => {
