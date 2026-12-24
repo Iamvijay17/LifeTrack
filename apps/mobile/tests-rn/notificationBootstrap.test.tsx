@@ -4,10 +4,11 @@ import { cleanup, render } from '@testing-library/react-native'
 // same "last notification response" for the life of the process, so a tap must be acted on once, not once per unlock.
 
 const mockPush = jest.fn()
+const mockNavigate = jest.fn()
 const mockUpdate = jest.fn(async (..._args: unknown[]) => {})
 let mockLast: unknown = null
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, navigate: mockNavigate }) }))
 jest.mock('expo-notifications', () => ({
   DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
   setNotificationHandler: jest.fn(),
@@ -28,7 +29,7 @@ const tap = (id: string, link = '/finance') => ({
   notification: { request: { identifier: id, content: { data: { link, notification_id: 'n-1' } } } },
 })
 
-beforeEach(() => { mockPush.mockClear(); mockUpdate.mockClear(); jest.useFakeTimers() })
+beforeEach(() => { mockPush.mockClear(); mockNavigate.mockClear(); mockUpdate.mockClear(); jest.useFakeTimers() })
 afterEach(async () => { await cleanup(); jest.useRealTimers() })
 
 describe('NotificationsBootstrap and the app lock', () => {
@@ -51,6 +52,14 @@ describe('NotificationsBootstrap and the app lock', () => {
     await render(<NotificationsBootstrap />)
     jest.advanceTimersByTime(10)
     expect(mockPush).toHaveBeenCalledTimes(2)
+  })
+  it('a timer goes back to its screen instead of putting a second one over a form that is open there', async () => {
+    mockLast = tap('rest-1', '/fitness')
+    ;(mockLast as any).notification.request.content.data = { kind: 'timer', link: '/fitness' }
+    await render(<NotificationsBootstrap />)
+    jest.advanceTimersByTime(10)
+    expect(mockNavigate).toHaveBeenCalledWith('/module/fitness')
+    expect(mockPush).not.toHaveBeenCalled()
   })
   it('follows a notification that was tapped while the app was locked, once it opens', async () => {
     mockLast = tap('push-4', '/finance') // the person tapped it on the lock screen: nothing was mounted to act on it

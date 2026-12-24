@@ -75,6 +75,12 @@ export const fontFamily = { sans: 'Inter' } as const
 export const brand = { splashBackground: '#09090B', themeColor: '#09090B' } as const
 
 export const rgb = (c: Rgb): string => `rgb(${c[0]}, ${c[1]}, ${c[2]})`
+/** A see-through version of a colour, for tints. Takes both kinds the tokens come in: `#rrggbb` (accents) and `rgb(r, g, b)` (theme colours). */
+export const withAlpha = (color: string, alpha: number): string => {
+  const hex = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(color)
+  const parts = hex ? hex.slice(1).map((h) => parseInt(h, 16)) : /^rgb\((\d+), ?(\d+), ?(\d+)\)$/.exec(color)?.slice(1)
+  return parts ? `rgba(${parts.join(', ')}, ${alpha})` : color
+}
 export const rgba = (c: Rgb, a: number): string => `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`
 /** Resolve a full theme as ready-to-use CSS color strings (what React Native style props expect). */
 export const theme = (scheme: 'light' | 'dark'): Record<ColorName, string> =>

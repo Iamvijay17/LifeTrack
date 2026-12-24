@@ -212,8 +212,9 @@ describe('when something cannot be read', () => {
     await screen.findByRole('button', { name: /^Event: Standup/ }, { timeout: 8000 })
     mockFail.calendar_events = new TypeError('Network request failed')
     await act(async () => { await queryClient.refetchQueries({ queryKey: ['table', 'calendar_events'] }) })
-    expect(await screen.findByText('Could not refresh. Showing what was last loaded.', {}, { timeout: 8000 })).toBeTruthy()
-    expect(button(/^Event: Standup/)).toBeTruthy()
+    await waitFor(() => expect(queryClient.getQueryState(['table', 'calendar_events'])?.status).toBe('error'))
+    expect(button(/^Event: Standup/)).toBeTruthy() // and the line under the app says how old it is (savedCopy.test.tsx)
+    expect(screen.queryByText('Try again')).toBeNull()
   })
 })
 

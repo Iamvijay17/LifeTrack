@@ -29,10 +29,10 @@ describe('uid', () => {
   it('uses crypto.randomUUID when available', () => {
     expect(uid()).toMatch(/^[0-9a-f-]{36}$/)
   })
-  it('falls back to a random string without crypto.randomUUID, and the ids differ', () => {
+  it('without crypto.randomUUID (the phone) it is still a version 4 UUID, and the ids differ', () => {
     vi.stubGlobal('crypto', undefined)
-    const a = uid(), b = uid()
-    expect(a).toMatch(/^[a-z0-9]+$/)
-    expect(a).not.toBe(b)
+    const ids = Array.from({ length: 2000 }, () => uid())
+    for (const id of ids) expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })

@@ -2,6 +2,7 @@ import { useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useQueries } from '@tanstack/react-query'
 import { listTable } from '../data/client'
 import { FreshOnly } from '../data/freshOnly'
+import { errorToShow } from '../data/lostConnection'
 import { savedCopy } from '../data/savedCopyDevice'
 import { tableKey, type Row } from '../data/queryStore'
 
@@ -26,7 +27,7 @@ export function useTables<T extends string>(...tables: T[]) {
     loading: results.some((r, i) => r.isLoading && !copies[i]),
     refreshing: results.some((r) => r.isFetching && !r.isLoading),
     unconfirmed: copies.some(Boolean),
-    error: (results.find((r, i) => r.error && !copies[i])?.error as Error | undefined) ?? null,
+    error: results.map((r, i) => (copies[i] ? null : errorToShow(r))).find(Boolean) ?? null,
     refetch: () => Promise.all(results.map((r) => r.refetch())),
   }
 }

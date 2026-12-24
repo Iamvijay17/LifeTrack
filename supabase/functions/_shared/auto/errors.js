@@ -61,9 +61,10 @@ const PG = {
 export function toAppError(e) {
   if (e instanceof AppError) return e
   const msg = String(e?.message ?? e ?? '')
+  // "fetch failed: …" is how Expo's fetch words every connection problem on the phone.
   const network =
     (e?.name === 'TypeError' && /fetch|network|load failed/i.test(msg)) ||
-    /Failed to fetch|NetworkError|Load failed|network request failed/i.test(msg)
+    /Failed to fetch|fetch failed|NetworkError|Load failed|network request failed/i.test(msg)
   if (network || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
     return new AppError("Can't reach the server. Check your internet connection. Nothing was saved yet.", { isNetwork: true, cause: e })
   }

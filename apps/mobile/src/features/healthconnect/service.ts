@@ -166,12 +166,17 @@ export function createHealthConnect({ native, storage, store, importHealth, now 
       await save(userId, EMPTY)
       await native.initialize().then(() => native.revoke()).catch(() => {})
     },
-    /** One sync at a time per account; a second request joins the one that is running. */
+    /**
+     * One sync at a time per account; a second request joins the one that is running. Someone who asked for it by hand still gets an import when the one
+     * they joined was an automatic one that found the last import too recent.
+     */
     async sync(account: Account, { force = false } = {}): Promise<SyncResult> {
       while (running) {
         const current = running
-        if (current.userId === account.userId) return current.done
-        await current.done.catch(() => {})
+        if (current.userId === account.userId) {
+          const result = await current.done
+          if (!force || result.status !== 'skipped' || result.reason !== 'recent') return result
+        } else await current.done.catch(() => {})
       }
       const mine = { userId: account.userId, done: run(account, force) }
       running = mine

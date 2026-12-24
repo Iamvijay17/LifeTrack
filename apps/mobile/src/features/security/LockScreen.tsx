@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, AppState, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { StatusBar } from 'expo-status-bar'
 import { Ionicons } from '@expo/vector-icons'
@@ -168,7 +168,7 @@ export function LockScreen() {
   return (
     <SafeAreaView accessibilityViewIsModal accessibilityLabel="LifeTrack is locked" style={{ flex: 1, backgroundColor: LOCK.bg }}>
       <StatusBar style="light" />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 24, gap: 6 }}>
           <Emblem bio={bio} />
           {view === 'password' ? <View style={{ marginTop: 18, width: '100%', maxWidth: 360 }}><PasswordUnlock onBack={() => setView('pin')} /></View> : (

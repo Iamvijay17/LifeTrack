@@ -64,6 +64,8 @@ describe('createSupabaseAdapter', () => {
 describe('errors & config', () => {
   it('normalises network and postgres errors', () => {
     expect(toAppError(new TypeError('Failed to fetch')).isNetwork).toBe(true)
+    // What supabase-js hands over on the phone, where Expo provides fetch.
+    expect(toAppError({ message: 'FetchError: fetch failed: java.net.UnknownHostException: Unable to resolve host', code: '' }).isNetwork).toBe(true)
     expect(toAppError({ code: '23505', message: 'x' }).message).toMatch(/already exists/)
   })
   it('rejects placeholder credentials', () => {

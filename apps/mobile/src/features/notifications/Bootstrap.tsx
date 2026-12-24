@@ -56,7 +56,9 @@ export function NotificationsBootstrap() {
     const data = last.notification.request.content.data
     const nid = notificationIdFromData(data)
     if (nid) store.update('notifications', nid, { read_at: new Date().toISOString() }).catch(() => {})
-    setTimeout(() => router.push(routeFromNotificationData(data) as never), 0) // let the navigator mount first on a cold start
+    // A timer belongs to the screen it was started on. If that is still the one in front, stay there: a second copy on top would hide a half-filled workout.
+    const go = data?.kind === 'timer' ? router.navigate : router.push
+    setTimeout(() => go(routeFromNotificationData(data) as never), 0) // let the navigator mount first on a cold start
   }, [last, router])
 
   // App icon badge = what is unread in the inbox: a snoozed or dismissed one does not count, and a snoozed one counts again when it is due.

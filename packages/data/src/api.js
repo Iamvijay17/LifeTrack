@@ -49,6 +49,7 @@ export function createApi(store) {
     if (status === 'done' && task.status !== 'done') {
       // Tasks keep no anchor column: the series' earliest occurrence still on record gives the day it aims for, so a series on the 31st returns
       // to the 31st after a short month instead of staying on the 28th. Without the other occurrences loaded it falls back to the task's own day.
+      task = updated ?? task // as the database has it now: the screen may still show it as it was before a change on another device
       const first = task.series_id ? store.peek('tasks').reduce((m, t) => (t.series_id === task.series_id && t.due_date && t.due_date < m ? t.due_date : m), task.due_date ?? '') : task.due_date
       const anchorDay = first ? Number(first.slice(8)) : undefined
       let next = nextOccurrence(task, anchorDay)

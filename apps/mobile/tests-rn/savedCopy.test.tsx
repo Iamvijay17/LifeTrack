@@ -1,6 +1,6 @@
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import { Text } from 'react-native'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react-native'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 
 // Opening the app on a phone that has a saved copy: the real cache, store, hooks and providers, with the server, the files and the key store replaced.
@@ -57,6 +57,7 @@ import { queryClient, store } from '../src/data/client'
 import { FreshOnly } from '../src/data/freshOnly'
 import { savedCopy } from '../src/data/savedCopyDevice'
 import { useTable } from '../src/data/useTable'
+import { SavedCopyNotice } from '../src/ui/SavedCopyNotice'
 import { RecurringRunner } from '../src/features/finance/RecurringRunner'
 import { useSecurity, SecurityProvider } from '../src/features/security/SecurityProvider'
 import { useHealthAccount } from '../src/features/healthconnect/useHealthAccount'
@@ -128,6 +129,46 @@ describe('opening the app', () => {
     expect(text('tasks-many')).toBe('Old title (saved)')
     expect(savedCopy.offlineSince()).toBe(5)
     expect(store.peek('tasks')).toEqual([])
+  })
+  it('losing the connection later keeps what was loaded, says so, and is over with the next answer', async () => {
+    await open(<><Tasks /><SavedCopyNotice /></>)
+    await waitFor(() => expect(text('tasks')).toBe('New title'))
+    expect(screen.queryByText(/Can’t reach the server/)).toBeNull()
+    mockServer.error = new Error('Network request failed')
+    await act(async () => { await store.refetchLoaded() })
+    await settle(1500) // one automatic retry
+    expect(text('tasks')).toBe('New title')
+    expect(text('tasks-many')).toBe('New title')
+    expect(screen.getByText(/Can’t reach the server. Showing what was loaded /)).toBeOnTheScreen()
+    mockServer.error = null
+    await fireEvent.press(screen.getByText(/Tap to try again/))
+    await waitFor(() => expect(screen.queryByText(/Can’t reach the server/)).toBeNull())
+  })
+  it('a screen that was closed while there was no connection does not keep the line up once the rest has loaded again', async () => {
+    mockServer.rows.notes = [{ id: 'n1', title: 'A note', updated_at: '1' }]
+    function Module() {
+      const [open, setOpen] = useState(true)
+      return <>{open ? <Tasks table="notes" name="notes" /> : null}<Text onPress={() => setOpen(false)}>Leave</Text></>
+    }
+    await open(<><Tasks /><Module /><SavedCopyNotice /></>)
+    await waitFor(() => expect(text('notes')).toBe('A note'))
+    mockServer.error = new Error('Network request failed')
+    await act(async () => { await store.refetchLoaded() })
+    await settle(1500) // one automatic retry
+    expect(screen.getByText(/Can’t reach the server/)).toBeOnTheScreen()
+    await fireEvent.press(screen.getByText('Leave'))
+    mockServer.error = null
+    await fireEvent.press(screen.getByText(/Tap to try again/))
+    await waitFor(() => expect(screen.queryByText(/Can’t reach the server/)).toBeNull())
+  })
+  it('a refusal by the server is shown, also when there were rows', async () => {
+    await open(<Tasks />)
+    await waitFor(() => expect(text('tasks')).toBe('New title'))
+    mockServer.error = Object.assign(new Error('No permission'), { code: '42501' })
+    await act(async () => { await store.refetchLoaded() })
+    await settle(1500)
+    expect(text('tasks')).toBe('error No permission')
+    expect(text('tasks-many')).toBe('error No permission')
   })
   it('without a copy it loads as before, and a damaged one is the same as none', async () => {
     mockKey.uid = 'u1'; mockDisk.set('tasks.copy', 'garbage'); holdServer()

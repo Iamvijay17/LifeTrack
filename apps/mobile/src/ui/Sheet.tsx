@@ -3,6 +3,7 @@ import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView,
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTheme } from '../providers/ThemeProvider'
 import { Button } from './index'
+import { useKeyboardOpen } from './keyboard'
 import { FadeIn, useReducedMotion } from './motion'
 
 /** Bottom sheet for forms. The backdrop fades while the sheet springs up. Keyboard-aware, scrollable, safe-area padded; Android back closes it. */
@@ -11,17 +12,18 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
   const insets = useSafeAreaInsets()
   const rise = useRef(new Animated.Value(260)).current
   const still = useReducedMotion()
+  const typing = useKeyboardOpen()
   useEffect(() => {
     if (visible) { rise.setValue(still ? 0 : 260); Animated.spring(rise, { toValue: 0, stiffness: 300, damping: 30, mass: 0.9, useNativeDriver: true }).start() }
   }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose} statusBarTranslucent>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' }} onPress={onClose} />
-        <Animated.View style={{ maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, paddingBottom: insets.bottom + 8, transform: [{ translateY: rise }] }}>
+        <Animated.View testID="sheet" style={{ maxHeight: '90%', backgroundColor: colors.card, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, paddingBottom: (typing ? 0 : insets.bottom) + 8, transform: [{ translateY: rise }] }}>
           <View accessibilityElementsHidden style={{ alignItems: 'center', paddingTop: 8 }}><View style={{ width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border }} /></View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-            <Text accessibilityRole="header" style={{ color: colors.foreground, fontSize: 18, fontWeight: '600' }}>{title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
+            <Text accessibilityRole="header" numberOfLines={2} style={{ flex: 1, color: colors.foreground, fontSize: 18, fontWeight: '600' }}>{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
               <Text style={{ color: colors.mutedForeground, fontSize: 16 }}>Cancel</Text>
             </Pressable>
