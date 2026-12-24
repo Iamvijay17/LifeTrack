@@ -1,6 +1,6 @@
 import { Text } from 'react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { Stack } from 'expo-router'
+import { router, Stack } from 'expo-router'
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { DEFAULTS } from '@lifetrack/constants/schema'
@@ -122,6 +122,21 @@ describe('a row on Home opens its record', () => {
     await waitFor(noSheet)
   })
 
+  it('the overdue row opens the Planner on today, also when it was left on another day', async () => {
+    await start({ tasks: [task(10, 'Call bank', { due_date: d(2) }), task(12, 'Old bill', { due_date: d(-3) })] })
+    for (let i = 0; i < 2; i++) {
+      await press((await screen.findAllByText('Call bank', {}, T8))[0])
+      await sheet('Call bank')
+      await press(screen.getAllByLabelText('Close')[0])
+      await waitFor(noSheet)
+      expect(screen.queryByText('Old bill')).toBeNull()
+      await act(async () => { router.navigate('/' as never) })
+      await press(await screen.findByText('1 overdue task', {}, T8))
+      expect(path()).toBe('/planner')
+      expect(await screen.findByText('Old bill', {}, T8)).toBeTruthy()
+      await act(async () => { router.navigate('/' as never) })
+    }
+  })
   it('of a repeating event, the one on the day it was tapped', async () => {
     await start({ calendar_events: [event(91, 'Yoga', d(-10), { rrule: { freq: 'daily' } })] })
     await press(await screen.findByLabelText('Event: Yoga', {}, T8))

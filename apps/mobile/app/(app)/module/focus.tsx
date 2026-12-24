@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Alert, ScrollView, Text, Vibration, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
-import { fmtDay, fmtDuration, fmtTimeOfDay, timeStrInTz } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtTimeOfDay, plural, timeStrInTz } from '@lifetrack/utils'
 import { completedCount, dailyFocus, fmtClock, focusMinutes, nextBreak, PRESETS, weekRange } from '@lifetrack/core/focus'
 import { FOCUS_MODE_LABEL, focusMinutesFor, focusRecord, focusSessionName, isValidFocusMinutes, parseFocusTarget } from '@lifetrack/core/focusTimer'
 import { api, store } from '../../../src/data/client'
@@ -64,16 +64,18 @@ export default function Focus() {
       if (saved === undefined) return false // it has said why
       if (early) { if (!saved) Alert.alert('Stopped', 'Under a minute, so nothing was recorded.'); return true }
       setMode(nextBreak(doneToday + 1, prefs.long_every) as Mode)
-      Alert.alert('Focus session complete', `${t.plannedMinutes} minutes recorded.`)
+      Alert.alert('Focus session complete', `${plural(t.plannedMinutes, 'minute')} recorded.`)
       return true
     },
   })
 
   const minutes = focusMinutesFor(mode, preset, custom, prefs)
   const valid = isValidFocusMinutes(minutes)
+  const page = useRef<ComponentRef<typeof ScrollView>>(null)
   const begin = () => {
     if (!valid) { Alert.alert('Check the duration', 'Choose a duration between 1 and 240 minutes.'); return }
     timer.start({ mode, plannedMinutes: minutes, ...parseFocusTarget(target), label })
+    page.current?.scrollTo({ y: 0 }) // on a small screen Start is below the clock
   }
   const [remove] = useAction((id: string) => store.remove('focus_sessions', id))
 
@@ -92,7 +94,7 @@ export default function Focus() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView ref={page} refreshControl={pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <ModuleHeader title="Focus Timer" />
         <DataGate loading={loading || !timer.ready} error={error} onRetry={refetch}>
           <Card>
