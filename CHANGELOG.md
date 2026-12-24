@@ -7,10 +7,12 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
-### Fixed (budgets and categories in Finance)
-- Web: a new category you typed is saved with the transaction or bill, also when you press Save without its own Add button. Before, the category chosen earlier was saved.
+### Fixed (Finance keeps what you enter)
+- A new category you typed is saved with the transaction or bill, also when you save without its own Add button. Before, the category chosen earlier was saved.
+- An amount typed with a decimal comma is read right: **12,50** is 12.50. Before, it was saved as 1,250.
 - **Copy last month's** budgets no longer replaces a budget that another device has already set for this month.
-- Web: saving a category budget without changing it keeps the amount set on another device.
+- Saving a budget without changing it keeps the amount set on another device.
+- Phone: a transaction or bill you are typing at midnight is no longer cleared when the day changes, and a budget amount you are typing stays when another device changes that budget.
 
 ### Fixed (food and daily targets keep what you enter)
 - Saving one daily target no longer puts back the others, or the water goal, as they were before a change on another device.

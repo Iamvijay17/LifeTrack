@@ -229,7 +229,7 @@ export default function FinancePage() {
         today={today}
         onOpenChange={(o) => setTxnDialog((d) => ({ ...d, open: o }))}
       />
-      <BudgetDialog open={budgetOpen} onOpenChange={setBudgetOpen} month={month} currentPaise={budget.paise} />
+      <BudgetDialog open={budgetOpen} onOpenChange={setBudgetOpen} month={month} currentPaise={budget.paise} own={budget.isOverride} />
     </>
   )
 }

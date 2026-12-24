@@ -50,7 +50,7 @@ export function CategoryBudgets({ budgets, transactions, month, money }: { budge
       ] : []} />
       <AmountSheet visible={!!editing} title={editing ? `${editing.category} budget` : ''} description={month ? `Applies to ${fmtDay(month, 'MMMM yyyy')} only.` : undefined}
         label="Monthly budget" initial={editing?.allocated ? paiseToInput(editing.allocated) : ''} submitLabel="Save budget" errorText="Enter an amount greater than 0."
-        onSubmit={(p) => api.setMonthBudget(month!, p, editing!.category)} onClose={() => setEditing(null)} />
+        onSubmit={(p, unchanged) => (unchanged ? null : api.setMonthBudget(month!, p, editing!.category))} onClose={() => setEditing(null)} />
     </Card>
   )
 }

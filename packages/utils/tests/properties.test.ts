@@ -98,6 +98,17 @@ describe('money properties', () => {
     const cases: [unknown, number | null][] = [['1,250.5', 125050], ['₹99', 9900], ['$ 1 000', 100000], ['0.1', 10], ['0.', 0], ['.5', null], ['1.234', null], ['-5', null], ['1e3', null], ['abc', null], ['', null], [null, null], [undefined, null], [' 12 ', 1200], ['99999999999999999999', null]]
     for (const [input, expected] of cases) expect(parseMoney(input), String(input)).toBe(expected)
   })
+  it('a comma is read as people mean it: thousands and lakhs, or the decimals of "12,50"', () => {
+    const cases: [string, number | null][] = [['12,50', 1250], ['1250,5', 125050], ['0,99', 99], ['1250,', 125000], ['1,250', 125000], ['1,25,000', 12500000], ['12,34,567.89', 123456789], ['1,25,00', null], ['12,5000', null], ['12,50.5', null]]
+    for (const [input, expected] of cases) expect(parseMoney(input), input).toBe(expected)
+    for (let i = 0; i < 2000; i++) {
+      const paise = int(1, 99_999_999)
+      for (const code of ['INR', 'USD']) expect(parseMoney(formatMoney(paise, code)), `${code} ${paise}`).toBe(paise) // what the app shows can be typed back
+      const cents = paise % 100_000 // below a thousand, as a person with a comma keyboard types it
+      expect(parseMoney(paiseToInput(cents).replace('.', ',')), `${cents}`).toBe(cents)
+    }
+    expect(lpaToPaise('12,5')).toBe(lpaToPaise('12.5'))
+  })
   it('formatting: currencies, compact, fractions, null', () => {
     expect(formatMoney(150000, 'INR')).toBe('₹1,500')
     expect(formatMoney(150050, 'INR')).toBe('₹1,500.50')

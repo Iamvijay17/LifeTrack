@@ -9,6 +9,7 @@ vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), err
 import { addedElsewhere, elsewhere, server } from '@lifetrack/data/testing/tableServer'
 import { pickOption } from './pickers'
 import { TODAY, click, open, row, startEmpty } from './savesKit'
+import { BudgetDialog } from '@/features/finance/BudgetDialog'
 import { CategoryBudgetDialog } from '@/features/finance/CategoryBudgetDialog'
 import { CategoryBudgets } from '@/features/finance/CategoryBudgets'
 import { TransactionDialog } from '@/features/finance/TransactionDialog'
@@ -24,6 +25,17 @@ it('a new category that was typed is saved, also without its own Add button', as
   await click('Save')
   await waitFor(() => expect(server.rows.transactions).toHaveLength(1))
   expect(row('transactions')).toMatchObject({ category: 'Gifts', amount_paise: 25000 })
+})
+it('changing the type closes a new category being typed, so the form shows what it saves', async () => {
+  await open({}, null, () => <TransactionDialog open txn={null} transactions={[]} today={TODAY} onOpenChange={() => {}} />, 'Save')
+  await userEvent.type(screen.getByLabelText(/^Amount/), '250')
+  await pickOption(userEvent, screen.getByLabelText('Category'), '__add_new__')
+  await userEvent.type(screen.getByPlaceholderText('New category name'), 'Gifts')
+  await userEvent.click(screen.getByText('Income'))
+  expect(screen.queryByPlaceholderText('New category name')).toBeNull()
+  await click('Save')
+  await waitFor(() => expect(server.rows.transactions).toHaveLength(1))
+  expect(row('transactions')).toMatchObject({ type: 'income', category: 'Salary' })
 })
 it('copying last month’s budgets keeps the one another device has set meanwhile', async () => {
   const view = (rows) => (
@@ -55,4 +67,19 @@ it('a budget saved unchanged keeps the amount set on another device', async () =
   await click('Save')
   await waitFor(() => expect(done).toHaveBeenCalledWith(false))
   expect(row('budgets').amount_paise).toBe(800000)
+})
+it('the month’s budget saved unchanged keeps the amount set on another device', async () => {
+  const done = vi.fn()
+  const view = (rows) => <BudgetDialog open month="2026-12-01" currentPaise={rows[0].amount_paise} own onOpenChange={done} />
+  await open({ budgets: [budget('2026-12-01', '', 500000)] }, 'budgets', view, 'Save')
+  elsewhere('budgets', { amount_paise: 800000 })
+  await click('Save')
+  await waitFor(() => expect(done).toHaveBeenCalledWith(false))
+  expect(row('budgets').amount_paise).toBe(800000)
+})
+it('the usual budget, saved as it is, is set for this month', async () => {
+  await open({ budgets: [] }, null, () => <BudgetDialog open month="2026-12-01" currentPaise={3000000} onOpenChange={() => {}} />, 'Save')
+  await click('Save')
+  await waitFor(() => expect(server.rows.budgets).toHaveLength(1))
+  expect(row('budgets')).toMatchObject({ month: '2026-12-01', category: '', amount_paise: 3000000 })
 })
