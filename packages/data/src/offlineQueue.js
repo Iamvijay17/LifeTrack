@@ -27,14 +27,23 @@ function touches(op) {
 }
 /**
  * Changes in the order they were made: `blocks` tells whether one has to wait for any added before it, because that is about the same row or the same unique
- * key, or makes a row that this one mentions (a note about a task made offline).
+ * key, or makes a row that this one mentions (a note about a task made offline), or because this one deletes a row that the other mentions.
  */
 export function createLine() {
   const held = new Set()
   const unborn = new Set()
+  const ahead = []
+  const named = new Set()
+  /** Does a change ahead point to this row, or did its row until then? Every text in them is noted, once, and only when there is a delete to check. */
+  const isNamed = (id) => {
+    for (const { rows, patch, base } of ahead.splice(0)) JSON.stringify([rows, patch, base], (_, v) => (typeof v === 'string' && named.add(v), v))
+    return named.has(id)
+  }
   return {
     blocks(op) {
       if (touches(op).some((k) => held.has(k))) return true
+      // Deleted first, it takes the other's row along (a milestone just moved to another goal), or that one is refused (a new note about it).
+      if (op.kind === 'remove') return isNamed(op.rowId)
       const text = unborn.size ? JSON.stringify([op.rows, op.patch]) : ''
       return [...unborn].some((id) => text.includes(id))
     },
@@ -42,9 +51,16 @@ export function createLine() {
       // One change to the settings that waits for the person holds up no other: each is merged on its own.
       if (op.status !== 'pending' && MERGE_COLUMNS[op.table]) return
       touches(op).forEach((k) => held.add(k))
+      if (op.kind !== 'remove') ahead.push(op)
       if (adds(op)) for (const r of op.rows) if (r.id) unborn.add(r.id)
     },
   }
+}
+/** Does this change have to go behind one of `earlier`? */
+const waitsFor = (earlier, change) => {
+  const line = createLine()
+  earlier.forEach(line.add)
+  return line.blocks(change)
 }
 
 /**
@@ -54,7 +70,7 @@ export function createLine() {
  * }} deps
  *   disk    where changes are kept. `read` leaves out what it cannot decrypt, and rejects when it cannot read at all
  *   shared  others write to the same disk (the web's tabs): it is read again before each round of sending
- *   tell    called after each change made here (the web tells its other tabs)
+ *   tell    called once a change made here is on the disk (the web tells its other tabs, which read it there)
  */
 export function createQueue({ disk, shared = false, tell = () => {}, now = Date.now }) {
   /** @type {string | null} */
@@ -110,21 +126,27 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
     const work = [...ops.filter((o) => !have.has(o.id)).map(erase), ...(lastFirst ? changed.reverse() : changed).map(write)]
     ops = next
     emit()
-    tell()
-    return Promise.all(work).then((all) => all.every(Boolean))
+    return Promise.all(work).then((all) => {
+      tell()
+      return all.every(Boolean)
+    })
   }
 
-  /** Read this person's changes from the disk (again). */
-  async function reload() {
+  /**
+   * Read this person's changes from the disk (again). In turn with the writing: what changes here during the reading is written after it, so it still counts as
+   * unsaved (or gone) when the two are put together. Written in between, it would be neither on the disk as read nor marked as newer, and be left out.
+   */
+  function reload() {
     const who = owner
-    if (!who) return
-    await chain
-    let found
-    try {
-      found = await disk.read(who)
-    } catch {
-      return // cannot be read now: keep what is in memory
-    }
+    if (!who) return Promise.resolve()
+    const reading = chain.then(() => disk.read(who)).then(
+      (found) => combine(who, found),
+      () => {}, // cannot be read now: keep what is in memory
+    )
+    chain = reading.catch(() => {})
+    return reading
+  }
+  function combine(who, found) {
     if (owner !== who) return // signed out meanwhile
     // What changed here since the reading began wins over the disk, and a change being sent right now keeps its state in memory.
     const memory = new Map(ops.map((o) => [o.id, o]))
@@ -157,7 +179,7 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
    */
   function enqueue(change) {
     const entry = /** @type {Waiting} */ (enter(change))
-    const { queue, merged } = coalesce(ops, entry)
+    const { queue, merged } = coalesce(ops, entry, waitsFor)
     return set(merged ? queue : [...ops, entry])
   }
   /**
@@ -243,11 +265,7 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
      * Does this change have to go behind one that is waiting? Sent at once, it would be undone when that one arrives, or be refused.
      * @param {Change} change
      */
-    isBehind(change) {
-      const line = createLine()
-      ops.forEach(line.add)
-      return line.blocks(change)
-    },
+    isBehind: (change) => waitsFor(ops, change),
     /** Is a change to this row waiting? */
     hasQueued: (table, rowId) => ops.some((o) => o.table === table && (o.rowId === rowId || !!o.rows?.some((r) => r.id === rowId))),
     stateOfRow: (table, rowId) => ops.find((o) => o.table === table && (o.rowId === rowId || !!o.rows?.some((r) => r.id === rowId)))?.status ?? null,

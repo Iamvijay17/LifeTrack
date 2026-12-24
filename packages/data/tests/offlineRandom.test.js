@@ -17,11 +17,11 @@ const numbers = (seed) => () => {
 }
 
 /** An app as both apps are built: rows from the server with the waiting changes laid over them, writes that go straight out or into the queue. */
-function createDevice(seed) {
+function createDevice(seed, { tables = ['tasks', 'habit_logs'], links = false } = {}) {
   const rand = numbers(seed)
-  const server = createTestServer(ME)
+  const server = createTestServer(ME, { links })
   const disk = createTestDisk()
-  const cache = { tasks: [], habit_logs: [] }
+  const cache = Object.fromEntries(tables.map((t) => [t, []]))
   let clock = Date.parse(`${DAY}T06:00:00Z`)
   let queue, engine
   let n = 0
@@ -165,6 +165,46 @@ describe('random days', () => {
       expect(plain(app.shown('habit_logs'), 'status'), `seed ${seed}`).toEqual(plain(app.server.rows('habit_logs'), 'status'))
     }
     expect(most).toBeGreaterThan(8) // it did pile up
+  }, 120_000)
+
+  it('rows that point to each other: nothing is refused, and the account ends up as if the connection had always been there', async () => {
+    let most = 0
+    for (let seed = 2000; seed < 2300; seed++) {
+      const app = createDevice(seed, { tables: ['goals', 'milestones', 'calendar_events'], links: true })
+      const { rand, pick, store } = app
+      const always = createTestServer(ME, { links: true }).other // the same taps, each of them saved at once
+      const both = async (saved, repeat) => (await quiet(saved)) && repeat()
+      await app.open()
+      let n = 0
+      const add = async (table, row) => {
+        const id = `${table}-${seed}-${++n}`
+        await both(store.insert(table, { id, ...row }), () => always.insert(table, [{ id, ...row }]))
+      }
+      const edit = (table, id, patch) => both(store.update(table, id, patch), () => always.update(table, id, patch))
+      for (let step = 0; step < 45; step++) {
+        const goals = app.shown('goals')
+        const known = new Set(goals.map((g) => g.id))
+        const [goal, part, event] = [pick(goals), pick(app.shown('milestones').filter((m) => known.has(m.goal_id))), pick(app.shown('calendar_events'))] // a page lists the parts of a goal under it
+        const what = rand()
+        if (what < 0.14 || !goal) await add('goals', { title: `g${step}` })
+        else if (what < 0.26) await add('milestones', { title: `m${step}`, goal_id: goal.id })
+        else if (what < 0.34) await add('calendar_events', { title: `e${step}`, goal_id: pick([goal.id, null]) })
+        else if (what < 0.42) await edit('goals', goal.id, { title: `g${step}` })
+        else if (what < 0.52 && part) await edit('milestones', part.id, pick([{ title: `m${step}` }, { goal_id: goal.id }]))
+        else if (what < 0.62 && event) await edit('calendar_events', event.id, pick([{ title: `e${step}` }, { goal_id: goal.id }, { goal_id: null }]))
+        else if (what < 0.72) await both(store.remove('goals', goal.id), () => always.remove('goals', goal.id))
+        else if (what < 0.76 && part) await both(store.remove('milestones', part.id), () => always.remove('milestones', part.id))
+        else if (what < 0.88) await mishap(app)
+        else await app.engine().flush({ force: rand() < 0.5 })
+        most = Math.max(most, app.queue().all().length)
+        expect(app.queue().all().filter((o) => o.status !== 'pending'), `seed ${seed}, step ${step}`).toEqual([])
+      }
+      await app.settle(() => 'mine')
+      expect([app.queue().all(), app.disk.entries.size], `seed ${seed}`).toEqual([[], 0])
+      for (const table of ['goals', 'milestones', 'calendar_events'])
+        expect(plain(app.server.rows(table), 'title', 'goal_id'), `seed ${seed}: ${table}`).toEqual(plain(await always.list(table), 'title', 'goal_id'))
+    }
+    expect(most).toBeGreaterThan(8)
   }, 120_000)
 
   it('two devices: every field ends as one of them left it last, one log a day, one task per occurrence, and nothing of either is lost unasked', async () => {

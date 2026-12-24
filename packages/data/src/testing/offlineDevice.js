@@ -39,10 +39,10 @@ const WRITES = ['insert', 'update', 'upsert', 'remove', 'removeMany', 'rpc']
 /**
  * A server that outlives the devices, over the in-memory database (ids, unique rules, defaults, row ownership, a server-owned updated_at), with a connection
  * that can fail in the ways that matter: gone, or gone before the answer arrives. `db` is this device's way to it; `other` another device of the same person,
- * always connected.
+ * always connected. `links`: a row may only point to one that is there, and deleting a row does to the ones that point to it what the real database does.
  */
-export function createTestServer(user) {
-  const client = createMemorySupabase({ currentUser: () => server.user })
+export function createTestServer(user, { links = false } = {}) {
+  const client = createMemorySupabase({ currentUser: () => server.user, links })
   const real = createSupabaseAdapter(client)
   /** @type {any} */
   const server = {
