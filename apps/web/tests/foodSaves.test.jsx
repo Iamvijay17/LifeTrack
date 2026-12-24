@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/services/db', () => import('@lifetrack/data/testing/tableServer'))
+vi.mock('@/hooks/useToday', () => ({ useToday: () => '2026-12-24' }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
 import { toast } from 'sonner'

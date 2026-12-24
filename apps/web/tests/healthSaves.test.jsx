@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/services/db', () => import('@lifetrack/data/testing/tableServer'))
+vi.mock('@/hooks/useToday', () => ({ useToday: () => '2026-12-24' }))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
 import { addedElsewhere, elsewhere, refuse, server } from '@lifetrack/data/testing/tableServer'
