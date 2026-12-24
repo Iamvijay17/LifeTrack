@@ -33,6 +33,9 @@ export default function Notes() {
   const [view, setView] = useState<any | null>(null)
   const [menu, setMenu] = useState(false)
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('notes', 'goals', 'tasks')
+  // The journal loads its own table, so a pull on its tab has to ask for that one.
+  const [pulling, setPulling] = useState(false)
+  const reloadJournal = async () => { setPulling(true); try { await store.refetch('journal_entries') } catch { /* the journal shows why */ } finally { setPulling(false) } }
   const categories = useMemo(() => noteCategories(data.notes), [data.notes])
   const tags = useMemo(() => noteTags(data.notes), [data.notes])
   const [limit, setLimit] = useState(40) // render in pages: a few thousand notes must not mount at once
@@ -52,7 +55,7 @@ export default function Notes() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView refreshControl={tab === 'journal' ? pullToRefresh(pulling, reloadJournal) : pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <ModuleHeader title="Notes & Journal" action={tab === 'notes' ? <Button title="＋ New" onPress={() => setForm({ open: true, note: null })} /> : undefined} />
         <Segmented value={tab} onChange={setTab} options={[{ value: 'notes', label: 'Notes' }, { value: 'journal', label: 'Journal' }, { value: 'dashboard', label: 'Dashboard' }]} />
         {tab === 'journal' ? (<>

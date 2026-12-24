@@ -79,15 +79,20 @@ Regenerate icons/splash from the brand mark: `cd apps/web && node scripts/genera
 
 ## Checked on an emulator (24 December 2026)
 A debug build for x86_64 on a Pixel 6 emulator with **Android 12 (API 31)**, buttons at the bottom, against a local stand-in for the server (PGlite with this repo's
-migrations and access rules) and sample data. The native part was built from 2.9.37 and the JavaScript came from Metro in production mode, on top of 2.9.40.
+migrations and access rules) and sample data. The native part was built from 2.9.37 and the JavaScript came from Metro in production mode, on top of 2.9.40; the rows marked 2.9.47 were looked at again, or for the first time, on that version, on a 360 x 640 dp screen.
 
 | Area | Seen working | Not covered |
 |---|---|---|
 | Saved copy | Files are written and hold no readable text. Home shows them before a slow server answers, about 6 s after the app's code starts. Nothing shows while locked. The offline line appears, and a tap on it loads again. Sign-out removes files and key. Planner waits for the server, so a form opens with the newest values | Secure hardware of a real phone |
-| App lock | Turning on and off, PIN, wrong PIN, the whole PIN pad on a 360 x 640 dp screen, locking on leaving the app, cold start while locked, no server | Fingerprint and face |
+| App lock | Turning on and off, changing the PIN, wrong PIN, the whole PIN pad on a 360 x 640 dp screen (lock screen and sheets), locking on leaving the app, cold start while locked, no server | Fingerprint and face |
+| Snooze alert (2.9.47) | With the app closed, in the background and open; the tap opens the record, also from a cold start; bringing the notification back or dismissing it elsewhere takes the alert back | Being on time: it came up to 73 s late (see below) |
 | Notification Center | Tabs, snooze with date and time, Undo, quiet hours | Push; the permission question (Android 13+) |
 | Search | Keyboard opens by itself, a task and an event open, Back returns to the results | |
-| Gym | Rest footer on a 360 x 640 dp screen with the keyboard open, +15 s, Skip, the notification in the background and the way back to the form | |
+| Focus (2.9.47) | A session that ends without a connection is kept, also after closing the app, and *Save now* saves it once; *Stop & save* | |
+| Edit forms (2.9.47) | A task, a transaction and a habit send only what was changed, and keep what changed on the server meanwhile | |
+| Home (2.9.47) | A row in Upcoming opens its record, the overdue row opens today; Undo after ticking and after *Move to today* | |
+| Date and time style (2.9.47) | 12-hour clock and month-first dates from the account, in lists, sheets, forms and the calendar | |
+| Gym | Rest footer on a 360 x 640 dp screen with the keyboard open, +15 s, Skip, the notification in the background and the way back to the form; exercise progress, also with the largest text (2.9.47) | |
 | Calendar | Adding, changing and deleting events; a repeating one with *this*, *this and following* and *all*, for changing and for deleting | A few hundred events, TalkBack |
 | Bills | Adding, marking paid, pausing | |
 | Widget | Placing it, water and ticking a task, opening the app, water after the app's process had ended, blank while a lock is on | After a restart of the phone; other launchers |
@@ -98,7 +103,7 @@ migrations and access rules) and sample data. The native part was built from 2.9
 | Nutrition | Searching, logging, changing and deleting a food; an own food | Barcode |
 | Learning | Goal, topic, session by hand; the study timer goes on after the app was ended | |
 | Jobs | Application, status, interview with a reminder, preparation list | Documents |
-| Notes, Journal | Note with Markdown and preview, changing, deleting; a journal entry | |
+| Notes, Journal | Note with Markdown and preview, changing, deleting; a journal entry, with typed text kept while the entry changes elsewhere, and a question before deleting (2.9.47) | |
 | Goals, Routines | Goal with milestones; adding, switching on and deleting a routine | A routine that runs (the server or the web does that) |
 | Settings | Name, time zone, water goal, theme | Export, deleting the account |
 

@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Pressable, SectionList, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { fmtDay } from '@lifetrack/utils'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
 import { api, store } from '../../../src/data/client'
@@ -73,6 +74,11 @@ export default function Planner() {
   const [moveToToday] = useMoveToToday(today)
   const [del] = useAction((id: string) => store.remove('tasks', id))
   useOpenRecord({ loading, unconfirmed, error, refetch }, { task: { rows: data.tasks, open: (r) => { setView('day'); goTo(r.due_date); setMenuTask(r) } } })
+  const router = useRouter()
+  const asked = useLocalSearchParams<{ day?: string }>()?.day // the overdue row on Home asks for today
+  useFocusEffect(useCallback(() => {
+    if (asked === 'today') { setView('day'); setDate(null); router.setParams({ day: undefined } as never) }
+  }, [asked])) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sections = useMemo(() => {
     const g = groupTasksForDay(data.tasks, day, today)
