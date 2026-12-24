@@ -4,13 +4,12 @@ import { Card, CardContent } from '@/components/ui/card'
 import { m, spring } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { Field, Textarea } from '@/components/ui/form'
-import { EmptyState } from '@/components/shared/states'
+import { DataGate, EmptyState } from '@/components/shared/states'
 import { useTable } from '@/hooks/store'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useRecordForm } from '@/hooks/useRecordForm'
-import * as store from '@/hooks/store'
-import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
+import { saveJournal } from '@/services/api'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
@@ -30,12 +29,12 @@ const schema = z.object({
 const valuesOf = (e) => ({ mood: e?.mood ?? null, content: e?.content ?? '', wins: e?.wins ?? '' })
 
 export function Journal({ date }) {
-  const { rows } = useTable('journal_entries')
+  const { rows, loading, error, refetch } = useTable('journal_entries')
   const entry = rows.find((r) => r.entry_date === date)
   const {
     register,
     handleSubmit,
-    reset,
+    startSave,
     watch,
     setValue,
     formState: { isDirty, errors },
@@ -45,8 +44,9 @@ export function Journal({ date }) {
   const [content, wins] = watch(['content', 'wins'])
   const [save, pending] = useAction(
     async (values) => {
-      await store.upsert('journal_entries', { entry_date: date, ...values }, { onConflict: CONFLICT_KEYS.journal_entries })
-      reset(values) // the saved text is the new baseline, so the form is clean again
+      const saved = startSave()
+      await saveJournal(date, valuesOf(entry), values)
+      saved(values)
     },
     { success: 'Journal saved' },
   )
@@ -61,6 +61,8 @@ export function Journal({ date }) {
     .filter((r) => r.entry_date !== date)
     .slice(0, 8)
 
+  // Nothing to write in before the entry is there: text typed into a form that only looks empty would replace it.
+  if (loading || error) return <DataGate loading={loading} error={error} onRetry={refetch} cards={0} skeleton="list" />
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
       <Card className="lg:col-span-3">

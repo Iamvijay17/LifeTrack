@@ -8,7 +8,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
  *  - `version` changes when the stored record changes (e.g. `${id}|${updated_at}`), including from another device.
  *    The new values are applied to fields you have NOT touched; fields you are editing keep your text.
  *  - `valuesFor()` returns the form values for the stored record (read through a ref, so it is always current).
- * After saving, call `form.reset(savedValues)` so the saved text becomes the baseline and the form is clean again.
+ * Saving: `const saved = form.startSave()` before the request, `saved(values)` once it is stored. The saved values become the baseline, so the form is
+ * clean again; what was typed meanwhile stays, unsaved, and a form that shows another record by then (another day) is left alone.
  */
 export function useRecordForm({ schema, recordKey, version, valuesFor }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: valuesFor() })
@@ -27,5 +28,16 @@ export function useRecordForm({ schema, recordKey, version, valuesFor }) {
     else reset(latest.current(), { keepDirtyValues: true })
   }, [recordKey, version, reset])
 
-  return form
+  const startSave = () => {
+    const sent = form.getValues()
+    return (values) => {
+      if (shown.current !== recordKey) return
+      const now = form.getValues()
+      reset(values)
+      for (const k of Object.keys(now))
+        if (JSON.stringify(now[k]) !== JSON.stringify(sent[k])) form.setValue(k, now[k], { shouldDirty: true })
+    }
+  }
+
+  return { ...form, startSave }
 }

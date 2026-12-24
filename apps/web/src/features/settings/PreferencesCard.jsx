@@ -63,19 +63,20 @@ export function PreferencesCard() {
   const {
     register,
     handleSubmit,
-    reset,
+    startSave,
     formState: { errors, isDirty },
   } = useRecordForm({ schema, recordKey: 'preferences', version: row?.updated_at, valuesFor: () => settingsToForm(settings) })
 
   const [submit, pending] = useAction(
     async (v) => {
       const { monthly_budget, sleep_goal_hours, ...rest } = v
+      const saved = startSave()
       await save({
         ...rest,
         monthly_budget_paise: monthly_budget.trim() ? parseMoney(monthly_budget) : 0,
         habit_prefs: { ...settings.habit_prefs, sleep_goal_minutes: Math.round(sleep_goal_hours * 60) },
       })
-      reset(v)
+      saved(v)
     },
     { success: 'Preferences saved' },
   )

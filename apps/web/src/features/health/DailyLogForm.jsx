@@ -49,7 +49,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
   const {
     register,
     handleSubmit,
-    reset,
+    startSave,
     watch,
     setValue,
     formState: { errors, isDirty },
@@ -67,8 +67,9 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
     async (v) => {
       assertWaterCoversDrinks(v.water_ml, drinksMl)
       validateMainSleep({ log_date: day, ...v }, sessions, log)
+      const saved = startSave()
       await saveHealth(day, formToLog(v, log))
-      reset(v) // what was just saved is the new baseline
+      saved(v)
     },
     { success: 'Health log saved' },
   )

@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Linking, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
 import { TIMEZONES, todayStr } from '@lifetrack/utils'
+import { keepTouched } from '@lifetrack/core/healthWellness'
 import { SCORE_CATEGORIES, normalizeWeights, validateScoreWeights } from '@lifetrack/core/score'
 import { MAX_SLEEP_GOAL_MINUTES, MIN_SLEEP_GOAL_MINUTES, sleepGoalOf } from '@lifetrack/core/sleep'
 import { DELETE_CONFIRM_WORD, displayNameSchema, focusPrefsFormSchema, passwordChangeSchema, preferencesFormSchema, preferencesToForm, preferencesToPayload } from '@lifetrack/schemas'
@@ -12,6 +13,7 @@ import { savedCopy } from '../../data/savedCopyDevice'
 import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
 import { useAction } from '../../hooks/useAction'
+import { useDraft } from '../../hooks/useDraft'
 import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useAuth } from '../../providers/AuthProvider'
@@ -64,7 +66,14 @@ export function PreferencesSection() {
   const goalText = String(sleepGoalOf(settings) / 60)
   const [sleepGoal, setSleepGoal] = useState(goalText)
   const [sleepError, setSleepError] = useState<string | undefined>()
-  useEffect(() => { reset(preferencesToForm(settings)); setSleepGoal(goalText) }, [settings.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useRef({ form: preferencesToForm(settings), goal: goalText })
+  // Another setting saved meanwhile, here or on another device, refreshes what was not touched and leaves what has been typed.
+  useEffect(() => {
+    const was = shown.current
+    shown.current = { form: preferencesToForm(settings), goal: goalText }
+    reset(keepTouched(values, was.form, shown.current.form) as typeof values)
+    setSleepGoal((g) => (g === was.goal ? goalText : g))
+  }, [settings.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
   const [submit, pending] = useAction(async () => {
     const v = validate()
     const hours = Number(sleepGoal)
@@ -72,6 +81,7 @@ export function PreferencesSection() {
     setSleepError(valid ? undefined : 'Enter 4 to 12 hours')
     if (!v || !valid) return
     await save({ ...preferencesToPayload(v), habit_prefs: { ...settings.habit_prefs, sleep_goal_minutes: Math.round(hours * 60) } })
+    shown.current = { form: values as typeof shown.current.form, goal: sleepGoal } // saved, so no longer "typed": it takes the stored spelling
   })
   const tzs = (TIMEZONES as string[]).includes(settings.timezone) ? TIMEZONES : [settings.timezone, ...TIMEZONES]
   const dirty = JSON.stringify(values) !== JSON.stringify(preferencesToForm(settings)) || sleepGoal !== goalText
@@ -95,8 +105,7 @@ export function PreferencesSection() {
 export function ScoreWeightsSection() {
   const { settings, save } = useSettings()
   const base = normalizeWeights(settings.score_weights) as Record<string, number>
-  const [w, setW] = useState<Record<string, string | number>>(base)
-  useEffect(() => setW(normalizeWeights(settings.score_weights) as Record<string, number>), [settings.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [w, setW] = useDraft<Record<string, string | number>>('weights', settings.updated_at, base)
   const total = (SCORE_CATEGORIES as any[]).reduce((a, c) => a + (Number(w[c.key]) || 0), 0)
   const dirty = (SCORE_CATEGORIES as any[]).some((c) => Number(w[c.key]) !== base[c.key])
   const [submit, pending] = useAction(async () => { await save({ score_weights: validateScoreWeights(w) }) })
@@ -116,8 +125,7 @@ export function ScoreWeightsSection() {
 export function FocusSection() {
   const { settings, save } = useSettings()
   const f = settings.focus_prefs as { short_break: number; long_break: number; long_every: number }
-  const [v, setV] = useState({ short_break: String(f.short_break), long_break: String(f.long_break), long_every: String(f.long_every) })
-  useEffect(() => setV({ short_break: String(f.short_break), long_break: String(f.long_break), long_every: String(f.long_every) }), [settings.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [v, setV] = useDraft('focus', settings.updated_at, { short_break: String(f.short_break), long_break: String(f.long_break), long_every: String(f.long_every) })
   const [submit, pending] = useAction(async () => {
     const r = focusPrefsFormSchema.safeParse(v)
     if (!r.success) throw new Error(r.error.issues[0].message)
