@@ -735,7 +735,10 @@ describe('what the queue used to get wrong', () => {
     await loaded('tasks')
     setOnline(false)
     await (await theApi()).setTaskStatus(t, 'done', '2026-12-24')
-    expect(waiting()).toEqual([['update', 'pending'], ['insert', 'pending']])
+    expect(waiting()).toEqual([
+      ['update', 'pending'],
+      ['insert', 'pending'],
+    ])
     server.current.other.edit('tasks', t.id, { status: 'done' })
     const theirs = server.current.other.add('tasks', { ...daily, due_date: '2026-12-25' })
     setOnline(true)
@@ -745,7 +748,10 @@ describe('what the queue used to get wrong', () => {
   })
 
   it('answering for one field keeps the other fields of the same edit, whichever side is chosen', async () => {
-    for (const [choice, title] of [['mine', 'mine'], ['theirs', 'theirs']]) {
+    for (const [choice, title] of [
+      ['mine', 'mine'],
+      ['theirs', 'theirs'],
+    ]) {
       const r = server.current.other.add('tasks', { title: 'a', notes: '' })
       await boot()
       await store.refetch('tasks')
@@ -772,7 +778,11 @@ describe('what the queue used to get wrong', () => {
     setOnline(true)
     const unlock = lockedOut()
     await sync.syncNow()
-    expect(waiting()).toEqual([['update', 'pending'], ['remove', 'pending'], ['insert', 'pending']])
+    expect(waiting()).toEqual([
+      ['update', 'pending'],
+      ['remove', 'pending'],
+      ['insert', 'pending'],
+    ])
     unlock()
     await sync.resume()
     expect([titles(), waiting()]).toEqual([['A', 'new'], []])
@@ -829,6 +839,45 @@ describe('what the queue used to get wrong', () => {
     expect(titles()).toEqual(['y'])
   })
 
+  it('unticked offline and ticked again before that was sent: one log, and nothing to ask', async () => {
+    server.current.other.add('habit_logs', { habit_id: 'h1', log_date: '2026-12-24', status: 'done', note: 'old' })
+    await boot()
+    await loaded('habit_logs')
+    const api = await theApi()
+    setOnline(false)
+    await api.setHabitStatus('h1', '2026-12-24', null)
+    setOnline(true)
+    await api.setHabitStatus('h1', '2026-12-24', 'skipped')
+    expect(waiting()).toEqual([
+      ['remove', 'pending'],
+      ['upsert', 'pending'],
+    ])
+    await sync.syncNow()
+    expect([server.current.rows('habit_logs').map((l) => [l.status, l.note]), waiting()]).toEqual([[['skipped', undefined]], []])
+  })
+
+  it('the next occurrence goes behind the tick it belongs to, and is a copy of the task as it is by then', async () => {
+    const t = server.current.other.add('tasks', {
+      title: 'daily',
+      status: 'pending',
+      recurrence: 'daily',
+      series_id: 's1',
+      due_date: '2026-12-24',
+    })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    await store.update('tasks', t.id, { title: 'renamed here' })
+    setOnline(true)
+    await (await theApi()).setTaskStatus(store.peek('tasks')[0], 'done', '2026-12-24')
+    expect(titles()).toEqual(['daily'])
+    await sync.syncNow()
+    expect(server.current.rows('tasks').map((r) => [r.title, r.due_date, r.status])).toEqual([
+      ['renamed here', '2026-12-24', 'done'],
+      ['renamed here', '2026-12-25', 'pending'],
+    ])
+  })
+
   it('a change to a row that has one waiting goes behind it, also with a connection, and is on the screen all the time', async () => {
     const r = server.current.other.add('tasks', { title: 'a', notes: '' })
     await boot()
@@ -847,9 +896,20 @@ describe('what the queue used to get wrong', () => {
     setOnline(true)
     await sync.syncNow()
     await store.update('tasks', r.id, { notes: 'later' })
-    expect(waiting()).toEqual([['update', 'conflict'], ['update', 'pending']])
-    server.current.failWith = null
+    expect(waiting()).toEqual([
+      ['update', 'conflict'],
+      ['update', 'pending'],
+    ])
+    const { update } = server.current
+    server.current.update = async (...a) => {
+      const row = await update(...a)
+      server.current.failWith = Object.assign(new AppError('busy'), { status: 503 }) // the second one is held up once more
+      server.current.update = update
+      return row
+    }
     await sync.resolve(sync.entries()[0].id, 'mine')
+    expect([waiting(), store.peek('tasks')[0]]).toMatchObject([[['update', 'pending']], { title: 'mine', notes: 'later' }])
+    await sync.syncNow()
     expect(server.current.rows('tasks')[0]).toMatchObject({ title: 'mine', notes: 'later' })
     expect(store.peek('tasks')[0]).toMatchObject({ title: 'mine', notes: 'later' })
   })

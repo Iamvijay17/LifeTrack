@@ -190,6 +190,34 @@ describe('two tabs', () => {
   })
 })
 
+describe('what has to go behind a waiting change', () => {
+  const log = (id, status, day = '2026-12-24') => ({ id, habit_id: 'h1', log_date: day, status })
+  const put = (row) => ({ table: 'habit_logs', kind: 'upsert', rowId: row.id, rows: [row], keys: ['habit_id', 'log_date'], base: null })
+  it('one about the same row, or the same habit and day under another id', async () => {
+    expect(queue.isBehind(put(log('a', 'done')))).toBe(false)
+    await queue.enqueue({ table: 'habit_logs', kind: 'remove', rowId: 'saved', base: log('saved', 'done') })
+    expect(queue.isBehind(put(log('new', 'done')))).toBe(true)
+    expect(queue.isBehind(put(log('new', 'done', '2026-12-25')))).toBe(false)
+    expect(queue.isBehind({ table: 'habit_logs', kind: 'update', rowId: 'saved', patch: { note: 'x' }, base: null })).toBe(true)
+    expect(queue.isBehind({ table: 'tasks', kind: 'update', rowId: 'saved', patch: { title: 'x' }, base: null })).toBe(false)
+  })
+  it('one that mentions a new row, and the copy of a task whose tick is waiting', async () => {
+    await queue.enqueue(insert('t1'))
+    await queue.enqueue({ table: 'tasks', kind: 'update', rowId: 't2', patch: { status: 'done' }, base: { id: 't2' } })
+    const note = (task) => ({ table: 'notes', kind: 'insert', rowId: 'n', rows: [{ id: 'n', task_id: task }] })
+    expect([queue.isBehind(note('t1')), queue.isBehind(note('t2'))]).toEqual([true, false])
+    expect(queue.isBehind({ table: 'notes', kind: 'update', rowId: 'n', patch: { task_id: 't1' }, base: null })).toBe(true)
+    expect(queue.isBehind({ table: 'tasks', kind: 'insert', rowId: 't3', rows: [{ id: 't3' }], copyOf: 't2' })).toBe(true)
+  })
+  it('a change to the settings: only behind one that is about to be sent, not one that waits for the person', async () => {
+    const change = { table: 'user_settings', kind: 'upsert', rowId: 's', rows: [{ id: 's', theme: 'dark' }], keys: ['user_id'], base: null }
+    await queue.enqueue(change)
+    expect(queue.isBehind({ ...change, rowId: 'other', rows: [{ id: 'other', theme: 'light' }] })).toBe(true)
+    await queue.patch(queue.all()[0].id, { status: 'conflict' })
+    expect(queue.isBehind(change)).toBe(false)
+  })
+})
+
 describe('looking at it', () => {
   it('tells subscribers, until they leave', async () => {
     const seen = vi.fn()
@@ -220,5 +248,19 @@ describe('looking at it', () => {
     await queue.rename('stand-in', 'real')
     expect(queue.all()[0]).toBe(first) // not mentioned: left alone
     expect((await reopened()).all()).toMatchObject([{ rowId: 't1' }, { rows: [{ task_id: 'real' }] }, { rowId: 'real', base: { id: 'real' } }])
+  })
+  it('the app is closed in the middle of that: the first change still has the old id, so the engine finds out again', async () => {
+    await queue.enqueue(insert('stand-in'))
+    await queue.patch(queue.all()[0].id, { tried: true })
+    await queue.enqueue(update('stand-in', { title: 'y' }))
+    const { write } = disk
+    let left = 1
+    disk.write = async (entry) => {
+      if (left-- > 0) return write(entry)
+      throw new Error('closed')
+    }
+    await queue.rename('stand-in', 'real')
+    disk.write = write
+    expect((await reopened()).all().map((o) => o.rowId)).toEqual(['stand-in', 'real'])
   })
 })

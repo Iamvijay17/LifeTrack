@@ -371,13 +371,13 @@ const guessRow = (table, input, id = newId()) => {
 
 // `unsent`: this one never left the device. Any other lost connection may have cut off only the answer.
 const offlineError = () => Object.assign(new AppError("You're offline.", { isNetwork: true }), { unsent: true })
-const tried = (e) => ({ tried: !e.unsent })
 /**
- * Run a server call, unless the device is known to be offline (then skip the wait and go straight to the outbox) or an earlier change to one of the rows is
- * still waiting there (then this one goes behind it).
+ * Make these changes on the server, unless the device is known to be offline (then skip the wait and go straight to the outbox) or one of them has to go behind
+ * a change that is still waiting there.
  */
-const viaServer = (table, call, ids = [], kind) =>
-  !NO_GUESS.has(table) && (sync.knownOffline() || ids.some((id) => sync.mustWait(table, id, kind))) ? Promise.reject(offlineError()) : call()
+const viaServer = (table, changes, call) =>
+  !NO_GUESS.has(table) && (sync.knownOffline() || changes.some(sync.mustWait)) ? Promise.reject(offlineError()) : call()
+const keepForLater = (changes, e) => changes.forEach((c) => sync.keep({ ...c, tried: !e.unsent }))
 
 /** `opts.copyOf`, `opts.today`: the row is the next occurrence of that task (see api.setTaskStatus); it is made afresh if it has to wait. */
 export const insert = (table, rows, opts = {}) =>
@@ -385,6 +385,7 @@ export const insert = (table, rows, opts = {}) =>
     const list = Array.isArray(rows) ? rows : [rows]
     // The id is chosen here and sent with the insert, so the stand-in IS the row: nothing is swapped, and anything watching ids sees one row, not two.
     const sent = NO_GUESS.has(table) ? list : list.map((r) => ({ ...r, id: r.id ?? newId() }))
+    const change = { table, kind: 'insert', rowId: sent.length === 1 ? sent[0].id : undefined, rows: sent, ...opts }
     const my = epoch
     if (!NO_GUESS.has(table))
       upsertLocal(
@@ -393,7 +394,7 @@ export const insert = (table, rows, opts = {}) =>
       )
     hold(table)
     try {
-      const out = await viaServer(table, () => db.insert(table, sent))
+      const out = await viaServer(table, [change], () => db.insert(table, sent))
       if (my !== epoch) return Array.isArray(rows) ? out : out[0] // signed out / locked meanwhile: the cache was reset, leave it empty
       patchGroup(table, (r) => sent.some((s) => s.id === r.id) || out.some((o) => o.id === r.id), out)
       afterWrite(table)
@@ -401,7 +402,7 @@ export const insert = (table, rows, opts = {}) =>
     } catch (e) {
       if (my === epoch && !NO_GUESS.has(table) && sync.shouldQueue(table, e)) {
         // Saved on this device; goes to the server when it can be reached. The stand-in rows stay on screen.
-        sync.queueInsert(table, sent, { ...tried(e), ...opts })
+        keepForLater([change], e)
         const kept = get(table).rows.filter((r) => sent.some((s) => s.id === r.id))
         return Array.isArray(rows) ? kept : kept[0]
       }
@@ -420,17 +421,18 @@ export const update = (table, id, patch) =>
   tracked(async () => {
     const my = epoch
     const before = get(table).rows.find((r) => r.id === id)
+    const change = { table, kind: 'update', rowId: id, patch, base: before ?? null }
     if (before) upsertLocal(table, [{ ...before, ...patch }])
     hold(table)
     try {
-      const row = await viaServer(table, () => db.update(table, id, patch), [id], 'update')
+      const row = await viaServer(table, [change], () => db.update(table, id, patch))
       if (my !== epoch) return row
       upsertLocal(table, [row])
       afterWrite(table)
       return row
     } catch (e) {
       if (my === epoch && sync.shouldQueue(table, e, 'update')) {
-        sync.queueUpdate(table, id, patch, before, tried(e))
+        keepForLater([change], e)
         return get(table).rows.find((r) => r.id === id) ?? { ...before, ...patch, id }
       }
       if (before && my === epoch) revertFields(table, id, before, patch)
@@ -452,34 +454,41 @@ export const upsert = (table, rows, opts) =>
     const undo = []
     const guesses = []
     const shown = [] // what each row looks like now (for the return value when the write is queued)
-    const bases = []
+    const changes = [] // one per row, each with the version it started from and the id it has on the screen
     for (const r of list) {
       const cached = keys.length
         ? get(table).rows.find((x) => keys.every((k) => k === 'user_id' || x[k] === r[k]))
         : r.id
           ? get(table).rows.find((x) => x.id === r.id)
           : null
-      bases.push(cached ?? null)
       if (cached) {
         undo.push({ id: cached.id, before: cached, patched: r })
         upsertLocal(table, [{ ...cached, ...r }])
         shown.push({ ...cached, ...r })
       } else if (!NO_GUESS.has(table)) {
-        const g = guessRow(table, r)
+        const g = guessRow(table, r, r.id)
         guesses.push(g)
         upsertLocal(table, [g])
         shown.push(g)
       }
+      const id = shown.at(-1)?.id
+      changes.push({
+        table,
+        kind: 'upsert',
+        rowId: id,
+        rows: [{ ...r, id }],
+        keys,
+        ignoreDuplicates: !!opts?.ignoreDuplicates,
+        base: cached ?? null,
+      })
     }
     hold(table)
     try {
       // `newest`: what to send is worked out from the row as the server has it now; `rows` is what is shown meanwhile (and queued, when offline).
       const sent = opts?.newest ? [await opts.newest()] : list
       if (my !== epoch) throw new AppError('Signed out before this was saved.')
-      const out = await viaServer(
-        table,
-        () => db.upsert(table, sent, { onConflict: opts?.onConflict, ignoreDuplicates: opts?.ignoreDuplicates }),
-        shown.length ? shown.map((r) => r.id) : [null],
+      const out = await viaServer(table, changes, () =>
+        db.upsert(table, sent, { onConflict: opts?.onConflict, ignoreDuplicates: opts?.ignoreDuplicates }),
       )
       if (my !== epoch) return Array.isArray(rows) ? out : out[0]
       const temp = new Set(guesses.map((g) => g.id))
@@ -490,10 +499,7 @@ export const upsert = (table, rows, opts) =>
     } catch (e) {
       if (my !== epoch) throw e
       if (sync.shouldQueue(table, e) && shown.length === list.length) {
-        // One queued change per row, each remembering the version it started from and the id it has on the screen.
-        list.forEach((r, i) =>
-          sync.queueUpsert(table, { ...r, id: shown[i].id }, { keys, ignoreDuplicates: opts?.ignoreDuplicates, ...tried(e) }, bases[i]),
-        )
+        keepForLater(changes, e)
         return Array.isArray(rows) ? shown : shown[0]
       }
       removeLocal(
@@ -511,13 +517,14 @@ export const remove = (table, id) =>
   tracked(async () => {
     const my = epoch
     const before = get(table).rows.find((r) => r.id === id)
+    const change = { table, kind: 'remove', rowId: id, base: before ?? null }
     if (before) removeLocal(table, [id])
     hold(table)
     try {
-      await viaServer(table, () => db.remove(table, id), [id])
+      await viaServer(table, [change], () => db.remove(table, id))
       if (my === epoch) removeLocal(table, [id])
     } catch (e) {
-      if (my === epoch && sync.shouldQueue(table, e)) return void sync.queueRemove(table, id, before, tried(e)) // the row stays hidden; the delete is sent later
+      if (my === epoch && sync.shouldQueue(table, e)) return keepForLater([change], e) // the row stays hidden; the delete is sent later
       if (before && my === epoch && !get(table).rows.some((r) => r.id === id)) upsertLocal(table, [before])
       throw e
     } finally {
@@ -529,21 +536,14 @@ export const removeMany = (table, ids) =>
   tracked(async () => {
     const my = epoch
     const gone = get(table).rows.filter((r) => ids.includes(r.id))
+    const changes = ids.map((id) => ({ table, kind: 'remove', rowId: id, base: gone.find((r) => r.id === id) ?? null }))
     removeLocal(table, ids)
     hold(table)
     try {
-      await viaServer(table, () => db.removeMany(table, ids), ids)
+      await viaServer(table, changes, () => db.removeMany(table, ids))
       if (my === epoch) removeLocal(table, ids)
     } catch (e) {
-      if (my === epoch && sync.shouldQueue(table, e))
-        return void ids.forEach((id) =>
-          sync.queueRemove(
-            table,
-            id,
-            gone.find((r) => r.id === id),
-            tried(e),
-          ),
-        )
+      if (my === epoch && sync.shouldQueue(table, e)) return keepForLater(changes, e)
       if (my !== epoch) throw e
       const back = gone.filter((r) => !get(table).rows.some((x) => x.id === r.id))
       if (back.length) upsertLocal(table, back)

@@ -6,7 +6,6 @@ import { useSyncExternalStore } from 'react'
 import { createEngine } from '@lifetrack/data/offlineEngine'
 import { isNotInstalled, isSessionEnded } from '@lifetrack/data/security'
 import { tableOpen } from '@lifetrack/core/moduleLocks'
-import { MERGE_COLUMNS } from '@lifetrack/core/offlineSync'
 import { reportError } from '@/lib/errorReporting'
 import { db } from '@/services/db'
 import { AppError } from '@/services/errors'
@@ -117,13 +116,10 @@ const mayQueue = (table, kind) => enabled && !NEVER_QUEUE.has(table) && (kind ==
 export const shouldQueue = (table, error, kind) => mayQueue(table, kind) && (error ? !!error.isNetwork : !online())
 /** Offline right now: skip the request instead of waiting for it to time out. */
 export const knownOffline = () => enabled && !online()
-/**
- * An earlier change to this row is still to be sent: a newer one goes behind it, or it would be undone when that one arrives. The settings are one row, but
- * each change to them is merged on its own: only one that is about to be sent goes first, not one that waits for the person.
- */
-export const mustWait = (table, id, kind) =>
-  mayQueue(table, kind) &&
-  (MERGE_COLUMNS[table] ? outbox.forTable(table).some((o) => o.status === 'pending') : outbox.hasQueued(table, id))
+/** An earlier change to the same row is still waiting (or one that makes a row this one mentions): sent now, this one would be undone or refused. */
+export const mustWait = (change) => mayQueue(change.table, change.kind) && outbox.isBehind(change)
+/** Changes to this table are about to be sent. */
+export const isWaiting = (table) => enabled && outbox.forTable(table).some((o) => o.status === 'pending')
 
 const kick = () => {
   if (!enabled) return
@@ -131,24 +127,8 @@ const kick = () => {
   engine?.schedule()
 }
 
-// `tried`: the request did go out and only its answer is missing, so it may have reached the server.
-export const queueInsert = (table, rows, { tried, copyOf, today }) => (
-  void outbox.enqueue({ table, kind: 'insert', rowId: rows.length === 1 ? rows[0].id : undefined, rows, copyOf, today, tried }),
-  kick()
-)
-export const queueUpdate = (table, id, patch, base, { tried }) => (
-  void outbox.enqueue({ table, kind: 'update', rowId: id, patch, base: base ?? null, tried }),
-  kick()
-)
-export const queueRemove = (table, id, base, { tried }) => (
-  void outbox.enqueue({ table, kind: 'remove', rowId: id, base: base ?? null, tried }),
-  kick()
-)
-/** `row` carries the id of the row on screen: of the one it changes, or of the stand-in for a new one. */
-export const queueUpsert = (table, row, { keys, ignoreDuplicates, tried }, base) => (
-  void outbox.enqueue({ table, kind: 'upsert', rowId: row.id, rows: [row], keys, ignoreDuplicates: !!ignoreDuplicates, base: base ?? null, tried }),
-  kick()
-)
+/** Keep a change on this device until it can be sent (see `Change` in @lifetrack/data/offlineQueue). */
+export const keep = (change) => (void outbox.enqueue(change), kick())
 
 export const overlay = (table, rows) => outbox.overlay(table, rows)
 export const hasQueued = (table, id) => outbox.hasQueued(table, id)

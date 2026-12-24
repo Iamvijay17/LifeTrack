@@ -1,7 +1,7 @@
 // The queue of changes made while the server could not be reached, kept on the device until each one is confirmed. The web app and the phone share it; how it
 // is encrypted and where it is written is theirs (`disk`). A change leaves ONLY when the server accepted it or the person threw it away.
-import { coalesce, layOver } from '@lifetrack/core/offlineSync'
-import { DEFAULTS } from '@lifetrack/constants/schema'
+import { MERGE_COLUMNS, coalesce, layOver, rowKey } from '@lifetrack/core/offlineSync'
+import { CONFLICT_KEYS, DEFAULTS } from '@lifetrack/constants/schema'
 import { uid } from '@lifetrack/utils'
 
 /**
@@ -15,6 +15,37 @@ import { uid } from '@lifetrack/utils'
  * }} Waiting
  * @typedef {Pick<Waiting, 'table' | 'kind' | 'rowId' | 'rows' | 'patch' | 'base' | 'keys' | 'ignoreDuplicates' | 'copyOf' | 'today' | 'tried'>} Change
  */
+
+/** Does this change make new rows? */
+export const adds = (op) => op.kind === 'insert' || (op.kind === 'upsert' && !op.base)
+/** What a change is about: ids, and the columns the database keeps unique (one habit log a day, whatever its id). */
+function touches(op) {
+  const cols = op.keys?.length ? op.keys : CONFLICT_KEYS[op.table]?.split(',')
+  const ids = [op.rowId, op.copyOf, ...(op.rows?.map((r) => r.id) ?? [])].filter(Boolean)
+  const keys = [...(op.rows ?? []), op.base, op.patch && { ...op.base, ...op.patch }].map((r) => rowKey(cols, r)).filter((k) => k !== null)
+  return [...ids.map((id) => `${op.table}:${id}`), ...keys.map((k) => `${op.table}?${k}`)]
+}
+/**
+ * Changes in the order they were made: `blocks` tells whether one has to wait for any added before it, because that is about the same row or the same unique
+ * key, or makes a row that this one mentions (a note about a task made offline).
+ */
+export function createLine() {
+  const held = new Set()
+  const unborn = new Set()
+  return {
+    blocks(op) {
+      if (touches(op).some((k) => held.has(k))) return true
+      const text = unborn.size ? JSON.stringify([op.rows, op.patch]) : ''
+      return [...unborn].some((id) => text.includes(id))
+    },
+    add(op) {
+      // One change to the settings that waits for the person holds up no other: each is merged on its own.
+      if (op.status !== 'pending' && MERGE_COLUMNS[op.table]) return
+      touches(op).forEach((k) => held.add(k))
+      if (adds(op)) for (const r of op.rows) if (r.id) unborn.add(r.id)
+    },
+  }
+}
 
 /**
  * @param {{
@@ -68,11 +99,15 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
       () => gone.delete(op.id),
     )
   }
-  /** Replace the list: what is new or different is written down, what is no longer in it is erased. Resolves to whether all of that worked. */
-  function set(next) {
+  /**
+   * Replace the list: what is new or different is written down (`lastFirst`: beginning with the latest), what is no longer in it is erased. Resolves to
+   * whether all of that worked.
+   */
+  function set(next, { lastFirst = false } = {}) {
     const was = new Set(ops)
     const have = new Set(next.map((o) => o.id))
-    const work = [...ops.filter((o) => !have.has(o.id)).map(erase), ...next.filter((o) => !was.has(o)).map(write)]
+    const changed = next.filter((o) => !was.has(o))
+    const work = [...ops.filter((o) => !have.has(o.id)).map(erase), ...(lastFirst ? changed.reverse() : changed).map(write)]
     ops = next
     emit()
     tell()
@@ -191,15 +226,28 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
       ops = ops.map((o) => (o.id === id ? { ...o, sending: on || undefined } : o))
       emit()
     },
-    /** The row `from` (a stand-in) turned out to be there as `to`: whatever waits means that one. Ids are uuids, so a text replacement is exact. */
+    /**
+     * The row `from` (a stand-in) turned out to be there as `to`: whatever waits means that one. Ids are uuids, so a text replacement is exact. The change
+     * that found out is written last: if the app is closed in between, it finds out again.
+     */
     rename: (from, to) =>
       set(
         ops.map((o) => {
           const text = JSON.stringify(o)
           return text.includes(from) ? JSON.parse(text.replaceAll(from, to)) : o
         }),
+        { lastFirst: true },
       ),
     forTable: (table) => ops.filter((o) => o.table === table),
+    /**
+     * Does this change have to go behind one that is waiting? Sent at once, it would be undone when that one arrives, or be refused.
+     * @param {Change} change
+     */
+    isBehind(change) {
+      const line = createLine()
+      ops.forEach(line.add)
+      return line.blocks(change)
+    },
     /** Is a change to this row waiting? */
     hasQueued: (table, rowId) => ops.some((o) => o.table === table && (o.rowId === rowId || !!o.rows?.some((r) => r.id === rowId))),
     stateOfRow: (table, rowId) => ops.find((o) => o.table === table && (o.rowId === rowId || !!o.rows?.some((r) => r.id === rowId)))?.status ?? null,

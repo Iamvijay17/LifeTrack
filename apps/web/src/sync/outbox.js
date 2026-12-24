@@ -33,7 +33,7 @@ const tellTabs = () => {
 }
 
 export const queue = createQueue({ disk, shared: true, tell: tellTabs })
-export const { subscribe, all, enqueue, forTable, hasQueued, stateOfRow, overlay, wipe } = queue
+export const { subscribe, all, enqueue, forTable, hasQueued, isBehind, stateOfRow, overlay, wipe } = queue
 /** Leave the person's changes on disk (they sync after the next sign-in) but stop showing them. */
 export const detach = queue.close
 

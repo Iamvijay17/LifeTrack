@@ -4,13 +4,15 @@
 //    row's updated_at so they never overwrite a newer version, deletes of rows that are gone are done.
 //  · Errors are sorted (see classifyError): no connection waits and tries again; a server hiccup backs off 2s, 4s, 8s … up to 5 minutes; an expired sign-in
 //    waits for a new one; a locked app or module waits until it is open; anything the server will never accept stops and asks the person.
-import { BACKOFF, MERGE_COLUMNS, backoffDelay, classifyError, planRemove, planUpdate, resolvePatch, rowKey } from '@lifetrack/core/offlineSync'
+import { BACKOFF, backoffDelay, classifyError, planRemove, planUpdate, resolvePatch } from '@lifetrack/core/offlineSync'
 import { followingTask } from '@lifetrack/core/recurrence'
-import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
 import { AppError, toAppError } from './errors'
+import { adds, createLine } from './offlineQueue'
 
 const NETWORK_WAIT_MS = 30_000
 const LOCKED_WAIT_MS = 60_000
+/** No try is ever set further ahead than this. One that is: the clock of the device was moved. */
+const LONGEST_WAIT_MS = 2 * BACKOFF.maxMs
 const again = (message) => Object.assign(new AppError(message), { status: 503 })
 const LOCKED = 'LifeTrack is locked. This is saved to your account once it is unlocked.'
 const STOPPED = new AppError('Signed out.')
@@ -18,14 +20,6 @@ const REFUSED = /^2[23]/ // the database checked the values and said no: the row
 
 /** New rows as they are sent: with the time they were made here, and nothing the database sets itself (every table but the history has created_at). */
 const asNew = (op) => op.rows.map(({ user_id: _u, updated_at: _t, ...r }) => (op.table === 'application_history' ? r : { created_at: new Date(op.createdAt).toISOString(), ...r }))
-const adds = (op) => op.kind === 'insert' || (op.kind === 'upsert' && !op.base)
-/** What a change is about: ids, and the columns the database keeps unique (one habit log a day, whatever its id). Later changes to any of it wait for it. */
-function touches(op) {
-  const cols = op.keys?.length ? op.keys : CONFLICT_KEYS[op.table]?.split(',')
-  const ids = [op.rowId, op.copyOf, ...(op.rows?.map((r) => r.id) ?? [])].filter(Boolean)
-  const keys = [...(op.rows ?? []), op.base, op.patch && { ...op.base, ...op.patch }].map((r) => rowKey(cols, r)).filter((k) => k !== null)
-  return [...ids.map((id) => `${op.table}:${id}`), ...keys.map((k) => `${op.table}?${k}`)]
-}
 /** An occurrence of something that repeats exists once, whoever adds it first. */
 const OCCURRENCE = { tasks: ['series_id', 'due_date'], transactions: ['recurring_rule_id', 'recurring_date'] }
 
@@ -55,23 +49,21 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
   let reached = false // has the server answered in this round?
   /** @type {Map<string, number>} tables that were locked when last tried, and when to try again */
   const lockedUntil = new Map()
-  const dueAt = (op) => Math.max(op.nextAt, lockedUntil.get(op.table) ?? 0)
+  /** How long until this change may be tried (again). */
+  const waitOf = (op) => {
+    const ms = Math.max(op.nextAt, lockedUntil.get(op.table) ?? 0) - now()
+    return ms > 0 && ms <= LONGEST_WAIT_MS ? ms : 0
+  }
 
   // ------------------------------------------------------------ whose turn it is
-  /** The changes with nothing earlier in their way: none waits for the same row, or for a new row that they mention (a note about a task made offline). */
+  /** The changes with nothing earlier in their way. */
   function inTurn() {
-    const out = []
-    const held = new Set()
-    const unborn = new Set()
-    for (const op of queue.all()) {
-      const keys = touches(op)
-      const text = unborn.size ? JSON.stringify([op.rows, op.patch]) : ''
-      if (op.status === 'pending' && !op.sending && !keys.some((k) => held.has(k)) && ![...unborn].some((id) => text.includes(id))) out.push(op)
-      // One change to the settings that waits for the person holds up no other: each is merged on its own.
-      if (op.status === 'pending' || !MERGE_COLUMNS[op.table]) keys.forEach((k) => held.add(k))
-      if (adds(op)) for (const r of op.rows) if (r.id) unborn.add(r.id)
-    }
-    return out
+    const line = createLine()
+    return queue.all().filter((op) => {
+      const free = op.status === 'pending' && !op.sending && !line.blocks(op)
+      line.add(op)
+      return free
+    })
   }
 
   function view() {
@@ -114,7 +106,8 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
   }
   /** The row was made here under an id of its own, but it is `row` on the server: all that waits for the stand-in is meant for that one. */
   const adopt = (table, from, row) => {
-    if (!from || from === row.id || stopped) return
+    if (!from || from === row.id) return
+    if (stopped) throw STOPPED // it stays as it is, with what waits behind it, and finds out again after the next sign-in
     void queue.rename(from, row.id)
     applied(table, { rows: [row], removedIds: [from] })
   }
@@ -285,7 +278,7 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
       const seen = new Set()
       const closed = new Set()
       while (!stopped) {
-        const next = inTurn().find((op) => !seen.has(op.id) && !closed.has(op.table) && (force || dueAt(op) <= now()))
+        const next = inTurn().find((op) => !seen.has(op.id) && !closed.has(op.table) && (force || !waitOf(op)))
         if (!next) break
         seen.add(next.id)
         queue.setSending(next.id, true)
@@ -315,12 +308,16 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
   function schedule() {
     clearTimeout(timer)
     if (stopped || state.paused) return
-    const due = Math.min(...inTurn().map(dueAt))
-    if (due !== Infinity) timer = setTimeout(() => void flush(), Math.max(250, due - now()))
+    const wait = Math.min(...inTurn().map(waitOf))
+    if (wait !== Infinity) timer = setTimeout(() => void flush(), Math.max(250, wait))
   }
 
   // --------------------------------------------------- the person's choices
   const find = (id) => queue.all().find((o) => o.id === id)
+  /** Give up this change and the later ones to the same rows, which there will not be. */
+  const dropWithLater = (op, rows) => {
+    for (const o of queue.all()) if (o.id === op.id || (o.table === op.table && o.seq > op.seq && rows.includes(o.rowId))) void queue.drop(o)
+  }
 
   /** Try a failed change again now. */
   function retry(id) {
@@ -332,8 +329,7 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
   function discard(id, reload) {
     const op = find(id)
     if (!op) return undefined
-    const rows = adds(op) ? op.rows.map((r) => r.id).filter(Boolean) : []
-    for (const o of queue.all()) if (o.id === id || (o.table === op.table && o.seq > op.seq && rows.includes(o.rowId))) void queue.drop(o)
+    dropWithLater(op, adds(op) ? op.rows.map((r) => r.id).filter(Boolean) : [])
     reload?.(op.table)
     return flush()
   }
@@ -348,9 +344,10 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
     if (!op?.conflict) return undefined
     const { fields, server, reason, rest } = op.conflict
     const requeue = (extra) => void queue.patch(id, { status: 'pending', conflict: undefined, attempts: 0, nextAt: 0, lastError: null, ...extra })
+    const rowId = op.rowId ?? op.rows?.[0]?.id
     const keepServer = () => {
-      void queue.drop(op)
-      applied(op.table, server ? done([server]) : done([], [op.rowId ?? op.rows?.[0]?.id]))
+      dropWithLater(op, server ? [] : [rowId])
+      applied(op.table, server ? done([server]) : done([], [rowId]))
     }
     if (op.kind === 'remove') {
       if (choice === 'theirs') keepServer()
@@ -358,7 +355,7 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
     } else if (reason === 'deleted') {
       if (choice === 'theirs') keepServer()
       // Bring the row back with this device's version: a new row under the same id.
-      else requeue({ kind: 'insert', rows: [{ ...op.base, ...op.patch, ...op.rows?.[0], id: op.rowId ?? op.rows?.[0]?.id }], patch: undefined, base: undefined, tried: false })
+      else requeue({ kind: 'insert', rows: [{ ...op.base, ...op.patch, ...op.rows?.[0], id: rowId }], patch: undefined, base: undefined, tried: false })
     } else {
       const picks = typeof choice === 'object' ? choice : Object.fromEntries(fields.map((f) => [f.key, choice]))
       const patch = { ...rest, ...resolvePatch(fields, picks) }
@@ -375,7 +372,8 @@ export function createEngine({ db, queue, applied, online = () => true, exclusiv
     resolve,
     schedule,
     /** Signed in again, or unlocked: what waited for that goes now. */
-    resume() {
+    async resume() {
+      await flushing // one that began before may still find everything closed
       state.paused = null
       lockedUntil.clear()
       refresh()

@@ -314,6 +314,16 @@ describe('the same row changed on another device', () => {
       if (choice === 'mine') expect(server.rows('tasks')[0]).toMatchObject({ id: t.id, notes: 'n', created_at: t.created_at })
     }
   })
+  it('left deleted: later changes to that row go with it, instead of asking the same again', async () => {
+    const t = await theirs('tasks', { title: 'a' })
+    await edit('tasks', t, { title: 'mine' })
+    await server.other.remove('tasks', t.id)
+    await send()
+    await edit('tasks', t, { notes: 'later' })
+    await add('tasks', { id: 't2', title: 'another' })
+    await engine.resolve(queue.all()[0].id, 'theirs')
+    expect([title(), left()]).toEqual([['another'], []])
+  })
   it('deleted here, changed there: it waits for the person', async () => {
     for (const [choice, expected] of [['theirs', ['important']], ['mine', []]]) {
       const t = await theirs('tasks', { title: 'a' })
@@ -497,6 +507,16 @@ describe('a server that says no, or not now', () => {
     await vi.advanceTimersByTimeAsync(2_000)
     expect(title()).toEqual(['x'])
   })
+  it('the clock of the device was set back: the next try does not wait for hours', async () => {
+    server.online = false
+    await add('tasks', { id: 't1', title: 'x' })
+    await send()
+    server.online = true
+    clock -= 40 * 24 * 3600_000
+    engine.schedule()
+    await vi.advanceTimersByTimeAsync(300)
+    expect(title()).toEqual(['x'])
+  })
   it('a refused value stays on the device; correcting it is enough to send it again', async () => {
     server.refuse = [new AppError('One of the values is not allowed.', { code: '23514' })]
     await add('tasks', { id: 't1', title: 'bad' })
@@ -587,6 +607,17 @@ describe('a locked app or module', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(left()).toEqual([])
   })
+  it('unlocked while a round is still under way: everything goes, without waiting for the minute', async () => {
+    server.locked = () => true
+    for (const id of ['x1', 'x2']) await add('transactions', { id, type: 'expense', amount_paise: 1, txn_date: '2026-12-24' })
+    const round = send()
+    await Promise.resolve()
+    const after = engine.resume()
+    await round
+    server.locked = () => false
+    await after
+    expect(left()).toEqual([])
+  })
   it('a repeating task whose original is hidden waits too', async () => {
     await queue.enqueue({ table: 'tasks', kind: 'insert', rowId: 'next', rows: [{ id: 'next' }], copyOf: 't0', today: '2026-12-24' })
     server.locked = () => true
@@ -660,6 +691,17 @@ describe('one account', () => {
       expect(next.all()).toMatchObject([{ rowId: 't1', status: 'pending' }])
       e2.stop()
     }
+  })
+  it('signed out just as the row turns out to have another id: the change stays, or the ones behind it would mean a row that is not there', async () => {
+    const other = await theirs('habit_logs', log('done', 'theirs'))
+    const [q, e] = await device({ db: { find: async () => (e.stop(), q.close(), [other]) } })
+    await q.enqueue({ table: 'habit_logs', kind: 'upsert', rowId: 'mine', rows: [log('done')], keys: ['habit_id', 'log_date'], base: null, ignoreDuplicates: true })
+    await q.enqueue({ table: 'habit_logs', kind: 'remove', rowId: 'mine', base: log('done') })
+    await send(e)
+    const [, e2] = await device()
+    await send(e2)
+    expect(server.rows('habit_logs')).toEqual([])
+    e2.stop()
   })
   it('stopped while the queue stays open (the same person): the change is not marked as refused', async () => {
     const [q, e] = await device({ db: { get: async () => (e.stop(), null), insert: server.db.insert } })
