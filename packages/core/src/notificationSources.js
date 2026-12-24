@@ -3,16 +3,17 @@
 // unique `dedupe_key`). Reminders and calendar alerts have their own paths and are not repeated here.
 //
 // Each source is one notification per day (a digest) or per event, never one per row, so a long task list is a single "5 tasks due today".
-import { addDays, dateStrInTz, fmtClock, fmtDay, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, zonedToMs } from '@lifetrack/utils'
+import { addDays, dateStrInTz, fmtClock, fmtDay, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, weekday, zonedToMs } from '@lifetrack/utils'
 import { todayAgenda } from './agenda'
 import { isBill } from './bills'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance'
 import { overdueLine } from './overdueLine'
 import { healthCandidates } from './healthWellness'
-import { healthRecapCandidates } from './healthInsights'
+import { healthRecapCandidates, healthRecapPrefs } from './healthInsights'
 import { LOG_TABLES, loggingCandidates, logNudgeEnabled } from './logNudge'
-import { categoryEnabled, fromItemPriority, topPriority } from './notifications'
+import { categoryEnabled, categoryLabel, fromItemPriority, topPriority } from './notifications'
 import { ruleStatus, ruleTitle } from './recurring'
+import { CLIENT_GRACE_MINUTES } from './reminders'
 import { withPauses } from './streaks'
 import { isOpen } from './tasks'
 
@@ -32,6 +33,8 @@ export const SOURCE_TABLES = {
 /** Categories that smart notifications can come from, in the order the preferences list them. */
 export const SOURCE_KINDS = Object.keys(SOURCE_TABLES)
 const kindOn = (prefs, settings, k) => (k === 'log' ? logNudgeEnabled(settings, prefs) : categoryEnabled(prefs, k))
+/** The lockable module (moduleLocks.js) behind a category. The other categories belong to none, so a lock never closes their rows. */
+export const SOURCE_MODULES = { workout: 'fitness', job: 'jobs', bill: 'finance', health: 'health' }
 export const sourceTables = (prefs, settings) => (settings.smart ? [...new Set(SOURCE_KINDS.filter((k) => kindOn(prefs, settings, k)).flatMap((k) => SOURCE_TABLES[k]))] : [])
 
 /** How many days before it is due a monthly or yearly bill is announced. */
@@ -274,8 +277,47 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
   return out
 }
 
-/** The candidates whose time has come and has not passed. A late app still gets today's digests; yesterday's are gone. */
-export const dueCandidates = (candidates, nowMs) => candidates.filter((c) => c.dueMs <= nowMs && nowMs < c.expiresMs)
+/** An open app waits this long, so that the server (send-reminders, which also pushes to the phone) goes first. The app is only the fallback. */
+export const SOURCE_CLIENT_GRACE_MS = CLIENT_GRACE_MINUTES * 60_000
+
+/**
+ * The candidates whose time has come and has not passed. A late app still gets today's digests; yesterday's are gone.
+ * `graceMs` leaves each one to the server first, for at most half of the time it has, so an evening time just before midnight is not lost.
+ */
+export const dueCandidates = (candidates, nowMs, graceMs = 0) =>
+  candidates.filter((c) => c.dueMs + Math.min(graceMs, (c.expiresMs - c.dueMs) / 2) <= nowMs && nowMs < c.expiresMs)
+
+/**
+ * When each category can have something new to say today, as { kind: [ms, …] } for the categories that are on. The server job runs every minute and reads
+ * a module's rows only when one of these times comes. Two things have no time here: an interview has its own (the lead time before it starts), and a budget
+ * has none at all, so it is looked at whenever the bills are.
+ */
+export function sourceTimes({ nowMs, tz, settings, prefs = {}, user = {} }) {
+  if (!settings.smart) return {}
+  const today = dateStrInTz(nowMs, tz)
+  const at = (time) => zonedToMs(today, time, tz)
+  const morning = at(settings.morning)
+  const evening = at(settings.evening)
+  const recap = healthRecapPrefs(user)
+  // Asked about a day with nothing logged, Health answers with everything it could remind of.
+  const health = healthCandidates({ healthLogs: [] }, { nowMs, tz, user }).map((c) => c.dueMs)
+  if (recap.on && weekday(today) === recap.weekday) health.push(at(recap.time))
+  const times = { task: [morning], habit: [evening], workout: [morning], job: [morning], bill: [morning, evening], study: [morning], goal: [morning], health }
+  return Object.fromEntries(Object.entries(times).filter(([kind]) => categoryEnabled(prefs, kind)))
+}
+
+// ---- behind the app lock: what may be said about a module that is closed. Never a name, an amount or a figure.
+const PLAIN_FINANCE = {
+  'bills-today': 'A bill is due today',
+  'bills-tomorrow': 'A bill is due tomorrow',
+  'bills-soon': `A bill is due in ${BILL_NOTICE_DAYS} days`,
+  budget: 'Your budget needs a look',
+}
+/** What the inbox may hold. A locked session can read its notifications but not Finance, so a finance one that is made while it is locked names nothing. */
+export const lockedText = (c) => (c.kind === 'bill' ? { title: PLAIN_FINANCE[c.key.split(':')[1]] ?? 'Finance reminder', body: '' } : { title: c.title, body: c.body })
+/** What a push may show. The health titles are the person's own reminders ("Time for some water") and measure nothing; the figures are in the body. */
+export const lockedPush = (c) =>
+  c.kind === 'health' ? { title: c.title, body: '' } : { title: `${categoryLabel(c.kind)} reminder`, body: 'Open LifeTrack to see it' }
 
 // Some digests say how things stand right now ("3 overdue tasks", "2 habits left today"), unlike something that happened. Once raised they would keep
 // saying it after the work was done, so they are checked against the rows again. Day digests are only checked on their own day; "overdue" is checked

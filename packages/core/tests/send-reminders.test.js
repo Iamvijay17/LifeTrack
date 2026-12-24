@@ -4,12 +4,12 @@ import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { afterFire, dueReminders, reminderNotification } from '../src/reminders'
 import { alertNotification, dueCalendarAlerts } from '../src/calendarAlerts'
 import { LOCKABLE_MODULES } from '../src/moduleLocks'
-import { categoryEnabled, mayInterrupt, notificationSettings } from '../src/notifications'
+import { categoryEnabled, deliveryMessages, mayInterrupt, notificationSettings } from '../src/notifications'
 import { loggingCandidates, logNudgeEnabled } from '../src/logNudge'
 import { runReminders } from '../../../supabase/functions/send-reminders/logic.js'
 import { expected } from '../../../scripts/sync-function-core.mjs'
 
-const core = { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled, dueCalendarAlerts, alertNotification, categoryEnabled }
+const core = { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled, dueCalendarAlerts, alertNotification, categoryEnabled, deliveryMessages }
 const U1 = 'user-1', U2 = 'user-2'
 
 /** In-memory stand-in for the service-role database, enforcing the notification dedupe key like Postgres does. */

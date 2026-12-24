@@ -1,14 +1,17 @@
-// Supabase Edge Function (Deno). Runs every minute (see docs/NATIVE.md): turns due reminders and calendar alerts into notifications, adds
-// the evening "you have not logged today" nudge, and pushes them to the user's devices via Expo. Deploy with:  supabase functions deploy send-reminders --no-verify-jwt
+// Supabase Edge Function (Deno). Runs every minute (see docs/NATIVE.md): turns due reminders and calendar alerts into notifications, adds the evening
+// "you have not logged today" nudge and the smart notifications (tasks due, bills, habits left, interviews…), and pushes them to the user's devices via
+// Expo. Deploy with:  supabase functions deploy send-reminders --no-verify-jwt
 // Required secrets (supabase secrets set …): CRON_SECRET. Optional: EXPO_ACCESS_TOKEN (if "enhanced push security" is on).
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided to Edge Functions by Supabase itself and never leave the server.
 import { createClient } from '@supabase/supabase-js'
 import { runReminders } from './logic.js'
 import { afterFire, dueReminders, reminderNotification } from '../_shared/reminders.js'
 import { alertNotification, dueCalendarAlerts } from '../_shared/auto/calendarAlerts.js'
-import { categoryEnabled, mayInterrupt, notificationSettings } from '../_shared/notifications.js'
+import * as sources from '../_shared/auto/notificationSources.js'
+import { healthLogsWithDrinks } from '../_shared/auto/nutrition.js'
+import { categoryEnabled, deliveryMessages, mayInterrupt, notificationSettings } from '../_shared/notifications.js'
 import { loggingCandidates, logNudgeEnabled } from '../_shared/logNudge.js'
-import { timeStrInTz, todayStr } from '../_shared/dates.ts'
+import { addDays, monthEnd, monthStart, timeStrInTz, todayStr, weekday } from '../_shared/utils/index.ts'
 
 const timingSafeEqual = (a: string, b: string) => {
   if (a.length !== b.length) return false
@@ -30,6 +33,9 @@ Deno.serve(async (req) => {
   const PAGE = 1000
   const SLICE = 200
   const slices = (ids: string[]) => Array.from({ length: Math.ceil(ids.length / SLICE) }, (_, i) => ids.slice(i * SLICE, (i + 1) * SLICE))
+  // Every column here has been in the table since 0001 (the notification ones since 0003 and 0013): reminders need this read, so a column that a project
+  // does not have yet would stop them too.
+  const SETTINGS = 'user_id,timezone,notification_prefs,notification_settings,week_starts_on,workout_plan,monthly_budget_paise,currency,water_goal_ml,habit_prefs'
   const db = {
     listActiveReminders: async (maxDate: string) => {
       const all: any[] = []
@@ -41,7 +47,7 @@ Deno.serve(async (req) => {
     },
     listSettings: async (ids: string[]) => {
       const rows: any[] = []
-      for (const part of slices(ids)) rows.push(...(must(await sb.from('user_settings').select('user_id,timezone,notification_prefs,notification_settings').in('user_id', part)) as any[]))
+      for (const part of slices(ids)) rows.push(...(must(await sb.from('user_settings').select(SETTINGS).in('user_id', part)) as any[]))
       return new Map(rows.map((r) => [r.user_id, r]))
     },
     insertNotification: async (row: Record<string, unknown>) => {
@@ -130,6 +136,30 @@ Deno.serve(async (req) => {
       }
       return out
     },
+
+    // --- smart notifications (see smart.js, which says what to read): the matching rows of these people, in the order the apps list them.
+    readRows: async ({ table, columns, ids, filters }: { table: string; columns: string; ids: string[]; filters: [string, string, unknown][] }) => {
+      const all: any[] = []
+      for (const part of slices(ids)) {
+        for (let from = 0; ; from += PAGE) {
+          let query: any = sb.from(table).select(columns).in('user_id', part)
+          for (const [operator, column, value] of filters) query = query.filter(column, operator, value)
+          const page = must(await query.order('created_at').order('id').range(from, from + PAGE - 1)) as any[]
+          all.push(...page)
+          if (page.length < PAGE) break
+        }
+      }
+      return all
+    },
+    // Up to when the last run dealt with them, from its own report below. null when that is not known: then the job looks back over its whole window.
+    lastSmartAt: async () => {
+      try {
+        const [run] = must(await sb.from('job_runs').select('detail').eq('job', 'send-reminders').order('started_at', { ascending: false }).limit(1)) as any[]
+        return Date.parse(JSON.parse(run.detail).smartAt) || null
+      } catch {
+        return null
+      }
+    },
   }
   const expoToken = Deno.env.get('EXPO_ACCESS_TOKEN')
   const push = {
@@ -144,13 +174,19 @@ Deno.serve(async (req) => {
     },
   }
 
-  // System Health shows when this job last ran and whether it failed (migration 0027). Best effort: reporting must never change the job's result.
+  // System Health shows when this job last ran and whether it failed (migration 0027). Best effort: reporting must never change the job's result. The next run
+  // reads `smartAt` from here (see lastSmartAt).
   const t0 = Date.now()
   const report = async (status: 'ok' | 'error', detail: string, error: string) => {
     try { await sb.rpc('record_job_run', { p_job: 'send-reminders', p_status: status, p_duration_ms: Date.now() - t0, p_detail: detail, p_error: error }) } catch { /* the migration may not be applied yet */ }
   }
+  const core = {
+    ...sources, healthLogsWithDrinks, addDays, monthEnd, monthStart, weekday, timeStrInTz, todayStr,
+    afterFire, dueReminders, reminderNotification, dueCalendarAlerts, alertNotification, loggingCandidates, logNudgeEnabled,
+    categoryEnabled, deliveryMessages, mayInterrupt, notificationSettings,
+  }
   try {
-    const stats = await runReminders({ db, push, core: { afterFire, dueReminders, reminderNotification, notificationSettings, mayInterrupt, timeStrInTz, todayStr, loggingCandidates, logNudgeEnabled, dueCalendarAlerts, alertNotification, categoryEnabled } })
+    const stats = await runReminders({ db, push, core })
     await report('ok', JSON.stringify(stats).slice(0, 280), '')
     return new Response(JSON.stringify(stats), { headers: { 'Content-Type': 'application/json' } })
   } catch (e) {

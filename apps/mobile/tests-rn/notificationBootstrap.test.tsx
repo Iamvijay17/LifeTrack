@@ -1,4 +1,4 @@
-import { cleanup, render } from '@testing-library/react-native'
+import { act, cleanup, render } from '@testing-library/react-native'
 
 // The app lock unmounts the signed-in app while locked, so NotificationsBootstrap is mounted again after every unlock. expo-notifications keeps returning the
 // same "last notification response" for the life of the process, so a tap must be acted on once, not once per unlock.
@@ -6,7 +6,9 @@ import { cleanup, render } from '@testing-library/react-native'
 const mockPush = jest.fn()
 const mockNavigate = jest.fn()
 const mockUpdate = jest.fn(async (..._args: unknown[]) => {})
+const mockRaise = jest.fn(async (..._args: unknown[]) => {})
 let mockLast: unknown = null
+let mockSettings: unknown = { settings: { notification_prefs: {}, timezone: 'Asia/Kolkata' }, row: null }
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, navigate: mockNavigate }) }))
 jest.mock('expo-notifications', () => ({
@@ -17,9 +19,13 @@ jest.mock('expo-notifications', () => ({
   useLastNotificationResponse: () => mockLast,
   setBadgeCountAsync: jest.fn(async () => {}),
 }))
-jest.mock('../src/data/client', () => ({ api: { fireDueReminders: jest.fn(async () => {}) }, store: { update: (...a: unknown[]) => mockUpdate(...a) } }))
+jest.mock('../src/data/client', () => ({
+  api: { fireDueReminders: jest.fn(async () => {}), raiseNotification: (...a: unknown[]) => mockRaise(...a) },
+  store: { update: (...a: unknown[]) => mockUpdate(...a), load: async () => [], peek: () => [] },
+  queryClient: { getQueryState: () => undefined }, // nothing loaded, so there is nothing to take down either
+}))
 jest.mock('../src/data/useTable', () => ({ useTable: () => ({ rows: [] }) }))
-jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { notification_prefs: {}, timezone: 'Asia/Kolkata' }, row: null }) }))
+jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => mockSettings }))
 jest.mock('../src/features/notifications/index', () => ({ ensureChannels: jest.fn(async () => {}), pushService: { refresh: jest.fn(async () => {}) }, snoozeAlerts: { start: jest.fn(async () => {}), sync: jest.fn(async () => {}), resync: jest.fn(async () => {}) } }))
 jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ session: null }) }))
 jest.mock('../src/features/notifications/timerNotifier', () => ({ presentationFor: () => ({}) }))
@@ -68,5 +74,20 @@ describe('NotificationsBootstrap and the app lock', () => {
     await render(<NotificationsBootstrap />) // the unlock mounts the app
     jest.advanceTimersByTime(10)
     expect(mockPush).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('health reminders while the app is open', () => {
+  it('are left to the server for two minutes, which also reaches a closed app; after that the app raises them itself, once', async () => {
+    mockLast = null
+    mockSettings = { settings: { notification_prefs: {}, timezone: 'Asia/Kolkata', habit_prefs: { health_reminders: { bedtime: { on: true, time: '22:30' } } } }, row: { id: 'me' } }
+    jest.setSystemTime(Date.parse('2026-11-11T17:00:00Z')) // 22:30 in Kolkata
+    await render(<NotificationsBootstrap />)
+    const pass = (ms: number) => act(async () => { await jest.advanceTimersByTimeAsync(ms) })
+    await pass(60_000)
+    expect(mockRaise).not.toHaveBeenCalled()
+    await pass(180_000)
+    expect(mockRaise).toHaveBeenCalledTimes(1)
+    expect(mockRaise).toHaveBeenCalledWith(expect.objectContaining({ key: 'src:health:bedtime:2026-11-11', kind: 'health', title: 'Bedtime' }))
   })
 })

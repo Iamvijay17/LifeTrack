@@ -327,12 +327,14 @@ describe('useSmartNotifications', () => {
     })
   })
 
-  it('waits for the morning time, then raises it', async () => {
+  it('waits for the morning time and leaves its first two minutes to the server, which can push; then raises it', async () => {
     vi.setSystemTime(at(D, '07:00'))
     await run()
     expect(mocks.raise).not.toHaveBeenCalled()
-    vi.setSystemTime(at(D, '08:01'))
+    vi.setSystemTime(at(D, '08:00'))
     await tick(60_000)
+    expect(mocks.raise).not.toHaveBeenCalled()
+    await tick(120_000)
     expect(mocks.raise).toHaveBeenCalledTimes(1)
   })
 
@@ -450,7 +452,7 @@ describe('useSmartNotifications', () => {
       vi.setSystemTime(at(D, '19:00'))
       await run()
       expect(mocks.raise).not.toHaveBeenCalled()
-      vi.setSystemTime(at(D, '20:01'))
+      vi.setSystemTime(at(D, '20:02'))
       await tick(60_000)
       expect(mocks.raise).toHaveBeenCalledTimes(1)
       expect(mocks.raise).toHaveBeenCalledWith(

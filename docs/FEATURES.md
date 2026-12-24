@@ -198,8 +198,8 @@ search and category/priority/status filters; **quiet hours**; browser (desktop) 
 everything. Reminders have a kind, date, time, a note, a priority and repeat none/daily/weekdays/weekly/monthly/yearly, with pause/resume and reschedule. Preferences: desktop
 notifications, quiet hours, smart-notification times and one switch per category. Duplicates are prevented by the unique `dedupe_key` and by each device announcing an arrival once.
 **Mobile**: the same inbox, snooze, dismiss, History with search, reminders with priorities, quiet hours and category switches, plus a per-device push switch. Reminders fire (a) from the server every
-minute via the Edge Function (🟡 never run live; it applies quiet hours to pushes) and (b) as a fallback from any open app 2 minutes after their time. Nudges from the other modules
-and calendar alerts need an open app. Local notifications are used only for the focus and rest timers and quick-log reminders (mobile).
+minute via the Edge Function (🟡 never run live; it applies quiet hours to pushes) and (b) as a fallback from any open app 2 minutes after their time. Calendar alerts and nudges from
+the other modules come the same two ways, from the server for a phone with push turned on. Local notifications are used only for the focus and rest timers and quick-log reminders (mobile).
 
 ## 17. Settings ✅
 
