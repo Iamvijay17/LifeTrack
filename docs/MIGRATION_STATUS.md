@@ -34,7 +34,7 @@ Redeploy after the migrations above, and deploy the web app **before** `google-o
 
 | Function | Why |
 | --- | --- |
-| `send-reminders` | Shared reminder and date code changed (0029 anchor day, health reminders, unknown time zones). Now also sends calendar alerts (0041). |
+| `send-reminders` | Shared reminder and date code changed (0029 anchor day, health reminders, unknown time zones). Now also sends calendar alerts (0041) and the smart notifications of the other modules, which need no new migration. |
 | `api` | REST gateway from 0027. |
 | `webhook-dispatch` | Signed, retried webhooks from 0027. |
 | `google-oauth-callback`, `google-integration` | Signed OAuth state fix (report item F3). Connect one real Google account afterwards to confirm. |

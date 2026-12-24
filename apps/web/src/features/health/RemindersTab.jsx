@@ -96,7 +96,8 @@ export function RemindersTab() {
           </>,
         )}
         <p className="border-t border-border py-3 text-xs text-muted-foreground">
-          Reminders arrive in LifeTrack’s notifications while the app is open on a device. Quiet hours and device alerts are set in{' '}
+          Reminders arrive in LifeTrack’s notifications while it is open on a device. A phone with push turned on also gets them while it is
+          closed. Quiet hours and device alerts are set in{' '}
           <Link to="/notifications" className="font-medium underline underline-offset-2">
             Notifications
           </Link>

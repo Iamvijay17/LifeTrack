@@ -74,7 +74,7 @@ export function NotificationPreferences({ settings, prefs, tz, now, when, onSett
     </Card>
     <Card>
       <Txt variant="heading">Smart notifications</Txt>
-      <Txt variant="small" muted>Nudges created from what’s on in your tasks, habits, fitness, bills and more. They are made while the website is open, and appear here too.</Txt>
+      <Txt variant="small" muted>Nudges created from what’s on in your tasks, habits, fitness, bills and more. With push on for this device they also arrive while LifeTrack is closed.</Txt>
       <Row title="Create notifications from my modules" desc="One summary at a time, never one per item." value={draft.smart} onChange={(smart) => { edit({ smart }) }} />
       {draft.smart ? (<>
         <Times>

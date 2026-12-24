@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (smart notifications reach your phone with LifeTrack closed)
+- Tasks due today, overdue tasks, habits left, the planned workout, bills, budgets, interviews, follow-ups, topics to revise, goals and your health reminders now arrive as a push at their time. Before, they were made only while LifeTrack was open somewhere. Your categories, times and quiet hours apply, and nothing arrives twice when an app is open too. More than three at once are one push.
+- A locked module stays private: it sends nothing. With the lock on the whole app, a push about Finance, Jobs, Fitness or Health does not show its content.
+- For this the `send-reminders` function has to be deployed again. There is no migration.
+
 ### Fixed (seen on a small Android screen)
 - Phone: "overdue tasks" on Home opens the Planner on today, where they are listed. Before, it opened the day the Planner was last left on.
 - Phone: pulling down in the Journal loads the journal again.

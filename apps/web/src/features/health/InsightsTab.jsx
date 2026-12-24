@@ -165,8 +165,8 @@ function RecapReminder() {
           <div>
             <p className="text-sm font-medium">Weekly recap reminder</p>
             <p className="text-xs text-muted-foreground">
-              One notification a week, when at least three nights were logged. It shows no health figures, and arrives while LifeTrack is
-              open on a device. Quiet hours and the Health switch are in{' '}
+              One notification a week, when at least three nights were logged. It shows no health figures. Quiet hours and the Health switch
+              are in{' '}
               <Link to="/notifications" className="font-medium underline underline-offset-2">
                 Notifications
               </Link>
