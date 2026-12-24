@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const DAY = { journal_entries: 'entry_date', health_logs: 'log_date' }
-const server = vi.hoisted(() => ({ rows: {}, sent: [], tick: 0, hold: null }))
+const server = vi.hoisted(() => ({ rows: {}, sent: [], tick: 0, hold: null, refuse: false }))
 vi.mock('@/services/db', () => ({
   isDevMode: false,
   db: {
@@ -17,6 +17,7 @@ vi.mock('@/services/db', () => ({
     upsert: async (t, [row]) => {
       server.sent.push(row)
       await server.hold
+      if (server.refuse) throw new Error('no')
       const all = (server.rows[t] ??= [])
       let stored = all.find((r) => r[DAY[t]] === row[DAY[t]])
       if (!stored) all.push((stored = { id: `n${all.length}`, content: '', wins: '', mood: null }))
@@ -61,7 +62,7 @@ const open = async (...rows) => {
 
 beforeEach(() => {
   store.resetStore()
-  Object.assign(server, { rows: {}, sent: [], tick: 0, hold: null })
+  Object.assign(server, { rows: {}, sent: [], tick: 0, hold: null, refuse: false })
 })
 
 describe('journal', () => {
@@ -93,6 +94,16 @@ describe('journal', () => {
     await click('Save entry')
     await waitFor(() => expect(stored().mood).toBe(4))
     expect(stored().content).toBe('Written on the phone')
+  })
+  it('what was typed stays when the first save of a day is refused', async () => {
+    await open()
+    await userEvent.type(text(), 'A long day')
+    const release = pause()
+    server.refuse = true
+    await click('Save entry')
+    await release()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save entry' })).toBeEnabled())
+    expect(text()).toHaveValue('A long day')
   })
   it('there is nothing to type in until the journal has loaded', async () => {
     const release = pause()

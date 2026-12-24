@@ -432,6 +432,7 @@ describe('category budgets', () => {
     await waitFor(() =>
       expect(mocks.upsert).toHaveBeenCalledWith('budgets', [{ month: '2026-12-01', category: 'Food', amount_paise: 100000 }], {
         onConflict: 'user_id,month,category',
+        ignoreDuplicates: true, // one set on another device meanwhile stays
       }),
     )
   })

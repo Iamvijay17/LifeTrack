@@ -266,9 +266,11 @@ export const applicationToForm = (a: Partial<Record<keyof ApplicationForm, strin
   const out = Object.fromEntries((Object.keys(b) as (keyof ApplicationForm)[]).map((k) => [k, (a[k] as string | null | undefined) ?? ''])) as ApplicationForm
   return { ...out, salary_lpa: a.salary_paise != null ? String(paiseToLpa(a.salary_paise)) : '' }
 }
-export const applicationToPayload = (v: ApplicationForm) => {
+/** Given `today`, becoming "applied" with no date fills it in, the rule of moving the card (setApplicationStatus). `was`: the status it had. */
+export const applicationToPayload = (v: ApplicationForm, today?: string, was?: string) => {
   const { salary_lpa, ...rest } = v
-  return { ...rest, applied_date: v.applied_date || null, followup_date: v.followup_date || null, salary_paise: salary_lpa.trim() ? lpaToPaise(salary_lpa) : null }
+  const appliedNow = v.status === 'applied' && was !== 'applied' ? today : null
+  return { ...rest, applied_date: v.applied_date || appliedNow || null, followup_date: v.followup_date || null, salary_paise: salary_lpa.trim() ? lpaToPaise(salary_lpa) : null }
 }
 
 export const INTERVIEW_MODES = ['video', 'phone', 'onsite', 'other'] as const
@@ -528,13 +530,10 @@ export const nutritionGoalsToForm = (g?: { calorie_goal?: number | null; protein
   calorie_goal: g?.calorie_goal != null ? String(g.calorie_goal) : '', protein_goal_g: g?.protein_goal_g != null ? String(g.protein_goal_g) : '', carbs_goal_g: g?.carbs_goal_g != null ? String(g.carbs_goal_g) : '',
   fat_goal_g: g?.fat_goal_g != null ? String(g.fat_goal_g) : '', fiber_goal_g: g?.fiber_goal_g != null ? String(g.fiber_goal_g) : '', water_goal_ml: waterGoalMl ? String(waterGoalMl) : '',
 })
-/** `settings` goes to nutrition_settings (empty = null = no goal); `waterGoalMl` goes to user_settings.water_goal_ml, shared with Sleep & Health. */
+/** For `saveNutritionGoals`. Empty = null = no goal. */
 export const nutritionGoalsToPayload = (v: NutritionGoalsForm) => {
   const n = (s: string) => (s === '' ? null : Number(s))
-  return {
-    settings: { calorie_goal: n(v.calorie_goal), protein_goal_g: n(v.protein_goal_g), carbs_goal_g: n(v.carbs_goal_g), fat_goal_g: n(v.fat_goal_g), fiber_goal_g: n(v.fiber_goal_g) },
-    waterGoalMl: n(v.water_goal_ml),
-  }
+  return { calorie_goal: n(v.calorie_goal), protein_goal_g: n(v.protein_goal_g), carbs_goal_g: n(v.carbs_goal_g), fat_goal_g: n(v.fat_goal_g), fiber_goal_g: n(v.fiber_goal_g), water_goal_ml: n(v.water_goal_ml) }
 }
 
 export const waterAmountSchema = z.string().trim().refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 5000, 'Enter 1–5000 ml')

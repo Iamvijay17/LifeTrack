@@ -6,6 +6,7 @@ import { fmtDay, fmtDuration, fmtTimeOfDay, sleepMinutes } from '@lifetrack/util
 import { api, store } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { LineChart } from '../../ui/charts'
@@ -30,11 +31,11 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
     setForm(s ? { log_date: s.log_date, kind: s.kind, start_time: s.start_time.slice(0, 5), end_time: s.end_time.slice(0, 5), notes: s.notes ?? '' } : blank(today))
     setEditing(s ?? {})
   }
-  const [save, saving] = useAction(async () => {
+  const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async () => {
     let row
     try { row = validateSession(form, { logs, sessions, id: editing.id }) } catch (e) { Alert.alert('Check the sleep', (e as Error).message); return }
     await (editing.id ? api.saveEdit('sleep_sessions', sleepEdit(editing), row) : api.saveRow('sleep_sessions', null, row))
-    setEditing(null)
+    return true
   })
   const [remove] = useAction((id: string) => store.remove('sleep_sessions', id))
   const length = sleepMinutes(form.start_time, form.end_time)

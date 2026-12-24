@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { energyConsistency, healthCalendar, healthCandidates, healthReminders, healthRemindersProblem, keepTouched, moodBySleep, sleepDebt, sleepTotals, validateMainSleep, validateSession, waterByHour, waterHistory, wellnessPayload, wellnessSeries, wellnessToForm } from '../src/healthWellness'
+import { deleteLogNote, energyConsistency, healthCalendar, healthCandidates, healthReminders, healthRemindersProblem, keepTouched, moodBySleep, sleepDebt, sleepTotals, validateMainSleep, validateSession, waterByHour, waterHistory, wellnessPayload, wellnessSeries, wellnessToForm } from '../src/healthWellness'
 import { dueCandidates, sourceCandidates, sourceTables } from '../src/notificationSources'
 import { notificationSettings } from '../src/notifications'
 import { zonedToMs } from '@lifetrack/utils'
@@ -54,6 +54,11 @@ describe('wellness', () => {
     expect(wellnessPayload(blank)).toEqual({ notes: '' })
     expect(wellnessPayload({ ...blank, mood: '4', mood_tags: ['Calm'] })).toEqual({ mood: 4, mood_tags: ['Calm'], notes: '' })
     expect(wellnessPayload(blank, { mood: 2, mood_tags: ['Low'] })).toEqual({ mood: null, mood_tags: [], notes: '' })
+  })
+  it('says what else goes and what stays before a daily log is deleted', () => {
+    expect(deleteLogNote({ mood: null, mood_tags: [], energy_level: 3 }, 0)).toBeUndefined()
+    expect(deleteLogNote({ mood: null }, 750)).toMatch(/^The 750 ml from logged drinks stays/)
+    expect(deleteLogNote({ mood: null, mood_tags: ['Calm'] }, 750)).toMatch(/^The mood check-in of this day is deleted too. The 750 ml/)
   })
   it('averages by week and month with gaps', () => {
     const logs = [night('2026-11-30', null, { mood: 4 }), night('2026-11-23', null, { mood: 2 }), night('2026-11-24', null, { mood: 3 })]

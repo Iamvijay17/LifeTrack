@@ -50,6 +50,8 @@ export default function HealthPage() {
   const [picked, setPicked] = useState({ tab: 'overview', asked: null })
   const tab = asked !== picked.asked && TABS.some((t) => t.value === asked) ? asked : picked.tab
   const setTab = (next) => setPicked({ tab: next, asked })
+  const [moodSeen, setMoodSeen] = useState(false)
+  if (tab === 'wellness' && !moodSeen) setMoodSeen(true)
 
   // What every tab shows: a day's water is never less than its logged drinks (the same number Food & Nutrition shows).
   const logs = useMemo(() => healthLogsWithDrinks(data.health_logs, drinks), [data.health_logs, drinks])
@@ -86,10 +88,14 @@ export default function HealthPage() {
           <Segmented aria-label="Health sections" value={tab} onChange={setTab} options={TABS} />
           {tab === 'sleep' && <SleepTab logs={logs} today={today} goalMinutes={sleepGoal} />}
           {tab === 'water' && <WaterTab logs={logs} today={today} goalMl={settings.water_goal_ml} />}
-          {tab === 'wellness' && <WellnessTab logs={logs} today={today} settings={settings} />}
           {tab === 'insights' && <InsightsTab logs={logs} workouts={data.workouts} today={today} settings={settings} />}
           {tab === 'reminders' && <RemindersTab />}
-          {/* Kept mounted while another tab shows, so a half-typed daily log is not lost. */}
+          {/* These two stay mounted while another tab shows, so a half-typed check-in or daily log is not lost. */}
+          {moodSeen && (
+            <div className={tab === 'wellness' ? undefined : 'hidden'}>
+              <WellnessTab logs={logs} today={today} settings={settings} />
+            </div>
+          )}
           <div className={tab === 'overview' ? 'space-y-5' : 'hidden'}>
             <HealthStats
               sleep={sleep}

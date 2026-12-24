@@ -10,10 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
+import { saveOnNewest } from '@/hooks/saveOnNewest'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
-import { saveFavoriteFoods } from '@/services/api'
-import { duplicateDraft, entriesOn, entryRow, guessMeal, perServing, toggleFavorite as toggleFav } from '@/domain/nutrition'
+import { duplicateDraft, entriesOn, entryRow, foodKeyOf, guessMeal, perServing, withFavorite } from '@/domain/nutrition'
 import { timeStrInTz } from '@/lib/dates'
 import { entryBulkItems, entryItems, mealSectionItems, nutritionPageItems } from './contextMenu'
 import { AnalyticsTab } from './AnalyticsTab'
@@ -33,6 +33,13 @@ const TABS = [
   { value: 'foods', label: 'Foods' },
 ]
 
+const star = (food, on) =>
+  saveOnNewest(
+    'nutrition_settings',
+    (row) => ({ favorite_foods: withFavorite(row?.favorite_foods ?? [], food, on) }),
+    'Your favourites have not loaded yet.',
+  )
+
 export default function NutritionPage() {
   const today = useToday()
   const { settings } = useSettings()
@@ -49,16 +56,23 @@ export default function NutritionPage() {
   const [goalsOpen, setGoalsOpen] = useState(false)
   const [foodDialog, setFoodDialog] = useState({ open: false, food: null })
 
-  const [toggleFavorite] = useAction((ref) => saveFavoriteFoods(toggleFav(n.favorites, ref)))
-  const [quickAdd, quickAdding] = useAction((entry, date) => {
-    const meal = date === today ? guessMeal(Number(nowTime().slice(0, 2))) : entry.meal_type
-    return logEntry(entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
-  })
+  const [setStar] = useAction(star, { per: (food, on) => `${food.ref} ${on}` })
+  const toggleFavorite = (ref) =>
+    setStar(
+      n.catalog.find((f) => f.ref === ref),
+      !n.favorites.includes(ref),
+    )
+  const [quickAdd] = useAction(
+    (entry, date) => {
+      const meal = date === today ? guessMeal(Number(nowTime().slice(0, 2))) : entry.meal_type
+      return logEntry(entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
+    },
+    { per: foodKeyOf },
+  )
   const removeEntry = useConfirmedDelete('food_logs', 'Entry deleted')
 
   const actions = useMemo(
     () => ({
-      quickAdding,
       quickAdd,
       openAdd: ({ date = day, meal } = {}) => setFlow({ mode: 'pick', date, meal: meal ?? guessMeal(Number(nowTime().slice(0, 2))) }),
       openEdit: (entry) =>
@@ -85,7 +99,7 @@ export default function NutritionPage() {
     }),
     // nowTime closes over the timezone only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [day, quickAdd, quickAdding, removeEntry, tz],
+    [day, quickAdd, removeEntry, tz],
   )
   // The Command Center's "Log food" arrives as ?add=1 and opens the picker, once.
   useEffect(() => {
@@ -195,7 +209,7 @@ export default function NutritionPage() {
         toggleFavorite={toggleFavorite}
         categories={categories}
       />
-      <GoalsDialog open={goalsOpen} onOpenChange={setGoalsOpen} settingsRow={n.settingsRow} />
+      <GoalsDialog open={goalsOpen && !n.loading} onOpenChange={setGoalsOpen} settingsRow={n.settingsRow} />
       <CustomFoodDialog
         open={foodDialog.open}
         onOpenChange={(o) => setFoodDialog((d) => ({ ...d, open: o }))}

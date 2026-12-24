@@ -5,6 +5,7 @@ import { addDays, fmtDay, fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { BarChart } from '../../ui/charts'
@@ -26,11 +27,11 @@ export function WaterTab({ logs, today, goalMl }: { logs: any[]; today: string; 
   const entries = rows.filter((w) => w.log_date === day).sort((a, b) => String(b.log_time ?? '').localeCompare(String(a.log_time ?? '')))
   const total = logs.find((h) => h.log_date === day)?.water_ml ?? 0
   const hours = waterByHour(rows, { from: addDays(today, -29), to: today }).filter((h: any) => h.ml > 0).map((h: any) => ({ label: h.label, value: h.ml }))
-  const [save, saving] = useAction(async () => {
+  const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async () => {
     const ml = Number(form.ml)
     if (!Number.isInteger(ml) || ml < 1 || ml > 5000) { Alert.alert('Check the amount', 'Enter a whole number from 1 to 5000.'); return }
     await api.editWaterLog(editing, ml, form.time || null)
-    setEditing(null)
+    return true
   })
   const [remove] = useAction((w: any) => api.removeWaterLog(w))
   return (

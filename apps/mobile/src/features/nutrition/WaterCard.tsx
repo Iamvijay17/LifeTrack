@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Text, View } from 'react-native'
 import { MAX_WATER_ML, WATER_PRESETS, fmtMl, isValidWaterAmount, percentOfGoal } from '@lifetrack/core/nutrition'
 import { fmtTimeOfDay } from '@lifetrack/utils'
@@ -14,11 +14,14 @@ import { Button, Card, Field, Txt } from '../../ui'
 export function WaterCard({ day, goal, date, nowTime, isToday }: { day: any; goal: number; date: string; nowTime: () => string; isToday: boolean }) {
   const { colors } = useTheme()
   const [custom, setCustom] = useState('')
+  const typed = useRef('')
+  typed.current = custom
   const [show, setShow] = useState(false)
   const [add, adding] = useAction((ml: number) => api.logWater(date, ml, isToday ? nowTime() : null))
   const [remove, removing] = useAction((entry: any) => api.removeWaterLog(entry))
   const n = Math.floor(Number(custom))
   const busy = adding || removing
+  const addCustom = async () => { if (await add(n) !== undefined && typed.current === custom) { setCustom(''); setShow(false) } } // the next amount may be typed by now
   return (
     <Card>
       <Txt variant="small" muted>Water{isToday ? ' today' : ''}</Txt>
@@ -32,7 +35,7 @@ export function WaterCard({ day, goal, date, nowTime, isToday }: { day: any; goa
       {show ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
           <View style={{ flex: 1 }}><Field label="Custom amount (ml)" value={custom} onChangeText={setCustom} keyboardType="number-pad" maxLength={String(MAX_WATER_ML).length} /></View>
-          <Button title="Add" disabled={busy || !isValidWaterAmount(n)} onPress={async () => { if ((await add(n)) !== undefined) { setCustom(''); setShow(false) } }} />
+          <Button title="Add" disabled={busy || !isValidWaterAmount(n)} onPress={addCustom} />
         </View>
       ) : null}
       {day.last ? <Button title={`Undo last (${day.last.amount_ml} ml)`} variant="ghost" disabled={busy} onPress={() => remove(day.last)} /> : null}

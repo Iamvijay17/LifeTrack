@@ -4,12 +4,13 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { eachDay, fmtDay, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz } from '@lifetrack/utils'
 import {
-  MEAL_LABEL, analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, frequentFoods, guessMeal, missingDays,
-  categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, toggleFavorite as toggleFav, viewRange, waterDay, weeklyTrend,
+  MEAL_LABEL, analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, foodKeyOf, frequentFoods, guessMeal, missingDays,
+  categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, viewRange, waterDay, weeklyTrend, withFavorite,
 } from '@lifetrack/core/nutrition'
 import { foodLogDraftToForm, type FoodLogForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
+import { saveOnNewest } from '../../../src/hooks/saveOnNewest'
 import { useAction } from '../../../src/hooks/useAction'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -65,6 +66,8 @@ function MealCard({ meal, onAdd, onEntry }: { meal: any; onAdd: () => void; onEn
   )
 }
 
+const star = (food: any, on: boolean) => saveOnNewest('nutrition_settings', (row) => ({ favorite_foods: withFavorite(row?.favorite_foods ?? [], food, on) }))
+
 export default function Nutrition() {
   const { colors } = useTheme()
   const today = useToday()
@@ -81,11 +84,12 @@ export default function Nutrition() {
   const [menuFor, setMenuFor] = useState<any | null>(null)
   const categories = useMemo(() => [...new Set([...FOOD_CATEGORIES, ...n.catalog.map((f: any) => f.category)])], [n.catalog])
 
-  const [toggleFavorite] = useAction((ref: string) => api.saveFavoriteFoods(toggleFav(n.favorites, ref)))
-  const [quickAdd, quickAdding] = useAction(async (entry: any, date: string) => {
+  const [setStar] = useAction(star, { per: (food, on) => `${food.ref} ${on}` })
+  const toggleFavorite = (ref: string) => setStar(n.catalog.find((f: any) => f.ref === ref), !n.favorites.includes(ref))
+  const [quickAdd] = useAction(async (entry: any, date: string) => {
     const meal = date === today ? guessMeal(Number(nowTime().slice(0, 2))) : entry.meal_type
     await store.insert('food_logs', entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
-  })
+  }, { per: foodKeyOf })
   const [del] = useAction((id: string) => store.remove('food_logs', id))
   const [removeFood] = useAction((food: any) => api.deleteFood(food))
   useOpenRecord(n, { food: { rows: n.logs, open: (e) => { setTab('today'); setChosen(e.log_date); setMenuFor(e) } } })
@@ -154,7 +158,7 @@ export default function Nutrition() {
                 <Txt variant="small" muted>Quick add</Txt>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {[...frequent, ...recent.filter((r: any) => !frequent.some((f: any) => f.key === r.key)).slice(0, 6)].map((f: any) => (
-                    <Chip key={f.key} label={`${f.name.length > 22 ? f.name.slice(0, 21) + '…' : f.name} · ${Math.round(f.entry.kcal)}`} onPress={() => { if (!quickAdding) quickAdd(f.entry, day) }} />
+                    <Chip key={f.key} label={`${f.name.length > 22 ? f.name.slice(0, 21) + '…' : f.name} · ${Math.round(f.entry.kcal)}`} onPress={() => quickAdd(f.entry, day)} />
                   ))}
                 </ScrollView>
               </View>
@@ -175,7 +179,8 @@ export default function Nutrition() {
       </ScrollView>
 
       <ActionSheet visible={!!menuFor} title={menuFor?.name ?? ''} actions={menuFor ? entryActions(menuFor) : []} onClose={() => setMenuFor(null)} />
-      <FoodPicker visible={!!pick} onClose={closeFlow} catalog={n.catalog} favorites={n.favorites} logs={n.logs} ctx={ctx} onToggleFavorite={toggleFavorite}
+      {/* Not before the foods are here: the built-in numbers of a food you have edited are not yours. */}
+      <FoodPicker visible={!!pick && !n.loading} onClose={closeFlow} catalog={n.catalog} favorites={n.favorites} logs={n.logs} ctx={ctx} onToggleFavorite={toggleFavorite}
         onManual={(name) => { closeFlow(); afterSheetClose(() => setFlow({ mode: 'form', entry: null, title: 'Add food entry', values: blankValues(ctx.date, ctx.meal, name) })) }}
         onDetails={(draft) => { closeFlow(); afterSheetClose(() => setFlow({ mode: 'form', entry: null, title: 'Add food entry', values: foodLogDraftToForm(draft) })) }} />
       <EntryForm visible={!!form} entry={form?.entry ?? null} values={form?.values ?? blankValues(today, 'breakfast')} title={form?.title ?? 'Add food entry'} categories={categories} onClose={closeFlow} />

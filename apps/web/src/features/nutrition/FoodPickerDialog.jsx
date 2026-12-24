@@ -136,9 +136,14 @@ function Detail({ food, ctx, meal, onMeal, listing, onList, onBack, onSaved, onD
   const total = scaleNutrition(per, valid ? q : 0)
   const draft = () =>
     entryDraftFromFood(food, { variant, serving, quantity: valid ? Math.round(q * 100) / 100 : 1, meal, date: ctx.date, time: ctx.time })
+  const here = useRef(true)
+  useEffect(() => {
+    here.current = true
+    return () => void (here.current = false)
+  }, [])
   const [add, pending] = useAction(async () => {
     await logEntry(entryRow(draft()))
-    onSaved()
+    if (here.current) onSaved() // gone back to the foods meanwhile: the picker stays, with what has been picked since
   })
   const step = (d) => setQty(String(Math.max(0.5, Math.round(((valid ? q : 1) + d) * 100) / 100)))
   return (

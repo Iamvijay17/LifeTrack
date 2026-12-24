@@ -32,7 +32,8 @@ export function RemindersTab() {
         { habit_prefs: { ...settings.habit_prefs, health_reminders: r } },
         { ...settings, habit_prefs: { ...settings.habit_prefs, health_reminders: before ?? r } },
       )
-      setDraft(null)
+      setBefore(r)
+      setDraft((d) => (d === r ? null : d)) // a change made meanwhile stays, to be saved next
     },
     { success: 'Reminders saved' },
   )

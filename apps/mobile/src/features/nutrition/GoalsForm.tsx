@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { View } from 'react-native'
 import { nutritionGoalsFormSchema, nutritionGoalsToForm, nutritionGoalsToPayload } from '@lifetrack/schemas'
 import { api } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -13,14 +13,13 @@ const FIELDS: [keyof ReturnType<typeof nutritionGoalsToForm>, string][] = [['cal
 /** Daily targets. Every field is optional; empty means "no goal". The app never suggests a number. */
 export function GoalsForm({ visible, settingsRow, onClose }: { visible: boolean; settingsRow: any | null; onClose: () => void }) {
   const { settings } = useSettings()
-  const { values, errors, set, reset, validate } = useZodForm(nutritionGoalsFormSchema, nutritionGoalsToForm(null, null))
-  useEffect(() => { if (visible) reset(nutritionGoalsToForm(settingsRow, settings.water_goal_ml)) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const { values, errors, set, reset, validate, edit } = useZodForm(nutritionGoalsFormSchema, nutritionGoalsToForm(null, null))
+  useEffect(() => { if (visible) reset(nutritionGoalsToForm(settingsRow, settings.water_goal_ml), settingsRow ?? {}) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
-    const { settings: goals, waterGoalMl } = nutritionGoalsToPayload(v)
-    await api.saveNutritionGoals(goals, waterGoalMl)
-    onClose()
+    await api.saveNutritionGoals(nutritionGoalsToPayload(v), edit(nutritionGoalsToPayload).before)
+    return true
   })
   return (
     <Sheet visible={visible} title="Daily targets" onClose={onClose} footer={<Button title="Save targets" onPress={save} loading={pending} />}>

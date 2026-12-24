@@ -8,9 +8,9 @@ import { SLEEP_NUMBER_FIELDS, SLEEP_QUALITY_LABELS } from '@lifetrack/utils'
 import { RatingButtons } from './RatingButtons'
 import { SleepDetailsFields } from './SleepDetailsFields'
 import { importedNote } from '@lifetrack/core/healthImport'
-import { validateMainSleep } from '@lifetrack/core/healthWellness'
+import { deleteLogNote, validateMainSleep } from '@lifetrack/core/healthWellness'
 import { formToLog, logToForm } from '@/domain/health'
-import { assertWaterCoversDrinks, drinksStayNote, formWithDrinks } from '@/domain/nutrition'
+import { assertWaterCoversDrinks, formWithDrinks } from '@/domain/nutrition'
 import { sleepMinutes } from '@/domain/sleep'
 import { numberInRange, optionalTime } from '@/lib/validation'
 import { fmtDay, fmtDuration } from '@/lib/dates'
@@ -46,10 +46,11 @@ const schema = z
  * only fields you have not touched are refreshed.
  */
 export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onDayChange }) {
+  const stored = () => formWithDrinks(logToForm(log), drinksMl)
   const {
     register,
     handleSubmit,
-    startSave,
+    whileSaving,
     watch,
     setValue,
     formState: { errors, isDirty },
@@ -57,7 +58,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
     schema,
     recordKey: day,
     version: `${log?.id}|${log?.updated_at}|${drinksMl}`,
-    valuesFor: () => formWithDrinks(logToForm(log), drinksMl),
+    valuesFor: stored,
   })
 
   const energy = watch('energy_level')
@@ -67,9 +68,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
     async (v) => {
       assertWaterCoversDrinks(v.water_ml, drinksMl)
       validateMainSleep({ log_date: day, ...v }, sessions, log)
-      const saved = startSave()
-      await saveHealth(day, formToLog(v, log))
-      saved(v)
+      await whileSaving(v, () => saveHealth(day, formToLog(v, log), formToLog(stored(), log)))
     },
     { success: 'Health log saved' },
   )
@@ -134,7 +133,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
                 onClick={async () => {
                   const gone = await removeLog(log.id, {
                     title: `Delete the log for ${fmtDay(day, 'd MMM')}?`,
-                    description: drinksMl ? drinksStayNote(drinksMl) : undefined,
+                    description: deleteLogNote(log, drinksMl),
                   })
                   // The drinks outlive the log, so the day keeps their water.
                   if (gone && drinksMl) await keepDrinks(drinksMl)
