@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { GOAL_CATEGORIES, blankGoal, goalFormSchema, goalToForm, goalToPayload } from '@lifetrack/schemas'
 import { PERIODS } from '@lifetrack/core/goals'
-import { store } from '../../data/client'
+import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -9,13 +9,13 @@ import { ChipGroup, DateField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
 
 export function GoalForm({ visible, goal, today, defaultPeriod = 'monthly', onClose }: { visible: boolean; goal: any | null; today: string; defaultPeriod?: 'daily' | 'weekly' | 'monthly' | 'yearly'; onClose: () => void }) {
-  const { values, errors, set, reset, validate } = useZodForm(goalFormSchema, blankGoal(today, defaultPeriod))
-  useEffect(() => { if (visible) reset(goal ? goalToForm(goal) : blankGoal(today, defaultPeriod)) }, [visible, goal?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(goalFormSchema, blankGoal(today, defaultPeriod))
+  useEffect(() => { if (visible) reset(goal ? goalToForm(goal) : blankGoal(today, defaultPeriod), goal) }, [visible, goal?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
     const row = goalToPayload(v)
-    if (goal) await store.update('goals', goal.id, row); else await store.insert('goals', row)
+    if (goal) await api.saveEdit('goals', edit(goalToPayload), row); else await store.insert('goals', row)
     onClose()
   })
   const cats = [...new Set([...GOAL_CATEGORIES, goal?.category])].filter(Boolean) as string[]

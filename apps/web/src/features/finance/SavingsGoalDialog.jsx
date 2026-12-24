@@ -6,6 +6,7 @@ import { moneyField, optionalDay } from '@/lib/validation'
 import { parseMoney, paiseToInput } from '@/lib/money'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z.object({
@@ -29,15 +30,21 @@ export function SavingsGoalDialog({ open, onOpenChange, goal }) {
   const {
     register,
     handleSubmit,
+    edit,
     formState: { errors, defaultValues },
-  } = useDialogForm({ open, schema, recordKey: goal?.id, valuesFor: () => (goal ? fromGoal(goal) : blank) })
+  } = useDialogForm({ open, schema, record: goal, recordKey: goal?.id, valuesFor: () => (goal ? fromGoal(goal) : blank) })
 
   const [save, pending] = useAction(
     async (v) => {
       // An edit leaves "saved" out unless it was changed here (`defaultValues` = what the dialog opened with), so funds another device added
       // meanwhile are not overwritten.
       const row = savingsGoalToPayload(v, goal ? defaultValues : null)
-      if (goal) await store.update('savings_goals', goal.id, row)
+      if (goal)
+        await saveEdit(
+          'savings_goals',
+          edit((x) => savingsGoalToPayload(x)),
+          row,
+        )
       else await store.insert('savings_goals', row)
       onOpenChange(false)
     },

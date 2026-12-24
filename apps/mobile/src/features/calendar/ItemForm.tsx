@@ -132,9 +132,9 @@ export function ItemForm({ state, prefs, today, onClose }: { state: FormState | 
   const item = state?.item ?? null
   const initial = useMemo<any>(() => (item ? valuesFromItem(item) : blankValues({ kind: 'event', at: { date: state && 'date' in state ? state.date : today }, prefs, today })), [state]) // eslint-disable-line react-hooks/exhaustive-deps -- once per opening, so typing is never overwritten
   const newId = useMemo(() => uid(), [state]) // eslint-disable-line react-hooks/exhaustive-deps -- kept for retries: the same event can never be created twice
-  const { values, errors, set, reset, validate } = useZodForm(calendarItemFormSchema, initial)
+  const { values, errors, set, reset, validate, edit } = useZodForm(calendarItemFormSchema, initial)
   const v = values as any
-  useEffect(() => { if (state) reset(initial) }, [state]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (state) reset(initial, item?.row) }, [state]) // eslint-disable-line react-hooks/exhaustive-deps
   const [askScope, scopeSheet] = useScope()
 
   // An existing event keeps the zone it was planned in: its times are shown in that zone, so they must be read back in it too.
@@ -144,7 +144,7 @@ export function ItemForm({ state, prefs, today, onClose }: { state: FormState | 
     if (!valid) return
     const { kind, values: row } = toPayload(valid, { tz }) as { kind: string; values: any }
     if (!item) await (kind === 'task' ? api.createTask(row) : api.createCalendarEvent({ ...row, id: newId }))
-    else if (kind === 'task') await store.update('tasks', item.id, row)
+    else if (kind === 'task') await api.saveEdit('tasks', edit((x) => (toPayload(x, { tz }) as { values: any }).values), row)
     else {
       const scope = item.row.rrule ? await askScope('edit', { ruleChanged: ruleChanged(item, row.rrule, valid.start_date) }) : 'all'
       if (!scope) return // cancelled: the form stays open with everything typed

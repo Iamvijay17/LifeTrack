@@ -10,8 +10,7 @@ import { RECURRENCES } from '@/domain/recurrence'
 import { optionalDay } from '@/lib/validation'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { useAction } from '@/hooks/useAction'
-import { createTask } from '@/services/api'
-import * as store from '@/hooks/store'
+import { createTask, saveEdit } from '@/services/api'
 
 const schema = z
   .object({
@@ -36,6 +35,15 @@ const schema = z
     if (v.timed && v.end_time <= v.start_time)
       ctx.addIssue({ code: 'custom', path: ['end_time'], message: 'End time must be after the start' })
   })
+
+const toRow = ({ timed, alerts, ...v }) => ({
+  ...v,
+  due_date: v.due_date || null,
+  recurrence_until: v.recurrence === 'none' ? null : v.recurrence_until || null,
+  start_time: timed ? v.start_time : null,
+  end_time: timed ? v.end_time : null,
+  alert_minutes: [...alerts].sort((a, b) => a - b),
+})
 
 export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
   const { prefs } = useCalendarPrefs()
@@ -73,8 +81,15 @@ export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
     watch,
     setValue,
     getValues,
+    edit,
     formState: { errors },
-  } = useDialogForm({ open, schema, recordKey: `${task?.id ?? 'new'}|${defaultDate}`, valuesFor: () => (task ? fromTask(task) : blank) })
+  } = useDialogForm({
+    open,
+    schema,
+    record: task,
+    recordKey: `${task?.id ?? 'new'}|${defaultDate}`,
+    valuesFor: () => (task ? fromTask(task) : blank),
+  })
   const recurrence = watch('recurrence')
   const timed = watch('timed')
   const startTime = watch('start_time')
@@ -101,17 +116,9 @@ export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
   }
 
   const [save, pending] = useAction(
-    async ({ timed, alerts, ...v }) => {
-      const data = {
-        ...v,
-        due_date: v.due_date || null,
-        recurrence_until: v.recurrence === 'none' ? null : v.recurrence_until || null,
-        start_time: timed ? v.start_time : null,
-        end_time: timed ? v.end_time : null,
-        alert_minutes: [...alerts].sort((a, b) => a - b),
-      }
-      if (task) await store.update('tasks', task.id, data)
-      else await createTask(data)
+    async (v) => {
+      if (task) await saveEdit('tasks', edit(toRow), toRow(v))
+      else await createTask(toRow(v))
       onOpenChange(false)
     },
     { success: task ? 'Task updated' : 'Task added' },

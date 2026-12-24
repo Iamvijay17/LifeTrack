@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { HABIT_COLORS, WEEKDAY_OPTIONS } from '@lifetrack/constants/defaults'
 import { blankHabit, habitFormSchema, habitToForm } from '@lifetrack/schemas'
-import { store } from '../../data/client'
+import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -12,13 +12,13 @@ import { Button, Field } from '../../ui'
 
 export function HabitForm({ visible, habit, today, onClose }: { visible: boolean; habit: any | null; today: string; onClose: () => void }) {
   const { colors } = useTheme()
-  const { values, errors, set, reset, validate } = useZodForm(habitFormSchema, blankHabit(today, HABIT_COLORS[0]))
-  useEffect(() => { if (visible) reset(habit ? habitToForm(habit) : blankHabit(today, HABIT_COLORS[0])) }, [visible, habit?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm(habitFormSchema, blankHabit(today, HABIT_COLORS[0]))
+  useEffect(() => { if (visible) reset(habit ? habitToForm(habit) : blankHabit(today, HABIT_COLORS[0]), habit) }, [visible, habit?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    if (habit) await store.update('habits', habit.id, v) // logs are untouched: history is preserved
+    if (habit) await api.saveEdit('habits', edit(), v) // logs are untouched: history is preserved
     else await store.insert('habits', v)
     onClose()
   })

@@ -178,10 +178,10 @@ describe('TransactionDialog', () => {
     const user = userEvent.setup()
     open({ txn: T({ id: 't1', amount_paise: 123456, note: 'Rent', category: 'Bills' }) })
     expect(screen.getByLabelText(/Amount/)).toHaveValue('1234.56')
+    await user.clear(screen.getByLabelText(/Amount/))
+    await user.type(screen.getByLabelText(/Amount/), '1300')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('transactions', 't1', expect.objectContaining({ amount_paise: 123456, note: 'Rent' })),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('transactions', 't1', { type: 'expense', amount_paise: 130000 }))
   })
 })
 
@@ -259,9 +259,7 @@ describe('savings goals', () => {
     await user.clear(screen.getByLabelText('What are you saving for?'))
     await user.type(screen.getByLabelText('What are you saving for?'), 'New laptop')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenCalledWith('savings_goals', 'g1', { name: 'New laptop', target_paise: 5000000, target_date: null }),
-    )
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('savings_goals', 'g1', { name: 'New laptop' }))
     mocks.update.mockClear()
     await user.clear(screen.getByLabelText('Saved so far'))
     await user.type(screen.getByLabelText('Saved so far'), '2000')

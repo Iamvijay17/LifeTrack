@@ -5,6 +5,7 @@ import { parseTarget, targetValue } from '@/domain/learning'
 import { requiredDay } from '@/lib/validation'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 import { TargetSelect } from './TargetSelect'
 
@@ -33,33 +34,36 @@ export function SessionDialog({ open, onOpenChange, session, goals, topics, toda
     handleSubmit,
     watch,
     setValue,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
     schema,
+    record: session,
     recordKey: `${session?.id ?? 'new'}|${defaultTarget}`,
     valuesFor: () => (session ? fromSession(session) : blank),
   })
 
+  const toRow = (v, from = null) => {
+    // An edit that keeps "Studied" as it was keeps the session's own links, even to a goal that is no longer offered as a study goal.
+    const keep = from && v.target === targetValue(from)
+    return {
+      ...(keep ? { goal_id: from.goal_id ?? null, topic_id: from.topic_id ?? null } : parseTarget(v.target, goals)),
+      session_date: v.session_date,
+      duration_seconds: Math.round(v.minutes * 60),
+      problems_solved: v.problems_solved,
+      notes: v.notes,
+      status: 'completed',
+    }
+  }
   const [save, pending] = useAction(
     async (v) => {
-      // An edit that keeps "Studied" as it was keeps the session's own links, even to a goal that is no longer offered as a study goal.
-      const keep = session && v.target === targetValue(session)
-      const row = {
-        ...(keep ? { goal_id: session.goal_id ?? null, topic_id: session.topic_id ?? null } : parseTarget(v.target, goals)),
-        session_date: v.session_date,
-        duration_seconds: Math.round(v.minutes * 60),
-        problems_solved: v.problems_solved,
-        notes: v.notes,
-        status: 'completed',
-        source: 'manual',
-      }
       if (session) {
-        delete row.source // an edited timer session stays a timer session
-        await store.update('study_sessions', session.id, row)
+        const from = edit(toRow) // the source is left out: an edited timer session stays a timer session
+        await saveEdit('study_sessions', from, toRow(v, from.row))
       } else {
         const now = new Date().toISOString()
-        await store.insert('study_sessions', { ...row, started_at: now, ended_at: now })
+        await store.insert('study_sessions', { ...toRow(v), source: 'manual', started_at: now, ended_at: now })
       }
       onOpenChange(false)
     },

@@ -6,6 +6,7 @@ import { Segmented } from '@/components/ui/misc'
 import { Markdown } from '@/lib/markdown'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import { NOTE_CATEGORIES, parseTags } from '@/domain/notes'
 import * as store from '@/hooks/store'
 
@@ -20,6 +21,16 @@ const schema = z
     task_id: z.string(),
   })
   .refine((v) => v.title || v.body.trim(), { path: ['body'], message: 'Write a title or some content' })
+
+const toRow = (v) => ({
+  title: v.title.trim(),
+  body: v.body,
+  category: v.category.trim(),
+  tags: parseTags(v.tags),
+  pinned: v.pinned,
+  goal_id: v.goal_id || null,
+  task_id: v.task_id || null,
+})
 
 export function NoteDialog({ open, onOpenChange, note, goals = [], tasks = [], categories = [] }) {
   const blank = { title: '', body: '', category: 'General', tags: '', pinned: false, goal_id: '', task_id: '' }
@@ -37,25 +48,17 @@ export function NoteDialog({ open, onOpenChange, note, goals = [], tasks = [], c
     handleSubmit,
     watch,
     setValue,
+    edit,
     formState: { errors },
-  } = useDialogForm({ open, schema, recordKey: note?.id, valuesFor: () => (note ? fromNote(note) : blank) })
+  } = useDialogForm({ open, schema, record: note, recordKey: note?.id, valuesFor: () => (note ? fromNote(note) : blank) })
   const [preview, setPreview] = useState('write')
   useEffect(() => {
     if (open) setPreview('write')
   }, [open, note?.id])
   const [save, pending] = useAction(
     async (v) => {
-      const row = {
-        title: v.title.trim(),
-        body: v.body,
-        category: v.category.trim(),
-        tags: parseTags(v.tags),
-        pinned: v.pinned,
-        goal_id: v.goal_id || null,
-        task_id: v.task_id || null,
-      }
-      if (note) await store.update('notes', note.id, row)
-      else await store.insert('notes', row)
+      if (note) await saveEdit('notes', edit(toRow), toRow(v))
+      else await store.insert('notes', toRow(v))
       onOpenChange(false)
     },
     { success: note ? 'Note updated' : 'Note saved' },

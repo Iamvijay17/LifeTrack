@@ -12,9 +12,9 @@ import { Button, Field, Txt } from '../../ui'
 
 /** Create your own food or edit one. Editing a built-in starter food saves YOUR copy (the starter list never changes). */
 export function FoodForm({ visible, food, catalog, categories, onClose }: { visible: boolean; food: any | null; catalog: any[]; categories: string[]; onClose: () => void }) {
-  const { values, errors, set, reset, validate } = useZodForm(customFoodFormSchema, blankCustomFood())
+  const { values, errors, set, reset, validate, edit } = useZodForm(customFoodFormSchema, blankCustomFood())
   useEffect(() => { if (visible) setDuplicate(undefined)
-    if (visible) reset(food ? customFoodToForm({ ...food, aliases: food.own_aliases, source: food.numbers_from }) : blankCustomFood()) }, [visible, food?.ref]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (visible) reset(food ? customFoodToForm({ ...food, aliases: food.own_aliases, source: food.numbers_from }) : blankCustomFood(), food ? { id: food.id } : null) }, [visible, food?.ref]) // eslint-disable-line react-hooks/exhaustive-deps
   const [duplicate, setDuplicate] = useState<string | undefined>()
   const [save, pending] = useAction(async () => {
     setDuplicate(undefined)
@@ -25,8 +25,8 @@ export function FoodForm({ visible, food, catalog, categories, onClose }: { visi
     const same = findDuplicateFood(catalog, row.name, { exceptRef: food?.ref, aliases: row.aliases })
     if (same) { setDuplicate(`"${same.name}" is already in your food list. Search for it, or edit it to change its numbers.`); return }
     if (!food) await store.insert('foods', row)
-    else if (food.source === 'starter') await api.saveFoodCopy(food.base_key, { ...row, variants: food.variants })
-    else await store.update('foods', food.id, row)
+    else if (food.source === 'starter') await api.saveFoodCopy(food.base_key, { ...row, variants: food.variants }, { ...edit(customFoodToPayload).before, variants: food.variants })
+    else await api.saveEdit('foods', edit(customFoodToPayload), row)
     onClose()
   })
   const cats = [...new Set([...(categories.length ? categories : FOOD_CATEGORIES), values.category].filter(Boolean))]

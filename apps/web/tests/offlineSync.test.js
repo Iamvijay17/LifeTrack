@@ -487,6 +487,32 @@ describe('conflicts between devices', () => {
     expect(sync.entries()).toHaveLength(0)
   })
 
+  it('an edit form saved offline queues only what was changed, so a time moved on another device is no conflict', async () => {
+    const task = { title: 'shared', priority: 'low', due_date: '2026-12-24', start_time: '09:00:00', end_time: '10:00:00' }
+    const r = server.current.other.add('tasks', task)
+    await boot()
+    const [row] = await loaded('tasks')
+    const { saveEdit } = await import('@/services/api')
+    const form = { title: 'shared', priority: 'low', due_date: '2026-12-24', start_time: '09:00', end_time: '10:00' }
+    setOnline(false)
+    await saveEdit('tasks', { row, before: { ...row, ...form } }, { ...form, title: 'my title' })
+    expect(sync.entries()).toHaveLength(1)
+    server.current.other.edit('tasks', r.id, { start_time: '14:00:00', end_time: '15:00:00' })
+    setOnline(true)
+    await sync.syncNow()
+    expect(server.current.rows('tasks')[0]).toMatchObject({ title: 'my title', start_time: '14:00:00', end_time: '15:00:00' })
+    expect(sync.entries()).toHaveLength(0)
+  })
+
+  it('an edit form saved offline without a change queues nothing', async () => {
+    await setup()
+    const [row] = store.peek('tasks')
+    const { saveEdit } = await import('@/services/api')
+    setOnline(false)
+    expect(await saveEdit('tasks', { row, before: row }, { title: row.title, notes: row.notes })).toBe(row)
+    expect(sync.entries()).toHaveLength(0)
+  })
+
   it('both devices changed the SAME field: nothing is overwritten, the person is asked', async () => {
     const r = await setup()
     setOnline(false)

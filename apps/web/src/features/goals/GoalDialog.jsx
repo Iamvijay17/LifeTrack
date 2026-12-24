@@ -5,6 +5,7 @@ import { GOAL_CATEGORIES, PERIODS } from '@/domain/goals'
 import { optionalDay } from '@/lib/validation'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const schema = z
@@ -22,6 +23,17 @@ const schema = z
     path: ['due_date'],
     message: 'Target date must be on or after the start date',
   })
+
+const toRow = (v) => ({
+  title: v.title.trim(),
+  notes: v.notes,
+  category: v.category,
+  period: v.period,
+  start_date: v.start_date || null,
+  due_date: v.due_date || null,
+  target_minutes: Math.round(v.target_hours * 60),
+  manual_progress: v.manual_progress,
+})
 
 export function GoalDialog({ open, onOpenChange, goal, defaultPeriod = 'monthly', today }) {
   const blank = {
@@ -47,27 +59,19 @@ export function GoalDialog({ open, onOpenChange, goal, defaultPeriod = 'monthly'
   const {
     register,
     handleSubmit,
+    edit,
     formState: { errors },
   } = useDialogForm({
     open,
     schema,
+    record: goal,
     recordKey: `${goal?.id ?? 'new'}|${defaultPeriod}`,
     valuesFor: () => (goal ? fromGoal(goal) : { ...blank, period: defaultPeriod }),
   })
   const [save, pending] = useAction(
     async (v) => {
-      const row = {
-        title: v.title.trim(),
-        notes: v.notes,
-        category: v.category,
-        period: v.period,
-        start_date: v.start_date || null,
-        due_date: v.due_date || null,
-        target_minutes: Math.round(v.target_hours * 60),
-        manual_progress: v.manual_progress,
-      }
-      if (goal) await store.update('goals', goal.id, row)
-      else await store.insert('goals', row)
+      if (goal) await saveEdit('goals', edit(toRow), toRow(v))
+      else await store.insert('goals', toRow(v))
       onOpenChange(false)
     },
     { success: goal ? 'Goal updated' : 'Goal created' },

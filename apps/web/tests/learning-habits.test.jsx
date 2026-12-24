@@ -17,7 +17,8 @@ const mocks = vi.hoisted(() => ({
   stopStudy: vi.fn(),
 }))
 vi.mock('@/hooks/store', () => ({ insert: mocks.insert, update: mocks.update, remove: mocks.remove, upsert: vi.fn() }))
-vi.mock('@/services/api', () => ({
+vi.mock('@/services/api', async (orig) => ({
+  saveEdit: (await orig()).saveEdit,
   setHabitStatus: mocks.setHabitStatus,
   stopStudy: mocks.stopStudy,
   startStudy: vi.fn(),
@@ -263,8 +264,11 @@ describe('SessionDialog', () => {
       />,
     )
     expect(screen.getByLabelText('Minutes')).toHaveValue(10)
+    await user.clear(screen.getByLabelText('Minutes'))
+    await user.type(screen.getByLabelText('Minutes'), '12')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    expect(mocks.update.mock.calls[0][2]).toMatchObject({ duration_seconds: 720 })
     expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('source')
   })
   it('editing keeps the link to a goal that is no longer offered (only study goals are listed)', async () => {
@@ -275,9 +279,12 @@ describe('SessionDialog', () => {
         session={{ id: 's2', goal_id: 'gx', topic_id: 't9', session_date: TODAY, duration_seconds: 600, problems_solved: 0, notes: '' }}
       />,
     )
+    await user.clear(screen.getByLabelText('Minutes'))
+    await user.type(screen.getByLabelText('Minutes'), '12')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
-    expect(mocks.update.mock.calls[0][2]).toMatchObject({ goal_id: 'gx', topic_id: 't9' })
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('goal_id')
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('topic_id')
   })
 })
 
@@ -350,8 +357,10 @@ describe('StudyGoalDialog and TopicDialog', () => {
     ]
     const goal = { id: 'g1', title: 'React', topic_id: 't1', category: 'Career', target_minutes: 600, status: 'active', notes: '' }
     const { unmount } = render(<StudyGoalDialog open onOpenChange={() => {}} goal={goal} topics={topics} />)
+    await user.type(screen.getByLabelText('Notes'), 'x')
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith('goals', 'g1', expect.objectContaining({ category: 'Career' })))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1))
+    expect(mocks.update.mock.calls[0][2]).not.toHaveProperty('category')
     unmount()
     mocks.update.mockClear()
     render(<StudyGoalDialog open onOpenChange={() => {}} goal={goal} topics={topics} />)

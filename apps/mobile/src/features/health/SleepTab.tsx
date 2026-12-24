@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
+import { sleepEdit } from '@lifetrack/core/formChanges'
 import { DEBT_NOTE, SESSION_KINDS, sessionLabel, sleepDebt, validateSession } from '@lifetrack/core/healthWellness'
 import { fmtDay, fmtDuration, fmtTimeOfDay, sleepMinutes } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
@@ -32,7 +33,7 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
   const [save, saving] = useAction(async () => {
     let row
     try { row = validateSession(form, { logs, sessions, id: editing.id }) } catch (e) { Alert.alert('Check the sleep', (e as Error).message); return }
-    await api.saveRow('sleep_sessions', editing.id ? editing : null, row)
+    await (editing.id ? api.saveEdit('sleep_sessions', sleepEdit(editing), row) : api.saveRow('sleep_sessions', null, row))
     setEditing(null)
   })
   const [remove] = useAction((id: string) => store.remove('sleep_sessions', id))
