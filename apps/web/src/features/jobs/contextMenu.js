@@ -15,9 +15,10 @@ const statusItems = (current, apply) =>
 /** One application. `d`: { today, onOpen, onEdit, onScheduleInterview, select } */
 export function applicationItems(app, d) {
   const move = async (status) => {
-    const was = app.status
     await moveApplication(app, status, d.today)
-    return { message: `Moved to ${STATUS_LABEL[status]}`, undo: () => moveApplication({ ...app, status }, was, d.today) }
+    const dated = status === 'applied' && !app.applied_date // the move filled in today: the undo takes that back too
+    const back = { status: app.status, ...(dated ? { applied_date: null } : {}) }
+    return { message: `Moved to ${STATUS_LABEL[status]}`, undo: () => store.update('job_applications', app.id, back) }
   }
   const followUp = (date, message) => changeField('job_applications', app, { followup_date: date }, message)
   return [

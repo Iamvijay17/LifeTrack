@@ -52,5 +52,8 @@ describe('edits with a rule of their own', () => {
   it('a sleep session is compared as its form shows it', () => {
     const edit = sleepEdit({ id: '1', log_date: '2026-12-24', kind: 'nap', start_time: '13:00:00', end_time: '14:00:00', notes: null })
     expect(changedFields('sleep_sessions', edit.before, { log_date: '2026-12-24', kind: 'nap', start_time: '13:00', end_time: '14:00', notes: 'x' })).toEqual({ notes: 'x' })
+    // An hour moved to the evening is still an hour: the length goes along, because another device may have changed it with the times.
+    const moved = { start_time: '18:00', end_time: '19:00', duration_minutes: 60 }
+    expect(changedFields('sleep_sessions', { ...edit.before, duration_minutes: 60 }, { log_date: '2026-12-24', ...moved })).toEqual({ log_date: '2026-12-24', ...moved })
   })
 })

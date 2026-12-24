@@ -21,7 +21,7 @@ export function GoalsDialog({ open, onOpenChange, settingsRow }) {
   const form = useDialogForm({
     open,
     schema: nutritionGoalsFormSchema,
-    recordKey: settingsRow?.id, // not updated_at: a background settings write must not wipe targets being typed (opening reloads them)
+    record: settingsRow ?? {}, // no recordKey: neither another write nor the row this save creates may refill the form while it is open
     valuesFor: () => nutritionGoalsToForm(settingsRow, settings.water_goal_ml),
   })
   const {
@@ -30,8 +30,7 @@ export function GoalsDialog({ open, onOpenChange, settingsRow }) {
   } = form
   const [save, pending] = useAction(
     async (v) => {
-      const { settings: goals, waterGoalMl } = nutritionGoalsToPayload(v)
-      await saveNutritionGoals(goals, waterGoalMl)
+      await saveNutritionGoals(nutritionGoalsToPayload(v), form.edit(nutritionGoalsToPayload).before)
       onOpenChange(false)
     },
     { success: 'Daily targets saved' },

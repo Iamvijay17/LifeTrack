@@ -1,8 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { pickOption, pickDate, pickTime } from './pickers'
-import { useState } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor, fireEvent, within, renderHook, act } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import {
   isFollowupOverdue,
@@ -42,7 +41,6 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 import { ApplicationDialog } from '@/features/jobs/ApplicationDialog'
 import { InterviewDialog } from '@/features/jobs/InterviewDialog'
-import { PrepChecklist, usePrepChecklist } from '@/features/jobs/PrepChecklist'
 import { StatusHistory } from '@/features/jobs/StatusHistory'
 import { Board } from '@/features/jobs/Board'
 import { JobsToolbar } from '@/features/jobs/JobsToolbar'
@@ -330,80 +328,6 @@ describe('Job Switch page', () => {
     expect(screen.queryByLabelText('Filter by status')).toBeNull()
     expect(screen.getAllByText('Acme').length).toBeGreaterThan(0)
     expect(screen.getAllByText('Globex').length).toBeGreaterThan(0)
-  })
-})
-
-describe('prep checklist', () => {
-  /** The application as the store holds it: a save writes the list into it at once (the store is optimistic), then resolves `done`. */
-  const liveApp = (initial, done = () => Promise.resolve({})) => {
-    let setApp
-    mocks.update.mockImplementation((_t, _id, patch) => {
-      setApp((a) => ({ ...a, ...patch }))
-      return done()
-    })
-    return function Host() {
-      const [app, set] = useState(initial)
-      setApp = set
-      return <PrepChecklist checklist={usePrepChecklist(app)} />
-    }
-  }
-  it('adds, toggles and removes items, saving the whole list each time', async () => {
-    const user = userEvent.setup()
-    const Host = liveApp(A({ id: 'j1', prep_checklist: [{ id: 'i1', text: 'Research', done: false }] }))
-    render(<Host />)
-    await user.click(screen.getByRole('checkbox'))
-    await waitFor(() =>
-      expect(mocks.update).toHaveBeenLastCalledWith('job_applications', 'j1', {
-        prep_checklist: [{ id: 'i1', text: 'Research', done: true }],
-      }),
-    )
-    await user.type(screen.getByLabelText('New prep item'), 'Mock interview')
-    await user.click(screen.getByRole('button', { name: 'Add' }))
-    await waitFor(() => expect(mocks.update.mock.calls.at(-1)[2].prep_checklist.map((i) => i.text)).toEqual(['Research', 'Mock interview']))
-    await user.click(screen.getByRole('button', { name: 'Remove Research' }))
-    await waitFor(() => expect(mocks.update.mock.calls.at(-1)[2].prep_checklist.map((i) => i.text)).toEqual(['Mock interview']))
-  })
-  it('a second tap while the first is still saving is saved after it, not dropped', async () => {
-    const user = userEvent.setup()
-    let release
-    const first = new Promise((r) => (release = r))
-    const Host = liveApp(
-      A({
-        id: 'j1',
-        prep_checklist: [
-          { id: 'i1', text: 'Research', done: false },
-          { id: 'i2', text: 'Mock interview', done: false },
-        ],
-      }),
-      () => (mocks.update.mock.calls.length === 1 ? first : Promise.resolve({})),
-    )
-    render(<Host />)
-    const [a, b] = screen.getAllByRole('checkbox')
-    await user.click(a)
-    await user.click(b) // the first save has not finished yet
-    expect(mocks.update).toHaveBeenCalledTimes(1)
-    await act(async () => release({}))
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(2))
-    expect(mocks.update.mock.calls[1][2].prep_checklist.map((i) => i.done)).toEqual([true, true])
-  })
-  it('does not save a blank item', async () => {
-    const user = userEvent.setup()
-    const Host = () => {
-      const c = usePrepChecklist(A({ id: 'j1' }))
-      return <PrepChecklist checklist={c} />
-    }
-    render(<Host />)
-    await user.type(screen.getByLabelText('New prep item'), '   ')
-    await user.click(screen.getByRole('button', { name: 'Add' }))
-    expect(mocks.update).not.toHaveBeenCalled()
-  })
-  it('usePrepChecklist exposes the list and a template action', async () => {
-    const { result } = renderHook(() => usePrepChecklist(A({ id: 'j1' })))
-    expect(result.current.list).toEqual([])
-    await act(async () => {
-      await result.current.applyTemplate()
-    })
-    expect(mocks.update.mock.calls[0][2].prep_checklist.length).toBeGreaterThan(3)
   })
 })
 

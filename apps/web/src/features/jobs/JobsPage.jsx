@@ -165,6 +165,7 @@ export default function JobsPage() {
       />
       {detail && (
         <ApplicationDetail
+          key={detail.id}
           app={detail}
           history={data.application_history}
           events={data.interview_events}

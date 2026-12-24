@@ -1,12 +1,15 @@
 // Money is always an integer number of paise (1 INR = 100 paise). Never use floats for storage.
 export const CURRENCIES: Record<string, { locale: string; symbol: string }> = { INR: { locale: 'en-IN', symbol: '₹' }, USD: { locale: 'en-US', symbol: '$' }, EUR: { locale: 'de-DE', symbol: '€' } }
 
-/** Parse a user-typed amount ("1,250.5") to integer paise using string math only. Returns null if invalid. */
+/**
+ * Parse a user-typed amount ("1,250.5") to integer paise using string math only. Returns null if invalid. Commas group thousands or lakhs, so three
+ * digits follow the last one; a single comma before the last one or two digits is a decimal comma ("12,50" is 12.50, never 1,250).
+ */
 export function parseMoney(input: unknown): number | null {
   if (input == null) return null
-  const s = String(input).replace(/[,\s₹$€]/g, '')
-  if (!/^\d+(\.\d{0,2})?$/.test(s)) return null
-  const [whole, frac = ''] = s.split('.')
+  const s = String(input).replace(/[\s₹$€]/g, '').replace(/^(\d+),(\d{0,2})$/, '$1.$2')
+  if (!/^(\d[\d,]*,\d{3}|\d+)(\.\d{0,2})?$/.test(s)) return null
+  const [whole, frac = ''] = s.replace(/,/g, '').split('.')
   const paise = Number(whole) * 100 + Number(frac.padEnd(2, '0'))
   return Number.isSafeInteger(paise) ? paise : null
 }

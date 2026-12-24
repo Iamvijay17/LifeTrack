@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { Line, LineChart } from 'recharts'
+import { z } from 'zod'
 import {
   CALENDAR_MEASURES,
   MOOD_TAGS,
   WELLNESS_FIELDS,
   energyConsistency,
   healthCalendar,
-  keepTouched,
   moodBySleep,
   wellnessPayload,
   wellnessSeries,
@@ -21,39 +21,33 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, Textarea } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
+import { useRecordForm } from '@/hooks/useRecordForm'
 import { saveHealth } from '@/services/api'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { RatingButtons } from './RatingButtons'
 import { Facts } from './common'
 
+const schema = z.object({
+  ...Object.fromEntries(WELLNESS_FIELDS.map((f) => [f.key, z.string()])),
+  mood_tags: z.array(z.string()),
+  notes: z.string().max(1000),
+})
+
 function CheckIn({ logs, today, day, onDay }) {
   const log = logs.find((h) => h.log_date === day)
-  const [form, setForm] = useState(() => wellnessToForm(log))
-  const [dirty, setDirty] = useState(false)
-  const baseline = useRef(form)
-  const shownDay = useRef(day)
-  useEffect(() => {
-    const next = wellnessToForm(log)
-    const before = baseline.current
-    const switched = shownDay.current !== day
-    baseline.current = next
-    shownDay.current = day
-    // A different day replaces the form; a change to this one (water added, another device) keeps what has been picked and not saved.
-    setForm((f) => (switched ? next : keepTouched(f, before, next)))
-    if (switched) setDirty(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day, log?.updated_at])
-  const set = (key, value) => {
-    setForm((f) => ({ ...f, [key]: value }))
-    setDirty(true)
-  }
+  const {
+    register,
+    handleSubmit,
+    whileSaving,
+    watch,
+    setValue,
+    formState: { isDirty },
+  } = useRecordForm({ schema, recordKey: day, version: `${log?.id}|${log?.updated_at}`, valuesFor: () => wellnessToForm(log) })
+  const set = (key, value) => setValue(key, value, { shouldDirty: true })
+  const tags = watch('mood_tags')
   const [save, saving] = useAction(
-    async () => {
-      await saveHealth(day, wellnessPayload(form, log))
-      if (shownDay.current === day) baseline.current = form
-      setDirty(false)
-    },
+    (v) => whileSaving(v, () => saveHealth(day, wellnessPayload(v, log), wellnessPayload(wellnessToForm(log), log))),
     { success: 'Check-in saved' },
   )
   return (
@@ -63,27 +57,21 @@ function CheckIn({ logs, today, day, onDay }) {
         <DateNav date={day} onChange={onDay} today={today} />
       </CardHeader>
       <CardContent>
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            save()
-          }}
-        >
+        <form className="space-y-3" onSubmit={handleSubmit(save)}>
           {WELLNESS_FIELDS.map((f) => (
-            <RatingButtons key={f.key} label={f.label} hint={f.hint} value={form[f.key]} onChange={(v) => set(f.key, v)} />
+            <RatingButtons key={f.key} label={f.label} hint={f.hint} value={watch(f.key)} onChange={(v) => set(f.key, v)} />
           ))}
           <div className="space-y-1.5">
             <p className="text-[13px] font-medium">Tags</p>
             <div role="group" aria-label="Mood tags" className="flex flex-wrap gap-1.5">
               {MOOD_TAGS.map((t) => {
-                const on = form.mood_tags.includes(t)
+                const on = tags.includes(t)
                 return (
                   <button
                     key={t}
                     type="button"
                     aria-pressed={on}
-                    onClick={() => set('mood_tags', on ? form.mood_tags.filter((x) => x !== t) : [...form.mood_tags, t])}
+                    onClick={() => set('mood_tags', on ? tags.filter((x) => x !== t) : [...tags, t])}
                     className={cn(
                       'lt-press min-h-9 rounded-full border px-3 text-xs',
                       on ? 'border-mod bg-mod/15 text-mod-text' : 'border-border text-muted-foreground hover:bg-muted/60',
@@ -96,10 +84,10 @@ function CheckIn({ logs, today, day, onDay }) {
             </div>
           </div>
           <Field label="Notes" hint="The same notes as the day’s health log.">
-            <Textarea rows={3} maxLength={1000} value={form.notes} onChange={(e) => set('notes', e.target.value)} />
+            <Textarea rows={3} maxLength={1000} {...register('notes')} />
           </Field>
           <div className="flex justify-end">
-            <Button type="submit" loading={saving} disabled={!dirty}>
+            <Button type="submit" loading={saving} disabled={!isDirty}>
               Save check-in
             </Button>
           </div>

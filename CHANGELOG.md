@@ -14,6 +14,39 @@ When your settings could not be loaded at first (a server error, or the connecti
 - Web: with Gym & fitness locked by name, the inbox no longer names today's workout.
 - Help, web and phone: "Why did my reminder not go off?" says how it works today (a push on the phone, also with LifeTrack closed).
 
+### Fixed (Job Switch keeps what you enter)
+- The preparation list no longer puts back or removes items that another device has added or ticked meanwhile.
+- A preparation item that could not be saved stays in the field instead of being lost. Phone: a second item added, or ticked, while the first is still being saved is saved too, and a text typed for one application no longer shows up in the next.
+- Phone: an application you save as **Applied** without a date gets today's date, as on the web. Before, it had none and was missing from the applications per week.
+- Web: undoing a move to **Applied** also takes back the applied date that the move had filled in.
+
+### Fixed (Finance keeps what you enter)
+- A new category you typed is saved with the transaction or bill, also when you save without its own Add button. Before, the category chosen earlier was saved.
+- An amount typed with a decimal comma is read right: **12,50** is 12.50. Before, it was saved as 1,250.
+- **Copy last month's** budgets no longer replaces a budget that another device has already set for this month.
+- Saving a budget without changing it keeps the amount set on another device.
+- Phone: a transaction or bill you are typing at midnight is no longer cleared when the day changes, and a budget amount you are typing stays when another device changes that budget.
+
+### Fixed (food and daily targets keep what you enter)
+- Saving one daily target no longer puts back the others, or the water goal, as they were before a change on another device.
+- Web: **Targets** and **Log food** open once your targets and foods have loaded. Before, the targets looked empty, and a food you had edited could be logged with the built-in numbers.
+- Web: first targets that could not be saved stay in the form.
+- Favourites: two stars given one after the other are both kept, and so are those given on another device.
+- A built-in food keeps its star when you edit its numbers, and when you reset it.
+- Quick add: a second food tapped while the first is still being saved is logged too. Before, that tap did nothing.
+- Going back to the food list while a food is still being saved keeps the picker open, with what you have picked since.
+
+### Fixed (health and water keep what you enter)
+- Height and weight target, health reminders and the weekly recap: a new target no longer puts back the height as it was before a change on another device, and a reminder you switch while the last change is still being saved is no longer switched back.
+- Saving a weight, a mood or a note no longer puts back, or empties, what another device saved for the same day: the daily log and the mood check-in send only what you changed.
+- A half-filled mood check-in is still there after a look at another tab. Before, it was gone.
+- Web: a day's first log, check-in or journal entry stays in the form when the save is refused. Before, the form was emptied.
+- Web: a check-in that is still being saved no longer shows up on the day you moved to.
+- Web: a nap form left open past midnight keeps what you typed.
+- An amount of water typed while the last one is being saved stays in the field, in Sleep & Health and in Food & Nutrition.
+- **Delete** in the daily log says that the day's mood check-in is deleted too, because both are one record.
+- A nap moved to another time always saves its length with its times.
+
 ### Added (Gym & Fitness: set types and supersets, web and phone)
 - **Mark a set as a warm-up, a drop set or to failure.** Tap the set's number in the workout form; it then shows W, D or F. Every set you saved before is a normal one.
 - **Warm-up sets no longer count** for personal records, the estimated 1RM, volume, exercise progress or the number of sets ("3 sets + 1 warm-up"). Drop sets and sets to failure do. History, Reports, Insights and the PDF follow the same rule. The CSV keeps every set and has the type and the superset as two new columns.

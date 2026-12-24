@@ -31,7 +31,7 @@ export function FoodEntryFlow({ flow, setFlow, n, today, nowTime, toggleFavorite
   return (
     <>
       <FoodPickerDialog
-        open={!!pick}
+        open={!!pick && !n.loading} // the built-in numbers of a food you have edited are not yours
         onOpenChange={close}
         catalog={n.catalog}
         favorites={n.favorites}

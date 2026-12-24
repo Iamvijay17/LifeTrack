@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Droplets, Lock, Plus, Trash2, Undo2 } from 'lucide-react'
 import { AnimatedValue, ease, m } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
@@ -23,6 +23,8 @@ export function WaterCard({ day, goal, date, today, nowTime }) {
   const locks = useModuleLocks()
   const healthLocked = locks.isLocked('health')
   const [custom, setCustom] = useState('')
+  const typed = useRef('')
+  typed.current = custom
   const [showCustom, setShowCustom] = useState(false)
   const [add, adding] = useAction((ml) => logWater(date, ml, date === today ? nowTime() : null), { success: (_r) => 'Water added' })
   const [undo, undoing] = useAction((entry) => removeWaterLog(entry), { success: 'Last drink removed' })
@@ -32,10 +34,10 @@ export function WaterCard({ day, goal, date, today, nowTime }) {
   const amount = Math.floor(Number(custom))
   const submitCustom = async (e) => {
     e.preventDefault()
-    if (isValidWaterAmount(amount) && (await add(amount))) {
-      setCustom('')
-      setShowCustom(false)
-    }
+    if (!isValidWaterAmount(amount) || !(await add(amount))) return
+    if (typed.current !== custom) return // the next amount has been typed meanwhile
+    setCustom('')
+    setShowCustom(false)
   }
   return (
     <Card className="relative isolate flex flex-col overflow-hidden">
@@ -147,7 +149,10 @@ export function WaterCard({ day, goal, date, today, nowTime }) {
                     className="grid h-6 w-6 place-items-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-danger disabled:pointer-events-none disabled:opacity-50"
                     onClick={async () => {
                       if (
-                        await confirm({ title: 'Delete this water entry?', description: `${w.amount_ml} ml will come off today's total.` })
+                        await confirm({
+                          title: 'Delete this water entry?',
+                          description: `${w.amount_ml} ml will come off the day's total.`,
+                        })
                       )
                         del(w)
                     }}

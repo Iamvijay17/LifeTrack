@@ -2,6 +2,7 @@
 // Mood and energy, extra sleep sessions, estimated sleep debt, water history and health reminders. Pure logic shared by web and mobile.
 // A day that was not logged is unknown: it is never counted as zero sleep, zero water or a bad mood.
 import { addDays, diffDays, eachDay, fmtDay, sleepMinutes, startOfWeek, monthStart, weekday, zonedToMs, dateStrInTz } from '@lifetrack/utils'
+import { drinksStayNote } from './nutrition.js'
 import { sleepGoalOf } from './sleep.js'
 
 const mean = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null)
@@ -146,6 +147,11 @@ export const wellnessToForm = (h) => ({
   mood_tags: Array.isArray(h?.mood_tags) ? [...h.mood_tags] : [],
   notes: h?.notes ?? '',
 })
+/** What to know before a day's log is deleted: the Mood tab's check-in is part of the same record, the logged drinks are not. Undefined when there is nothing to say. */
+export function deleteLogNote(log, drinksMl) {
+  const checkIn = ['mood', 'stress', 'motivation', 'wellbeing'].some((k) => log?.[k] != null) || log?.mood_tags?.length > 0
+  return [checkIn && 'The mood check-in of this day is deleted too.', drinksMl > 0 && drinksStayNote(drinksMl)].filter(Boolean).join(' ') || undefined
+}
 
 /** Average of each rating per week or month, oldest first; null where nothing was rated. */
 export function wellnessSeries(logs, { today, by = 'week', periods = 8, weekStartsOn = 1 }) {

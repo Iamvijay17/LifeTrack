@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { STARTER_FOODS } from '../../constants/src/foods.js'
-import { dayStatus, analyze, buildCatalog, calendarTotals, dailySeries, dayMeals, dayTotals, duplicateDraft, entryDraftFromFood, entryName, entryRow, firstLogDate, foodNutrition, frequentFoods, guessMeal, hasGoals, goalsOf, isValidWaterAmount, liveFavorites, macroSplit, missingDays, mealDistribution, percentOfGoal, perServing, recentFoods, remainingOf, round, scaleNutrition, searchFoods, servingOptions, standoutDays, sumNutrition, toggleFavorite, topFoods, viewRange, waterDay, weeklyTrend, assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '../src/nutrition.js'
+import { dayStatus, analyze, buildCatalog, calendarTotals, dailySeries, dayMeals, dayTotals, duplicateDraft, entryDraftFromFood, entryName, entryRow, firstLogDate, foodNutrition, frequentFoods, guessMeal, hasGoals, goalsOf, isValidWaterAmount, liveFavorites, macroSplit, missingDays, mealDistribution, percentOfGoal, perServing, recentFoods, remainingOf, round, scaleNutrition, searchFoods, servingOptions, standoutDays, sumNutrition, topFoods, viewRange, waterDay, weeklyTrend, withFavorite, assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '../src/nutrition.js'
 
 const L = (date, meal, kcal, o = {}) => ({ id: `${date}-${meal}-${kcal}-${o.name ?? ''}`, created_at: `${date}T08:00:00Z`, log_date: date, log_time: null, meal_type: meal, name: 'Food', quantity: 1, serving_label: '1 serving', kcal, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, food_id: null, base_key: null, ...o })
 
@@ -149,9 +149,19 @@ describe('search', () => {
     expect(searchFoods(foods, { scope: 'favorites', favorites: [] })).toEqual([])
   })
   it('favourites toggle and drop foods that no longer exist', () => {
-    expect(toggleFavorite([], 'starter:idli')).toEqual(['starter:idli'])
-    expect(toggleFavorite(['starter:idli'], 'starter:idli')).toEqual([])
+    const idli = foods.find((f) => f.ref === 'starter:idli')
+    expect(withFavorite(['starter:dal'], idli, true)).toEqual(['starter:dal', 'starter:idli'])
+    expect(withFavorite(['starter:idli', 'starter:dal'], idli, true)).toEqual(['starter:idli', 'starter:dal']) // starred on another device meanwhile
+    expect(withFavorite(['starter:idli', 'starter:dal'], idli, false)).toEqual(['starter:dal'])
     expect(liveFavorites(['starter:idli', 'custom:gone'], foods)).toEqual(['starter:idli'])
+  })
+  it('a built-in food keeps its star when you edit it, and when you reset it', () => {
+    const edited = buildCatalog([{ id: 'c1', base_key: 'idli', name: 'Idli', kcal: 70 }], STARTER_FOODS)
+    const idli = edited.find((f) => f.ref === 'custom:c1')
+    expect(liveFavorites(['starter:idli'], edited)).toEqual(['custom:c1'])
+    expect(liveFavorites(['custom:c1', 'starter:idli'], edited)).toEqual(['custom:c1']) // stored under the copy by an older version
+    expect(withFavorite([], idli, true)).toEqual(['starter:idli'])
+    expect(withFavorite(['custom:c1', 'starter:idli'], idli, false)).toEqual([])
   })
 })
 

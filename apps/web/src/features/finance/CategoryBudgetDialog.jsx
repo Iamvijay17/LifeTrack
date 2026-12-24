@@ -16,21 +16,19 @@ const schema = z.object({ category: z.string().min(1, 'Choose a category'), amou
 /** Sets one category's budget for one month. `budget` (a categoryBudgets() row) when editing; `taken` already have one. */
 export function CategoryBudgetDialog({ open, onOpenChange, budget, month, taken, transactions }) {
   const free = categoryOptions('expense', transactions).filter((c) => !taken.includes(c))
-  const {
-    register,
-    control,
-    handleSubmit,
-    formState: { errors },
-  } = useDialogForm({
+  const { register, control, handleSubmit, formState } = useDialogForm({
     open,
     schema,
     recordKey: `${month}:${budget?.id ?? 'new'}`,
     valuesFor: () => ({ category: budget?.category ?? free[0] ?? '', amount: budget ? paiseToInput(budget.allocated) : '' }),
   })
+  const { errors } = formState
   const [save, pending] = useAction(
     async (v) => {
       const row = { month, category: v.category, amount_paise: parseMoney(v.amount) }
-      await store.upsert('budgets', row, { onConflict: CONFLICT_KEYS.budgets })
+      // Saved as it was: another device may have changed it since.
+      if (!budget || row.amount_paise !== parseMoney(formState.defaultValues.amount))
+        await store.upsert('budgets', row, { onConflict: CONFLICT_KEYS.budgets })
       onOpenChange(false)
     },
     { success: 'Budget saved' },

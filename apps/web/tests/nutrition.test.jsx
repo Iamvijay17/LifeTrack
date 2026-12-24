@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   logWater: vi.fn(),
   removeWaterLog: vi.fn(),
   saveNutritionGoals: vi.fn(),
-  saveFavoriteFoods: vi.fn(),
   saveFoodCopy: vi.fn(),
   deleteFood: vi.fn(),
   confirm: vi.fn(),
@@ -26,7 +25,6 @@ vi.mock('@/services/api', async (orig) => ({
   logWater: mocks.logWater,
   removeWaterLog: mocks.removeWaterLog,
   saveNutritionGoals: mocks.saveNutritionGoals,
-  saveFavoriteFoods: mocks.saveFavoriteFoods,
   saveFoodCopy: mocks.saveFoodCopy,
   deleteFood: mocks.deleteFood,
 }))
@@ -93,7 +91,6 @@ beforeEach(() => {
   mocks.logWater.mockResolvedValue({})
   mocks.removeWaterLog.mockResolvedValue({})
   mocks.saveNutritionGoals.mockResolvedValue({})
-  mocks.saveFavoriteFoods.mockResolvedValue({})
   mocks.confirm.mockResolvedValue(true)
 })
 
@@ -536,8 +533,8 @@ describe('goals dialog', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(mocks.saveNutritionGoals).toHaveBeenCalled())
     expect(mocks.saveNutritionGoals).toHaveBeenCalledWith(
-      { calorie_goal: 2000, protein_goal_g: 80, carbs_goal_g: null, fat_goal_g: null, fiber_goal_g: null },
-      3000,
+      { calorie_goal: 2000, protein_goal_g: 80, carbs_goal_g: null, fat_goal_g: null, fiber_goal_g: null, water_goal_ml: 3000 },
+      expect.objectContaining({ calorie_goal: 1800, protein_goal_g: null, water_goal_ml: 3000 }), // as the form was filled
     )
   })
   it('a background settings write while the dialog is open keeps what is being typed', async () => {

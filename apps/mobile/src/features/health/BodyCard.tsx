@@ -15,17 +15,18 @@ export function BodyCard({ logs, latestKg, today }: { logs: any[]; latestKg: num
   const { settings, save } = useSettings()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ height_cm: '', target_weight_kg: '', target_date: '' })
+  const [from, setFrom] = useState(settings) // what the form was filled with: only what differs from it is saved
   const prefs: any = bodyPrefsOf(settings)
   const trend: any = weightTrend(logs, today, { days: 30, weekStartsOn: settings.week_starts_on })
   const bmi: any = bmiOf(latestKg, prefs.heightCm)
   const goal: any = targetProgress(logs, prefs, today)
   const [submit, saving] = useAction(async () => {
     let habit_prefs
-    try { habit_prefs = bodyPrefsPatch(settings, form, latestKg) } catch (e) { Alert.alert('Check the values', (e as Error).message); return }
-    await save({ habit_prefs })
+    try { habit_prefs = bodyPrefsPatch(from, form, latestKg) } catch (e) { Alert.alert('Check the values', (e as Error).message); return }
+    await save({ habit_prefs }, from)
     setEditing(false)
   })
-  const open = () => { setForm({ height_cm: String(prefs.heightCm ?? ''), target_weight_kg: String(prefs.targetKg ?? ''), target_date: prefs.targetDate ?? '' }); setEditing(true) }
+  const open = () => { setFrom(settings); setForm({ height_cm: String(prefs.heightCm ?? ''), target_weight_kg: String(prefs.targetKg ?? ''), target_date: prefs.targetDate ?? '' }); setEditing(true) }
   const kg = (n: number | null) => (n == null ? '—' : `${n.toFixed(1)} kg`)
   const facts: [string, string][] = [
     ['7-day average', kg(trend.weekAverage)],

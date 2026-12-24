@@ -113,7 +113,14 @@ export function TransactionDialog({ open, onOpenChange, txn, copyOf, transaction
           <Input type="date" {...register('txn_date')} />
         </Field>
       </div>
-      <CategoryField control={control} setValue={setValue} type={type} transactions={transactions} error={errors.category?.message} />
+      <CategoryField
+        key={type}
+        control={control}
+        setValue={setValue}
+        type={type}
+        transactions={transactions}
+        error={errors.category?.message}
+      />
       <Field label="Payment method">
         <Select {...register('payment_method')}>
           {PAYMENT_METHODS.map((m) => (

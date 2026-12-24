@@ -18,7 +18,7 @@ export function CategoryBudgets({ budgets, transactions, month, money }: { budge
   const [editing, setEditing] = useState<{ category: string; allocated?: number } | null>(null)
   const [menu, setMenu] = useState<any | null>(null)
   const [remove] = useAction((id: string) => store.remove('budgets', id))
-  const [copy, copying] = useAction(async (rows: any[]) => { for (const r of rows) await api.setMonthBudget(r.month, r.amount_paise, r.category) })
+  const [copy, copying] = useAction(api.copyBudgets)
   const rows: any[] = month ? categoryBudgets(budgets, transactions, month) : []
   const missing: any[] = month ? budgetsToCopy(budgets, month) : []
   // Built-in categories plus any already used for an expense, minus those that have a budget.
@@ -50,7 +50,7 @@ export function CategoryBudgets({ budgets, transactions, month, money }: { budge
       ] : []} />
       <AmountSheet visible={!!editing} title={editing ? `${editing.category} budget` : ''} description={month ? `Applies to ${fmtDay(month, 'MMMM yyyy')} only.` : undefined}
         label="Monthly budget" initial={editing?.allocated ? paiseToInput(editing.allocated) : ''} submitLabel="Save budget" errorText="Enter an amount greater than 0."
-        onSubmit={(p) => api.setMonthBudget(month!, p, editing!.category)} onClose={() => setEditing(null)} />
+        onSubmit={(p, unchanged) => (unchanged ? null : api.setMonthBudget(month!, p, editing!.category))} onClose={() => setEditing(null)} />
     </Card>
   )
 }

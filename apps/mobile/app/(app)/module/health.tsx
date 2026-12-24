@@ -4,10 +4,10 @@ import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
 import { addedCardioSteps } from '@lifetrack/core/fitness'
-import { assertWaterCoversDrinks, drinksStayNote, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
+import { assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
-import { keepTouched, validateMainSleep } from '@lifetrack/core/healthWellness'
+import { deleteLogNote, keepTouched, validateMainSleep } from '@lifetrack/core/healthWellness'
 import { healthFormSchema, healthFormToPayload, healthToForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
 import { useTable } from '../../../src/data/useTable'
@@ -72,6 +72,8 @@ export default function Health() {
   const [tab, setTab] = useState<string>('overview')
   const asked = useLocalSearchParams<{ tab?: string }>()?.tab // where the weekly recap notification leads
   useEffect(() => { if (TABS.some(([key]) => key === asked)) setTab(asked as string) }, [asked])
+  const [moodSeen, setMoodSeen] = useState(false)
+  if (tab === 'wellness' && !moodSeen) setMoodSeen(true)
   const log = data.health_logs.find((h: any) => h.log_date === day)
   const { rows: drinks } = useTable<any>('water_logs')
   const drinksMl = drinksTotal(drinks, day)
@@ -81,9 +83,10 @@ export default function Health() {
   const { rows: sessions } = useTable<any>('sleep_sessions')
   const baseline = useRef(healthToForm(null))
   const shownDay = useRef(day)
+  const stored = () => formWithDrinks(healthToForm(log), drinksMl)
   // A different day replaces the form; a change to this one (water added, another device) keeps what has been typed and not saved.
   useEffect(() => {
-    const next = formWithDrinks(healthToForm(log), drinksMl)
+    const next = stored()
     reset(shownDay.current !== day ? next : (keepTouched(values, baseline.current, next) as typeof next))
     baseline.current = next
     shownDay.current = day
@@ -95,7 +98,7 @@ export default function Health() {
     if (!v) return
     assertWaterCoversDrinks(v.water_ml, drinksMl)
     validateMainSleep({ log_date: day, bedtime: v.bedtime, wake_time: v.wake_time }, sessions, log)
-    await api.saveHealth(day, healthFormToPayload(v, log))
+    await api.saveHealth(day, healthFormToPayload(v, log), healthFormToPayload(stored(), log))
     if (shownDay.current === day) baseline.current = values
   })
   const [del] = useAction(async (id: string) => {
@@ -122,10 +125,10 @@ export default function Health() {
           </ScrollView>
           {tab === 'sleep' ? <SleepTab logs={logs} today={today} goalMinutes={sleepGoal} /> : null}
           {tab === 'water' ? <WaterTab logs={logs} today={today} goalMl={settings.water_goal_ml} /> : null}
-          {tab === 'wellness' ? <WellnessTab logs={logs} today={today} settings={settings} /> : null}
           {tab === 'insights' ? <InsightsTab logs={logs} workouts={data.workouts} today={today} settings={settings} /> : null}
           {tab === 'reminders' ? <RemindersTab /> : null}
-          {/* Hidden rather than unmounted, so a half-typed daily log is not lost. */}
+          {/* These two are hidden rather than unmounted, so a half-typed check-in or daily log is not lost. */}
+          {moodSeen ? <View style={{ display: tab === 'wellness' ? 'flex' : 'none' }}><WellnessTab logs={logs} today={today} settings={settings} /></View> : null}
           <View style={{ gap: 14, display: tab === 'overview' ? 'flex' : 'none' }}>
           <NightHero
             value={h.avgSleepMinutes == null ? '—' : fmtDuration(h.avgSleepMinutes)}
@@ -157,7 +160,7 @@ export default function Health() {
             <Field label="Weight (kg)" value={values.weight_kg} onChangeText={(t) => set('weight_kg', t)} error={errors.weight_kg} keyboardType="decimal-pad" />
             <Field label="Notes" value={values.notes} onChangeText={(t) => set('notes', t)} multiline numberOfLines={2} style={{ minHeight: 64, textAlignVertical: 'top', paddingTop: 12 }} />
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-              {log ? <View style={{ flex: 1 }}><Button title="Delete" variant="ghost" onPress={async () => { if (await confirm(`Delete the log for ${fmtDay(day, 'd MMM')}?`, drinksMl ? drinksStayNote(drinksMl) : undefined)) del(log.id) }} /></View> : null}
+              {log ? <View style={{ flex: 1 }}><Button title="Delete" variant="ghost" onPress={async () => { if (await confirm(`Delete the log for ${fmtDay(day, 'd MMM')}?`, deleteLogNote(log, drinksMl))) del(log.id) }} /></View> : null}
               <View style={{ flex: 2 }}><Button title={log ? 'Update log' : 'Save log'} onPress={save} loading={saving} /></View>
             </View>
           </Card>
