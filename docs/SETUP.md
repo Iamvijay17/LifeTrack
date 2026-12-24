@@ -4,7 +4,8 @@
 
 ```bash
 pnpm install
-cp .env.example .env.local
+cp apps/web/.env.example apps/web/.env.local
+cp apps/mobile/.env.example apps/mobile/.env.local   # only for the phone app
 ```
 
 ## 2. Supabase (free tier)

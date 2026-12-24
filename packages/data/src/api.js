@@ -208,6 +208,14 @@ export function createApi(store) {
 
   // ------------------------------------------------------------------- health
   const saveHealth = (date, patch) => store.upsert('health_logs', { log_date: date, ...patch }, { onConflict: CONFLICT_KEYS.health_logs })
+  /**
+   * A day's journal entry. Only what differs from `before` (the entry as the form last showed it) is sent, so a mood never puts back, or empties, a text
+   * written on another device. Nothing changed: no request.
+   */
+  async function saveJournal(date, before, values) {
+    const patch = changedFields('journal_entries', before, values)
+    return Object.keys(patch).length ? store.upsert('journal_entries', { entry_date: date, ...patch }, { onConflict: CONFLICT_KEYS.journal_entries }) : null
+  }
   /** Atomic on the server (`water_ml = water_ml + ml`), so two devices adding water at once never lose an increment. */
   async function addWater(date, ml) {
     const row = await store.rpc('add_water', { p_date: date, p_ml: ml })
@@ -777,5 +785,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFavoriteFoods, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

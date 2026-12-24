@@ -21,14 +21,15 @@ export function FocusPrefsCard() {
   const {
     register,
     handleSubmit,
-    reset,
+    startSave,
     formState: { errors, isDirty },
   } = useRecordForm({ schema, recordKey: 'focus-prefs', version: row?.updated_at, valuesFor: () => toForm(settings.focus_prefs) })
 
   const [submit, pending] = useAction(
     async (v) => {
+      const saved = startSave()
       await save({ focus_prefs: v })
-      reset(toForm(v))
+      saved(toForm(v))
     },
     { success: 'Focus settings saved' },
   )

@@ -7,20 +7,10 @@ Each item states how it was verified. Severity: **High** (can break a release or
 
 | # | Where | Problem | Sev |
 | --- | --- | --- | --- |
-| D1 | `docs/SETUP.md` §2 | Lists migrations `0001`–`0008`; `0009_nutrition.sql` and `0010_food_database.sql` exist and are needed for Food & Nutrition | **High** (a new deploy following it has no nutrition tables) |
-| D2 | `docs/QUICKSTART.md` step 2 | Mentions `0004_indexes_and_owner_guards.sql`, which does not exist (the file is `0004_hardening.sql`) | Medium |
-| D3 | `docs/SETUP.md` §1 | `cp .env.example .env.local` at the repo root; the examples are `apps/web/.env.example` and `apps/mobile/.env.example` | Low |
-| D4 | `docs/RELEASE.md` §3 | "all migrations through `0008`" | Medium |
-| D5 | `README.md` "Existing Supabase projects" and `docs/NATIVE.md` step 4 | Stop at `0008` | Medium |
-| D6 | `docs/RELEASE_AUDIT.md` S5 | "All 5 SECURITY DEFINER functions"; migrations define 4 (`handle_new_user`, `delete_my_account`, `register_push_token`, `unregister_push_token`) | Low |
-| D7 | `docs/RELEASE_AUDIT.md` | Says "All 12 modules"; there are now 13 mobile modules (Food & Nutrition) and the planner is *not* virtualised (UX_AUDIT P3) | Low |
-| D8 | `packages/data/src/api.js` (`fireDueReminders` comment) | Says "there is no background server push in this build"; the Edge Function exists | Low |
-| D9 | `packages/data/src/errors.js` | The missing-table message tells users to run migration `0003` only | Low |
-| D10 | `supabase/tests/package.json` | Description mentions "Real-Postgres pgTAP tests live in ./database"; that folder does not exist (real-Postgres tests are in `postgres/`) | Low |
-| D11 | `CHANGELOG.md` | Only `[Unreleased]` and `[1.0.0]` exist although mobile is at `2.3.0` and seven APKs `1.0.0`–`2.3.0` were built; says versions are "mirrored in `apps/web/package.json`" which is still `1.0.0` | Medium |
-| D12 | `README.md` "Honest status" | Predates Food & Nutrition and exercise database; "12 modules" in `CHANGELOG.md` 1.0.0 | Low |
-| D14 | `docs/RELEASE.md` §1 | Refers to `docs/store/STORE_DATA_SAFETY.md`; the file is `docs/legal/STORE_DATA_SAFETY.md` | Low |
-| D13 | Versioning | `apps/mobile/app.config.ts` is `2.3.0` (git tag `v2.3.0`), but tags exist only for `v1.0.0`–`v1.0.2` and `v2.3.0`; APKs `1.1.0`, `2.0.0`, `2.1.0` have no tag and no changelog section | Low |
+| D6 | `docs/RELEASE_AUDIT.md` | A report from November 2026 that is not kept up to date: it counts 5 `SECURITY DEFINER` functions and 12 modules, and there are more of both now | Low |
+| D11 | `CHANGELOG.md` | Everything since `1.0.0` is still under `[Unreleased]`. Releases raise the version by themselves, so which one a change went out in can only be read from git | Low |
+
+D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are fixed (setup, quick start, release and native guides, code comments, the missing-table message, the versions).
 
 ## 2. Bugs and functional gaps
 
