@@ -165,10 +165,12 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
    * @param {Change} change
    */
   async function keep(change) {
+    const who = owner
     const before = ops
     const done = enqueue(change)
     const after = ops
     if (await done) return true
+    if (owner !== who) return false // closed meanwhile (locked, signed out): it is neither on the disk nor in memory
     const mine = after.filter((o) => !before.includes(o))
     const lost = before.filter((o) => !after.includes(o))
     // Accepted by the server in the meantime, or on its way there: then it is saved, or will be.

@@ -13,21 +13,16 @@ const check = ({ data, error, status }) => {
   if (error) throw toAppError(status ? Object.assign(error, { status }) : error)
   return data
 }
+/** `signal`: a request its caller has given up on is cut off, so that it cannot arrive later and undo something newer. */
+const until = (signal, query) => (signal ? query.abortSignal(signal) : query)
 // A row that Row Level Security lets you see but not delete (a module locked by another device or the server's auto-lock) makes a delete
 // report 0 rows instead of an error. Anything the delete did not return is looked up again: still there means it was refused.
 const NOT_DELETED = () => new AppError('This could not be deleted. It may be locked: unlock it and try again.', { code: '42501' })
-const confirmDeleted = async (supabase, table, asked, deleted) => {
+const confirmDeleted = async (supabase, table, asked, deleted, signal) => {
   if (deleted.length >= asked.length) return
   const done = new Set(deleted.map((r) => r.id))
-  const left = check(
-    await supabase
-      .from(table)
-      .select('id')
-      .in(
-        'id',
-        asked.filter((id) => !done.has(id)),
-      ),
-  )
+  const missing = asked.filter((id) => !done.has(id))
+  const left = check(await until(signal, supabase.from(table).select('id').in('id', missing)))
   if (left.length) throw NOT_DELETED()
 }
 const CONFLICT = () => new AppError('This record was changed somewhere else.', { code: 'CONFLICT' })
@@ -66,59 +61,61 @@ export const createSupabaseAdapter = (supabase) => ({
   /** One bounded page of a large list (offset or cursor, sort, filters, search, count). See @lifetrack/core/pagination for the request shape. */
   listPage: (table, params) => guard(() => listPageSupabase(supabase, table, params)),
 
-  insert: (table, rows, { as } = {}) =>
+  insert: (table, rows, { as, signal } = {}) =>
     guard(async () => {
       // user_id is filled by the column default (auth.uid()) and enforced by RLS; the client never sets it. Except for a change that waited on the device
       // (`as` = whose it is): with that, the database itself refuses it when somebody else is signed in by the time it is sent.
       const list = rows.map(({ user_id: _ignored, ...r }) => (as ? { ...r, user_id: as } : r))
-      return check(await supabase.from(table).insert(list).select())
+      return check(await until(signal, supabase.from(table).insert(list).select()))
     }),
 
   /** One row by id, or null. Used by the offline sync engine to look at the server's current version. */
-  get: (table, id) => guard(async () => check(await supabase.from(table).select('*').eq('id', id).maybeSingle()) ?? null),
+  get: (table, id, { signal } = {}) =>
+    guard(async () => check(await until(signal, supabase.from(table).select('*').eq('id', id)).maybeSingle()) ?? null),
 
   /** Rows matching column = value for every key of `match` (RLS already limits them to this user). */
-  find: (table, match) =>
+  find: (table, match, { signal } = {}) =>
     guard(async () => {
       let q = supabase.from(table).select('*')
       for (const [k, v] of Object.entries(match)) q = q.eq(k, v)
-      return check(await q)
+      return check(await until(signal, q))
     }),
 
   // `ifUpdatedAt` makes the write conditional on the row not having changed since the caller last saw it (optimistic concurrency):
   // if it has, nothing is written and a CONFLICT error says so. The timestamp is passed back exactly as the server sent it.
-  update: (table, id, patch, { ifUpdatedAt } = {}) =>
+  update: (table, id, patch, { ifUpdatedAt, signal } = {}) =>
     guard(async () => {
       const { user_id, id: _id, ...clean } = patch
-      if (!ifUpdatedAt) return check(await supabase.from(table).update(clean).eq('id', id).select().single())
-      const rows = check(await supabase.from(table).update(clean).eq('id', id).eq('updated_at', ifUpdatedAt).select())
+      const change = supabase.from(table).update(clean).eq('id', id)
+      if (!ifUpdatedAt) return check(await until(signal, change.select()).single())
+      const rows = check(await until(signal, change.eq('updated_at', ifUpdatedAt).select()))
       if (!rows.length) throw CONFLICT()
       return rows[0]
     }),
 
-  upsert: (table, rows, { onConflict = 'id', ignoreDuplicates = false } = {}) =>
+  upsert: (table, rows, { onConflict = 'id', ignoreDuplicates = false, signal } = {}) =>
     guard(async () => {
       const list = rows.map(({ user_id: _ignored, ...r }) => r)
-      return check(await supabase.from(table).upsert(list, { onConflict, ignoreDuplicates }).select())
+      return check(await until(signal, supabase.from(table).upsert(list, { onConflict, ignoreDuplicates }).select()))
     }),
 
-  remove: (table, id, { ifUpdatedAt } = {}) =>
+  remove: (table, id, { ifUpdatedAt, signal } = {}) =>
     guard(async () => {
-      if (!ifUpdatedAt)
-        return void (await confirmDeleted(supabase, table, [id], check(await supabase.from(table).delete().eq('id', id).select('id'))))
-      const gone = check(await supabase.from(table).delete().eq('id', id).eq('updated_at', ifUpdatedAt).select('id'))
+      const row = supabase.from(table).delete().eq('id', id)
+      if (!ifUpdatedAt) return void (await confirmDeleted(supabase, table, [id], check(await until(signal, row.select('id'))), signal))
+      const gone = check(await until(signal, row.eq('updated_at', ifUpdatedAt).select('id')))
       if (gone.length) return
       // Nothing deleted: the row is already gone (fine), or it changed (or is locked): the caller looks at the row to tell which.
-      const left = check(await supabase.from(table).select('id').eq('id', id))
+      const left = check(await until(signal, supabase.from(table).select('id').eq('id', id)))
       if (left.length) throw CONFLICT()
     }),
 
   // The ids travel in the URL (`id=in.(…)`), so a long list is sent in slices: a few hundred uuids would pass the gateway's URL limit.
-  removeMany: (table, ids) =>
+  removeMany: (table, ids, { signal } = {}) =>
     guard(async () => {
       for (let i = 0; i < ids.length; i += DELETE_SLICE) {
         const slice = ids.slice(i, i + DELETE_SLICE)
-        await confirmDeleted(supabase, table, slice, check(await supabase.from(table).delete().in('id', slice).select('id')))
+        await confirmDeleted(supabase, table, slice, check(await until(signal, supabase.from(table).delete().in('id', slice).select('id'))), signal)
       }
     }),
 

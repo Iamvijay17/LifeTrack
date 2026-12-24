@@ -75,7 +75,8 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
     range(from, to) { this.from = from; this.to = to; return this }
     single() { this.one = true; return this }
     maybeSingle() { this.one = 'maybe'; return this }
-    then(resolve, reject) { return Promise.resolve().then(() => this.run()).then(resolve, reject) }
+    abortSignal(signal) { this.signal = signal; return this }
+    then(resolve, reject) { return Promise.resolve().then(() => (this.signal?.aborted ? { data: null, error: err('', 'AbortError: Aborted'), status: 0 } : this.run())).then(resolve, reject) }
 
     run() {
       const uid = currentUser()
