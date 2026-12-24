@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { sectionOf, skipKey } from '@lifetrack/core/setupCompletion'
 import { openNotificationDrawer } from '@/features/notifications/drawerState'
 import { auth } from '@/services/auth'
+import { saveSettings } from '@/hooks/settingsSave'
 import * as store from '@/hooks/store'
 import { showSmartToast } from './SmartToast'
 import { bannerActions, openSmartModal } from './state'
@@ -62,16 +63,17 @@ export function useBannerActions() {
 
 /**
  * Runs the writes `planSave` made. One at a time, in order; a failure stops the rest and is thrown so the form can say what went wrong and keep what
- * was typed. Goes through the same store as every other screen, so the screens, the completion percentage and the banners update at once.
+ * was typed. `settings` are the ones the writes were planned on. Goes through the same store as every other screen, so the screens, the completion percentage and the banners update at once.
  */
-export async function applySetupOps(ops) {
+export async function applySetupOps(ops, settings) {
   for (const op of ops) {
     if (op.auth === 'display_name') {
       await auth.updateDisplayName(op.value)
       await store.load('profiles')
       const profile = store.peek('profiles')[0]
       if (profile) await store.update('profiles', profile.id, { display_name: op.value }).catch(() => {})
-    } else if (op.op === 'upsert') await store.upsert(op.table, op.row, { onConflict: op.onConflict })
+    } else if (op.table === 'user_settings') await saveSettings(op.row, settings)
+    else if (op.op === 'upsert') await store.upsert(op.table, op.row, { onConflict: op.onConflict })
     else if (op.op === 'insert') await store.insert(op.table, op.row)
   }
 }

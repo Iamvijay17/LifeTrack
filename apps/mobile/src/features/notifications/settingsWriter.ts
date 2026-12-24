@@ -8,7 +8,7 @@ export type SettingsPatch = Partial<Omit<NotificationSettings, 'quiet'>> & { qui
 const plain = (v: unknown): Json => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Json) : {})
 
 interface SettingsStore {
-  load(table: string): Promise<unknown>
+  refetch(table: string): Promise<unknown>
   peek(table: string): Json[]
   upsert(table: string, row: Json, opts: { onConflict: string }): Promise<unknown>
 }
@@ -20,7 +20,7 @@ export function createSettingsWriter(store: SettingsStore) {
   let tail: Promise<unknown> = Promise.resolve()
   const write = (build: (row: Json) => Json) => {
     const run = tail.then(async () => {
-      await store.load('user_settings')
+      await store.refetch('user_settings')
       await store.upsert('user_settings', build(store.peek('user_settings')[0] ?? {}), { onConflict: 'user_id' })
     })
     tail = run.catch(() => {})

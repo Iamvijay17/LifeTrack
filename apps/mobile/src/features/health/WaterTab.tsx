@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { waterByHour, waterHistory } from '@lifetrack/core/healthWellness'
-import { addDays, fmtDay } from '@lifetrack/utils'
+import { addDays, fmtDay, fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
@@ -47,7 +47,7 @@ export function WaterTab({ logs, today, goalMl }: { logs: any[]; today: string; 
             <DateNav date={day} today={today} onChange={setDate} />
             {entries.length === 0 ? <Txt muted>No separate drinks on this day.</Txt> : entries.map((w) => (
               <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 4 }}>
-                <Text style={{ color: colors.foreground, flex: 1 }}>{w.log_time?.slice(0, 5) ?? '—'} · {w.amount_ml} ml</Text>
+                <Text style={{ color: colors.foreground, flex: 1 }}>{fmtTimeOfDay(w.log_time) || '—'} · {w.amount_ml} ml</Text>
                 <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${w.amount_ml} ml`} onPress={() => { setForm({ ml: String(w.amount_ml), time: w.log_time?.slice(0, 5) ?? '' }); setEditing(w) }} />
                 <Button title="Delete" variant="ghost" accessibilityLabel={`Delete ${w.amount_ml} ml`} onPress={async () => { if (await confirm('Delete this water entry?', `${w.amount_ml} ml comes off the day.`)) remove(w) }} />
               </View>

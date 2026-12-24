@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Alert, ScrollView, Text, Vibration, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
-import { fmtDay, fmtDuration, timeStrInTz } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtTimeOfDay, timeStrInTz } from '@lifetrack/utils'
 import { completedCount, dailyFocus, fmtClock, focusMinutes, nextBreak, PRESETS, weekRange } from '@lifetrack/core/focus'
 import { FOCUS_MODE_LABEL, focusMinutesFor, focusSessionName, isValidFocusMinutes, parseFocusTarget } from '@lifetrack/core/focusTimer'
 import { api, store } from '../../../src/data/client'
@@ -142,7 +142,7 @@ export default function Focus() {
                   <View accessibilityLabel={s.completed ? 'completed' : 'stopped early'} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: s.completed ? colors.success : colors.warning }} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{name || 'Focus'}{s.label && s.label !== name ? ` — ${s.label}` : ''}</Text>
-                    <Txt variant="small" muted>{timeStrInTz(s.started_at, settings.timezone)} · {Math.round(s.actual_seconds / 60)} of {s.planned_minutes} min{s.completed ? '' : ' (stopped early)'}</Txt>
+                    <Txt variant="small" muted>{fmtTimeOfDay(timeStrInTz(s.started_at, settings.timezone))} · {Math.round(s.actual_seconds / 60)} of {s.planned_minutes} min{s.completed ? '' : ' (stopped early)'}</Txt>
                   </View>
                   <Button title="Delete" variant="ghost" onPress={async () => { if (await confirm('Delete this session?')) remove(s.id) }} />
                 </View>

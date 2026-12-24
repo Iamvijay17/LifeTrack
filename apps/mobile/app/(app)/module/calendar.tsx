@@ -29,7 +29,7 @@ const CONTEXT = ['interview_events', 'job_applications', 'reminders', 'goals', '
 export default function Calendar() {
   const { colors } = useTheme()
   const router = useRouter()
-  const params = useLocalSearchParams<{ date?: string }>()
+  const params = useLocalSearchParams<{ date?: string; on?: string }>()
   const today = useToday()
   const nowMs = useNow(60_000)
   const { settings } = useSettings()
@@ -55,12 +55,16 @@ export default function Calendar() {
 
   const [details, setDetails] = useState<any | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
-  // The day in a link is the event's UTC day; its own is the one it is shown on here. A repeating event opens on its first time that was not cancelled.
+  // The day in a link from the search is the event's UTC day; its own is the one it is shown on here. A repeating event opens on its first time that was not
+  // cancelled, or on the one the link names (`on`, from Home).
   useOpenRecord(core, {
     event: { rows: core.data.calendar_events, open: (e) => {
       const day = localDayMinutes(Date.parse(e.starts_at), e.timezone || tz).date
-      const item = buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions } as any, { from: day, to: addDays(day, 400), tz, today, nowMs })[0]
-      setPicked(item?.date ?? day)
+      const between = (from: string, to: string): any[] => buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions } as any, { from, to, tz, today, nowMs })
+      const near = isValidDay(params.on) ? params.on : null
+      const named = near && isValidDay(params.date) ? between(addDays(params.date, -1), addDays(params.date, 1)).find((i) => i.occurrenceDate === near) : null
+      const item = named ?? between(day, addDays(day, 400))[0]
+      setPicked(named ? params.date! : item?.date ?? day)
       setDetails(item ?? null)
     } },
   })

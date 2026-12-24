@@ -35,6 +35,6 @@ describe('Health insights on the phone', () => {
     await show([])
     await fireEvent(screen.getByLabelText('Weekly recap reminder'), 'valueChange', true)
     await fireEvent.press(screen.getByLabelText('Save reminder'))
-    expect(mockSave).toHaveBeenCalledWith({ habit_prefs: { health_recap: { on: true, weekday: 1, time: '09:00' } } })
+    expect(mockSave).toHaveBeenCalledWith({ habit_prefs: { health_recap: { on: true, weekday: 1, time: '09:00' } } }, expect.anything())
   })
 })

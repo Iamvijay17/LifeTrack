@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, Easing, Pressable, RefreshControl, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { withAlpha, type ModuleName } from '@lifetrack/design-tokens'
-import { addDays, addMonths, fmtDay, isValidDay, parseDay } from '@lifetrack/utils'
+import { addDays, addMonths, fmtClock, fmtDay, fmtTimeOfDay, getDisplayPrefs, isValidDay, parseDay } from '@lifetrack/utils'
 import { useTheme } from '../providers/ThemeProvider'
 import { useSettings } from '../hooks/useSettings'
 import { Button, Txt } from './index'
@@ -91,11 +91,14 @@ export function EmptyState({ title, description, action, icon = 'sparkles-outlin
   )
 }
 
-/** Loading / error / content gate with retry. */
-export function DataGate({ loading, error, onRetry, children }: { loading: boolean; error: Error | null; onRetry: () => void; children: ReactNode }) {
+/**
+ * Loading / error / content gate with retry. `fill`: the content is a list that scrolls by itself, so it gets exactly the room that is left on the screen.
+ * Without it the wrapper grows as tall as the list, nothing scrolls, and the rows below the edge cannot be reached. Leave it out inside a ScrollView.
+ */
+export function DataGate({ loading, error, onRetry, fill = false, children }: { loading: boolean; error: Error | null; onRetry: () => void; fill?: boolean; children: ReactNode }) {
   if (loading) {
     return (
-      <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ gap: 12 }}>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ gap: 12, paddingHorizontal: fill ? 16 : 0 }}>
         <Skeleton height={96} radius={18} />
         <View style={{ flexDirection: 'row', gap: 10 }}><Skeleton height={76} width="48%" radius={14} /><Skeleton height={76} width="48%" radius={14} /></View>
         <Skeleton height={140} radius={18} />
@@ -103,15 +106,17 @@ export function DataGate({ loading, error, onRetry, children }: { loading: boole
     )
   }
   if (error) return <EmptyState icon="cloud-offline-outline" title="Could not load" description={error.message} action={{ label: 'Try again', onPress: onRetry }} />
-  return <FadeIn style={{ gap: 14 }}>{children}</FadeIn>
+  return <FadeIn style={fill ? { flex: 1 } : { gap: 14 }}>{children}</FadeIn>
 }
 
 export const pullToRefresh = (refreshing: boolean, onRefresh: () => void) => <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
 
-/** Previous / next day with a "Today" shortcut. */
-export function DateNav({ date, today, onChange }: { date: string; today: string; onChange: (d: string) => void }) {
+/** Previous / next day with a "Today" shortcut. With `pickTitle`, a tap on the day opens the calendar under that title, to go to any date. */
+export function DateNav({ date, today, onChange, pickTitle }: { date: string; today: string; onChange: (d: string) => void; pickTitle?: string }) {
   const { colors } = useTheme()
+  const [picking, setPicking] = useState(false)
   const isToday = date === today
+  const title = isToday ? 'Today' : fmtDay(date, 'EEE, d MMM yyyy')
   const btn = (label: string, a11y: string, to: string) => (
     <PressableScale accessibilityRole="button" accessibilityLabel={a11y} onPress={() => onChange(to)} hitSlop={6} scaleTo={0.92}
       style={{ width: 44, height: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' }}>
@@ -121,9 +126,14 @@ export function DateNav({ date, today, onChange }: { date: string; today: string
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       {btn('‹', 'Previous day', addDays(date, -1))}
-      <Text accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', color: colors.foreground, fontWeight: '600' }}>{isToday ? 'Today' : fmtDay(date, 'EEE, d MMM yyyy')}</Text>
+      {pickTitle ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${title}. ${pickTitle}`} accessibilityLiveRegion="polite" onPress={() => setPicking(true)} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+          <Text style={{ textAlign: 'center', color: colors.foreground, fontWeight: '600' }}>{title}  ▾</Text>
+        </Pressable>
+      ) : <Text accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', color: colors.foreground, fontWeight: '600' }}>{title}</Text>}
       {btn('›', 'Next day', addDays(date, 1))}
       {!isToday ? <Button title="Today" variant="ghost" onPress={() => onChange(today)} /> : null}
+      {pickTitle ? <CalendarSheet visible={picking} title={pickTitle} value={date} today={today} onClose={() => setPicking(false)} onPick={(d) => { onChange(d); setPicking(false) }} /> : null}
     </View>
   )
 }
@@ -132,11 +142,10 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /** In-app month calendar sheet. `value` / result are 'yyyy-MM-dd'. */
-function CalendarSheet({ visible, title, value, onClose, onPick, onClear }: { visible: boolean; title: string; value: string; onClose: () => void; onPick: (v: string) => void; onClear?: () => void }) {
+function CalendarSheet({ visible, title, value, today = ymd(new Date()), onClose, onPick, onClear }: { visible: boolean; title: string; value: string; today?: string; onClose: () => void; onPick: (v: string) => void; onClear?: () => void }) {
   const { colors } = useTheme()
   const { settings } = useSettings()
   const weekStart = Number(settings.week_starts_on) === 0 ? 0 : 1
-  const today = ymd(new Date())
   const base = isValidDay(value) ? parseDay(value) : new Date()
   const [view, setView] = useState({ y: base.getFullYear(), m: base.getMonth() })
   useEffect(() => { if (visible) setView({ y: base.getFullYear(), m: base.getMonth() }) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -284,25 +293,26 @@ export function TimeField({ label, value, onChange, error, clearable }: { label:
   const [open, setOpen] = useState(false)
   const [h, m] = (value || '09:00').split(':')
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
-  const grid = (items: string[], current: string, pick: (v: string) => void, name: string) => (
+  const hour = (v: string) => (getDisplayPrefs().time === '12h' ? fmtClock(Number(v) * 60).replace(':00', '') : v) // "6 PM" or "18"
+  const grid = (items: string[], current: string, pick: (v: string) => void, name: string, text = (v: string) => v) => (
     <View style={{ gap: 6 }}>
       <Text style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{name}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{items.map((v) => <Chip key={v} label={v} selected={v === current} onPress={() => pick(v)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{items.map((v) => <Chip key={v} label={text(v)} selected={v === current} onPress={() => pick(v)} />)}</View>
     </View>
   )
   return (
     <View style={{ gap: 6, flex: 1 }}>
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>{label}</Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value || 'not set'}`} onPress={() => setOpen(true)}
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${fmtTimeOfDay(value) || 'not set'}`} onPress={() => setOpen(true)}
           style={{ flex: 1, minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : colors.border, backgroundColor: colors.surface2, paddingHorizontal: 12, justifyContent: 'center' }}>
-          <Text style={{ color: value ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>{value || 'Not set'}</Text>
+          <Text style={{ color: value ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>{fmtTimeOfDay(value) || 'Not set'}</Text>
         </Pressable>
         {clearable && value ? <Button title="Clear" variant="ghost" onPress={() => onChange('')} /> : null}
       </View>
       {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text> : null}
       <Sheet visible={open} title={label} onClose={() => setOpen(false)} footer={<Button title="Done" onPress={() => setOpen(false)} />}>
-        {grid(HOURS, h, (v) => onChange(`${v}:${m}`), 'Hour')}
+        {grid(HOURS, h, (v) => onChange(`${v}:${m}`), 'Hour', hour)}
         {grid(minutes, m, (v) => onChange(`${h}:${v}`), 'Minute')}
       </Sheet>
     </View>

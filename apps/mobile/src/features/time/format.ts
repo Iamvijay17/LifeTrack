@@ -1,10 +1,10 @@
 import { dayWindow } from '@lifetrack/core/timeAudit'
-import { fmtDuration } from '@lifetrack/utils'
+import { fmtDuration, fmtTimeOfDay } from '@lifetrack/utils'
 
-/** "09:30" in the person's time zone. */
+/** "09:30" in the person's time zone: the form a time field holds. */
 export const clock = (ms: number, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
-/** The wall-clock time `minutes` after the start of a local day (right on a daylight-saving day too). */
-export const clockAt = (date: string, minutes: number, tz: string) => clock(dayWindow(date, tz).from + minutes * 60_000, tz)
+/** The wall-clock time `minutes` after the start of a local day (right on a daylight-saving day too), written the way the person chose. */
+export const clockAt = (date: string, minutes: number, tz: string) => fmtTimeOfDay(clock(dayWindow(date, tz).from + minutes * 60_000, tz))
 /** A figure in minutes for people. `null` (no data) is a dash, never "0m". */
 export const mins = (v: number | null | undefined) => (v == null ? '—' : fmtDuration(Math.round(v)))
 export const hoursOf = (v: number | null | undefined) => (v == null ? null : Math.round((v / 60) * 10) / 10)

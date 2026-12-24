@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Pressable, Text, View } from 'react-native'
 import { fmtDay } from '@lifetrack/utils'
 import { BILL_FILTERS, SUBSCRIPTION_CATEGORY, billGroups, billTotals, isBill, monthlyPaise, paidOn } from '@lifetrack/core/bills'
@@ -16,8 +16,11 @@ import { RecurringRuleForm } from './forms'
 type Filter = 'all' | 'bills' | 'subscriptions'
 const day = (d: string) => fmtDay(d, 'd MMM yyyy')
 
-/** Finance → Bills: the recurring expenses by due date, what they add up to, and recording a payment before the app does. The same rules as the web (core/bills.js). */
-export function Bills({ transactions, today, money }: { transactions: any[]; today: string; money: (p: number) => string }) {
+/**
+ * Finance → Bills: the recurring expenses by due date, what they add up to, and recording a payment before the app does. The same rules as the web (core/bills.js).
+ * `openId` opens that bill's sheet as a tap on it does; `onOpened` is called once it has.
+ */
+export function Bills({ transactions, today, money, openId, onOpened }: { transactions: any[]; today: string; money: (p: number) => string; openId?: string | null; onOpened?: () => void }) {
   const { colors } = useTheme()
   const { rows, loading, error, refetch } = useTable('recurring_rules')
   const [filter, setFilter] = useState<Filter>('all')
@@ -26,6 +29,12 @@ export function Bills({ transactions, today, money }: { transactions: any[]; tod
   const totals: any = useMemo(() => billTotals(rows), [rows])
   const groups: any[] = useMemo(() => billGroups(rows, transactions, today, filter), [rows, transactions, today, filter])
   const hasBills = rows.some(isBill)
+  useEffect(() => {
+    if (!openId || loading) return
+    setFilter('all')
+    setMenu((billGroups(rows, transactions, today) as any[]).flatMap((g) => g.rows).find((b) => b.rule.id === openId) ?? null)
+    onOpened?.()
+  }, [openId, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [toggle] = useAction((rule: any) => api.toggleRecurringRule(rule, today))
   const [cancel] = useAction((rule: any) => api.cancelRecurringRule(rule, today))

@@ -227,6 +227,6 @@ describe('the home agenda', () => {
     expect(screen.getByText('1 of 2 done')).toBeTruthy()
     expect(within(row).getByText('Standup')).toBeTruthy()
     await press(row)
-    expect(mockNavigate).toHaveBeenCalledWith('/module/calendar?date=2026-12-23')
+    expect(mockNavigate).toHaveBeenCalledWith('/module/calendar?date=2026-12-23&on=2026-12-23')
   })
 })

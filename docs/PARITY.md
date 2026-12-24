@@ -7,8 +7,8 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 
 | Web route | Mobile screen | Status | Deliberate differences |
 |---|---|---|---|
-| `/` Dashboard | Dashboard tab | ✅ | Quick actions open the same forms in sheets; no global FAB. Upcoming links open the module rather than the exact record. No Undo toast after completing a task. The Today list is the same on both, calendar events included; on mobile a ticked task can be un-ticked in the list. |
-| `/planner` | Planner tab | ✅ | Sectioned list; actions via a sheet instead of a hover menu. "Move to today" and jump-to-date are web-only for now. |
+| `/` Dashboard | Dashboard tab | ✅ | Quick actions open the same forms in sheets; no global FAB. A row in Today or Upcoming opens the record itself; on the web most rows open its page or day. Completing a task offers Undo on both, except for a repeating task. The Today list is the same on both, calendar events included; on mobile a ticked task can be un-ticked in the list. |
+| `/planner` | Planner tab | ✅ | Sectioned list; actions via a sheet instead of a hover menu. Tap the day to go to any date. "Move to tomorrow" and "Move to next week" are web-only for now. |
 | `/calendar` | More → Calendar | ✅ | Month with a list of the chosen day; no week, hour-grid or agenda view, drag, search, filters, unscheduled tray or Calendar settings (the web's settings are respected). Challenge days are web-only. Creating, editing, repeat scopes and deleting use the same shared code ([CALENDAR.md](CALENDAR.md) §9). |
 | `/habits` | Habits tab | ✅ | Heatmap shows 20 weeks (web 26) to fit a phone; scrolls horizontally. |
 | `/focus` | More → Focus Timer | ✅ | Timer state is per device (as on web). The end of a timer also sends a local notification when the app is not open. |
@@ -20,7 +20,7 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 | `/finance` | Finance tab | ✅ | Filters are chips (no from/to date inputs); CSV download is web-only. Bills & subscriptions is a tab on both. |
 | `/notes` | More → Notes & Journal | ✅ | A note opened from search, or from a link that names it, opens on both; a journal entry opens on its day on the phone. |
 | `/analytics` | More → Analytics | ✅ | Charts have accessibility summaries instead of hover tooltips. |
-| `/settings` | More → Settings | ✅ | Includes in-app account deletion (App Store requirement). |
+| `/settings` | More → Settings | ✅ | Includes in-app account deletion (App Store requirement). The date and time format is chosen on the web; the phone and its home screen widget follow it. |
 | `/reports` | — | ⏸ not built | Planned as a light add-on (folded into Analytics). |
 | `/export` (JSON backup/restore, CSV) | — | ⏸ not built | Desktop-oriented; planned as a later add-on. |
 | `/notifications` (inbox, reminders, preferences) | More → Notifications & Reminders | ✅ | Inbox, snooze, dismiss, History with search, priorities, quiet hours, smart-notification times and categories on both ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). The phone adds a per-device **push** toggle (see `docs/NATIVE.md`). Web only: the drawer, priority and status filters, sorting, swipe, and making the nudges from other modules (they show on both). |
@@ -30,5 +30,5 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 | `/security` (app lock, fingerprint / face unlock, change password, sessions) | More → Security & Privacy (App lock, Fingerprint & face unlock, Where you're signed in) | ✅ except change password | The phone has the same app lock: a lock screen **instead of** the app, PIN keypad, auto-lock (leaving the app, idle, coming back), heartbeat, *Lock now*, *Forgot PIN*, the session list, and it unlocks **its own session**, so a phone no longer needs to be marked *trusted*. Fingerprint / face unlock uses the platform's primitives (Android BiometricPrompt + Keystore, iOS LocalAuthentication + Keychain) through the `device-key` Edge Function, **not** WebAuthn passkeys: a web passkey does not unlock a phone and a phone's key does not unlock a browser. Differences: **change password** (current password checked, strength meter, other devices signed out) is web-only; there is no *Trust* button on the phone (it is not needed; an existing *trusted* mark can be withdrawn); the biometric key is released into the app's memory to sign ([APP_SECURITY.md](APP_SECURITY.md) §9.2). Built and tested without a device; not yet run on one (§9.3). |
 
 ## Not verified without a device
-Layout, keyboard behaviour in sheets, native date/time pickers, SecureStore session persistence, deep links and
-Realtime sync have only been verified by typecheck, unit/flow tests and Metro bundling — not on a phone.
+Layout, keyboard behaviour in sheets, native date/time pickers, SecureStore session persistence and deep links were checked on an Android 12 emulator on
+24 December 2026 ([NATIVE.md](NATIVE.md) lists what was tried), not on a real phone or on iOS. Realtime sync has only been verified by typecheck, tests and bundling.

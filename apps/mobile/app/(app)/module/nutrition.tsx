@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
-import { eachDay, fmtDay, monthEnd, monthStart, timeStrInTz } from '@lifetrack/utils'
+import { eachDay, fmtDay, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz } from '@lifetrack/utils'
 import {
   MEAL_LABEL, analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, frequentFoods, guessMeal, missingDays,
   categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, toggleFavorite as toggleFav, viewRange, waterDay, weeklyTrend,
@@ -42,7 +42,7 @@ function EntryRow({ entry, onPress }: { entry: any; onPress: () => void }) {
     <Pressable accessibilityRole="button" accessibilityLabel={`${entry.name}, ${Math.round(entry.kcal)} calories. Actions`} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 56, paddingVertical: 6 }}>
       <View style={{ flex: 1 }}>
         <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500', fontSize: 16 }}>{entry.name}</Text>
-        <Txt variant="small" muted>{q === 1 ? entry.serving_label : `${q} × ${entry.serving_label}`}{entry.log_time ? ` · ${entry.log_time.slice(0, 5)}` : ''}</Txt>
+        <Txt variant="small" muted>{q === 1 ? entry.serving_label : `${q} × ${entry.serving_label}`}{entry.log_time ? ` · ${fmtTimeOfDay(entry.log_time)}` : ''}</Txt>
         <Txt variant="small" muted>P {round(entry.protein_g)} · C {round(entry.carbs_g)} · F {round(entry.fat_g)}</Txt>
       </View>
       <Text style={{ color: colors.foreground, fontWeight: '700' }}>{Math.round(entry.kcal)}<Text style={{ color: colors.mutedForeground, fontWeight: '400', fontSize: 12 }}> kcal</Text></Text>

@@ -4,6 +4,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay, formatMoney, monthKey, monthStart, paiseToInput } from '@lifetrack/utils'
 import { chartPalette, colors as tokens } from '@lifetrack/design-tokens'
+import { isBill } from '@lifetrack/core/bills'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
 import { DEFAULT_PERIOD, activeFilterCount, bucketSeries, bucketUnit, budgetAlert, budgetMonthOf, budgetTone, change, filterTransactions, financeMonth, inPeriod, monthPeriod, resolvePeriod, savingsGoalPercent, savingsShareOfIncome, shiftPeriod, signFor, totals, transactionStats, trendWindow, TYPE_TONE } from '@lifetrack/core/finance'
 import { api, store } from '../../../src/data/client'
@@ -42,7 +43,8 @@ export default function Finance() {
   const money = (p: number, o?: { compact?: boolean }) => formatMoney(p, settings.currency, o)
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('transactions', 'budgets', 'savings_goals')
   // Read on its own: until migration 0008 is applied the table is missing, and that must not take the whole screen down.
-  const { rows: ruleRows, refetch: refetchRules } = useTable('recurring_rules')
+  const ruleTable = useTable('recurring_rules')
+  const { rows: ruleRows, refetch: refetchRules } = ruleTable
   const rules: any[] = useMemo(() => sortRules(ruleRows), [ruleRows])
   const [txForm, setTxForm] = useState<{ open: boolean; txn: any | null; type: TxType }>({ open: false, txn: null, type: 'expense' })
   const [txMenu, setTxMenu] = useState<any | null>(null)
@@ -52,6 +54,7 @@ export default function Finance() {
   const [funds, setFunds] = useState<any | null>(null)
   const [ruleForm, setRuleForm] = useState<{ open: boolean; rule: any | null }>({ open: false, rule: null })
   const [ruleMenu, setRuleMenu] = useState<any | null>(null)
+  const [bill, setBill] = useState<string | null>(null) // to open on the Bills tab
   // The dates and the filters are separate, so moving between months keeps the filters.
   const [period, setPeriod] = useState(DEFAULT_PERIOD as { preset: string; shift: number; from: string; to: string })
   const [filters, setFilters] = useState(EMPTY_FILTERS)
@@ -61,7 +64,11 @@ export default function Finance() {
   const changePeriod = (p: typeof period) => { setPeriod(p); setLimit(PAGE) }
   const changeFilters = (f: typeof filters) => { setFilters(f); setLimit(PAGE) }
   const clearFilters = () => changeFilters(EMPTY_FILTERS)
-  useOpenRecord({ loading, unconfirmed, error, refetch }, { transaction: { rows: data.transactions, open: (r) => { setView('overview'); clearFilters(); changePeriod(monthPeriod(r.txn_date, today) as typeof period); setTxMenu(r) } } })
+  useOpenRecord({ loading, unconfirmed, error, refetch }, {
+    transaction: { rows: data.transactions, open: (r) => { setView('overview'); clearFilters(); changePeriod(monthPeriod(r.txn_date, today) as typeof period); setTxMenu(r) } },
+    // What repeats is a bill when it is money out; income that repeats has its sheet on the overview.
+    recurring: { rows: ruleRows, from: ruleTable, name: 'recurring transaction', open: (r) => { if (isBill(r)) { setView('bills'); setBill(r.id) } else { setView('overview'); setRuleMenu(r) } } },
+  })
 
   const all: any[] = data.transactions
   const weekStartsOn = Number(settings.week_starts_on ?? 1)
@@ -128,7 +135,7 @@ export default function Finance() {
         </View>
         <Segmented value={view} options={[{ value: 'overview', label: 'Overview' }, { value: 'bills', label: 'Bills & subscriptions' }]} onChange={setView} />
         <DataGate loading={loading} error={error} onRetry={refetch}>
-          {view === 'bills' ? <Bills transactions={all} today={today} money={money} /> : (<>
+          {view === 'bills' ? <Bills transactions={all} today={today} money={money} openId={bill} onOpened={() => setBill(null)} /> : (<>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             {resolved.canShift ? <Button title="‹" accessibilityLabel="Previous period" variant="ghost" onPress={() => changePeriod(shiftPeriod(period, -1))} /> : null}
             <Text accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', color: colors.foreground, fontWeight: '600' }}>{resolved.label}</Text>

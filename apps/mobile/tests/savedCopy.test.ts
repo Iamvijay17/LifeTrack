@@ -1,7 +1,7 @@
 import { webcrypto } from 'node:crypto'
 import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { COPY_VERSION, createFirstLoad, createSavedCopy, rebase, refusedByServer, sameRows, type Cipher, type CopyVault } from '../src/data/savedCopy'
+import { COPY_VERSION, createFirstLoad, createSavedCopy, refusedByServer, sameRows, type Cipher, type CopyVault } from '../src/data/savedCopy'
 import { createQueryStore, tableKey, type DbAdapter, type Row } from '../src/data/queryStore'
 import { createNotificationActions } from '../src/features/notifications/actions'
 
@@ -35,7 +35,8 @@ function phone() {
     create: async (v, uid) => { const raw = webcrypto.getRandomValues(new Uint8Array(32)); keys.record = { v, uid, raw }; return cipherOf(raw) },
     destroy: async () => { keys.record = null },
   }
-  return { disk, keys, files, vault, open: () => createSavedCopy({ files, vault, delayMs: 1, now: () => 1000 }) }
+  const clock = { now: 1000 }
+  return { disk, keys, files, vault, clock, open: () => createSavedCopy({ files, vault, delayMs: 1, now: () => clock.now }) }
 }
 type Saved = ReturnType<typeof createSavedCopy>
 const T: Row[] = [{ id: 'a', title: 'Secret plan', updated_at: '1' }]
@@ -79,6 +80,20 @@ describe('saved copy: restore', () => {
     s.confirmed('tasks', T)
     await settle()
     expect(p.files.write).toHaveBeenCalledTimes(1)
+  })
+  it('rows the server confirms unchanged an hour later are saved with the new time, so "data saved ..." is not weeks old', async () => {
+    await saveOnce(p)
+    const s = start(p)
+    const copy = (await ask(s))!
+    p.clock.now += 59 * 60_000
+    s.confirmed('tasks', copy.rows)
+    await settle()
+    expect(p.files.write).toHaveBeenCalledTimes(1)
+    p.clock.now += 60_000
+    s.confirmed('tasks', copy.rows)
+    await settle()
+    expect(p.files.write).toHaveBeenCalledTimes(2)
+    expect(await ask(start(p))).toEqual({ rows: T, savedAt: p.clock.now })
   })
   it('steps aside when the server answers first or in between', async () => {
     await saveOnce(p)
@@ -379,13 +394,5 @@ describe('helpers', () => {
     expect(sameRows([{ id: 'a', x: 1 }], [{ id: 'a', x: 2 }])).toBe(false)
     expect(sameRows([{ id: 'a' }], [{ id: 'b' }])).toBe(false)
     expect(sameRows([], [{ id: 'b' }])).toBe(false)
-  })
-  it('rebase carries over only what was changed', () => {
-    const old = { prefs: { a: 1, b: { x: 1, y: 1 }, gone: 1 }, theme: 'dark' }
-    const current = { prefs: { a: 2, b: { x: 1, y: 9 }, gone: 1, added: 3 }, theme: 'light' }
-    expect(rebase({ prefs: { a: 1, b: { x: 5, y: 1 } }, theme: 'system' }, old, current))
-      .toEqual({ prefs: { a: 2, b: { x: 5, y: 9 }, added: 3 }, theme: 'system' })
-    expect(rebase({ theme: 'dark', other: 1 }, old, current)).toEqual({ theme: 'light', other: 1 }) // a form sends untouched fields too
-    expect(rebase({ prefs: { a: 1 }, list: [1] }, {}, { prefs: { z: 1 }, list: [2] })).toEqual({ prefs: { z: 1, a: 1 }, list: [1] })
   })
 })

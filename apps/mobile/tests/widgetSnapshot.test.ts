@@ -23,6 +23,10 @@ describe('buildSnapshot', () => {
     ])
     expect([s.done, s.total]).toEqual([1, 4])
   })
+  it('writes times on the clock the account chose, without the app being open', () => {
+    const time = (appearance_prefs?: object) => buildSnapshot(rows({ tasks: [task('a', { start_time: '18:05:00' })], user_settings: [{ appearance_prefs }] }), NOW).items[0]!.time
+    expect([time({ time_format: '12h' }), time({ time_format: '24h' }), time({ time_format: 'auto' }), time()]).toEqual(['6:05 PM', '18:05', '18:05', '18:05'])
+  })
   it("water is never less than the day's drinks, whatever health_logs says", () => {
     const water = [{ log_date: D, amount_ml: 250 }, { log_date: D, amount_ml: 500 }, { log_date: '2026-12-22', amount_ml: 900 }]
     expect(buildSnapshot(rows({ water_logs: water, health_logs: [{ log_date: D, water_ml: 100 }] }), NOW).waterMl).toBe(750)

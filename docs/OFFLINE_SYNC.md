@@ -48,7 +48,7 @@ Changed: `hooks/store.js` (queue instead of roll back on connection loss, overla
    - edited here, deleted elsewhere → restore my version, or let it stay deleted;
    - deleted here, edited elsewhere → keep it, or delete anyway;
    - keyed upserts (journal day, habit log, settings) resolve to insert-or-edit with the same rules; a row another device created for the same key while offline is a conflict, not an overwrite.
-   - `notification_settings` and `notification_prefs` are compared key by key (`MERGE_COLUMNS`): changes to different settings are both kept, the same setting changed on two devices is a conflict. A settings change made while earlier ones are still waiting goes behind them.
+   - Settings kept as JSON (`MERGE_COLUMNS`: notifications, `habit_prefs`, calendar, workout plan, focus, saved reports, look) are compared key by key, and lists of things with ids (quick-log reminders, saved reports) item by item: changes to different settings are both kept, the same setting changed on two devices is a conflict. A settings change made while earlier ones are still waiting goes behind them. Online saves follow the same rule: `saveSettings` (`hooks/settingsSave.js`, on the phone `hooks/useSettings.ts`) reads the account's row first and lays only what the person changed over it.
    - Choosing "mine" re-sends against the server row as it is *now*, so even that cannot overwrite something newer.
 8. **Sync status** – header pill (offline with count, waiting, syncing, needs attention, sign in), offline banner, Sync Center with last-synced time and per-change status; the existing "All changes saved" indicator is untouched.
 9. **No duplicate submissions** – every insert carries its final id; a repeat that hits "already exists" and finds the row counts as done; a single flush per tab (single-flight) and per browser (Web Locks); realtime echoes of rows with waiting changes are ignored; the outbox entry is removed only after the server confirms.
@@ -125,7 +125,9 @@ refreshes it in the background (`apps/mobile/src/data/savedCopy.ts`, device part
   `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
 - **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
   `useSettings().row` stays null until the server has confirmed it. A new background job belongs in there too.
-- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is. A refusal by the server removes it.
+- **No connection:** Home keeps the copy, with one line at the bottom saying how old it is (the oldest table on it; the time follows the server's last answer, at
+  most an hour behind). A refusal by the server removes it. When the connection goes while the app is open, every screen keeps what it had loaded and the same line
+  says since when (`src/data/lostConnection.ts`); only a screen with nothing loaded shows the error.
 - **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
 - **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
   fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.

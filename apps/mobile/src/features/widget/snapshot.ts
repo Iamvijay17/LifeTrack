@@ -8,6 +8,7 @@ import { activeDates } from '@lifetrack/core/progress'
 import { dailyScore } from '@lifetrack/core/score'
 import { activeDayStreak } from '@lifetrack/core/streaks'
 import { dateStrInTz } from '@lifetrack/utils'
+import { timeFor } from '../../lib/displayPrefs'
 
 /** The tables the widget is computed from. */
 export const WIDGET_TABLES = [
@@ -23,6 +24,7 @@ export const SCORE_DAYS = 7
 /** Rows kept in a snapshot. More never fit on a home screen; the counts still cover everything. */
 const MAX_ITEMS = 20
 
+/** `time` as the account writes it (12 or 24 hours), ready to show. */
 export interface WidgetItem { id: string; kind: 'task' | 'habit'; title: string; time: string | null; done: boolean }
 export interface WidgetSnapshot {
   /** The day this is about, in the account's timezone. */
@@ -53,7 +55,7 @@ export function buildSnapshot(rows: WidgetRows, nowMs: number): WidgetSnapshot {
   // Only tasks and habits: the other things on the agenda cannot be completed with a tap.
   const agenda: any = todayAgenda({ tasks, habits, habitLogs }, { today, tz, weekStartsOn: settings.week_starts_on })
   const items: WidgetItem[] = [...agenda.timed, ...agenda.anytime, ...agenda.done]
-    .map((i: any) => ({ id: i.refId, kind: i.kind, title: String(i.title ?? ''), time: i.time ?? null, done: i.done }))
+    .map((i: any) => ({ id: i.refId, kind: i.kind, title: String(i.title ?? ''), time: i.time ? timeFor(settings, i.time) : null, done: i.done }))
   const scoreFor = (date: string) => dailyScore({
     date, tasks, habits, habitLogs, sessions, workouts, health: healthOn(date), applications: rows.job_applications, interviews: rows.interview_events, settings, tz,
   } as any)

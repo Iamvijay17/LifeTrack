@@ -76,7 +76,7 @@ function MissingInfoForm({ sectionKey }) {
     if (!ok) return setErrors(found)
     setErrors({})
     const ops = planSave(section.key, clean, { settings: setup.snapshot.settings, today })
-    await applySetupOps(ops)
+    await applySetupOps(ops, setup.snapshot.settings)
     // What was typed is now the answer, so any earlier "don't ask again" for these fields no longer applies.
     const wasSkipped = keys.map((k) => skipKey(section.key, k)).filter((k) => setup.state.skipped[k]?.on)
     if (wasSkipped.length) bannerActions.skip(wasSkipped, false)

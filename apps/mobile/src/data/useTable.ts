@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { redated, useDisplayVersion } from '../lib/displayPrefs'
 import { useListMotion } from '../ui/motion'
 import { listTable } from './client'
 import { FreshOnly } from './freshOnly'
@@ -18,7 +19,8 @@ export function useTable<T extends Row = Row>(table: string) {
   const missing = !freshOnly && q.data === undefined
   useEffect(() => { if (missing) savedCopy.want(table) }, [missing, table])
   const copy = q.data === undefined ? saved : undefined
-  const rows = (q.data ?? copy?.rows ?? EMPTY) as T[]
+  useDisplayVersion()
+  const rows = redated((q.data ?? copy?.rows ?? EMPTY) as T[])
   useListMotion(q.data === undefined && !copy ? undefined : rows.length)
   return { rows, loading: q.isLoading && !copy, error: copy ? null : errorToShow(q), refetch: q.refetch, fetching: q.isFetching, unconfirmed: !!copy }
 }
