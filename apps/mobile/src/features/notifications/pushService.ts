@@ -80,6 +80,9 @@ export function createPushService(d: PushDeps) {
       return r
     },
 
+    /** The person turned push off for this device (not: never chose). */
+    turnedOff: async () => (await d.storage.getItem(FLAG_KEY)) === 'off',
+
     /** User turned push off for this device: stop pushes here and remember the choice. */
     async disable() {
       await this.unregister()

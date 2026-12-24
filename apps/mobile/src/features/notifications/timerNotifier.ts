@@ -1,5 +1,6 @@
 // Keeps exactly one OS notification scheduled for the end of the running focus timer. Dependencies injected for tests.
 import { remainingSeconds } from '@lifetrack/core/focus'
+import { isSnoozeAlert } from './snoozeAlerts'
 
 export interface TimerLike { mode: 'focus' | 'short_break' | 'long_break'; plannedMinutes: number; endsAt: number | null }
 export interface TimerNotifierDeps {
@@ -18,10 +19,13 @@ export function timerNotificationContent(t: TimerLike) {
     : { title: 'Break over', body: 'Ready for the next focus block?', data: { kind: 'timer', link: '/focus' } }
 }
 
-/** Whether (and how) to show an incoming notification. Timer alerts are suppressed in the foreground (the app already alerts). */
-export function presentationFor(data: unknown, appState: string) {
+/**
+ * Whether (and how) to show an incoming notification. Timer alerts are suppressed in the foreground (the app already alerts), and so is the end of a
+ * snooze when `inApp`: the signed-in, unlocked app is on screen to say it itself.
+ */
+export function presentationFor(data: unknown, appState: string, inApp = false) {
   const isTimer = !!data && typeof data === 'object' && (data as { kind?: unknown }).kind === 'timer'
-  const show = !(isTimer && appState === 'active')
+  const show = !((isTimer || (inApp && isSnoozeAlert(data))) && appState === 'active')
   return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false }
 }
 

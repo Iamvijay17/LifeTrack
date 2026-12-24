@@ -55,6 +55,11 @@ describe('presentationFor (foreground behaviour)', () => {
     expect(presentationFor({ kind: 'timer' }, 'active')).toMatchObject({ shouldShowBanner: false, shouldPlaySound: false })
     expect(presentationFor({ kind: 'timer' }, 'background')).toMatchObject({ shouldShowBanner: true, shouldPlaySound: true })
     expect(presentationFor({ kind: 'task', link: '/planner' }, 'active')).toMatchObject({ shouldShowBanner: true, shouldShowList: true })
+    // The end of a snooze: hidden only when the unlocked app is on screen to say it itself (not on the lock screen).
+    expect(presentationFor({ snoozeEnded: true }, 'active', true).shouldShowBanner).toBe(false)
+    expect(presentationFor({ snoozeEnded: true }, 'active').shouldShowBanner).toBe(true)
+    expect(presentationFor({ snoozeEnded: true }, 'background', true).shouldShowBanner).toBe(true)
+    expect(presentationFor({ kind: 'task' }, 'active', true).shouldShowBanner).toBe(true)
     for (const bad of [null, undefined, 'x', 3, {}]) expect(presentationFor(bad, 'active').shouldShowBanner).toBe(true)
   })
 })

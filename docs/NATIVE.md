@@ -15,7 +15,7 @@ reminders table ──(every minute)──▶ send-reminders Edge Function ─�
   behind a lock. Redeploy `send-reminders` after changing it.
 * The same job raises **calendar alerts** (`cal:…`, rules in `packages/core/src/calendarAlerts.js`) for events and timed tasks, up to 15 minutes late. It needs
   migration `0041`; see [NOTIFICATIONS.md](NOTIFICATIONS.md) §7.
-* Local notifications are used for the focus-timer end and for the **quick-log reminders** (questions with answer buttons that log in the background, see [QUICK_LOG.md](QUICK_LOG.md)); both are device-local and work offline.
+* Local notifications are used for the focus-timer end and for the **quick-log reminders** (questions with answer buttons that log in the background, see [QUICK_LOG.md](QUICK_LOG.md)); both are device-local and work offline. So is the alert at the end of a snooze (see [NOTIFICATIONS.md](NOTIFICATIONS.md) §10).
 
 ## One-time setup (needs your accounts — none of this is in the repo)
 1. **EAS project** — `cd apps/mobile && eas init`, then `eas env:create --name EAS_PROJECT_ID --value <id> --visibility plaintext` (push tokens need it).
