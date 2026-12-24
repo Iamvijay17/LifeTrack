@@ -69,7 +69,7 @@ export function WaterDialog({ open, onOpenChange, date }) {
             e.preventDefault()
             const n = Math.floor(Number(custom))
             if (n > 0 && n <= 5000) {
-              if (await add(n)) setCustom('')
+              if (await add(n)) setCustom((now) => (now === custom ? '' : now)) // the next amount may be typed by now
             }
           }}
         >

@@ -34,7 +34,7 @@ export function Journal({ date }) {
   const {
     register,
     handleSubmit,
-    startSave,
+    whileSaving,
     watch,
     setValue,
     formState: { isDirty, errors },
@@ -44,9 +44,7 @@ export function Journal({ date }) {
   const [content, wins] = watch(['content', 'wins'])
   const [save, pending] = useAction(
     async (values) => {
-      const saved = startSave()
-      await saveJournal(date, valuesOf(entry), values)
-      saved(values)
+      await whileSaving(values, () => saveJournal(date, valuesOf(entry), values))
     },
     { success: 'Journal saved' },
   )

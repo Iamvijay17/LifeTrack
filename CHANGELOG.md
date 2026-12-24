@@ -7,6 +7,16 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (health and water keep what you enter)
+- Saving a weight, a mood or a note no longer puts back, or empties, what another device saved for the same day: the daily log and the mood check-in send only what you changed.
+- A half-filled mood check-in is still there after a look at another tab. Before, it was gone.
+- Web: a day's first log, check-in or journal entry stays in the form when the save is refused. Before, the form was emptied.
+- Web: a check-in that is still being saved no longer shows up on the day you moved to.
+- Web: a nap form left open past midnight keeps what you typed.
+- An amount of water typed while the last one is being saved stays in the field.
+- **Delete** in the daily log says that the day's mood check-in is deleted too, because both are one record.
+- A nap moved to another time always saves its length with its times.
+
 ### Fixed (the journal keeps what you wrote)
 - Phone: **Delete** in the journal asks first, like everywhere else. Before, one tap next to "Save entry" removed the day's entry for good.
 - Phone: text you are typing stays when the entry changes on another device. Before, it was replaced.

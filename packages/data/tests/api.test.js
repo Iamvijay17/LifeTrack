@@ -280,6 +280,20 @@ describe('health, water, jobs, goals, focus', () => {
     await api.addWater('2026-11-03', 100) // a new day creates its own row
     expect(db('health_logs')).toHaveLength(2)
   })
+  it('saveHealth with the form as it was filled sends only what was changed, and a day without a log still gets one', async () => {
+    await store.load('health_logs')
+    const empty = { bedtime: null, wake_time: null, sleep_minutes: null, water_ml: 0, weight_kg: null, notes: '' }
+    await api.saveHealth(TODAY, empty, empty)
+    expect(db('health_logs')).toHaveLength(1)
+    const upsert = vi.spyOn(adapter, 'upsert')
+    expect(await api.saveHealth(TODAY, empty, empty)).toBeNull()
+    expect(upsert).not.toHaveBeenCalled()
+    await adapter.update('health_logs', db('health_logs')[0].id, { water_ml: 900, notes: 'From the phone' }) // another device
+    await api.saveHealth(TODAY, { ...empty, bedtime: '23:00', wake_time: '07:00', sleep_minutes: 480 }, { ...empty, wake_time: '07:00' })
+    expect(upsert).toHaveBeenCalledWith('health_logs', [{ log_date: TODAY, bedtime: '23:00', wake_time: '07:00', sleep_minutes: 480 }], expect.anything())
+    expect(db('health_logs')[0]).toMatchObject({ water_ml: 900, notes: 'From the phone', sleep_minutes: 480 })
+    upsert.mockRestore()
+  })
   it('moving an application to Applied stamps the date once and records history', async () => {
     const [a] = await store.insert('job_applications', [{ company: 'Acme', job_title: 'Dev' }])
     await api.setApplicationStatus(a, 'applied', TODAY)

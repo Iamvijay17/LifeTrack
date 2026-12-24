@@ -207,7 +207,18 @@ export function createApi(store) {
   }
 
   // ------------------------------------------------------------------- health
-  const saveHealth = (date, patch) => store.upsert('health_logs', { log_date: date, ...patch }, { onConflict: CONFLICT_KEYS.health_logs })
+  /**
+   * A day's health log. With `before` (what the form would have saved untouched) only what was changed is sent, so a weight never puts back the water,
+   * steps or notes another device saved meanwhile. A day that has no log yet gets one, also when nothing was filled in.
+   * @param {string} date
+   * @param {object} values
+   * @param {object | null} [before]
+   */
+  async function saveHealth(date, values, before = null) {
+    const patch = before ? changedFields('health_logs', before, values) : values
+    if (!Object.keys(patch).length && store.peek('health_logs').some((h) => h.log_date === date)) return null
+    return store.upsert('health_logs', { log_date: date, ...patch }, { onConflict: CONFLICT_KEYS.health_logs })
+  }
   /**
    * A day's journal entry. Only what differs from `before` (the entry as the form last showed it) is sent, so a mood never puts back, or empties, a text
    * written on another device. Nothing changed: no request.
