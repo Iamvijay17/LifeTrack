@@ -43,6 +43,16 @@ describe('FoodPicker (mobile): the expanded Indian food list', () => {
     expect(screen.getByText(/Show more \(/)).toBeTruthy()
   })
 
+  it('the categories make room for the matches while typing, unless one is chosen', async () => {
+    await picker()
+    await fireEvent.changeText(screen.getByLabelText('Search foods'), 'idli')
+    expect(screen.queryByLabelText('Food categories')).toBeNull()
+    await fireEvent.changeText(screen.getByLabelText('Search foods'), '')
+    await fireEvent.press(screen.getByRole('button', { name: 'South Indian' }))
+    await fireEvent.changeText(screen.getByLabelText('Search foods'), 'idli')
+    expect(screen.getByRole('button', { name: 'South Indian' })).toBeSelected() // still in force, so still in sight
+  })
+
   it('shows how firm the number is and logs an exact weight with scaled nutrition', async () => {
     await picker()
     await fireEvent.changeText(screen.getByLabelText('Search foods'), 'chicken biryani')

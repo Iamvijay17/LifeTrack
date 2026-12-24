@@ -40,13 +40,14 @@ describe('Field autoFocus', () => {
     let shown = () => {}
     jest.spyOn(Keyboard, 'addListener').mockImplementation(((name: string, fn: () => void) => { if (name === 'keyboardDidShow') { const old = shown; shown = () => { old(); fn() } } return { remove() {} } }) as any)
     const ref = { current: null as any }
-    await wrap(<Sheet visible title="New" onClose={() => {}}><Field label="Name" autoFocus inputRef={ref} /></Sheet>)
+    const form = (value: string) => <ThemeProvider><Sheet visible title="New" onClose={() => {}}><Field label="Name" autoFocus inputRef={ref} value={value} /></Sheet></ThemeProvider>
+    const { rerender } = await render(form(''))
     expect(screen.getByLabelText('Name').props.autoFocus).toBe(false)
     const focus = jest.spyOn(ref.current, 'focus')
     const blur = jest.spyOn(ref.current, 'blur')
     focus.mockClear(); blur.mockClear() // one mock serves every input
     const focused = jest.spyOn(ref.current, 'isFocused').mockReturnValue(true)
-    return { focus, blur, focused, shown: () => act(async () => shown()) }
+    return { focus, blur, focused, shown: () => act(async () => shown()), type: (t: string) => rerender(form(t)) }
   }
   // Focused at once, a field in a sheet asks for the keyboard before the sheet's window is in front; Android drops that and the keyboard stays away.
   it('waits for the sheet on Android and asks again until the keyboard is there', async () => {
@@ -55,12 +56,24 @@ describe('Field autoFocus', () => {
     expect(f.focus).not.toHaveBeenCalled()
     await pass(1)
     expect(f.focus).toHaveBeenCalledTimes(1)
-    await pass(600)
+    await pass(500)
     expect(f.blur).toHaveBeenCalledTimes(1)
     expect(f.focus).toHaveBeenCalledTimes(2)
     await f.shown()
     await pass(5000)
     expect(f.focus).toHaveBeenCalledTimes(2)
+  })
+  it('gives up after a few times, and never interrupts typing', async () => {
+    const f = await openForm()
+    await pass(300)
+    for (let i = 0; i < 10; i++) await pass(500)
+    expect(f.focus).toHaveBeenCalledTimes(6)
+    await screen.unmount()
+    const typed = await openForm()
+    await pass(300)
+    await typed.type('i')
+    await pass(5000)
+    expect(typed.focus).toHaveBeenCalledTimes(1)
   })
   it('does not take the focus back from another field', async () => {
     const f = await openForm()

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { MEALS, MEAL_LABEL, categoriesInUse, customServing, entryDraftFromFood, entryRow, foodNutrition, recentFoods, scaleNutrition, searchFoods, servingOptions, servingUnit, supportsCustomWeight } from '@lifetrack/core/nutrition'
@@ -95,10 +95,13 @@ export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, on
       ) : (<>
         <Field label="Search foods" value={query} onChangeText={setQuery} placeholder="Idli, biryani, இட்லி…" autoFocus returnKeyType="search" />
         <Segmented value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'recent', label: 'Recent' }, { value: 'favorites', label: 'Favourites' }]} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          <Chip label="All" selected={category === 'all'} onPress={() => setCategory('all')} />
-          {categories.map((c) => <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />)}
-        </View>
+        {/* One line, and out of the way while searching: six rows of these kept the matches behind the keyboard, so typing seemed to do nothing. */}
+        {query.trim() && category === 'all' ? null : (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }} accessibilityLabel="Food categories">
+            <Chip label="All" selected={category === 'all'} onPress={() => setCategory('all')} />
+            {categories.map((c) => <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />)}
+          </ScrollView>
+        )}
         {results.length === 0 ? <EmptyState title={scope === 'favorites' ? 'No favourites yet' : scope === 'recent' ? 'Nothing eaten recently' : 'No match'} description={scope === 'favorites' ? 'Tap the star on a food to keep it here.' : 'Try another spelling, or enter it yourself.'} /> : results.slice(0, shown).map((f: any) => (
           <View key={f.ref} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`${f.name}, ${Math.round(f.kcal)} calories`} onPress={() => setPicked(f.ref)} style={{ flex: 1, minHeight: 56, paddingVertical: 6, justifyContent: 'center' }}>
