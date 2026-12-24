@@ -5,7 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 // The real forms and screens without a connection: they save, close and show the change as they do with one, and the server has it once it is back.
 jest.mock('../src/lib/supabase', () => {
   const { createTestServer } = jest.requireActual('@lifetrack/data/testing/offlineDevice')
-  const server = createTestServer('u1')
+  const server = createTestServer('u1', { links: true })
   ;(globalThis as any).__server = server
   return { db: server.db, supabase: null, authService: null }
 })
@@ -99,6 +99,19 @@ it('a transaction and a note', async () => {
   await closed()
   await arrives('transactions', [{ amount_paise: 12000, txn_date: TODAY }])
   expect(server.rows('notes')).toMatchObject([{ title: 'Idea', body: 'x' }])
+})
+it('a note of a task that was deleted meanwhile opens and is saved, without the link', async () => {
+  const [task] = await server.other.insert('tasks', [{ title: 'Trip' }])
+  await store.load('tasks')
+  const note = await had('notes', { title: 'Packing', body: 'x', task_id: task.id })
+  await act(async () => { await store.remove('tasks', task.id) })
+  await show(<NoteForm visible note={store.peek('notes')[0]} goals={[]} tasks={store.peek('tasks')} categories={[]} onClose={onClose} />)
+  expect(screen.getByLabelText('Attach to task: none')).toBeOnTheScreen()
+  await type('Title', 'Packing list')
+  await press('Save changes')
+  await closed()
+  await arrives('notes', [{ id: note.id, title: 'Packing list', body: 'x', task_id: null }])
+  expect(server.rows('tasks')).toEqual([])
 })
 it('the journal: two saves of one day, and what was not changed stays as it is on the server', async () => {
   const entry = await had('journal_entries', { entry_date: TODAY, content: 'Good day', wins: '', mood: null })
