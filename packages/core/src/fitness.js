@@ -1,6 +1,9 @@
 // Fitness logic shared by web and mobile.
 import { addDays, eachDay, fmtDay, startOfWeek, weekday } from '@lifetrack/utils'
 import { isImported } from './healthImport'
+import { setCountText, setsByWorkout, volume } from './workoutSets'
+
+export { exercisesFromSets, routineToExercises, setsByWorkout, summarizeSets, volume, workoutRows } from './workoutSets'
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const STEPS_PER_KM = 1300
@@ -24,35 +27,6 @@ export function cardioSteps(workouts, date) {
 export const addedCardioSteps = (health, workouts, date) => (isImported(health, 'steps') ? 0 : cardioSteps(workouts, date))
 /** Steps for a day: what was logged in Health plus the estimate from cardio workouts (typed steps only, see addedCardioSteps). */
 export const stepsForDay = (health, workouts, date) => (health?.steps ?? 0) + addedCardioSteps(health, workouts, date)
-
-/** Total volume = Σ reps × weight. */
-export const volume = (sets) => sets.reduce((a, s) => a + s.reps * Number(s.weight_kg), 0)
-
-export function setsByWorkout(logs) {
-  const m = new Map()
-  for (const s of logs) m.set(s.workout_id, [...(m.get(s.workout_id) ?? []), s])
-  return m
-}
-const orderedSets = (sets) => [...sets].sort((a, b) => a.order_index - b.order_index || a.set_number - b.set_number)
-
-/** [{ name, text: '10×60kg, 8×62.5kg' }] in workout order. */
-export function summarizeSets(sets) {
-  const by = new Map()
-  for (const s of orderedSets(sets)) by.set(s.exercise_name, [...(by.get(s.exercise_name) ?? []), s])
-  return [...by.entries()].map(([name, ss]) => ({ name, text: ss.map((s) => `${s.reps}×${Number(s.weight_kg)}kg`).join(', ') }))
-}
-/** Stored set rows → editable form shape [{ name, sets: [{ reps, weight }] }]. */
-export function exercisesFromSets(sets) {
-  const by = new Map()
-  for (const s of orderedSets(sets)) by.set(s.exercise_name, [...(by.get(s.exercise_name) ?? []), { reps: s.reps, weight: Number(s.weight_kg) }])
-  return [...by.entries()].map(([name, ss]) => ({ name, sets: ss }))
-}
-/** A routine template → editable form exercises (one set row per planned set). */
-export const routineToExercises = (routine) =>
-  routine.exercises.map((e) => ({ name: e.name, sets: Array.from({ length: Math.max(1, Number(e.sets) || 1) }, () => ({ reps: Number(e.reps) || 0, weight: Number(e.weight_kg) || 0 })) }))
-/** Form exercises → exercise_logs rows (without workout_id). Matches library exercises by name, case-insensitively. */
-export const workoutRows = (exercises, library) =>
-  exercises.flatMap((e, oi) => e.sets.map((s, si) => ({ exercise_name: e.name, exercise_id: library.find((l) => l.name.toLowerCase() === e.name.toLowerCase())?.id ?? null, order_index: oi, set_number: si + 1, reps: s.reps, weight_kg: s.weight })))
 
 /** What the plan says about a date: null (flexible), 'Rest', a routine name, or 'Routine removed'. */
 export function planFor(date, plan, routines) {
@@ -101,7 +75,7 @@ export function weightHistory(healthLogs, last = 40) {
   return { weights, latest: weights.at(-1) ?? null, series: weights.slice(-last).map((h) => ({ label: fmtDay(h.log_date, 'd MMM'), kg: Number(h.weight_kg) })) }
 }
 export function workoutMeta(x, sets) {
-  return `${fmtDay(x.workout_date)}${x.duration_minutes ? ` · ${x.duration_minutes} min` : ''}${sets.length ? ` · ${sets.length} sets · ${Math.round(volume(sets)).toLocaleString('en-IN')} kg` : ''}${x.cardio_minutes ? ` · cardio ${x.cardio_minutes} min${x.cardio_distance_km ? ` / ${x.cardio_distance_km} km` : ''}` : ''}`
+  return `${fmtDay(x.workout_date)}${x.duration_minutes ? ` · ${x.duration_minutes} min` : ''}${sets.length ? ` · ${setCountText(sets)} · ${Math.round(volume(sets)).toLocaleString('en-IN')} kg` : ''}${x.cardio_minutes ? ` · cardio ${x.cardio_minutes} min${x.cardio_distance_km ? ` / ${x.cardio_distance_km} km` : ''}` : ''}`
 }
 export const measurementLine = (m) => [['Chest', m.chest_cm], ['Waist', m.waist_cm], ['Hips', m.hips_cm], ['Arm', m.arm_cm], ['Thigh', m.thigh_cm], ['BF%', m.body_fat_pct]].filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}`).join(' · ')
 export const sortedHistory = (workouts) => [...workouts].sort((a, b) => (b.workout_date + b.created_at).localeCompare(a.workout_date + a.created_at))

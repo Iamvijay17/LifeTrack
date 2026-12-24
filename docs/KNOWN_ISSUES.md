@@ -19,7 +19,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B1 | Global search | Does not search foods, food logs, workouts or exercises; the command palette has no "Log food" action | Medium | 🟡 gap |
 | B2 | Analytics page | Has no food section (Reports and Insights do since Dec 2026); the daily score ignores food and water entries except through `health_logs.water_ml` | Low | 🟡 partly closed |
 | B3 | Finance | ~~Only the overall monthly budget is editable~~ Category budgets can be set, edited and copied from last month on the web and the phone | Low | ✅ closed |
-| B4 | Fitness | No set types or supersets (the rest timer and the estimated 1RM exist since Dec 2026) | Low | 🟡 partly closed |
+| B4 | Fitness | ~~No set types or supersets~~ Both exist on the web and the phone (migration 0043; without it workouts are saved as before, and only one with marks asks for it). Tempo, RPE and a plate calculator do not | Low | ✅ closed |
 | B5 | Fitness data | Sets reference exercises by *name*; renaming a library exercise does not rename past sets; `exercise_id` is null for names that were never added to "My exercises" | Low | by design |
 | B6 | Habits | Changing a habit's schedule re-judges past days against the new schedule | Low | documented limitation |
 | B7 | Focus / study | A running timer's length uses the device clock at stop (can only be corrected downward); focus timer state is per device | Low | documented |
@@ -39,6 +39,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B22 | Notification Center | The phone's alert at the end of a snooze is planned on that phone: one dismissed, changed or snoozed on another device is only put right the next time the phone app is open ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). A notification deleted from History can be made again today by a device that never saw it, and a deleted budget warning at the next morning or evening while the budget is still over | Low | gap |
 | B23 | Phone, saved copy | The encryption, files and key store work on an Android 12 emulator ([NATIVE.md](NATIVE.md)), not yet proven on a real phone; if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Low | emulator only |
 | B24 | Phone, timers | The notification at the end of a rest or focus timer, or of a snooze, can be about 45 s late while the app is in the background (Android delays inexact alarms; exact ones need a permission) | Low | open decision |
+| B25 | Fitness, older phone apps | An app from before set types keeps the marks of a workout it edits, but counts warm-ups in its own numbers, and changing a routine's exercises in it splits the routine's supersets. Taking one set out and adding another to the same exercise in one edit can move a mark to the next set | Low | documented |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
 ## 3. Incomplete / unproven (written, never run live)

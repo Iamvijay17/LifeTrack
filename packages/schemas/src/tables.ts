@@ -24,6 +24,7 @@ export const PRIORITY_VALUES = ['low', 'medium', 'high', 'urgent'] as const
 export const TASK_RECURRENCES = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const
 export const CALENDAR_CATEGORIES = ['learning', 'jobs', 'fitness', 'health', 'finance', 'routine', 'personal', 'custom'] as const
 export const JOB_STATUSES = ['interested', 'preparing', 'applied', 'assessment', 'interview', 'selected', 'offer', 'rejected', 'withdrawn'] as const
+export const SET_TYPE_VALUES = ['normal', 'warmup', 'drop', 'failure'] as const
 export const PAYMENT_METHODS = ['Cash', 'UPI', 'Credit card', 'Debit card', 'Bank transfer', 'Other'] as const
 export const REMINDER_KINDS = ['task', 'study', 'workout', 'habit', 'bill', 'custom'] as const
 export const REMINDER_REPEATS = ['none', 'daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const
@@ -122,7 +123,7 @@ const insertShapes = {
   },
   exercises: { name: str(1, 80), muscle_group: text().optional(), equipment: text().optional() },
   routines: {
-    name: str(1, 80), exercises: z.array(z.object({ name: z.string(), sets: z.number().optional(), reps: z.number().optional(), weight_kg: z.number().optional() }).passthrough()).optional(),
+    name: str(1, 80), exercises: z.array(z.object({ name: z.string(), sets: z.number().optional(), reps: z.number().optional(), weight_kg: z.number().optional(), superset: int().min(1).optional() }).passthrough()).optional(),
     notes: text().optional(), archived_at: ts.nullable().optional(),
   },
   workouts: {
@@ -133,6 +134,7 @@ const insertShapes = {
   exercise_logs: {
     workout_id: uuid, exercise_id: uuid.nullable().optional(), exercise_name: text(), order_index: int().optional(),
     set_number: int().min(1).optional(), reps: int().nonnegative().optional(), weight_kg: z.number().nonnegative().optional(),
+    set_type: z.enum(SET_TYPE_VALUES).nullable().optional(), superset: int().min(1).max(99).nullable().optional(),
   },
   body_measurements: {
     measured_on: day, chest_cm: z.number().nullable().optional(), waist_cm: z.number().nullable().optional(), hips_cm: z.number().nullable().optional(),

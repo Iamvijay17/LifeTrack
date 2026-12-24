@@ -94,7 +94,7 @@ migrations and access rules) and sample data. The native part was built from 2.9
 | Edit forms (2.9.47) | A task, a transaction and a habit send only what was changed, and keep what changed on the server meanwhile | |
 | Home (2.9.47) | A row in Upcoming opens its record, the overdue row opens today; Undo after ticking and after *Move to today* | |
 | Date and time style (2.9.47) | 12-hour clock and month-first dates from the account, in lists, sheets, forms and the calendar | |
-| Gym | Rest footer on a 360 x 640 dp screen with the keyboard open, +15 s, Skip, the notification in the background and the way back to the form; exercise progress, also with the largest text (2.9.47) | |
+| Gym | Rest footer on a 360 x 640 dp screen with the keyboard open, +15 s, Skip, the notification in the background and the way back to the form; exercise progress, also with the largest text (2.9.47) | Set types, supersets and the ✓ that starts the rest: added later and only run in component tests |
 | Calendar | Adding, changing and deleting events; a repeating one with *this*, *this and following* and *all*, for changing and for deleting | A few hundred events, TalkBack |
 | Bills | Adding, marking paid, pausing | |
 | Widget | Placing it, water and ticking a task, opening the app, water after the app's process had ended, blank while a lock is on | After a restart of the phone; other launchers |

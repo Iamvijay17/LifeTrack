@@ -1,20 +1,23 @@
 import { useEffect, useRef } from 'react'
-import { MoreHorizontal } from 'lucide-react'
+import { Check, MoreHorizontal } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Popup, usePopup } from './popup'
 
-/** Accessible popup menu: arrow keys, Home/End, Escape returns focus to the trigger. items: [{label, icon, onClick, danger, hidden}] */
+/**
+ * Accessible popup menu: arrow keys, Home/End, Escape returns focus to the trigger. items: [{label, icon, onClick, danger, hidden, checked}]
+ * Items with `checked` (true or false) are one choice out of several; picking one returns focus to the trigger too.
+ */
 export function Menu({ items, label = 'Actions', trigger, align = 'right', className }) {
   const button = useRef(null)
   const [open, setOpen, anchorRef, popupRef] = usePopup({ onEscape: () => button.current?.focus() })
   const visible = items.filter((i) => !i.hidden)
 
   useEffect(() => {
-    if (open) popupRef.current?.querySelector('[role=menuitem]')?.focus({ preventScroll: true })
+    if (open) popupRef.current?.querySelector('[role^=menuitem]')?.focus({ preventScroll: true })
   }, [open, popupRef])
 
   const onKeyDown = (e) => {
-    const all = [...popupRef.current.querySelectorAll('[role=menuitem]')]
+    const all = [...popupRef.current.querySelectorAll('[role^=menuitem]')]
     const at = all.indexOf(document.activeElement)
     const go = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key]
     if (go !== undefined) {
@@ -58,11 +61,13 @@ export function Menu({ items, label = 'Actions', trigger, align = 'right', class
         {visible.map((i) => (
           <button
             key={i.label}
-            role="menuitem"
+            role={i.checked === undefined ? 'menuitem' : 'menuitemradio'}
+            aria-checked={i.checked}
             type="button"
             onClick={(e) => {
               e.stopPropagation()
               setOpen(false)
+              if (i.checked !== undefined) button.current?.focus()
               i.onClick()
             }}
             className={cn(
@@ -72,6 +77,7 @@ export function Menu({ items, label = 'Actions', trigger, align = 'right', class
           >
             {i.icon && <i.icon className="h-3.5 w-3.5" aria-hidden />}
             {i.label}
+            {i.checked && <Check className="ml-auto h-3.5 w-3.5 text-primary" aria-hidden />}
           </button>
         ))}
       </Popup>
