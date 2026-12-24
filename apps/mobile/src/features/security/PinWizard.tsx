@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { PIN_LENGTHS, validatePin } from '@lifetrack/core/security'
 import { toAppError } from '@lifetrack/data'
 import { Sheet } from '../../ui/Sheet'
-import { LOCK, PinDots, PinKeypad } from './PinKeypad'
+import { LOCK, PinDots, PinKeypad, useShortWindow } from './PinKeypad'
 
 export type PinMode = 'setup' | 'change' | 'disable' | 'reset'
 export interface PinOutcome { ok: boolean; message?: string; /** wrong current PIN: start again from the first step */ restart?: boolean }
@@ -102,11 +102,12 @@ export function PinWizard({ visible, onClose, mode, currentLength = 4, checkCurr
   }
   const choosingLength = name === 'new' && PIN_LENGTHS.length > 1 && mode !== 'disable'
   const prompt = PROMPT[name][mode]
+  const short = useShortWindow()
   const hint = note || (name === 'new' && mode !== 'change' ? 'Avoid 1234, 0000 and other easy guesses.' : '')
 
   return (
     <Sheet visible={visible} title={TITLES[mode]} onClose={onClose}>
-      <View style={{ backgroundColor: LOCK.panel, borderRadius: 20, paddingVertical: 20, paddingHorizontal: 12, alignItems: 'center', gap: 12 }}>
+      <View style={{ backgroundColor: LOCK.panel, borderRadius: 20, paddingVertical: short ? 12 : 20, paddingHorizontal: 12, alignItems: 'center', gap: short ? 6 : 12 }}>
         <View style={{ minHeight: 34, justifyContent: 'center' }}>
           {choosingLength ? (
             <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', borderRadius: 12, borderWidth: 1, borderColor: LOCK.border, overflow: 'hidden' }}>
@@ -126,7 +127,7 @@ export function PinWizard({ visible, onClose, mode, currentLength = 4, checkCurr
             : <PinDots length={want} filled={pin.length} status={phase === 'error' ? 'error' : 'idle'} />}
         </View>
         <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: phase === 'error' ? LOCK.danger : LOCK.muted, fontSize: 14, textAlign: 'center', minHeight: 40, maxWidth: 280 }}>{hint}</Text>
-        <PinKeypad size="sm" disabled={busy} onDigit={onDigit} onBackspace={() => setPin((p) => p.slice(0, -1))} onClear={() => setPin('')} />
+        <PinKeypad size={short ? 'xs' : 'sm'} disabled={busy} onDigit={onDigit} onBackspace={() => setPin((p) => p.slice(0, -1))} onClear={() => setPin('')} />
       </View>
     </Sheet>
   )

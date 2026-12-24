@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { Animated, Pressable, Text, View } from 'react-native'
+import { Animated, Pressable, Text, useWindowDimensions, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { haptics } from '../../lib/haptics'
 
@@ -43,7 +43,12 @@ export function PinDots({ length, filled, status = 'idle' }: { length: number; f
   )
 }
 
-const SIZE = { lg: 76, sm: 60 } as const
+/** Diameter of a key and the space between the rows. */
+const SIZE = { lg: 76, sm: 60, xs: 52 } as const
+const ROW_GAP = { lg: 16, sm: 12, xs: 8 } as const
+
+/** A short window (a small phone, or a large display size): the whole pad, with 0 and delete, must fit without scrolling. */
+export const useShortWindow = () => useWindowDimensions().height < 780
 
 function Key({ label, children, onPress, onLongPress, disabled, size, ghost }: { label: string; children: ReactNode; onPress: () => void; onLongPress?: () => void; disabled?: boolean; size: keyof typeof SIZE; ghost?: boolean }) {
   const d = SIZE[size]
@@ -72,7 +77,7 @@ export function PinKeypad({ onDigit, onBackspace, onClear, disabled, leftSlot, s
   const row = (...ds: string[]) => <View style={{ flexDirection: 'row', gap: 22, justifyContent: 'center' }}>{ds.map(digit)}</View>
   const cell = SIZE[size]
   return (
-    <View accessibilityLabel="PIN keypad" style={{ gap: 16, alignItems: 'center' }}>
+    <View accessibilityLabel="PIN keypad" style={{ gap: ROW_GAP[size], alignItems: 'center' }}>
       {row('1', '2', '3')}
       {row('4', '5', '6')}
       {row('7', '8', '9')}
