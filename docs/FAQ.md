@@ -28,7 +28,9 @@ Questions about using LifeTrack are answered in-app (Help & Support) and in [USE
 
 **Where do the exercise photos come from?** The Free Exercise DB (Unlicense), committed in `apps/web/public/exercises` ([GYM_FITNESS.md](GYM_FITNESS.md)). Three exercises have no photos.
 
-**Is there a rest timer between sets?** Yes, in the workout form, on the web and the phone. The Focus timer is separate.
+**Is there a rest timer between sets?** Yes, in the workout form, on the web and the phone. The ✓ on a set starts it. The Focus timer is separate.
+
+**Do warm-up sets count?** Not once you mark them: tap the set's number and choose *Warm-up*. They stay in the history, but not in records, the estimated 1RM, volume or the number of sets. Drop sets and sets to failure count.
 
 ## Setup and operations
 

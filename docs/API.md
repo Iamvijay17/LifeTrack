@@ -124,7 +124,7 @@ All require the `authenticated` role (`revoke … from public, anon`). `invoker`
 | `delete_water_log` | `{"p_id":"<uuid>"}` | `health_logs` row | `P0002` "water entry not found" |
 | `import_health` | `{"p_days":[{"date":"2026-12-20","steps":8123}],"p_sessions":{"save":[],"remove":[]}}` | `{"days":[…health_logs…],"sessions":[…sleep_sessions…],"removed":[ids]}` | `22023` "Too much in one import." (over 62 days or 300 naps) |
 | `add_savings` | `{"p_goal":"<uuid>","p_paise":50000}` | `savings_goals` row | "Enter an amount greater than 0." / "Savings goal not found." |
-| `replace_exercise_logs` | `{"p_workout":"<uuid>","p_sets":[{"exercise_name":"Bench Press","exercise_id":null,"order_index":0,"set_number":1,"reps":8,"weight_kg":60}]}` | array of inserted `exercise_logs` | `P0002` "workout not found" |
+| `replace_exercise_logs` | `{"p_workout":"<uuid>","p_sets":[{"exercise_name":"Bench Press","exercise_id":null,"order_index":0,"set_number":1,"reps":8,"weight_kg":60,"set_type":"normal","superset":null}]}` (send `set_type` with every set; one without it keeps the marks of the set it replaces, 0043) | array of inserted `exercise_logs` | `P0002` "workout not found"; `23514` for an unknown type |
 | `register_push_token` | `{"p_token":"ExpoPushToken[…]","p_platform":"android","p_device_name":"Pixel 7","p_install_secret":"<64 hex, kept on the phone>"}` (the secret is optional) | `null` | "not authenticated"; `23514` if the token pattern or platform is invalid; `42501` if another phone registered the token (0039) |
 | `unregister_push_token` | `{"p_token":"ExpoPushToken[…]"}` | `null` | "not authenticated" |
 | `delete_my_account` | `{}` | `null` | "not authenticated" |

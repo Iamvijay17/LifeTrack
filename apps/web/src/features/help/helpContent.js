@@ -220,9 +220,12 @@ export const GUIDES = [
     steps: [
       'Build routines from the exercise library, with start and end photos for each exercise.',
       'Place routines on your weekly plan, then log the workout with sets, reps and weight.',
+      'Tick a set when it is done to start the rest timer. In a superset it starts after the last exercise of the round.',
       'Record weight and body measurements in the Body tab.',
     ],
     tips: [
+      'Tap a set’s number to mark it as a warm-up, a drop set or to failure. Warm-ups do not count for records, volume or the number of sets.',
+      'Use Superset on an exercise to join it with another one, in a routine or a workout.',
       'The Progress tab charts any exercise by top weight, volume or top reps over time.',
       'Rest days and skipped workouts are not penalised in your daily score.',
     ],

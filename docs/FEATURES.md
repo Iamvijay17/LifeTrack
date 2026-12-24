@@ -150,8 +150,8 @@ and days-left labels.
 ## 10. Gym & Fitness ✅ — see [GYM_FITNESS.md](GYM_FITNESS.md)
 
 Tabs **This week · Progress · Routines · History · Exercises · Body**. Weekly plan (routine / rest / flexible per weekday), one-tap today log/rest/skip with undo,
-routines, workout logging with sets (reps × kg), history with month calendar, personal records, per-exercise progress chart, body measurements, 876-exercise database
-with start/end photos. Cardio workouts add an estimated step count (≈1,300 steps/km or ≈100 steps/min). A **rest timer** in the workout form and an estimated one-rep max beside personal records.
+routines, workout logging with sets (reps × kg; normal, warm-up, drop set or to failure) and supersets, history with month calendar, personal records, per-exercise progress chart, body measurements, 876-exercise database
+with start/end photos. Cardio workouts add an estimated step count (≈1,300 steps/km or ≈100 steps/min). A **rest timer** in the workout form, started by the ✓ on a set, and an estimated one-rep max beside personal records. Warm-up sets count for no number.
 
 ## 11. Sleep & Health ✅
 

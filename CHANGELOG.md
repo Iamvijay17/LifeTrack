@@ -7,6 +7,19 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (Gym & Fitness: set types and supersets, web and phone)
+- **Mark a set as a warm-up, a drop set or to failure.** Tap the set's number in the workout form; it then shows W, D or F. Every set you saved before is a normal one.
+- **Warm-up sets no longer count** for personal records, the estimated 1RM, volume, exercise progress or the number of sets ("3 sets + 1 warm-up"). Drop sets and sets to failure do. History, Reports, Insights and the PDF follow the same rule. The CSV keeps every set and has the type and the superset as two new columns.
+- **Supersets.** "Superset" on an exercise joins it with another one, in a routine or a workout; "Split" takes them apart. A workout started from a routine brings its supersets along.
+- **A ✓ on every set of a new workout starts the rest timer.** In a superset the rest starts after the last exercise of the round, and there is none before a drop set. The ✓ itself is not saved, and sets without it are saved as before. "Remove set" is in the menu behind the set's number now.
+- An exercise done twice in one workout stays two entries, also after an edit. Before, its sets were put together.
+
+**Run `supabase/migrations/0043_set_types_supersets.sql` to use set types and supersets.** Until then workouts are saved as before, and saving one with marks tells you what to run. **Redeploy `run-automations`** and the MCP server to bring the warm-up rule there.
+A phone with an older app keeps the marks of a workout it edits. Until it is updated it counts warm-ups too, and changing a routine's exercises on it splits that routine's supersets.
+
+### Fixed (workout and routine forms opened again after Cancel, web)
+"Add exercise" after a cancelled form added two exercises, and Save did nothing, without a message: the form had kept a hidden, empty exercise from the last time.
+
 ### Fixed (seen on a small Android screen)
 - Phone: "overdue tasks" on Home opens the Planner on today, where they are listed. Before, it opened the day the Planner was last left on.
 - Phone: pulling down in the Journal loads the journal again.
