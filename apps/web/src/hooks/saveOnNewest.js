@@ -1,15 +1,15 @@
 import { db } from '@/services/db'
 import { AppError } from '@/services/errors'
 import * as sync from '@/sync'
-import { isReady, load, peek, upsert } from './store'
+import { isReady, load, peek, update, upsert } from './store'
 
-const last = new Map() // table -> the latest change on its way
+const last = new Map() // table, or table and row -> the latest change on its way
 
-/** Runs the changes of a table one after another. `send(before)` waits for `before` where it matters. */
-export function inTurn(table, send) {
-  const run = send(last.get(table) ?? Promise.resolve())
+/** Runs the changes of a table (or of one row) one after another. `send(before)` waits for `before` where it matters. */
+export function inTurn(what, send) {
+  const run = send(last.get(what) ?? Promise.resolve())
   last.set(
-    table,
+    what,
     run.catch(() => {}),
   )
   return run
@@ -35,3 +35,15 @@ export async function saveOnNewest(table, change, notLoaded) {
     }),
   )
 }
+
+/** The same for a list kept in one row of many (an application's preparation list). */
+export const changeRow = (table, id, change) =>
+  inTurn(`${table} ${id}`, async (before) => {
+    await before
+    return update(table, id, change(peek(table).find((r) => r.id === id)), {
+      newest: async () => {
+        const row = await db.get(table, id)
+        return change(row && sync.overlay(table, [row])[0]) // with what this device changed offline and has not sent yet
+      },
+    })
+  })

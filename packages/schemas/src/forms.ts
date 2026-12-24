@@ -266,9 +266,11 @@ export const applicationToForm = (a: Partial<Record<keyof ApplicationForm, strin
   const out = Object.fromEntries((Object.keys(b) as (keyof ApplicationForm)[]).map((k) => [k, (a[k] as string | null | undefined) ?? ''])) as ApplicationForm
   return { ...out, salary_lpa: a.salary_paise != null ? String(paiseToLpa(a.salary_paise)) : '' }
 }
-export const applicationToPayload = (v: ApplicationForm) => {
+/** Given `today`, becoming "applied" with no date fills it in, the rule of moving the card (setApplicationStatus). `was`: the status it had. */
+export const applicationToPayload = (v: ApplicationForm, today?: string, was?: string) => {
   const { salary_lpa, ...rest } = v
-  return { ...rest, applied_date: v.applied_date || null, followup_date: v.followup_date || null, salary_paise: salary_lpa.trim() ? lpaToPaise(salary_lpa) : null }
+  const appliedNow = v.status === 'applied' && was !== 'applied' ? today : null
+  return { ...rest, applied_date: v.applied_date || appliedNow || null, followup_date: v.followup_date || null, salary_paise: salary_lpa.trim() ? lpaToPaise(salary_lpa) : null }
 }
 
 export const INTERVIEW_MODES = ['video', 'phone', 'onsite', 'other'] as const

@@ -409,14 +409,15 @@ export const insert = (table, rows) =>
     }
   })
 
-export const update = (table, id, patch) =>
+/** `newest`: gives what to send, worked out when it is sent (see upsert). `patch` is what is shown meanwhile, and what is queued when offline. */
+export const update = (table, id, patch, { newest } = {}) =>
   tracked(async () => {
     const my = epoch
     const before = get(table).rows.find((r) => r.id === id)
     if (before) upsertLocal(table, [{ ...before, ...patch }])
     hold(table)
     try {
-      const row = await viaServer(table, () => db.update(table, id, patch))
+      const row = await viaServer(table, async () => db.update(table, id, newest ? await newest() : patch))
       if (my !== epoch) return row
       upsertLocal(table, [row])
       afterWrite(table)

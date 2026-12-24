@@ -19,8 +19,8 @@ export function ApplicationForm({ visible, app, defaultStatus, today, onClose }:
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    const row = applicationToPayload(v)
-    if (app) await api.saveEdit('job_applications', edit(applicationToPayload), row); else await store.insert('job_applications', row)
+    const row = applicationToPayload(v, today, app?.status)
+    if (app) await api.saveEdit('job_applications', edit((x) => applicationToPayload(x)), row); else await store.insert('job_applications', row)
     onClose()
   })
   return (

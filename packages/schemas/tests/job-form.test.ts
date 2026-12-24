@@ -18,6 +18,10 @@ describe('application form', () => {
     expect(p.salary_paise).toBe(185000000)
     expect(p).not.toHaveProperty('salary_lpa')
     expect(insertSchemas.job_applications.safeParse(p).success).toBe(true)
+    const applied = applicationFormSchema.parse({ ...base, company: 'A', job_title: 'B', status: 'applied' })
+    expect(applicationToPayload(applied, '2026-12-24', 'interested').applied_date).toBe('2026-12-24') // becoming "applied" with no date
+    expect(applicationToPayload({ ...applied, applied_date: '2026-12-20' }, '2026-12-24').applied_date).toBe('2026-12-20')
+    expect(applicationToPayload(applied, '2026-12-24', 'applied').applied_date).toBeNull() // it was before: the date is unknown
     expect(applicationToPayload(applicationFormSchema.parse({ ...base, company: 'A', job_title: 'B' }))).toMatchObject({ salary_paise: null, applied_date: null, followup_date: null })
     expect(applicationToForm({ company: 'X', job_title: 'Y', salary_paise: 185000000, notes: null })).toMatchObject({ company: 'X', salary_lpa: '18.5', notes: '' })
   })
