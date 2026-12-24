@@ -216,7 +216,7 @@ export function DateField({ label, value, onChange, error, clearable }: { label:
   )
 }
 
-/** Segmented control for 2–4 mutually exclusive views. A pill slides to the chosen one. */
+/** Segmented control for 2–4 mutually exclusive views. A pill slides to the chosen one. With large text on a narrow screen a label shrinks to fit rather than being cut. */
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const { colors, radius } = useTheme()
   const [width, setWidth] = useState(0)
@@ -234,7 +234,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
         return (
           <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)}
             style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md }}>
-            <Text numberOfLines={1} style={{ color: on ? colors.foreground : colors.mutedForeground, fontWeight: on ? '600' : '400', fontSize: 14 }}>{o.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? colors.foreground : colors.mutedForeground, fontWeight: on ? '600' : '400', fontSize: 14 }}>{o.label}</Text>
           </Pressable>
         )
       })}

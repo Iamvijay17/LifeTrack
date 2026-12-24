@@ -131,6 +131,21 @@ it('stopped early it is saved with the time spent; a break that is skipped saves
   expect(sessions()).toHaveLength(1)
 })
 
+it('starting a block goes up to the clock, which a small screen does not show beside the button', async () => {
+  const { ScrollView } = require('react-native')
+  const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo').mockImplementation(() => {})
+  await open()
+  await fireEvent.press(await screen.findByRole('button', { name: 'Start focus' }))
+  await screen.findByRole('button', { name: 'Pause' })
+  expect(scrollTo).toHaveBeenCalledWith({ y: 0 })
+})
+
+it('says how much was recorded, also for one minute', async () => {
+  await leaveTimer('ann', { startedAt: Date.now() - 2 * 60_000, endsAt: Date.now() - 60_000, plannedMinutes: 1 })
+  await open()
+  await waitFor(() => expect(alert).toHaveBeenCalledWith('Focus session complete', '1 minute recorded.'))
+})
+
 it('on a shared phone the next person does not get it, and it is saved when its owner is back', async () => {
   await leaveTimer('ann', ranOut())
   setUserId('ben')

@@ -13,7 +13,7 @@ jest.mock('react-native/Libraries/Utilities/codegenNativeCommands', () => ({ __e
 import { setDisplayPrefs } from '@lifetrack/utils'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Button, Field, Txt } from '../src/ui'
-import { Badge, ChipGroup, ProgressBar, TimeField } from '../src/ui/controls'
+import { Badge, ChipGroup, ProgressBar, Segmented, TimeField } from '../src/ui/controls'
 import { Sheet } from '../src/ui/Sheet'
 
 const wrap = async (ui: React.ReactElement) => render(<ThemeProvider>{ui}</ThemeProvider>)
@@ -123,6 +123,13 @@ describe('Field', () => {
     const style = StyleSheet.flatten(screen.getByLabelText('Notes').props.style)
     expect(style).toMatchObject({ minHeight: 80, borderWidth: 1, fontSize: 16 })
     expect([theme('light').foreground, theme('dark').foreground]).toContain(style.color)
+  })
+})
+
+describe('Segmented', () => {
+  it('shrinks a label that does not fit (large text, narrow screen) instead of cutting it', async () => {
+    await wrap(<Segmented value="a" onChange={() => {}} options={[{ value: 'a', label: 'Top weight' }, { value: 'b', label: 'Volume' }]} />)
+    expect(screen.getByText('Top weight').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, minimumFontScale: 0.75 })
   })
 })
 
