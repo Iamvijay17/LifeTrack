@@ -56,3 +56,22 @@ export function nextOccurrence(task, anchorDay) {
   if (task.recurrence_until && next > task.recurrence_until) return null
   return next
 }
+
+/**
+ * The occurrence that follows a recurring task once it is done, as a new row, or null when the series ends there. Never one in the past, so a late completion
+ * does not spawn a pile of overdue copies.
+ * Tasks keep no anchor column: the series' earliest occurrence still on record (`tasks`) gives the day it aims for, so a series on the 31st returns to the
+ * 31st after a short month instead of staying on the 28th. Without the other occurrences it falls back to the task's own day.
+ * @param {any} task
+ * @param {any[]} tasks
+ * @param {string} [today]
+ */
+export function followingTask(task, tasks, today) {
+  const first = tasks.reduce((m, t) => (task.series_id && t.series_id === task.series_id && t.due_date && t.due_date < m ? t.due_date : m), task.due_date ?? '')
+  const anchorDay = first ? Number(first.slice(8)) : undefined
+  let next = nextOccurrence(task, anchorDay)
+  while (next && today && next < today) next = nextDueDate(next, task.recurrence, anchorDay)
+  if (!next || (task.recurrence_until && next > task.recurrence_until)) return null
+  const { id, created_at, updated_at, ...rest } = task
+  return { ...rest, due_date: next, status: 'pending', started_at: null, completed_at: null }
+}

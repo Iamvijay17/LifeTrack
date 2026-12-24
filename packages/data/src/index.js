@@ -7,3 +7,5 @@ export { createSupabaseSecurity, isLockedError, isNotInstalled, isSessionEnded, 
 export { createApi } from './api'
 export { withSchemaValidation } from './validatingAdapter'
 export { listPageSupabase } from './pagedQuery'
+export { createQueue } from './offlineQueue'
+export { createEngine } from './offlineEngine'

@@ -107,6 +107,9 @@ export function closedModules(state) {
 /** Is this table one of those the database closes for the given closed modules? */
 export const tableClosed = (closed, table) => (closed ?? []).some((k) => BY_KEY.get(k)?.tables.includes(table))
 
+/** May this session see the table? `state` as in closedModules, with `locked` for the app as a whole; null: this database has no locks. */
+export const tableOpen = (state, table) => !state?.locked && !tableClosed(closedModules(state), table)
+
 /** The tables the database closes for a set of modules, for a locked session. */
 export const tablesOf = (keys) => normalizeModules(keys).flatMap((k) => BY_KEY.get(k).tables)
 

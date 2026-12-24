@@ -1,5 +1,5 @@
 // Domain operations that span more than one row. UI components call these (never the adapters directly).
-import { nextOccurrence, nextDueDate } from '@lifetrack/core/recurrence'
+import { followingTask } from '@lifetrack/core/recurrence'
 import { dueReminders, afterFire, reminderNotification, withAnchorDay } from '@lifetrack/core/reminders'
 import { dismissPatch, isUnread, readPatch, restorePatch, snoozePatch, unreadPatch, validateSnooze } from '@lifetrack/core/notifications'
 import { afterPost, dueOccurrences, dueRules, occurrenceRow, togglePatch as recurringTogglePatch } from '@lifetrack/core/recurring'
@@ -59,20 +59,13 @@ export function createApi(store) {
     if (status === 'pending') patch.completed_at = null
     const updated = await store.update('tasks', task.id, patch)
     if (status === 'done' && task.status !== 'done') {
-      // Tasks keep no anchor column: the series' earliest occurrence still on record gives the day it aims for, so a series on the 31st returns
-      // to the 31st after a short month instead of staying on the 28th. Without the other occurrences loaded it falls back to the task's own day.
       task = updated ?? task // as the database has it now: the screen may still show it as it was before a change on another device
-      const first = task.series_id ? store.peek('tasks').reduce((m, t) => (t.series_id === task.series_id && t.due_date && t.due_date < m ? t.due_date : m), task.due_date ?? '') : task.due_date
-      const anchorDay = first ? Number(first.slice(8)) : undefined
-      let next = nextOccurrence(task, anchorDay)
-      // Skip occurrences already in the past so a late completion doesn't spawn a pile of overdue copies.
-      while (next && today && next < today) next = nextDueDate(next, task.recurrence, anchorDay)
+      const next = followingTask(task, store.peek('tasks'), today)
       // Reopened and completed again: the next occurrence is already there. Do not even try (the database would refuse it, and the screen would show a copy until it did).
-      const known = next && task.series_id && store.peek('tasks').some((t) => t.series_id === task.series_id && t.due_date === next)
-      if (next && !known && (!task.recurrence_until || next <= task.recurrence_until)) {
-        const { id, created_at, updated_at, ...rest } = task
+      const known = next?.series_id && store.peek('tasks').some((t) => t.series_id === next.series_id && t.due_date === next.due_date)
+      if (next && !known) {
         try {
-          await store.insert('tasks', { ...rest, due_date: next, status: 'pending', started_at: null, completed_at: null })
+          await store.insert('tasks', next, { copyOf: task.id, today }) // without a connection it is made afresh, from the task as the server has it, when it is sent
         } catch (e) {
           if (e.code !== '23505') throw e // 23505: another device already created this occurrence
         }

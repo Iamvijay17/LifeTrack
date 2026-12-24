@@ -6,7 +6,7 @@ import { dailyProgress } from '../src/progress'
 import { goalProgress, countedMinutes, problemsSolved } from '../src/learning'
 import { summarize, categoryBreakdown } from '../src/finance'
 import { funnel } from '../src/jobs'
-import { nextOccurrence, nextDueDate } from '../src/recurrence'
+import { followingTask, nextOccurrence, nextDueDate } from '../src/recurrence'
 
 describe('sleep duration', () => {
   it('handles overnight and same-day sleep', () => {
@@ -179,5 +179,23 @@ describe('recurrence', () => {
     expect(nextOccurrence({ recurrence: 'none', due_date: '2026-01-01' })).toBeNull()
     expect(nextOccurrence({ recurrence: 'daily', due_date: '2026-01-01', recurrence_until: '2026-01-01' })).toBeNull()
     expect(nextOccurrence({ recurrence: 'daily', due_date: '2026-01-01', recurrence_until: '2026-01-05' })).toBe('2026-01-02')
+  })
+  describe('the row that follows a finished occurrence', () => {
+    const task = (due, more) => ({ id: 'a', series_id: 's', title: 'x', status: 'done', started_at: 'T', completed_at: 'T', created_at: 'T', updated_at: 'T', due_date: due, recurrence: 'daily', ...more })
+    it('is a fresh copy of the task, without the ids and times of the old one', () => {
+      expect(followingTask(task('2026-12-24'), [], '2026-12-24')).toEqual({ series_id: 's', title: 'x', recurrence: 'daily', due_date: '2026-12-25', status: 'pending', started_at: null, completed_at: null })
+    })
+    it('is never in the past, and there is none after the end or for a task that does not repeat', () => {
+      expect(followingTask(task('2026-12-20'), [], '2026-12-24').due_date).toBe('2026-12-24')
+      expect(followingTask(task('2026-12-20', { recurrence_until: '2026-12-23' }), [], '2026-12-24')).toBeNull()
+      expect(followingTask(task('2026-12-20', { recurrence_until: '2026-12-20' }), [], '2026-12-24')).toBeNull()
+      expect(followingTask(task('2026-12-24', { recurrence: 'none' }), [], '2026-12-24')).toBeNull()
+      expect(followingTask(task(null), [], '2026-12-24')).toBeNull()
+    })
+    it('aims for the day the series began on, whatever other series do', () => {
+      const series = [task('2026-01-31'), task('2026-01-30', { series_id: 'other' }), task(null)]
+      expect(followingTask(task('2026-02-28', { recurrence: 'monthly' }), series, '2026-02-28').due_date).toBe('2026-03-31')
+      expect(followingTask(task('2026-02-28', { recurrence: 'monthly', series_id: null }), series).due_date).toBe('2026-03-28')
+    })
   })
 })

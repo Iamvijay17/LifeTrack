@@ -21,12 +21,15 @@ const SET_NULL = {
 }
 // ON DELETE RESTRICT: [child table, column] that block deleting a parent row. Time entries may not lose their custom category.
 const RESTRICT = { time_categories: [['time_entries', 'custom_category_id']] }
+// What a column points to, from the rules above. A row that points to nothing is refused (23503) only with `links`: most tests make up the ids they need.
+const PARENTS = {}
+for (const rules of [CASCADE, SET_NULL, RESTRICT]) for (const [parent, children] of Object.entries(rules)) for (const [child, col] of children) (PARENTS[child] ??= []).push([col, parent])
 // The time_entries_no_overlap trigger: two blocks of one person may not share time (23P01).
 const overlaps = (t, all, row) => t === 'time_entries' && findOverlaps(all.filter((o) => o.user_id === row.user_id), row, Date.now()).length > 0
 const NOW_COLUMNS = { application_history: ['changed_at'], study_sessions: ['started_at'], focus_sessions: ['started_at'] }
 const owner = (table, row) => (table === 'profiles' ? row.id : row.user_id)
 
-export function createMemorySupabase({ currentUser = getUserId } = {}) {
+export function createMemorySupabase({ currentUser = getUserId, links = false } = {}) {
   const tables = {}
   const rows = (t) => (tables[t] ??= [])
   const channels = new Set()
@@ -52,6 +55,10 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
       if (rows(table).some((o) => o.id !== selfId && (!u.when || u.when(o)) && u.cols.every((c) => o[c] === row[c]))) return true
     }
     return false
+  }
+  const orphan = (table, row) => {
+    const [col] = (links && PARENTS[table]?.find(([c, parent]) => row[c] != null && !rows(parent).some((r) => r.id === row[c]))) || []
+    return col && { data: null, error: err('23503', `insert or update on table "${table}" violates foreign key constraint "${table}_${col}_fkey"`) }
   }
   const build = (table, input, uid) => {
     const now = nowIso()
@@ -91,6 +98,7 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
           if (rows(t).some((r) => r.id === row.id) || staged.some((r) => r.id === row.id)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint "' + t + '_pkey"') } // primary key
           if (overlaps(t, [...rows(t), ...staged], row)) return { data: null, error: err('23P01', 'time_entry_overlap') }
           if (violatesUnique(t, row, null) || staged.some((s) => (UNIQUES[t] ?? []).some((u) => (!u.when || (u.when(s) && u.when(row))) && u.cols.every((c) => s[c] === row[c])))) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
+          if (orphan(t, row)) return orphan(t, row)
           staged.push(row)
         }
         for (const row of staged) { rows(t).push(row); if (t === 'job_applications') history(row, null, uid) }
@@ -101,6 +109,7 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
         const targets = mine()
         const staged = targets.map((r) => ({ ...r, ...clone(this.patch), updated_at: nowIso() }))
         for (const s of staged) if (violatesUnique(t, s, s.id)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
+        for (const s of staged) if (orphan(t, s)) return orphan(t, s)
         for (const s of staged) if (overlaps(t, rows(t), s)) return { data: null, error: err('23P01', 'time_entry_overlap') }
         staged.forEach((s, i) => { const idx = rows(t).findIndex((r) => r.id === s.id); if (t === 'job_applications') history(s, rows(t)[idx], uid); rows(t)[idx] = s })
         out = staged
@@ -116,10 +125,12 @@ export function createMemorySupabase({ currentUser = getUserId } = {}) {
             if (this.opts.ignoreDuplicates) continue
             const next = { ...rows(t)[idx], ...clone(input), id: rows(t)[idx].id, created_at: rows(t)[idx].created_at, user_id: uid, updated_at: nowIso() }
             if (violatesUnique(t, next, next.id)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
+            if (orphan(t, next)) return orphan(t, next)
             rows(t)[idx] = next; result.push(next); emit(t, uid, 'UPDATE', next)
           } else {
             const row = build(t, cand, uid)
             if (violatesUnique(t, row, null)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
+            if (orphan(t, row)) return orphan(t, row)
             rows(t).push(row); result.push(row); emit(t, uid, 'INSERT', row)
           }
         }
