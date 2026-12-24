@@ -9,6 +9,7 @@ import { funnel } from '@lifetrack/core/jobs'
 import { INSIGHT_NOTE, formatRecapValue, healthComparisons, insightGoals } from '@lifetrack/core/healthInsights'
 import { averageWater, CALORIE_TOLERANCE, foodBucket } from '@lifetrack/core/nutritionReport'
 import { fmtGrams, fmtKcal, fmtMl } from '@lifetrack/core/nutrition'
+import { countingSets } from '@lifetrack/core/workoutSets'
 import { fmtDateTime, fmtDay, fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 
@@ -401,7 +402,7 @@ T.fitness = ({ data, from, last, settings, report }) => {
       format: (v) => num(v),
     })
   // exercise summary
-  const logs = data.exercise_logs.filter((l) => ids.has(l.workout_id))
+  const logs = countingSets(data.exercise_logs.filter((l) => ids.has(l.workout_id)))
   const ex = new Map()
   for (const l of logs) {
     const e = ex.get(l.exercise_name) ?? { name: l.exercise_name, sets: 0, reps: 0, max: 0, volume: 0, days: new Set() }

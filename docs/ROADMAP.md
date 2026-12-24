@@ -10,7 +10,7 @@
 | Platform | Web PWA, iOS/Android app, shared packages, Supabase backend with RLS, Realtime sync, JSON/CSV export, account deletion |
 | Productivity | Dashboard (18 widgets, Today agenda, Life Score with trends, module summaries, resizable and reorderable widgets), Planner with recurrence, Focus timer, Habits, Notes & Journal, Goals & Milestones |
 | Growth | Career & Learning (timer, goals, topics, revisions), Job Switch (board, interviews, insights, status history) |
-| Wellness | Gym & Fitness (plan, routines, logging, PRs, progress, body metrics, 876-exercise database with photos), Sleep & Health, **Food & Nutrition** (293 foods, Tamil search, custom weights, water, analytics) |
+| Wellness | Gym & Fitness (plan, routines, logging, set types and supersets, PRs, progress, body metrics, 876-exercise database with photos), Sleep & Health, **Food & Nutrition** (293 foods, Tamil search, custom weights, water, analytics) |
 | Money | Transactions, budgets with alerts, savings goals, recurring rules |
 | System | Notifications/reminders (inbox, runners, Edge Function push), Settings, Help, global search, quick actions, light/dark themes, motion system |
 | Engineering | Monorepo, ≈ 1,290 declared tests, RLS suite for every table, migration-safety and secret scanners, CI/CD workflows, release runbooks |
@@ -32,7 +32,6 @@ Ordered by how often the existing audits flagged them.
 | High | Data export and restore on mobile | UX_AUDIT recommended; mobile-only users cannot export | New screens, share sheet |
 | High | Server-side posting of recurring transactions (or a clear "posts when opened" indicator) | Nothing posts while no device is open | Edge Function / cron |
 | Medium | Food in the rest of the app: quick action "Log food", an Analytics section, optional score category (Reports and Insights have it) | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) B1–B2 | Core + UI, no schema |
-| Medium | Set types and supersets | Gym doc gaps | UI + small core logic |
 | Medium | Per-category budgets UI | Table already supports it | UI only |
 | Medium | Reports on mobile | PARITY.md | UI |
 | Medium | Job follow-up/interview notifications and `.ics` export | UX_AUDIT | Reminder generation |
@@ -77,5 +76,5 @@ Ordered by how often the existing audits flagged them.
 1. **Release blockers** (not features): hosted Auth hardening, migrations 0009/0010 applied, legal placeholders, first live run of reminder push and EAS build, device test matrix.
 2. Close the remaining Food & Nutrition gaps (quick action, Analytics) — no schema change.
 3. Mobile export/restore and server-side recurring posting.
-4. Fitness depth: set types, and progress parity on mobile.
+4. Fitness: the month calendar of workouts on the phone.
 5. Technical debt T1/T2 before adding many more features, so each rule is written once.

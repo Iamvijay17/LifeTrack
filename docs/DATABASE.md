@@ -122,9 +122,9 @@ sleep goal), `workout_plan` jsonb (`{}`; `{"0".."6": routine uuid | "rest" | nul
 | Table | Key columns and constraints | Indexes |
 | --- | --- | --- |
 | `exercises` | `name` 1–80; `muscle_group`; `equipment`. **U** `(user_id, name)`. The user's own library (seeded with 26 defaults) | unique index |
-| `routines` | `name` 1–80; `exercises jsonb` (`[{name, sets, reps, weight_kg}]`); `notes`; `archived_at` | `(user_id)` |
+| `routines` | `name` 1–80; `exercises jsonb` (`[{name, sets, reps, weight_kg, superset?}]`); `notes`; `archived_at` | `(user_id)` |
 | `workouts` | `routine_id` FK set null; `workout_date`; `name` ('Workout'); `kind` (`strength|cardio|mixed|other`); `status` (`completed|skipped|rest`); `duration_minutes` 0–1440; `cardio_minutes`; `cardio_distance_km numeric(6,2)`; `notes` | `(user_id, workout_date)`, partial `routine_id` |
-| `exercise_logs` | `workout_id` FK cascade; `exercise_id` FK set null; `exercise_name`; `order_index`; `set_number` ≥ 1; `reps` ≥ 0; `weight_kg numeric(6,2)` ≥ 0. No `updated_at` | `(workout_id)`, `(user_id, exercise_name)`, partial `exercise_id` |
+| `exercise_logs` | `workout_id` FK cascade; `exercise_id` FK set null; `exercise_name`; `order_index`; `set_number` ≥ 1; `reps` ≥ 0; `weight_kg numeric(6,2)` ≥ 0; `set_type` `warmup`, `normal` (default, also null), `drop` or `failure`; `superset` 1–99 (both 0043). No `updated_at` | `(workout_id)`, `(user_id, exercise_name)`, partial `exercise_id` |
 | `body_measurements` | `measured_on`; `chest_cm`, `waist_cm`, `hips_cm`, `arm_cm`, `thigh_cm numeric(5,1)`; `body_fat_pct numeric(4,1)`; `notes`. **U** `(user_id, measured_on)` | unique index |
 | `health_logs` | `log_date` (the **wake-up** date); `bedtime`, `wake_time time`; `sleep_minutes` 0–1440; `water_ml` 0–20000; `steps` 0–200000; `energy_level` 1–5; `weight_kg` 20–500; `notes`; `imported jsonb` (what the last import wrote, 0042). **U** `(user_id, log_date)` | `(user_id, updated_at)` |
 
@@ -207,7 +207,7 @@ Two tables, RLS **on and no policies**, same as §3.10. Not part of JSON backups
 | `delete_water_log(p_id)` | RPC → `health_logs` | invoker | Deletes the entry and subtracts its amount |
 | `import_health(p_days, p_sessions jsonb)` | RPC → `jsonb {days, sessions, removed}` | invoker | Writes a Health Connect import in one transaction; only empty values or its own earlier ones (0042) |
 | `add_savings(p_goal, p_paise)` | RPC → `savings_goals` | invoker | Atomic `saved_paise + p_paise` |
-| `replace_exercise_logs(p_workout, p_sets jsonb)` | RPC → rows | invoker | Replaces all sets of a workout in one transaction |
+| `replace_exercise_logs(p_workout, p_sets jsonb)` | RPC → rows | invoker | Replaces all sets of a workout in one transaction. A set sent without `set_type` (an older app) keeps the type and superset of the set it stands for (0043) |
 | `register_push_token(token, platform, device_name[, install_secret])` | RPC | **definer** | Upserts a token, reassigning it to the caller; a claimed token only with the phone's secret (0039) |
 | `unregister_push_token(token)` | RPC | **definer** | Deletes the caller's token |
 | `security_state()`, `app_session_unlocked()`, `current_session_id()` | RPC / policy helper (0012) | **definer** | What the lock screen needs (nothing secret); the question the RLS gate asks |
@@ -268,6 +268,7 @@ All RPCs: `revoke all … from public, anon; grant execute … to authenticated`
 | `0039_push_token_proof_and_test_limit.sql` | `push_token_claims`, four-argument `register_push_token`, limit in `queue_webhook_test` | Push token takeover, webhook test flood |
 | `0041_calendar_alert_claims.sql` | `calendar_alert_claims`, trigger `claim_calendar_alert`, four partial indexes | An alert raised twice after its notification was deleted |
 | `0042_health_import.sql` | `health_logs.imported`, `sleep_sessions.imported` (one row per source record), `import_health()` | **Health Connect import** (see [HEALTH_AUDIT.md](HEALTH_AUDIT.md), P2). Additive; needs `0034`. Everything else works without it |
+| `0043_set_types_supersets.sql` | `exercise_logs.set_type`, `exercise_logs.superset`, a new `replace_exercise_logs()` | **Set types and supersets** (see [GYM_FITNESS.md](GYM_FITNESS.md) §5, §10). Additive. Without it workouts are saved as before; only one with marks asks for this file |
 
 Operational notes:
 

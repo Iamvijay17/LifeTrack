@@ -8,7 +8,8 @@ import { Collapse } from '@/components/motion/primitives'
 import { useShowMore } from '@/hooks/useShowMore'
 import { ShowMore } from '@/components/shared/ShowMore'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
-import { summarizeSets, volume } from '@/domain/fitness'
+import { setCountText, summarizeSets, volume } from '@/domain/fitness'
+import { SupersetBlocks } from './Superset'
 import { WorkoutCalendar } from './WorkoutCalendar'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -17,7 +18,7 @@ function details(x, sets) {
   return (
     fmtDay(x.workout_date) +
     (x.duration_minutes ? ` · ${x.duration_minutes} min` : '') +
-    (sets.length ? ` · ${sets.length} sets · ${Math.round(volume(sets)).toLocaleString('en-IN')} kg` : '') +
+    (sets.length ? ` · ${setCountText(sets)} · ${Math.round(volume(sets)).toLocaleString('en-IN')} kg` : '') +
     (x.cardio_minutes ? ` · cardio ${x.cardio_minutes} min${x.cardio_distance_km ? ` / ${x.cardio_distance_km} km` : ''}` : '')
   )
 }
@@ -70,11 +71,13 @@ export function HistoryTab({ history, logsByWorkout, today, weekStartsOn, onEdit
                 <Collapse open={open}>
                   {open && (
                     <div className="space-y-1 bg-muted/30 px-4 py-3 text-sm">
-                      {summarizeSets(sets).map((e) => (
-                        <p key={e.name}>
-                          <b className="font-semibold">{e.name}</b> <span className="text-muted-foreground">{e.text}</span>
-                        </p>
-                      ))}
+                      <SupersetBlocks exercises={summarizeSets(sets)}>
+                        {(e, i) => (
+                          <p key={i}>
+                            <b className="font-semibold">{e.name}</b> <span className="text-muted-foreground">{e.text}</span>
+                          </p>
+                        )}
+                      </SupersetBlocks>
                       {!sets.length && <p className="text-muted-foreground">{x.notes || 'No sets recorded.'}</p>}
                     </div>
                   )}

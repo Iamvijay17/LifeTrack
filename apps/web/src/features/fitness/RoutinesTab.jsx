@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Menu } from '@/components/ui/menu'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
+import { SupersetBlocks } from './Superset'
 
 export function RoutinesTab({ routines, onCreate, onEdit, onStart, cardProps }) {
   const removeRoutine = useConfirmedDelete('routines', 'Routine deleted')
@@ -44,17 +45,19 @@ export function RoutinesTab({ routines, onCreate, onEdit, onStart, cardProps }) 
                     ]}
                   />
                 </div>
-                <ul className="space-y-0.5 text-sm text-muted-foreground">
-                  {r.exercises.map((e, i) => (
-                    <li key={i}>
-                      {e.name}{' '}
-                      <span className="text-xs">
-                        · {e.sets}×{e.reps}
-                        {Number(e.weight_kg) ? ` @ ${e.weight_kg}kg` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="space-y-0.5 text-sm text-muted-foreground">
+                  <SupersetBlocks exercises={r.exercises}>
+                    {(e, i) => (
+                      <p key={i}>
+                        {e.name}{' '}
+                        <span className="text-xs">
+                          · {e.sets}×{e.reps}
+                          {Number(e.weight_kg) ? ` @ ${e.weight_kg}kg` : ''}
+                        </span>
+                      </p>
+                    )}
+                  </SupersetBlocks>
+                </div>
               </CardContent>
             </Card>
           ))}

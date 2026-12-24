@@ -47,6 +47,10 @@ function missingTableMessage(e) {
   return `Your database is missing the latest LifeTrack tables${table ? ` (${table})` : ''}. In Supabase → SQL Editor, run supabase/migrations/${file} once, then reload.`
 }
 
+/** Before migration 0043 the database has no place for a set's type or a superset. */
+export const SET_TYPES_MISSING =
+  'Your database does not have them yet: in Supabase → SQL Editor, run supabase/migrations/0043_set_types_supersets.sql once, then reload.'
+
 const PG = {
   23505: 'That record already exists.',
   23503: 'This item is linked to something that no longer exists.',
@@ -74,6 +78,9 @@ export function toAppError(e) {
   }
   if (e?.code === 'PGRST204' && /'(mood|stress|motivation|wellbeing|mood_tags)'/.test(msg)) {
     return new AppError('Your database does not have the wellness fields yet. In Supabase → SQL Editor, run supabase/migrations/0034_health_wellness.sql once, then reload.', { code: e.code, cause: e })
+  }
+  if (e?.code === 'PGRST204' && /'(set_type|superset)'/.test(msg)) {
+    return new AppError(`Set types and supersets could not be saved. ${SET_TYPES_MISSING} To save the workout without them, set every set to Normal and split the supersets.`, { code: e.code, cause: e })
   }
   if (e?.code === 'PGRST205' || e?.code === '42P01') return new AppError(missingTableMessage(e), { code: e.code, cause: e })
   if (e?.code && PG[e.code]) return new AppError(PG[e.code], { code: e.code, cause: e })

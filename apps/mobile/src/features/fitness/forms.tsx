@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Text, View } from 'react-native'
 import { MUSCLE_GROUPS } from '@lifetrack/constants/defaults'
 import { exercisesFromSets, routineToExercises, workoutRows } from '@lifetrack/core/fitness'
+import { joinSuperset, restOnSave, restOnTick, splitSuperset, withSupersets } from '@lifetrack/core/workoutSets'
 import { blankExercise, blankMeasurement, blankRoutine, blankWorkout, exerciseFormSchema, measurementFormSchema, measurementFormToPayloads, routineFormSchema, workoutFormSchema, workoutFormToPayload, workoutToForm } from '@lifetrack/schemas'
 import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
@@ -11,6 +12,9 @@ import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, SelectField } from '../../ui/controls'
 import { ExercisePickerField } from './ExercisePickerField'
 import { RestLength, WorkoutFooter } from './RestTimer'
+import { SupersetBlocks, SupersetButton } from './Superset'
+import { restTimer } from './useRestTimer'
+import { WorkoutSets } from './WorkoutSets'
 import { Button, Field } from '../../ui'
 
 const multiline = { multiline: true, numberOfLines: 2, style: { minHeight: 64, textAlignVertical: 'top' as const, paddingTop: 12 } }
@@ -28,6 +32,8 @@ export function ExerciseForm({ visible, onClose }: { visible: boolean; onClose: 
   )
 }
 
+const routineRow = (v: any) => ({ ...v, exercises: withSupersets(v.exercises) })
+
 export function RoutineForm({ visible, routine, library, onClose }: { visible: boolean; routine: any | null; library: any[]; onClose: () => void }) {
   const { colors } = useTheme()
   const { values, errors, set, reset, validate, edit: filled } = useZodForm(routineFormSchema, blankRoutine())
@@ -35,17 +41,18 @@ export function RoutineForm({ visible, routine, library, onClose }: { visible: b
   const [save, pending] = useAction(async () => {
     const v = validate()
     if (!v) return
-    if (routine) await api.saveEdit('routines', filled(), v); else await store.insert('routines', v)
+    if (routine) await api.saveEdit('routines', filled(routineRow), routineRow(v)); else await store.insert('routines', routineRow(v))
     onClose()
   })
   const rows = values.exercises as any[]
-  const edit = (i: number, patch: object) => set('exercises', rows.map((r, k) => (k === i ? { ...r, ...patch } : r)) as any)
+  const setRows = (next: any[]) => set('exercises', next as any)
+  const edit = (i: number, patch: object) => setRows(rows.map((r, k) => (k === i ? { ...r, ...patch } : r)))
   return (
     <Sheet visible={visible} title={routine ? 'Edit routine' : 'New routine'} onClose={onClose} footer={<Button title={routine ? 'Save changes' : 'Create routine'} onPress={save} loading={pending} />}>
       <Field label="Name" value={values.name} onChangeText={(t) => set('name', t)} error={errors.name} placeholder="e.g. Push day, Full body A" autoFocus={!routine} maxLength={80} />
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>Exercises</Text>
-      {rows.map((r, i) => (
-        <View key={i} style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10 }}>
+      <SupersetBlocks exercises={rows} onSplit={(i) => setRows(splitSuperset(rows, i))}>{(r, i, superset) => (
+        <View key={i} testID="exercise" style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10 }}>
           <ExercisePickerField label={`Exercise ${i + 1} (from library)`} library={library} onChange={(v) => edit(i, { name: v })} />
           <Field label="Name" value={r.name} onChangeText={(t) => edit(i, { name: t })} maxLength={80} />
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -53,11 +60,12 @@ export function RoutineForm({ visible, routine, library, onClose }: { visible: b
             <View style={{ flex: 1 }}><Field label="Reps" value={String(r.reps ?? '')} onChangeText={(t) => edit(i, { reps: t })} keyboardType="number-pad" maxLength={4} /></View>
             <View style={{ flex: 1 }}><Field label="kg" value={String(r.weight_kg ?? '')} onChangeText={(t) => edit(i, { weight_kg: t })} keyboardType="decimal-pad" maxLength={6} /></View>
           </View>
-          <Button title="Remove exercise" variant="ghost" disabled={rows.length === 1} onPress={() => set('exercises', rows.filter((_, k) => k !== i) as any)} />
+          {superset ? null : <SupersetButton exercises={rows} index={i} onJoin={(a, b) => setRows(joinSuperset(rows, a, b))} />}
+          <Button title="Remove exercise" variant="ghost" disabled={rows.length === 1} onPress={() => setRows(rows.filter((_, k) => k !== i))} />
         </View>
-      ))}
+      )}</SupersetBlocks>
       {errors.exercises ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{errors.exercises}</Text> : null}
-      <Button title="＋ Add exercise" variant="ghost" onPress={() => set('exercises', [...rows, { name: '', sets: 3, reps: 10, weight_kg: 0 }] as any)} />
+      <Button title="＋ Add exercise" variant="ghost" onPress={() => setRows([...rows, { name: '', sets: 3, reps: 10, weight_kg: 0 }])} />
       <Field label="Notes" value={values.notes} onChangeText={(t) => set('notes', t)} {...multiline} />
     </Sheet>
   )
@@ -77,15 +85,22 @@ export function WorkoutForm({ visible, workout, sets, routines, library, today, 
     const v = validate(values.kind === 'cardio' ? { ...values, exercises: [] } : undefined)
     if (!v) return
     await api.saveWorkout(workoutFormToPayload(v), workoutRows(v.exercises, library), workout)
+    if (!workout) restOnSave(restTimer, ex)
     onClose()
   })
   const ex = values.exercises as any[]
-  const editEx = (i: number, patch: object) => set('exercises', ex.map((e, k) => (k === i ? { ...e, ...patch } : e)) as any)
-  const editSet = (i: number, s: number, patch: object) => editEx(i, { sets: ex[i].sets.map((x: any, k: number) => (k === s ? { ...x, ...patch } : x)) })
+  const setEx = (next: any[]) => set('exercises', next as any)
+  const editEx = (i: number, patch: object) => setEx(ex.map((e, k) => (k === i ? { ...e, ...patch } : e)))
+  const tick = (i: number, k: number) => {
+    const done = !ex[i].sets[k].done
+    const next = ex.map((e, q) => (q === i ? { ...e, sets: e.sets.map((s: any, r: number) => (r === k ? { ...s, done } : s)) } : e))
+    setEx(next)
+    if (done) restOnTick(restTimer, next, i, k)
+  }
   const pick = (id: string) => {
     const r = routines.find((x) => x.id === id)
     set('routine_id', id)
-    if (r) { set('name', r.name); set('exercises', routineToExercises(r) as any) }
+    if (r) { set('name', r.name); setEx(routineToExercises(r)) }
   }
   const kind = values.kind
   return (
@@ -101,26 +116,20 @@ export function WorkoutForm({ visible, workout, sets, routines, library, today, 
       </>) : null}
       {kind !== 'cardio' ? (<>
         <RestLength />
-        {ex.map((e, i) => (
-          <View key={i} style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10 }}>
+        <SupersetBlocks exercises={ex} onSplit={(i) => setEx(splitSuperset(ex, i))}>{(e, i, superset) => (
+          <View key={i} testID="exercise" style={{ gap: 8, borderWidth: 1, borderColor: colors.border, borderRadius: 8, padding: 10 }}>
             <ExercisePickerField label={`Exercise ${i + 1} (from library)`} library={library} onChange={(v) => editEx(i, { name: v })} />
             <Field label="Name" value={e.name} onChangeText={(t) => editEx(i, { name: t })} maxLength={80} />
-            {e.sets.map((s: any, k: number) => (
-              <View key={k} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-                <Text style={{ color: colors.mutedForeground, width: 18, paddingBottom: 14 }}>{k + 1}</Text>
-                <View style={{ flex: 1 }}><Field label="Reps" value={String(s.reps ?? '')} onChangeText={(t) => editSet(i, k, { reps: t })} keyboardType="number-pad" maxLength={4} /></View>
-                <View style={{ flex: 1 }}><Field label="kg" value={String(s.weight ?? '')} onChangeText={(t) => editSet(i, k, { weight: t })} keyboardType="decimal-pad" maxLength={6} /></View>
-                <Button title="✕" variant="ghost" onPress={() => editEx(i, { sets: e.sets.filter((_: any, q: number) => q !== k) })} />
-              </View>
-            ))}
+            <WorkoutSets sets={e.sets} onChange={(next) => editEx(i, { sets: next })} onTick={workout ? undefined : (k) => tick(i, k)} />
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <View style={{ flex: 1 }}><Button title="＋ Set" variant="ghost" onPress={() => { const last = e.sets.at(-1); editEx(i, { sets: [...e.sets, { reps: last?.reps ?? 10, weight: last?.weight ?? 0 }] }) }} /></View>
-              <View style={{ flex: 1 }}><Button title="Remove" variant="ghost" onPress={() => set('exercises', ex.filter((_, q) => q !== i) as any)} /></View>
+              <View style={{ flex: 1 }}><Button title="Remove" variant="ghost" onPress={() => setEx(ex.filter((_, q) => q !== i))} /></View>
             </View>
+            {superset ? null : <SupersetButton exercises={ex} index={i} onJoin={(a, b) => setEx(joinSuperset(ex, a, b))} />}
           </View>
-        ))}
+        )}</SupersetBlocks>
         {errors.exercises ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{errors.exercises}</Text> : null}
-        <Button title="＋ Add exercise" variant="ghost" onPress={() => set('exercises', [...ex, { name: '', sets: [{ reps: 10, weight: 0 }] }] as any)} />
+        <Button title="＋ Add exercise" variant="ghost" onPress={() => setEx([...ex, { name: '', sets: [{ reps: 10, weight: 0 }] }])} />
       </>) : null}
       <Field label="Notes" value={values.notes} onChangeText={(t) => set('notes', t)} {...multiline} />
     </Sheet>
