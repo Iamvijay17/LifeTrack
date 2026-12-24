@@ -59,10 +59,9 @@ export function WaterTab({ logs, today, goalMl }: { logs: any[]; today: string; 
           </Card>
         </>
       )}
-      <Sheet visible={!!editing} title="Edit water entry" onClose={() => setEditing(null)}>
+      <Sheet visible={!!editing} title="Edit water entry" onClose={() => setEditing(null)} footer={<Button title="Save" loading={saving} onPress={save} />}>
         <Field label="Amount (ml)" value={form.ml} onChangeText={(ml) => setForm((f) => ({ ...f, ml }))} keyboardType="number-pad" maxLength={4} />
         <TimeField label="Time" value={form.time} onChange={(time) => setForm((f) => ({ ...f, time }))} clearable />
-        <Button title="Save" loading={saving} onPress={save} />
       </Sheet>
     </View>
   )

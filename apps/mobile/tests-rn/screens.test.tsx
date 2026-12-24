@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native'
+import { StyleSheet } from 'react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { addDays, todayStr } from '@lifetrack/utils'
@@ -173,6 +174,20 @@ describe('LifeTabBar', () => {
     expect(screen.getByRole('tab', { name: 'habits' })).toBeSelected()
     await fireEvent.press(screen.getByRole('tab', { name: 'finance' }))
     expect(navigateToTab).toHaveBeenCalledWith('finance')
+  })
+})
+
+describe('planner list', () => {
+  // The list used to sit in a box as tall as itself, so it did not scroll and the rows below the edge of the screen could not be reached.
+  it('scrolls as one with the heading, in all the room the screen has', async () => {
+    mockTables = { ...TABLES, user_settings: [{ id: 's', user_id: 'u', ...SETTINGS }] }
+    await show(Planner, 'planner')
+    const scroller = (n: any): any => { while (n && n.type !== 'RCTScrollView') n = n.parent; return n }
+    const row = (await screen.findAllByRole('button', { name: /^Edit / }, { timeout: 8000 }))[0]
+    const list = scroller(row)
+    expect(list).toBeTruthy()
+    expect(scroller(screen.getByText('Planner'))).toBe(list)
+    expect(StyleSheet.flatten(list.parent.props.style).flex).toBe(1)
   })
 })
 

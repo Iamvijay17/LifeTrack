@@ -16,7 +16,7 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { EntryForm } from '../../../src/features/nutrition/EntryForm'
 import { FoodForm } from '../../../src/features/nutrition/FoodForm'
-import { FoodPicker, Star } from '../../../src/features/nutrition/FoodPicker'
+import { CategoryRow, FoodPicker, Star } from '../../../src/features/nutrition/FoodPicker'
 import { GoalsForm } from '../../../src/features/nutrition/GoalsForm'
 import { WaterCard } from '../../../src/features/nutrition/WaterCard'
 import { useNutrition } from '../../../src/features/nutrition/useNutrition'
@@ -291,10 +291,7 @@ function Foods({ n, categories, toggleFavorite, onCreate, onEdit, onRemove }: { 
     <Button title="Create food" onPress={onCreate} />
     <Field label="Search foods" value={query} onChangeText={setQuery} placeholder="Search" />
     <Segmented value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'mine', label: 'Mine' }, { value: 'favorites', label: 'Favourites' }]} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      <Chip label="All" selected={category === 'all'} onPress={() => setCategory('all')} />
-      {cats.map((c) => <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />)}
-    </View>
+    <CategoryRow query={query} value={category} categories={cats} onChange={setCategory} />
     {foods.length === 0 ? <EmptyState title={scope === 'mine' ? 'No foods of your own yet' : scope === 'favorites' ? 'No favourites yet' : 'No match'} description={scope === 'mine' ? 'Create a food, or edit a starter food to make it yours.' : 'Try another spelling.'} /> : (
       <Card>
         {foods.slice(0, shown).map((f: any) => (
