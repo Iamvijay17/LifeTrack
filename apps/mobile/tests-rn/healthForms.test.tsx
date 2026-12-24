@@ -3,16 +3,22 @@ import { Alert } from 'react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { queryClient } from '../src/data/client'
+import { connection } from '../src/data/connection'
 import { tableKey } from '../src/data/queryStore'
+import { sync } from '../src/data/syncDevice'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import Health from '../app/(app)/module/health'
 
 // A change to the day's saved log (water added, another device) must not wipe what is being typed.
-jest.mock('../src/lib/supabase', () => ({
-  db: { list: async () => [], rpc: jest.fn(async () => null), insert: async () => [], update: async () => [], upsert: async () => [], remove: async () => {}, removeMany: async () => {} },
-  supabase: null,
-  authService: null,
-}))
+const mockNet = { down: false }
+jest.mock('../src/lib/supabase', () => {
+  const answer = <T,>(value: T) => async () => { if (mockNet.down) throw new TypeError('Network request failed'); return value }
+  return {
+    db: { list: async () => [], rpc: jest.fn(async () => null), get: answer(null), find: answer([]), insert: async () => [], update: async () => [], upsert: answer([]), remove: answer(undefined), removeMany: async () => {} },
+    supabase: null,
+    authService: null,
+  }
+})
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
@@ -77,4 +83,25 @@ it('a typed amount of water can be added from the keyboard', async () => {
   await waitFor(() => expect(rpc).toHaveBeenCalledWith('log_water', expect.objectContaining({ p_ml: 330 })))
   await waitFor(() => expect(screen.getByLabelText('Custom amount (ml)').props.value).toBe(''))
   expect(rpc.mock.calls.filter(([name]: any) => name === 'log_water')).toHaveLength(1)
+}, 30000)
+
+it('without a connection a day log can be deleted, and the day keeps the water of its drinks', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => buttons?.find((b) => b.text === 'Delete')?.onPress?.())
+  sync.setOwner('u1')
+  sync.setAccess(true)
+  await show()
+  await screen.findByLabelText('Steps', {}, { timeout: 8000 })
+  await change({ water_ml: 900, notes: 'x' })
+  await act(async () => { queryClient.setQueryData(tableKey('water_logs'), [{ id: 'w1', log_date: row({}).log_date, amount_ml: 750, log_time: null }]) })
+  await shows('Notes', 'x')
+  mockNet.down = true
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(sync.getStatus().waiting).toBe(2))
+  await shows('Notes', '')
+  await shows('Water (ml)', '750')
+  expect(sync.entries()).toMatchObject([{ kind: 'remove', rowId: 'h1' }, { kind: 'upsert', rows: [{ water_ml: 750 }] }])
+  expect(alert.mock.calls.map(([title]) => title)).toEqual([expect.stringMatching(/^Delete the log for/)]) // and not "Could not save"
+  alert.mockRestore()
+  mockNet.down = false
+  await act(async () => { await sync.wipe('u1'); sync.setOwner(null); connection.reached() })
 }, 30000)

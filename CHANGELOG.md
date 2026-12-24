@@ -52,6 +52,15 @@ A phone with an older app keeps the marks of a workout it edits. Until it is upd
 - Food matches are visible while you type; the categories are one line now.
 - The whole PIN pad fits on a small screen, with 0, Delete and "Forgot PIN?".
 
+### Added (the phone saves everyday changes without a connection)
+- Tasks, habit ticks, transactions, notes, the journal, food, the day log, sleep and body measurements no longer fail when there is no connection. They are kept on the phone, show in your lists at once, and are saved to your account when the connection is back and LifeTrack is open. They keep the date and time you made them, and nothing is saved twice.
+- A line at the bottom says how many changes are waiting. Tap it to see them, to try again, or to discard one that could not be saved.
+- If you changed the same thing on another device meanwhile, changes to different fields are both kept. For the same field LifeTrack asks which version to keep.
+- They are encrypted and belong to your account: somebody else who signs in on the same phone never gets them. Signing out asks first when something is not saved yet, and it is saved the next time you sign in to that account on this phone. Deleting your account deletes it too.
+- Water, savings deposits, workouts, calendar events, bills, timers and settings still need a connection. So does a page you have not opened since you started the app.
+- Web: the Sync Center lists a habit tick under the name of its habit, and an entry without a title by its date.
+- Web: deleting a day's health log without a connection keeps the water of that day's drinks.
+
 ### Fixed (changes made without a connection, on the web)
 - A habit ticked and then unticked offline stays unticked. Before, it came back as done.
 - A new item whose confirmation got lost on the way keeps what you did to it next. Before, an edit was lost, and a deleted item came back.

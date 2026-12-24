@@ -38,6 +38,14 @@ const settle = () => vi.advanceTimersByTimeAsync(0)
 const wait = async (ms: number) => { clock += ms; await vi.advanceTimersByTimeAsync(ms) }
 const theirs = async (table: string, row: object) => (await server.other.insert(table, [row]))[0]
 const writes = () => server.writes() as string[]
+/** The next request of this name gets its answer only when the returned function is called. */
+function hold(name: 'insert' | 'update') {
+  const real = server.other[name]
+  let answer = () => {}
+  const open = new Promise<void>((r) => { answer = r })
+  server.other[name] = async (...args: unknown[]) => { server.other[name] = real; await open; return real(...args) }
+  return answer
+}
 const status = (app: App) => { const s = app.sync.getStatus(); return [s.waiting, s.failed, s.conflicts] }
 
 beforeEach(() => {
@@ -121,6 +129,7 @@ describe('without a connection', () => {
     await app.api.setHabitStatus('h1', '2026-12-24', null)
     await app.api.setHabitStatus('h1', '2026-12-24', 'done')
     expect(await app.api.setHabitStatus('h1', '2026-12-23', 'done')).toMatchObject({ id: log.id, status: 'done' })
+    expect(app.sync.entries().at(-1)).toMatchObject({ rowId: log.id })
     expect(app.store.shown('habit_logs')).toMatchObject([{ log_date: '2026-12-23', status: 'done' }, { log_date: '2026-12-24', status: 'done' }])
     server.online = true
     await wait(2000)
@@ -149,6 +158,14 @@ describe('without a connection', () => {
     expect(app.store.peek('notes')).toMatchObject([{ title: 'A' }, { title: 'b' }, { title: 'c' }])
     await app.store.removeMany('notes', [a.id, b.id])
     expect(app.store.peek('notes')).toMatchObject([{ title: 'c' }])
+    // A deletion that is thrown away again: the rows are back, because the app never forgot them.
+    const [x, y] = [await theirs('tasks', { title: 'x' }), await theirs('tasks', { title: 'y' })]
+    app.qc.setQueryData(tableKey('tasks'), [x, y])
+    await app.store.remove('tasks', x.id)
+    await app.store.removeMany('tasks', [y.id])
+    expect(app.store.peek('tasks')).toEqual([])
+    for (const e of app.sync.entries().filter((o) => o.table === 'tasks')) app.sync.discard(e.id)
+    expect(app.store.peek('tasks')).toEqual([x, y])
     server.online = true
     await wait(2000)
     expect(server.rows('notes')).toMatchObject([{ title: 'c' }])
@@ -186,8 +203,21 @@ describe('without a connection', () => {
     await settle()
     expect(got).toBe(row)
     expect(await app.store.current('tasks', row)).toBe(row) // known by now: not even asked
-    expect(server.log.filter(([name]: any) => name === 'list')).toHaveLength(1)
+    const lists = () => server.log.filter(([name]: any) => name === 'list').length
+    expect(lists()).toBe(1)
+    const other = start()
+    other.connection.lost()
+    expect(await other.store.current('tasks', row)).toBe(row)
+    expect(lists()).toBe(1)
     await expect(start().store.current('goals', row)).resolves.toBe(row)
+  })
+  it('when the download says so itself it goes by the screen too, but not when the server refuses', async () => {
+    const row = { id: 't1', title: 'shown' }
+    server.online = false
+    expect(await start().store.current('tasks', row)).toBe(row)
+    server.online = true
+    server.other.list = async () => { throw Object.assign(new Error('no'), { code: '42501' }) }
+    await expect(start().store.current('tasks', row)).rejects.toMatchObject({ code: '42501' })
   })
 })
 /** Values that make a second and third row of a table possible under its unique rule. */
@@ -230,11 +260,29 @@ describe('with a connection', () => {
     expect(row).toBeUndefined()
     await wait(200)
     expect(row).toMatchObject({ title: 'a' })
+    expect(server.log[0].at(-1).signal.aborted).toBe(true) // and is not left to arrive some time later
     expect(app.sync.getStatus()).toMatchObject({ offline: true, waiting: 1 })
     await wait(1000)
     expect(server.rows('tasks')).toMatchObject([{ id: row.id }])
     expect(writes()).toEqual(['insert tasks'])
     expect(app.sync.getStatus()).toMatchObject({ offline: false, total: 0 })
+  })
+  it('the connection is back before the change has been written down: it is sent all the same', async () => {
+    const app = start()
+    await settle()
+    const find = p.vault.find
+    let written = () => {}
+    p.vault.find = async (u) => { await new Promise<void>((r) => { written = r }); return find(u) }
+    server.online = false
+    const saving = app.store.insert('tasks', { title: 'a' })
+    await settle()
+    server.online = true
+    app.connection.reached() // something else got an answer
+    p.vault.find = find
+    written()
+    await saving
+    await wait(300)
+    expect(server.rows('tasks')).toMatchObject([{ title: 'a' }])
   })
   it('goes behind a change of the same row that still waits, even when the connection is back', async () => {
     const task = await theirs('tasks', { title: 'a', status: 'pending' })
@@ -247,6 +295,22 @@ describe('with a connection', () => {
     await app.store.update('tasks', task.id, { status: 'pending' })
     await wait(1000)
     expect(server.rows('tasks')).toMatchObject([{ status: 'pending' }])
+    expect(status(app)).toEqual([0, 0, 0])
+  })
+  it('several rows deleted at once, one of them with a refused change: that change goes with it, and nothing else is needed to send them', async () => {
+    const app = start()
+    const [a, b] = [await theirs('tasks', { title: 'a' }), await theirs('tasks', { title: 'b' })]
+    await app.store.load('tasks')
+    server.online = false
+    await app.store.update('tasks', a.id, { status: 'nonsense' })
+    server.online = true
+    server.refuse = [Object.assign(new Error('bad value'), { code: '23514' })]
+    await wait(1000)
+    expect(status(app)).toEqual([0, 1, 0])
+    await app.store.removeMany('tasks', [a.id, b.id])
+    expect(status(app)).toEqual([2, 0, 0])
+    await wait(300)
+    expect(server.rows('tasks')).toEqual([])
     expect(status(app)).toEqual([0, 0, 0])
   })
   it('two saves of the same row arrive in the order they were made; other rows do not wait', async () => {
@@ -304,8 +368,10 @@ describe('trying again', () => {
   it('later and later, at most half a minute apart, as long as something waits; a request that gets an answer ends it', async () => {
     const app = start()
     server.online = false
+    app.connection.lost()
     await wait(600_000)
-    expect(tried()).toBe(0) // nothing waits
+    expect([tried(), vi.getTimerCount()]).toEqual([0, 0]) // nothing waits
+    app.connection.reached()
     await app.store.insert('tasks', { title: 'a' })
     const at: number[] = []
     for (let s = 0; s < 300; s++) {
@@ -333,6 +399,9 @@ describe('trying again', () => {
     app.sync.setActive(false)
     const n = tried()
     server.online = true
+    app.sync.tryNow()
+    await settle()
+    expect(vi.getTimerCount()).toBe(0)
     await wait(600_000)
     expect(tried()).toBe(n)
     app.sync.setActive(true)
@@ -356,6 +425,12 @@ describe('trying again', () => {
     server.online = false
     await app.store.insert('tasks', { title: 'a' })
     await wait(100_000)
+    const n = tried()
+    app.sync.tryNow()
+    await settle()
+    expect(tried()).toBe(n + 1)
+    await wait(2100)
+    expect(tried()).toBe(n + 2) // in vain, but it looks more often again
     server.online = true
     app.sync.tryNow()
     await settle()
@@ -404,9 +479,11 @@ describe('trying again', () => {
     server.online = false
     await app.store.insert('tasks', { title: 'a' })
     server.online = true
-    server.refuse = [Object.assign(new Error('JWT expired'), { code: 'PGRST301' })]
+    const { get } = server.other
+    server.other.get = async () => { throw Object.assign(new Error('JWT expired'), { code: 'PGRST301' }) }
     await wait(1000)
-    expect(app.sync.getStatus()).toMatchObject({ signIn: true, waiting: 1 })
+    expect(app.sync.getStatus()).toMatchObject({ offline: false, signIn: true, waiting: 1 }) // a no is an answer too
+    server.other.get = get
     app.sync.setOwner(ME) // renewed
     await settle()
     expect(app.sync.getStatus()).toMatchObject({ signIn: false, total: 0 })
@@ -442,6 +519,28 @@ describe('the same row changed on another device meanwhile', () => {
     await settle()
     expect(server.rows('tasks')).toMatchObject([{ title, priority: 'high' }])
     expect(app.store.peek('tasks')).toMatchObject([{ title, priority: 'high' }])
+    expect(status(app)).toEqual([0, 0, 0])
+  })
+  it('deleted here, changed there: the person is asked', async () => {
+    const task = await theirs('tasks', { title: 'a' })
+    const app = start()
+    await app.store.load('tasks')
+    server.online = false
+    await app.store.remove('tasks', task.id)
+    await server.other.update('tasks', task.id, { title: 'theirs' })
+    server.online = true
+    await wait(1000)
+    expect(status(app)).toEqual([0, 0, 1])
+    expect(server.rows('tasks')).toMatchObject([{ title: 'theirs' }])
+  })
+  it('a row that is only added if there is none: the one from the other device stands, and nobody is asked', async () => {
+    const app = start()
+    server.online = false
+    await app.store.upsert('health_logs', { log_date: '2026-12-24', steps: 1 }, { onConflict: 'user_id,log_date', ignoreDuplicates: true })
+    await theirs('health_logs', { log_date: '2026-12-24', steps: 2 })
+    server.online = true
+    await wait(1000)
+    expect(server.rows('health_logs')).toMatchObject([{ steps: 2 }])
     expect(status(app)).toEqual([0, 0, 0])
   })
   it('an answer given without a connection is sent when it is back', async () => {
@@ -587,6 +686,56 @@ describe('the app lock', () => {
     await settle()
     expect(server.rows('tasks')).toMatchObject([{ title: 'a' }])
   })
+  it('locked again before the waiting changes have been read: nothing of them is shown or sent', async () => {
+    const before = start()
+    server.online = false
+    await before.store.insert('tasks', { title: 'a' })
+    before.close()
+    server.online = true
+    const [app, n] = [start(), server.log.length]
+    app.sync.setAccess(false)
+    await wait(600_000)
+    expect(server.log).toHaveLength(n)
+    expect(app.sync.getStatus().total).toBe(0)
+  })
+  it('locked in the middle of sending: what has not been sent yet waits', async () => {
+    const note = await theirs('notes', { title: 'old' })
+    const app = start()
+    server.online = false
+    for (const title of ['a', 'b']) await app.store.insert('tasks', { title })
+    server.online = true
+    const answer = hold('insert')
+    await wait(1000)
+    server.silent = ['update']
+    const saving = app.store.update('notes', note.id, { title: 'n' }) // the queue has to stay open for this one
+    await settle()
+    app.sync.setAccess(false)
+    answer()
+    await wait(600_000)
+    await saving
+    expect(server.rows('tasks')).toMatchObject([{ title: 'a' }])
+    app.sync.setAccess(true)
+    await wait(1000)
+    expect(server.rows('tasks')).toMatchObject([{ title: 'a' }, { title: 'b' }])
+    expect(status(app)).toEqual([0, 0, 0])
+  })
+  it('nothing is on the screen from the moment it locks, also while a save is still under way', async () => {
+    const app = start()
+    server.online = false
+    await app.store.insert('tasks', { title: 'refused' })
+    server.online = true
+    server.refuse = [Object.assign(new Error('no'), { code: '23514' })]
+    await wait(1000)
+    expect(status(app)).toEqual([0, 1, 0])
+    const answer = hold('insert')
+    const saving = app.store.insert('notes', { title: 'n' })
+    await settle()
+    expect(app.store.shown('tasks')).toHaveLength(1)
+    app.sync.setAccess(false)
+    expect([app.store.shown('tasks'), app.sync.entries(), app.sync.getStatus().total]).toEqual([[], [], 0])
+    answer()
+    await saving
+  })
   it('a change that was being saved when it locked is not lost', async () => {
     const app = start()
     server.silent = ['insert', 'insert']
@@ -606,12 +755,12 @@ describe('the app lock', () => {
   it('one that had to wait for an earlier save of the same row is not sent to a locked server', async () => {
     const task = await theirs('tasks', { title: 'a' })
     const app = start()
-    server.silent = ['update']
+    const answer = hold('update')
     const saves = [app.store.update('tasks', task.id, { title: 'b' }), app.store.update('tasks', task.id, { title: 'c' })]
     await settle()
     app.sync.setAccess(false)
     server.locked = () => true
-    await wait(10_000)
+    answer()
     await Promise.all(saves)
     server.locked = () => false
     app.sync.setAccess(true)
@@ -657,7 +806,7 @@ describe('what a screen draws', () => {
     const rows = [{ id: 't1', title: 'a' }]
     expect(app.sync.overlay('tasks', rows)).toBe(rows)
     server.online = false
-    await app.store.update('tasks', 't1', { title: 'b' })
+    expect(await app.store.update('tasks', 't1', { title: 'b' })).toEqual({ id: 't1', title: 'b' }) // the store itself has never loaded it
     const out = app.sync.overlay('tasks', rows)
     expect(out).toEqual([{ id: 't1', title: 'b' }])
     const [version, waiting, changes] = [app.sync.rowsVersion(), app.sync.waitingFor('tasks'), app.sync.entries()]

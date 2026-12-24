@@ -142,9 +142,9 @@ export function createSync({ disk, db, connection, isOpen, now = Date.now, rand 
   let timer: ReturnType<typeof setTimeout> | undefined
   let tries = 0
   let knocking = false
-  /** Send everything that waits. While the server cannot be reached, this is also how it is noticed that it can be again. */
+  /** Send everything that waits, if the app is on the screen. While the server cannot be reached, this is also how it is noticed that it can be again. */
   function go() {
-    if (!engine || !active) return
+    if (!engine) return
     tries = 0
     if (connection.isDown()) void knock()
     else void engine.flush({ force: true })

@@ -14,6 +14,8 @@ export default defineConfig({
         'src/features/search/index.ts', 'src/features/search/useSearch.ts',
         // React hooks around the router, the store and the toast, exercised with the real screens by tests-rn/openRecord and tests-rn/home.
         'src/hooks/useOpenRecord.ts', 'src/features/planner/taskActions.ts',
+        // Signing out with changes that are not saved yet: the question and the sign-out itself, exercised with the real screens by tests-rn/waitingChanges.
+        'src/features/sync/leaving.ts',
         // Smart banners: React hooks and AsyncStorage/router glue, exercised by the component tests (tests-rn/smartUi); the rules they call live in @lifetrack/core.
         'src/features/smart/**',
       ],

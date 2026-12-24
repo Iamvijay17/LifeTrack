@@ -75,7 +75,7 @@ the GitHub Actions workflows, the real-Supabase API/RLS tests and two-device syn
 push delivery on real iOS/Android devices. Treat each as implemented-but-unproven until its first green run (see `docs/RELEASE.md`). Documentation drift and open issues found in a full audit: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
 ## Design limits
-- Online-first: no offline editing; offline shows a banner and writes fail visibly (nothing is silently dropped). The PWA caches only the app shell.
+- Online-first, with changes made without a connection kept encrypted on the device and sent later ([docs/OFFLINE_SYNC.md](docs/OFFLINE_SYNC.md)). What the database has to work out (water, savings, workouts) needs a connection and says so.
 - Realtime is one `postgres_changes` channel plus refetch; DELETE events carry only the primary key, so the app refetches.
 - Water and savings additions are atomic in the database (`add_water`, `log_water`, `add_savings`), so concurrent devices never lose an increment.
 - A running study/focus timer's duration uses the device clock at stop (you can only correct downward).

@@ -228,7 +228,8 @@ The root `SECURITY.md` still contains `[security contact email]`.
 | 2 | Quick actions: Add task, Start study, Log workout, Add expense, Log water, Complete habit, Job application | ✅ | No "Log food" quick action 🟡 |
 | 3 | Live sync across devices (Realtime + refetch) with status dot | ✅ | |
 | 4 | Theme sync across devices (`user_settings.theme`) and system theme | ✅ | |
-| 5 | PWA install, auto-update, shell-only precache | ✅ | Not offline-capable by design |
+| 5 | PWA install, auto-update, shell-only precache | ✅ | |
+| 5b | Changes without a connection: kept encrypted on the device, sent later, conflicts asked about | ✅ web · ✅ everyday changes on mobile | [OFFLINE_SYNC.md](OFFLINE_SYNC.md) |
 | 6 | Save-status indicator and leave-page guard | ✅ web | |
 | 7 | Discard-changes confirmation on dismissing a dirty form | ✅ | |
 | 8 | Celebrations (confetti) for real achievements; reduced-motion aware | ✅ | |
@@ -258,5 +259,5 @@ The root `SECURITY.md` still contains `[security contact email]`.
 
 ## Planned / not implemented (verified absent)
 
-Offline editing on mobile · barcode scanning or an external food API · meal plans/recipes · per-category budgets UI · mobile Reports and Export ·
+Barcode scanning or an external food API · meal plans/recipes · per-category budgets UI · mobile Reports and Export ·
 data import from other apps · sharing/multi-user · web push notifications · calendar integrations · admin console. See [ROADMAP.md](ROADMAP.md) (those items are *suggestions*, not commitments).

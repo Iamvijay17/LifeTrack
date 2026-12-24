@@ -17,7 +17,7 @@ import { fmtDay, fmtDuration } from '@/lib/dates'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useRecordForm } from '@/hooks/useRecordForm'
-import { addWater, saveHealth } from '@/services/api'
+import { saveHealth } from '@/services/api'
 
 const schema = z
   .object({
@@ -74,7 +74,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
     { success: 'Health log saved' },
   )
   const removeLog = useConfirmedDelete('health_logs', 'Log deleted')
-  const [keepDrinks] = useAction((ml) => addWater(day, ml))
+  const [keepDrinks] = useAction((ml) => saveHealth(day, { water_ml: ml })) // can wait for a connection, as the deletion can
 
   return (
     <Card className="lg:col-span-2">

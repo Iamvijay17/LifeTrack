@@ -38,14 +38,14 @@ Sign-in additionally maps "invalid login" to "Incorrect email or password." (`cr
 | Form validation | Zod messages inline under the field (`aria-invalid`, `aria-describedby`, `role="alert"`) | `components/ui/form.jsx` |
 | Data load errors | `DataGate` shows `ErrorState` with **Try again** for a failed *first* load; a failed *background* refresh keeps the data on screen | `components/shared/states.jsx`, `hooks/store.js` |
 | Save status | Header shows Saving… / Saved / **Save failed**; a leave-page prompt appears while a save is in flight | `components/layout/StatusIndicators.jsx` |
-| Offline | Banner "You're offline. LifeTrack is online-only, so changes can't be saved until you reconnect."; the live-sync dot reads Offline | same |
+| Offline | Changes wait on the device ([OFFLINE_SYNC.md](OFFLINE_SYNC.md)); a banner and the sync pill say so, and the live-sync dot reads Offline. Phone: one line at the bottom. What cannot wait fails with the network message above | same; `apps/mobile/src/ui/SavedCopyNotice.tsx` |
 | Misconfiguration | `ConfigError` screen when a production build has no Supabase variables; DEV banner when running the local backend | `ConfigError.jsx`, `Banners` |
 | Render crashes | `ErrorBoundary` — `variant="page"` at the root, `variant="section"` around routed pages; `resetKey={pathname}` clears the error on navigation; **Try again** button | `components/shared/ErrorBoundary.jsx`, `main.jsx`, `AppShell.jsx` |
 | Dismissing a dirty form | Confirmation before discarding typed input | `FormDialog` |
 | Destructive actions | `Confirm` / `TypedConfirmDialog` (typed `ERASE`, account deletion); `useConfirmedDelete` adds duplicate-submit protection | `components/shared` |
 | Undo | Toast with Undo after completing a task, logging food/water, marking rest/skip | various |
 
-Mobile: `Txt`/`EmptyState`/`DataGate` equivalents in `src/ui/controls.tsx`; `confirm()` wrapper (`src/ui/confirm.ts`); forms keep sheets open on failure (`useZodForm`, `useAction`); offline writes fail visibly.
+Mobile: `Txt`/`EmptyState`/`DataGate` equivalents in `src/ui/controls.tsx`; `confirm()` wrapper (`src/ui/confirm.ts`); forms keep sheets open on failure (`useZodForm`, `useAction`); everyday changes wait without a connection, every other write fails visibly.
 
 ## 3. Concurrency and idempotency errors that are *expected*
 

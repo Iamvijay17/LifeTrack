@@ -52,11 +52,11 @@ Key properties:
 
 | Property | Detail |
 | --- | --- |
-| Source of truth | Supabase Postgres. The apps keep an **in-memory cache only**; nothing is persisted locally except the auth session and a few UI preferences. |
+| Source of truth | Supabase Postgres. The apps keep an in-memory cache, an encrypted copy of the last rows for a fast start, and encrypted changes that wait for a connection. |
 | Authorisation | RLS policy `owner_all` (`user_id = auth.uid()`) on every user table, `force row level security`, `anon` has no grants. Same-owner triggers guard cross-table foreign keys. |
 | Keys in clients | Only the public URL and anon (publishable) key. The service-role key is used solely inside the Edge Function, where Supabase injects it. |
 | Consistency | Counter-style writes (`add_water`, `add_savings`, `log_water`) and "replace all sets" run inside the database. Idempotency uses unique indexes (`23505` is treated as "someone else already did it"). |
-| Offline | Not supported for editing. The PWA precaches the app shell and exercise photos only; API traffic is never cached. |
+| Offline | Changes wait in an encrypted queue on the device and are sent in order, with conflict rules shared by both apps ([OFFLINE_SYNC.md](OFFLINE_SYNC.md)). The PWA precaches the app shell and exercise photos only; API traffic is never cached by the service worker. |
 
 ## 2. Repository / package architecture
 

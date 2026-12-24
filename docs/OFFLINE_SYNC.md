@@ -1,9 +1,11 @@
-# Offline-first & smart sync (web)
+# Offline-first & smart sync (web and phone)
 
-Implemented Nov 24 2026. Web app only; the phone keeps a read-only saved copy, see [The phone app](#the-phone-app). No new services, no paid dependencies, no AI.
-The only new package is `fake-indexeddb` (dev dependency, tests only).
+Web: implemented Nov 24 2026. Phone: everyday changes wait for a connection since Dec 24 2026, with the same queue and the same conflict rules; what is different
+there is in [The phone app](#the-phone-app). No new services, no paid dependencies, no AI. The only new package is `fake-indexeddb` (dev dependency, tests only).
 
 ## What the person gets
+
+This part and the next ones describe the web.
 
 - Install the app (already existed: `lib/install.js`, manifest, shortcuts) and open **any page they have opened before with no connection**.
 - Lists and screens show the **last data from the server** (kept encrypted on the device) with a banner saying changes are saved on the device.
@@ -128,20 +130,90 @@ Full-suite results: see the final message for the numbers and the failures that 
 
 ## The phone app
 
-The phone has no outbox: a write needs a connection. What it does keep is the last rows of the tables Home reads, so that opening the app shows Home at once and
-refreshes it in the background (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
+Everyday changes made without a connection are kept on the phone and sent when the server answers again. The queue and the engine are the web's
+(`packages/data`), so what is said above about order, folding, conflicts, retries, refusals and locks holds here too.
 
-- **Home only.** Edit forms fill once, when they open, and save every field. Opened on a saved copy, a form would put old values back over a change made on
-  another device. So every screen waits for the server unless it opts out with `<FreshOnly.Provider value={false}>`, and only Home does, because nothing on it
-  opens a form on a stored row. Completing a task there first waits for the task as it is now.
+### What waits, and what needs a connection
+
+| Waits on the phone | Needs a connection |
+| --- | --- |
+| Tasks: add, edit, tick, move, delete. Habits: tick, skip, untick. Transactions, notes, journal, food log, the day log and check-in, sleep entries, body measurements: add, edit, delete | Everything else: water, savings deposits, workouts, calendar events, habits and goals themselves, bills, timers, reminders, budgets, settings |
+
+`WAITS` in `apps/mobile/src/data/sync.ts` is the list. Water, savings and workouts are saved by database functions that take no id, so an answer that got lost
+would count twice. The others are worked out from what the server has at that moment (a series of events, the next bill), or were left out of the first version.
+To add a table: it is written with `store.insert` / `update` / `upsert` / `remove`, no step that needs the server comes after it, and its unique keys are in
+`CONFLICT_KEYS` (`packages/constants/src/schema.js`).
+
+### How a change is saved
+
+| File (`apps/mobile/src/`) | Role |
+| --- | --- |
+| `data/sync.ts` | What the phone adds to the shared queue: which tables wait, who may see the changes and when, what a save does when no answer comes, when to try again. Pure |
+| `data/connection.ts` | Whether the server can be reached, learned from the requests themselves |
+| `data/downloads.ts` | A table that was asked for before a change was confirmed, and arrives after it, does not take that change off the screen |
+| `data/waiting.ts`, `waitingDevice.ts` | The queue's disk: one encrypted file per change; the second file holds the real files, key store and cipher |
+| `data/syncDevice.ts` | Puts the real parts together |
+| `data/queryStore.ts` | The store: sends or keeps a change, and lays the waiting ones over the rows |
+| `features/sync/` | The list of waiting changes, its words, and the questions before leaving |
+
+1. **A save goes to the server first.** It is kept on the phone when there is no answer within 10 seconds, or at once when the last request got none either, or
+   when an earlier change it depends on is still waiting. What the server refuses is not kept: the form stays open and says why. A change that could not be
+   written to the phone's storage is an error too, so "saved" is never said too early.
+2. **It shows at once, everywhere.** Lists, totals and streaks count with it: `peek`, `useTable` and `useTables` lay the waiting changes over the server's rows. The
+   query cache itself only ever holds what the server confirmed.
+3. **It keeps the date and time at which it was made**, and only the fields that were changed are sent (`saveEdit`).
+4. **When it is sent:** when any request gets an answer again, when the app comes back to the screen, on "Try now", and while something waits on a timer (1 s, then
+   less and less often, up to every 30 s). Only while the app is open: closed or in the background it sends nothing.
+5. **Never twice:** new rows get their id on the phone, and one that may have arrived is looked for before it is sent again.
+
+### What the person sees
+
+- **One line at the bottom:** "Can't reach the server. 3 changes are waiting to be saved. Tap to see them." A tap opens "Changes on this phone", with every change in
+  plain words, "Try again" and "Discard" for one the server refused, and the choice between "This phone" and "Other device" for one that was also changed elsewhere.
+- **Signing out** with unsaved changes asks first, on every screen that offers it. They stay on the phone, encrypted, and are saved at the next sign-in to the same
+  account on this phone. A sign-out that nobody asked for (the session was ended on another device) cannot ask; the changes stay as well.
+- **Deleting the account** says that they are deleted too, and removes them with their key.
+
+### Whose changes, and where they are
+
+- **One account, one key.** A change is a file in the app's private documents folder, in a folder of its account, sealed with AES-256-GCM. The key is that account's
+  own, in the Keychain / Keystore, and never leaves the phone: the files in a phone backup cannot be opened elsewhere. Each file is bound to its account and its
+  own name. Another person who signs in on the same phone never sees or sends them.
+- **Locked means closed here too.** Nothing is read, shown or sent before the server has said that the app is unlocked, or while it is locked.
+- **Not in the cache folder**, where the saved copy is: the system may empty that. Unlike the copy, a file that cannot be read is left where it is, and a key store
+  that does not answer never leads to a new key.
+
+### The saved copy
+
+The phone also keeps the last rows of the tables Home reads, so that opening the app shows Home at once and refreshes it in the background
+(`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
+
+- **Home only.** An edit form is filled once, when it opens. Filled from a saved copy it would show old values as if they were today's. So every screen waits for the
+  server unless it opts out with `<FreshOnly.Provider value={false}>`, and only Home does, because nothing on it opens a form on a stored row. Without a
+  connection the other pages show what was loaded since the app was opened: a page that was not opened with a connection stays empty until there is one.
 - **Beside the cache, never in it.** `useTable` / `useTables` lay the copy under the screen and say `unconfirmed` until the server has answered.
   `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
 - **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
   `useSettings().row` stays null until the server has confirmed it. A new background job belongs in there too.
 - **No connection:** Home keeps the copy, with one line at the bottom saying how old it is (the oldest table on it; the time follows the server's last answer, at
   most an hour behind). A refusal by the server removes it. When the connection goes while the app is open, every screen keeps what it had loaded and the same line
-  says since when (`src/data/lostConnection.ts`); only a screen with nothing loaded shows the error.
+  says since when (`src/data/lostConnection.ts`); only a screen with nothing loaded shows the error. While changes wait the line is about them, and the age of the
+  data is in the list it opens.
 - **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
 - **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
   fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.
-- **Limit:** the lock state always comes from the server, so starting the app with no connection at all still ends on "Can't check your security settings".
+
+### Limits
+
+- The lock state always comes from the server, so starting the app with no connection at all still ends on "Can't check your security settings".
+- A page that was not opened with a connection since the app was started has nothing to edit. Adding from Home works.
+- The home screen widget and the answer buttons of the quick-log reminders have their own ways of saving: a tap on the widget still needs a connection.
+- A timer that runs out while the phone is asleep sends nothing: iOS and Android stop an app in the background. Opening it sends what waits.
+
+### Testing on the phone's side
+
+- `apps/mobile/tests/sync.test.ts` – the phone's store, queue and engine over a server that can be switched off, go silent, lose its answers or refuse: every table that
+  waits, the order of saves, another device's changes, the app closed and opened again, another person, the lock, a full disk.
+- `connection.test.ts`, `waiting.test.ts` (the files: a crash at every step, damage, a key that is gone), `syncWords.test.ts`, `queryStore.test.ts`, `savedCopy.test.ts`.
+- `apps/mobile/tests-rn/waitingChanges.test.tsx` – the line, the list, the choices and the questions before leaving, drawn for real; `lockScreen` and `securityScreen` for the
+  other places that sign out.

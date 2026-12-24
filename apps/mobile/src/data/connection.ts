@@ -38,7 +38,7 @@ export function createConnection() {
       let stop = () => {}
       const enough = new Promise<undefined>((resolve) => {
         const timer = setTimeout(() => resolve(undefined), ms)
-        const off = subscribe(() => { if (down) resolve(undefined) })
+        const off = subscribe(() => resolve(undefined)) // if it is there now, the next news is that it has gone
         if (down) resolve(undefined)
         stop = () => { clearTimeout(timer); off() }
       })
