@@ -1,6 +1,6 @@
 # Audit history and data history
 
-Migration `0027_platform.sql`. Page: **Audit History** (`/audit`).
+Migration `0027_platform.sql`, and `0044_restore_newer_columns.sql` for restoring. Page: **Audit History** (`/audit`).
 
 ## What is recorded
 
@@ -27,6 +27,7 @@ The web app labels every database request with `x-lifetrack-source` and a fresh 
 
 * `apply = false` is a dry run: it returns what will change (`changes`), any `conflicts`, or the reason it cannot be done.
 * `apply = true` needs an unlocked session. Restores either **revert an update** (put the changed fields back) or **re-create a deleted record**.
+* A re-created record gets every value the event has. A column that a later migration added to the table gets its default (0044; before, such a record was refused). So a migration may add a `not null` column with a default to an audited table. `supabase/tests/pglite/auditRestore.test.ts` checks this for every audited table.
 * **Conflict detection:** a revert only proceeds if every field it will touch still has the value the event wrote. If anything changed since, nothing is written and the conflicts are listed. A re-create refuses if the record exists again.
 * Refused with a plain reason: record deleted since, missing parent record (foreign key), duplicate (unique), values no longer valid (check), module locked, truncated event, settings, creations.
 * A restore writes its own events (`action = restore`, `restored_from` = the original event) and queues the `data.restored` webhook.

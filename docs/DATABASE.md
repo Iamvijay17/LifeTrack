@@ -268,6 +268,7 @@ All RPCs: `revoke all … from public, anon; grant execute … to authenticated`
 | `0039_push_token_proof_and_test_limit.sql` | `push_token_claims`, four-argument `register_push_token`, limit in `queue_webhook_test` | Push token takeover, webhook test flood |
 | `0041_calendar_alert_claims.sql` | `calendar_alert_claims`, trigger `claim_calendar_alert`, four partial indexes | An alert raised twice after its notification was deleted |
 | `0042_health_import.sql` | `health_logs.imported`, `sleep_sessions.imported` (one row per source record), `import_health()` | **Health Connect import** (see [HEALTH_AUDIT.md](HEALTH_AUDIT.md), P2). Additive; needs `0034`. Everything else works without it |
+| `0044_restore_newer_columns.sql` | A new `audit_restore()` | Restoring a record that was deleted before a later migration added a `not null` column to its table (see [AUDIT_HISTORY.md](AUDIT_HISTORY.md)). Additive; needs `0027`. Nothing else depends on it |
 
 Operational notes:
 

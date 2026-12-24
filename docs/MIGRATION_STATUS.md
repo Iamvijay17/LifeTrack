@@ -21,7 +21,9 @@ from (values
                                         where table_schema = 'public' and table_name = 'health_logs' and column_name = 'sleep_quality')),
   ('0034_health_wellness',      to_regclass('public.sleep_sessions') is not null),
   ('0041_calendar_alert_claims', to_regclass('public.calendar_alert_claims') is not null),
-  ('0042_health_import',        exists (select 1 from pg_proc where proname = 'import_health' and pronamespace = 'public'::regnamespace))
+  ('0042_health_import',        exists (select 1 from pg_proc where proname = 'import_health' and pronamespace = 'public'::regnamespace)),
+  ('0044_restore_newer_columns', exists (select 1 from pg_proc where proname = 'audit_restore' and pronamespace = 'public'::regnamespace
+                                        and prosrc like '%v_known%'))
 ) as m(migration, ok)
 order by m.migration;
 ```
