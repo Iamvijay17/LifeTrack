@@ -62,6 +62,12 @@ const OPERATORS = {
   in: (a, b) => inList(b).includes(a),
   ov: (a, b) => inList(b).some((x) => a.includes(x)),
 }
+/** A row as the job gets it: only the columns it asked for. A rule that looks at another one fails here, instead of quietly reading undefined.
+ *  (`pauses` is no column: withPauses puts it on the habits that have some.) */
+const only = (r, columns) => {
+  const got = Object.fromEntries(columns.split(',').map((c) => { if (!(c in r)) throw new Error(`no column ${c}`); return [c, r[c]] }))
+  return new Proxy(got, { get: (t, k) => { if (typeof k === 'string' && k !== 'pauses' && !(k in t)) throw new Error(`a rule reads ${k}, which the job does not ask for`); return t[k] } })
+}
 const matches = (r, [operator, column, value]) => {
   if (!(column in r)) throw new Error(`no column ${column}`)
   return operator === 'is' ? r[column] === value : r[column] != null && OPERATORS[operator](r[column], value)
@@ -90,7 +96,7 @@ function world({ rows = {}, settings = {}, phones = [ME], lock = {} } = {}) {
     readRows: async ({ table, columns, ids, filters }) => {
       w.reads.push(table)
       return inOrder(tables[table].filter((r) => ids.includes(r.user_id) && filters.every((f) => matches(r, f))))
-        .map((r) => Object.fromEntries(columns.split(',').map((c) => { if (!(c in r)) throw new Error(`no column ${table}.${c}`); return [c, r[c]] })))
+        .map((r) => only(r, columns))
     },
     lastSmartAt: async () => { w.reads.push('job_runs'); return w.lastSmartAt },
   }
