@@ -198,7 +198,11 @@ export function GlobalBanner({ className }) {
         >
           {/* The app's own colour on every page: in the page's, the button on Habits would be red. */}
           <div data-module="dashboard" className={cn('pt-4 md:pt-5', className)}>
-            <BannerCarousel banners={visible.map((b) => withoutLinkToHere(b, pathname))} onAction={onAction} onDismiss={bannerActions.dismiss} />
+            <BannerCarousel
+              banners={visible.map((b) => withoutLinkToHere(b, pathname))}
+              onAction={onAction}
+              onDismiss={bannerActions.dismiss}
+            />
           </div>
         </m.div>
       )}
