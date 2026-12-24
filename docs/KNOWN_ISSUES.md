@@ -46,9 +46,9 @@ Each item states how it was verified. Severity: **High** (can break a release or
 | B19 | Calendar | Week start is Monday or Sunday only (the app-wide setting); not covered by a live Supabase run (verified on pglite, the in-memory test database and the local backend) | Low | documented |
 | B20 | Notification Center | Smart notifications (tasks, habits, fitness, finance, jobs, learning, goals) are made only while LifeTrack is open on some device; no server job makes them, so nothing arrives for a closed app (reminders and calendar alerts do, via the Edge Function, still unproven live: U3) | Medium | 🟡 gap |
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
-| B22 | Notification Center | On the phone nothing pops up when a snooze ends (the notification is back in the inbox); a notification deleted from History can be made again today by a device that never saw it | Low | gap |
+| B22 | Notification Center | The phone's alert at the end of a snooze is planned on that phone: one dismissed, changed or snoozed on another device is only put right the next time the phone app is open ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). A notification deleted from History can be made again today by a device that never saw it | Low | gap |
 | B23 | Phone, saved copy | The encryption, files and key store work on an Android 12 emulator ([NATIVE.md](NATIVE.md)), not yet proven on a real phone; if they fail the app opens as before, without the copy. Starting with no connection at all still stops at "Can't check your security settings" | Low | emulator only |
-| B24 | Phone, timers | The notification at the end of a rest or focus timer can be about 45 s late while the app is in the background (Android delays inexact alarms; exact ones need a permission) | Low | open decision |
+| B24 | Phone, timers | The notification at the end of a rest or focus timer, or of a snooze, can be about 45 s late while the app is in the background (Android delays inexact alarms; exact ones need a permission) | Low | open decision |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
 ## 3. Incomplete / unproven (written, never run live)

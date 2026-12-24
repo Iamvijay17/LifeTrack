@@ -3,7 +3,7 @@ import { Linking, View } from 'react-native'
 import { useAction } from '../../hooks/useAction'
 import { Card, Button, Txt } from '../../ui'
 import { describeEnableResult } from './pushService'
-import { pushService } from './index'
+import { pushService, snoozeAlerts } from './index'
 
 /** Turn push on/off for THIS device. Asks for the OS permission only when the user taps Enable. */
 export function PushDeviceCard() {
@@ -11,8 +11,9 @@ export function PushDeviceCard() {
   const [message, setMessage] = useState('')
   const reload = useCallback(() => { pushService.status().then(setState).catch(() => {}) }, [])
   useEffect(reload, [reload])
-  const [enable, enabling] = useAction(async () => { const r = await pushService.enable(); setMessage(describeEnableResult(r)); reload() })
-  const [disable, disabling] = useAction(async () => { await pushService.disable(); setMessage('Push notifications are off for this device. Your inbox still works.'); reload() })
+  const changed = () => { reload(); snoozeAlerts.resync().catch(() => {}) }
+  const [enable, enabling] = useAction(async () => { const r = await pushService.enable(); setMessage(describeEnableResult(r)); changed() })
+  const [disable, disabling] = useAction(async () => { await pushService.disable(); setMessage('Push notifications are off for this device. Your inbox still works.'); changed() })
   if (!state) return null
   return (
     <Card>
