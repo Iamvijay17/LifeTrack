@@ -91,14 +91,11 @@ export function EmptyState({ title, description, action, icon = 'sparkles-outlin
   )
 }
 
-/**
- * Loading / error / content gate with retry. `fill`: the content is a list that scrolls by itself, so it gets exactly the room that is left on the screen.
- * Without it the wrapper grows as tall as the list, nothing scrolls, and the rows below the edge cannot be reached. Leave it out inside a ScrollView.
- */
-export function DataGate({ loading, error, onRetry, fill = false, children }: { loading: boolean; error: Error | null; onRetry: () => void; fill?: boolean; children: ReactNode }) {
+/** Loading / error / content gate with retry. Goes inside something that scrolls: a list that scrolls by itself inside it would be as tall as its rows, so never scroll. */
+export function DataGate({ loading, error, onRetry, children }: { loading: boolean; error: Error | null; onRetry: () => void; children: ReactNode }) {
   if (loading) {
     return (
-      <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ gap: 12, paddingHorizontal: fill ? 16 : 0 }}>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ gap: 12 }}>
         <Skeleton height={96} radius={18} />
         <View style={{ flexDirection: 'row', gap: 10 }}><Skeleton height={76} width="48%" radius={14} /><Skeleton height={76} width="48%" radius={14} /></View>
         <Skeleton height={140} radius={18} />
@@ -106,7 +103,7 @@ export function DataGate({ loading, error, onRetry, fill = false, children }: { 
     )
   }
   if (error) return <EmptyState icon="cloud-offline-outline" title="Could not load" description={error.message} action={{ label: 'Try again', onPress: onRetry }} />
-  return <FadeIn style={fill ? { flex: 1 } : { gap: 14 }}>{children}</FadeIn>
+  return <FadeIn style={{ gap: 14 }}>{children}</FadeIn>
 }
 
 export const pullToRefresh = (refreshing: boolean, onRefresh: () => void) => <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />

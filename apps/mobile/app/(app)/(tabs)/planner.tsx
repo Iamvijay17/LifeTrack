@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pressable, ScrollView, SectionList, Text, View } from 'react-native'
+import { Pressable, SectionList, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
@@ -84,37 +84,41 @@ export default function Planner() {
     }
   }, [data.tasks, day, today])
 
+  const ready = !loading && !error
   const t = menuTask
   const open = t && !taskFlags(t, today).done && !taskFlags(t, today).inactive
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <View style={{ padding: 16, gap: 12 }}>
-        <BannerSlot />
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Txt variant="title">Planner</Txt>
-          <Button title="＋ New" onPress={() => setForm({ open: true, task: null })} />
-        </View>
-        <Segmented value={view} onChange={setView} options={[{ value: 'day', label: 'Day plan' }, { value: 'dashboard', label: 'Dashboard' }]} />
-        {view === 'day' ? <DateNav date={day} today={today} onChange={setDate} /> : null}
-      </View>
-      <DataGate loading={loading} error={error} onRetry={refetch} fill>
-        {view === 'dashboard' ? (
-          <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 }}>
-            <PlannerDashboard tasks={data.tasks} today={today} settings={settings} onOpenDay={(d) => { setDate(d); setView('day') }} />
-          </ScrollView>
-        ) : <SectionList
-          sections={sections.list as any}
-          keyExtractor={(t: any) => t.id}
-          refreshControl={pullToRefresh(refreshing, refetch)}
-          stickySectionHeadersEnabled={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, flexGrow: 1 }}
-          renderSectionHeader={({ section }: any) => (
-            <Text accessibilityRole="header" style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', marginTop: 16, letterSpacing: 0.5 }}>{section.title} · {section.data.length}</Text>
-          )}
-          renderItem={({ item, section }: any) => <TaskRow task={item} today={today} showDue={section.showDue} onMenu={setMenuTask} />}
-          ListEmptyComponent={<EmptyState title="Nothing planned for this day" description="Add tasks to build a plan. Daily progress is calculated from what you plan and finish." action={{ label: 'Add a task', onPress: () => setForm({ open: true, task: null }) }} />}
-        />}
-      </DataGate>
+      {/* One list for everything, heading included: fixed above it, the heading and a banner left a small screen only a third of its height for the tasks. */}
+      <SectionList
+        sections={(ready && view === 'day' ? sections.list : []) as any}
+        keyExtractor={(t: any) => t.id}
+        refreshControl={pullToRefresh(refreshing, refetch)}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, flexGrow: 1 }}
+        ListHeaderComponent={(
+          <View style={{ paddingVertical: 16, gap: 12 }}>
+            <BannerSlot />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Txt variant="title">Planner</Txt>
+              <Button title="＋ New" onPress={() => setForm({ open: true, task: null })} />
+            </View>
+            <Segmented value={view} onChange={setView} options={[{ value: 'day', label: 'Day plan' }, { value: 'dashboard', label: 'Dashboard' }]} />
+            {view === 'day' ? <DateNav date={day} today={today} onChange={setDate} /> : null}
+          </View>
+        )}
+        renderSectionHeader={({ section }: any) => (
+          <Text accessibilityRole="header" style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', marginTop: 16, letterSpacing: 0.5 }}>{section.title} · {section.data.length}</Text>
+        )}
+        renderItem={({ item, section }: any) => <TaskRow task={item} today={today} showDue={section.showDue} onMenu={setMenuTask} />}
+        ListEmptyComponent={(
+          <DataGate loading={loading} error={error} onRetry={refetch}>
+            {view === 'dashboard'
+              ? <PlannerDashboard tasks={data.tasks} today={today} settings={settings} onOpenDay={(d) => { setDate(d); setView('day') }} />
+              : <EmptyState title="Nothing planned for this day" description="Add tasks to build a plan. Daily progress is calculated from what you plan and finish." action={{ label: 'Add a task', onPress: () => setForm({ open: true, task: null }) }} />}
+          </DataGate>
+        )}
+      />
       <ActionSheet visible={!!t} title={t?.title ?? ''} onClose={() => setMenuTask(null)} actions={t ? [
         { label: 'Start', hidden: !open || t.status === 'in_progress', onPress: () => setStatus(t, 'in_progress') },
         { label: 'Skip', hidden: !open, onPress: () => setStatus(t, 'skipped') },
