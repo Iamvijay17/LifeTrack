@@ -7,6 +7,16 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (changes made without a connection, on the web)
+- A habit ticked and then unticked offline stays unticked. Before, it came back as done.
+- A new item whose confirmation got lost on the way keeps what you did to it next. Before, an edit was lost, and a deleted item came back.
+- After more than an hour offline your changes are sent. Before, the first one could be refused with "You do not have permission to do that".
+- When the same field was changed on two devices, answering that question keeps the other fields of the same edit.
+- While LifeTrack is locked, waiting changes wait and go out after you unlock. Before, an edit was reported as deleted on another device, and a delete was dropped.
+- A repeating task completed offline here and also on another device gives one next task, without an error or a question.
+- Discarding a new item that was refused also removes the edits made to it, and correcting it sends it again.
+- A short outage of the server is tried again by itself instead of showing up as refused.
+
 ### Fixed (the journal keeps what you wrote)
 - Phone: **Delete** in the journal asks first, like everywhere else. Before, one tap next to "Save entry" removed the day's entry for good.
 - Phone: text you are typing stays when the entry changes on another device. Before, it was replaced.
