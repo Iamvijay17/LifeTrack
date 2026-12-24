@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { zonedToMs } from '@lifetrack/utils'
 import { notificationSettings } from '../src/notifications'
-import { dueCandidates, sourceCandidates, sourceTables, staleSources } from '../src/notificationSources'
+import { dueCandidates, lockedPush, lockedText, SOURCE_CLIENT_GRACE_MS, sourceCandidates, sourceTables, staleSources } from '../src/notificationSources'
 
 const TZ = 'Asia/Kolkata'
 const D = '2026-11-11' // a Wednesday
@@ -161,6 +161,15 @@ describe('dueCandidates and sourceTables', () => {
   it('is due from its time until it expires', () => {
     expect([999, 1000, 4999, 5000].map((now) => dueCandidates([c()], now).length)).toEqual([0, 1, 1, 0])
   })
+  it('an open app leaves the first two minutes to the server, but never more than half of the time there is', () => {
+    const app = (c, nowMs) => dueCandidates([c], nowMs, SOURCE_CLIENT_GRACE_MS).length
+    const from = at(D, '20:00')
+    const evening = { dueMs: from, expiresMs: at('2026-11-12', '00:00') }
+    expect([0, 119_999, 120_000].map((ms) => app(evening, from + ms))).toEqual([0, 0, 1])
+    const late = { dueMs: at(D, '23:59'), expiresMs: at('2026-11-12', '00:00') } // an evening time of 23:59: two minutes later it is another day
+    expect([0, 29_999, 30_000].map((ms) => app(late, late.dueMs + ms))).toEqual([0, 0, 1])
+    expect(app({ dueMs: 0, expiresMs: from }, at(D, '08:00'))).toBe(1) // a budget has no time of its own, so there is nothing to wait for
+  })
   it('loads only the tables for categories that are on', () => {
     expect(sourceTables({}, settings)).toEqual(expect.arrayContaining(['tasks', 'habits', 'habit_logs', 'recurring_rules', 'goals']))
     expect(sourceTables({ task: false, habit: false, workout: false, job: false, bill: false, study: false, health: false }, settings)).toEqual(['goals', 'milestones'])
@@ -219,5 +228,32 @@ describe('staleSources', () => {
     expect(staleSources([row()], none, { today: D, kinds: ['habit'] })).toEqual({ done: [], changed: [] })
     expect(staleSources([row()], none, { ...ctx, asOf: { task: at(D, '07:00') } })).toEqual({ done: [], changed: [] }) // raised at 08:00, data from 07:00
     expect(staleSources([row()], none, { ...ctx, asOf: { task: at(D, '09:00') } }).done).toHaveLength(1)
+  })
+})
+
+describe('behind the app lock', () => {
+  const NAMES = /Rent|Food|Acme|Round|Push day|Graphs|₹|%|\d{2}/
+  const bills = (next_date) => ({ recurringRules: [{ id: 'r', active: true, next_date, type: 'expense', note: 'Rent', category: 'Bills', amount_paise: 1500000, frequency: 'monthly' }] })
+  const spent = { transactions: [{ type: 'expense', txn_date: '2026-11-05', amount_paise: 900000, category: 'Food' }], budgets: [{ month: '2026-11-01', category: 'Food', amount_paise: 100 }] }
+  const finance = [...run(bills(D)), ...run(bills('2026-11-12')), ...run(bills('2026-11-14')), ...run(spent, { user: { monthly_budget_paise: 1000000 } })]
+  it('a finance notification says what kind of thing it is, and no name or amount', () => {
+    expect(finance.map((c) => c.title).join()).toMatch(NAMES)
+    expect(finance.map(lockedText)).toEqual([
+      { title: 'A bill is due today', body: '' },
+      { title: 'A bill is due tomorrow', body: '' },
+      { title: 'A bill is due in 3 days', body: '' },
+      { title: 'Your budget needs a look', body: '' },
+      { title: 'Your budget needs a look', body: '' },
+    ])
+    expect(lockedText({ kind: 'bill', key: 'src:something-new:1', title: 'Rent', body: '₹15,000' })).toEqual({ title: 'Finance reminder', body: '' }) // whatever is added later
+  })
+  it('the other categories keep their words in the inbox, which a locked session can read as before', () => {
+    expect(lockedText({ kind: 'job', key: 'src:followups:x', title: 'Follow up with Acme', body: '' })).toEqual({ title: 'Follow up with Acme', body: '' })
+  })
+  it('a push names the module and nothing else; a health reminder keeps its title, which measures nothing', () => {
+    for (const c of finance) expect(lockedPush(c)).toEqual({ title: 'Finance reminder', body: 'Open LifeTrack to see it' })
+    expect(lockedPush({ kind: 'job', title: 'Interview: Acme' })).toEqual({ title: 'Jobs reminder', body: 'Open LifeTrack to see it' })
+    expect(lockedPush({ kind: 'workout', title: 'Today’s workout: Push day' })).toEqual({ title: 'Fitness reminder', body: 'Open LifeTrack to see it' })
+    expect(lockedPush({ kind: 'health', title: 'Time for some water', body: '500 of 3000 ml so far' })).toEqual({ title: 'Time for some water', body: '' })
   })
 })
