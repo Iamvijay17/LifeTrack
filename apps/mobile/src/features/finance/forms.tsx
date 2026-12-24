@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { View } from 'react-native'
 import { CATEGORIES_BY_TYPE, PAYMENT_METHODS, TX_TYPES } from '@lifetrack/core/finance'
 import { FREQUENCIES } from '@lifetrack/core/recurring'
-import { CURRENCIES } from '@lifetrack/utils'
+import { CURRENCIES, parseMoney } from '@lifetrack/utils'
 import { blankRecurringRule, blankSavingsGoal, blankTransaction, parseAmountOrThrow, recurringRuleFormSchema, recurringRuleToForm, recurringRuleToPayload, savingsGoalFormSchema, savingsGoalToForm, savingsGoalToPayload, transactionFormSchema, transactionToForm, transactionToPayload } from '@lifetrack/schemas'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -18,23 +18,21 @@ type TxType = 'expense' | 'income' | 'savings'
 const customCats: Record<TxType, string[]> = { expense: [], income: [], savings: [] }
 
 function CategoryPicker({ type, value, onChange }: { type: TxType; value: string; onChange: (category: string) => void }) {
-  const [adding, setAdding] = useState(false)
+  const [last, setLast] = useState<string | null>(null) // the one chosen before; while it is set, a new one is being typed
   const [custom, setCustom] = useState('')
-  const cats = [...new Set([...(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[type], ...customCats[type], value])].filter(Boolean)
-  const commitCustom = () => {
-    const name = custom.trim().slice(0, 40)
-    if (name) { if (!cats.includes(name)) customCats[type].push(name); onChange(name) }
-    setAdding(false)
-    setCustom('')
-  }
+  const cats = [...new Set([...(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[type], ...customCats[type], last ?? value])].filter(Boolean)
+  const close = () => { setLast(null); setCustom('') }
+  // The form follows what is typed, so saving without the Add button keeps the new category too. An emptied field gives the last one back.
+  const typeCustom = (text: string) => { setCustom(text); onChange(text.trim().slice(0, 40) || last!) }
+  const commitCustom = () => { if (!cats.includes(value)) customCats[type].push(value); close() }
   return (<>
-    <ChipGroup label="Category" value={value} options={cats.map((c) => ({ value: c, label: c }))} onChange={onChange} />
-    {adding ? (
+    <ChipGroup label="Category" value={value} options={cats.map((c) => ({ value: c, label: c }))} onChange={(c) => { close(); onChange(c) }} />
+    {last !== null ? (
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
-        <View style={{ flex: 1 }}><Field label="New category" value={custom} onChangeText={setCustom} placeholder="e.g. Rent" maxLength={40} autoFocus onSubmitEditing={commitCustom} /></View>
+        <View style={{ flex: 1 }}><Field label="New category" value={custom} onChangeText={typeCustom} placeholder="e.g. Rent" maxLength={40} autoFocus onSubmitEditing={commitCustom} /></View>
         <Button title="Add" onPress={commitCustom} />
       </View>
-    ) : <View style={{ flexDirection: 'row' }}><Chip label="+ Add new category" onPress={() => setAdding(true)} /></View>}
+    ) : <View style={{ flexDirection: 'row' }}><Chip label="+ Add new category" onPress={() => setLast(value)} /></View>}
   </>)
 }
 
@@ -42,13 +40,14 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
   const { values, errors, set, reset, validate, edit } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
-  useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  // Not again when the day changes while it is open: that would clear what has been typed.
+  useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const row = transactionToPayload(v)
     if (txn) await api.saveEdit('transactions', edit(transactionToPayload), row); else await store.insert('transactions', row)
-    onClose()
+    return true
   })
   const type = values.type as TxType
   return (
@@ -56,7 +55,7 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
       <Segmented value={type} options={TX_TYPES as { value: TxType; label: string }[]} onChange={(v) => { set('type', v); if (!(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[v].includes(values.category)) set('category', first(v)) }} />
       <Field label={`Amount (${CURRENCIES[settings.currency]?.symbol ?? '₹'})`} value={values.amount} onChangeText={(t) => set('amount', t)} error={errors.amount} keyboardType="decimal-pad" placeholder="0.00" autoFocus={!txn} />
       <DateField label="Date" value={values.txn_date} onChange={(v) => set('txn_date', v)} error={errors.txn_date} />
-      <CategoryPicker type={type} value={values.category} onChange={(v) => set('category', v)} />
+      <CategoryPicker key={type} type={type} value={values.category} onChange={(v) => set('category', v)} />
       <ChipGroup label="Payment method" value={values.payment_method} options={(PAYMENT_METHODS as string[]).map((m) => ({ value: m as typeof values.payment_method, label: m }))} onChange={(v) => set('payment_method', v)} />
       <Field label="Note" value={values.note} onChangeText={(t) => set('note', t)} placeholder="Optional" maxLength={300} />
     </Sheet>
@@ -69,14 +68,14 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
   const blank = () => blankRecurringRule(category ?? first('expense'), today)
   const { values, errors, set, reset, validate, edit } = useZodForm(recurringRuleFormSchema, blank())
-  useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const from = rule ? edit(recurringRuleToPayload) : null
     const row = recurringRuleToPayload(v, from?.row)
     if (from) await api.saveEdit('recurring_rules', from, row); else await store.insert('recurring_rules', row)
-    onClose()
+    return true
   })
   const type = values.type as TxType
   return (
@@ -87,7 +86,7 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
       <DateField label={bill ? 'Due date' : rule ? 'Next date' : 'First date'} value={values.next_date} onChange={(v) => set('next_date', v)} error={errors.next_date} />
       {!rule && values.next_date < today ? <Txt variant="small" muted>Every charge from this date up to today is added when you save.</Txt> : null}
       <DateField label="End date (optional)" value={values.end_date} onChange={(v) => set('end_date', v)} error={errors.end_date} clearable />
-      <CategoryPicker type={type} value={values.category} onChange={(v) => set('category', v)} />
+      <CategoryPicker key={type} type={type} value={values.category} onChange={(v) => set('category', v)} />
       <ChipGroup label="Payment method" value={values.payment_method} options={(PAYMENT_METHODS as string[]).map((m) => ({ value: m as typeof values.payment_method, label: m }))} onChange={(v) => set('payment_method', v)} />
       <Field label={bill ? 'Name' : 'Note'} value={values.note} onChangeText={(t) => set('note', t)} error={errors.note} placeholder="e.g. Rent" maxLength={300} />
     </Sheet>
@@ -103,12 +102,12 @@ export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; 
     opened.current = goal ? savingsGoalToForm(goal) : null
     reset(opened.current ?? blankSavingsGoal(), goal)
   }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const row = savingsGoalToPayload(v, opened.current)
     if (goal) await api.saveEdit('savings_goals', edit((x) => savingsGoalToPayload(x)), row); else await store.insert('savings_goals', row)
-    onClose()
+    return true
   })
   return (
     <Sheet visible={visible} title={goal ? 'Edit savings goal' : 'New savings goal'} onClose={onClose} footer={<Button title={goal ? 'Save changes' : 'Create goal'} onPress={save} loading={pending} />}>
@@ -120,16 +119,18 @@ export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; 
   )
 }
 
-/** One amount input in a sheet (used for "add funds" and the monthly budget). */
-export function AmountSheet({ visible, title, description, label, initial = '', submitLabel, allowZero, errorText, onSubmit, onClose }: { visible: boolean; title: string; description?: string; label: string; initial?: string; submitLabel: string; allowZero?: boolean; errorText: string; onSubmit: (paise: number) => Promise<unknown>; onClose: () => void }) {
+/** One amount input in a sheet (used for "add funds" and the budgets). `onSubmit` is also told whether the amount is still the one the sheet opened with. */
+export function AmountSheet({ visible, title, description, label, initial = '', submitLabel, allowZero, errorText, onSubmit, onClose }: { visible: boolean; title: string; description?: string; label: string; initial?: string; submitLabel: string; allowZero?: boolean; errorText: string; onSubmit: (paise: number, unchanged: boolean) => Promise<unknown> | null; onClose: () => void }) {
   const [v, setV] = useState(initial)
+  const [opened, setOpened] = useState(initial)
   const [error, setError] = useState('')
-  useEffect(() => { if (visible) { setV(initial); setError('') } }, [visible, initial])
-  const [submit, pending] = useAction(async () => {
+  // Filled when it opens. `initial` may change while it is open (a budget set on another device): what is being typed stays.
+  useEffect(() => { if (visible) { setV(initial); setOpened(initial); setError('') } }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [submit, pending] = useSheetSave(visible, onClose, async () => {
     let paise: number
     try { paise = parseAmountOrThrow(v, errorText, { allowZero }) } catch (e) { setError((e as Error).message); return }
-    await onSubmit(paise)
-    onClose()
+    await onSubmit(paise, paise === parseMoney(opened))
+    return true
   })
   return (
     <Sheet visible={visible} title={title} onClose={onClose} footer={<Button title={submitLabel} onPress={submit} loading={pending} />}>

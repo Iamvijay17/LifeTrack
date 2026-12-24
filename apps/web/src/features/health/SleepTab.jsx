@@ -26,7 +26,9 @@ function SessionDialog({ editing, onClose, today, logs, sessions }) {
     if (!editing) return
     setForm(editing.id ? { ...editing, start_time: editing.start_time.slice(0, 5), end_time: editing.end_time.slice(0, 5) } : blank(today))
     setProblem('')
-  }, [editing, today])
+    // Only opening it fills the form: midnight passing must not clear what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editing])
   const [submit, saving] = useAction(
     async (row) => {
       await (editing.id ? saveEdit('sleep_sessions', sleepEdit(editing), row) : saveRow('sleep_sessions', null, row))

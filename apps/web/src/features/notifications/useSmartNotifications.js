@@ -5,6 +5,7 @@ import {
   sourceCandidates,
   SOURCE_CLIENT_GRACE_MS,
   SOURCE_KINDS,
+  SOURCE_MODULES,
   SOURCE_TABLES,
   sourceTables,
   staleSources,
@@ -58,8 +59,10 @@ export function useSmartNotifications() {
   const { isLocked } = useModuleLocks()
   const locked = { health: isLocked('health'), nutrition: isLocked('nutrition'), finance: isLocked('finance') }
   const healthLocked = locked.health
+  // A module locked by name is not told about, and its hidden rows are not "nothing left". (Health still says bedtime and winding down, by the clock alone.)
+  const shut = SOURCE_KINDS.filter((k) => k !== 'health' && isLocked(SOURCE_MODULES[k]))
   const latest = useRef({})
-  latest.current = { settings, prefs, tz, userSettings, healthLocked, locked }
+  latest.current = { settings, prefs, tz, userSettings, healthLocked, locked, shut }
   const tables = sourceTables(prefs, settings).join(',')
 
   useEffect(() => {
@@ -69,11 +72,11 @@ export function useSmartNotifications() {
     const raised = readRaised(userId)
     /** What the rows say now, leaving out any category whose data is not all there. */
     const survey = () => {
-      const { settings, prefs, tz, userSettings, healthLocked, locked } = latest.current
+      const { settings, prefs, tz, userSettings, healthLocked, locked, shut } = latest.current
       const usable = { ...prefs }
       // The "not logged today" nudge checks each module on its own below, so one locked or slow table does not silence the rest.
-      for (const kind of SOURCE_KINDS) if (kind !== 'log' && !SOURCE_TABLES[kind].every(store.isReady)) usable[kind] = false
-      if (locked.finance) usable.bill = false // a locked Finance says nothing: no bill names in a notification, and no rows is not "all paid"
+      for (const kind of SOURCE_KINDS)
+        if (kind !== 'log' && (shut.includes(kind) || !SOURCE_TABLES[kind].every(store.isReady))) usable[kind] = false
       const peek = store.peek
       const rowsOf = (table, isLockedModule) => (isLockedModule || !store.isReady(table) ? null : peek(table))
       const nowMs = Date.now()
@@ -111,11 +114,7 @@ export function useSmartNotifications() {
     const settle = async ({ candidates, nowMs, today, prefs }) => {
       if (stopped || !store.isFresh('notifications')) return
       const kinds = SOURCE_KINDS.filter(
-        (k) =>
-          k !== 'log' &&
-          !(k === 'bill' && latest.current.locked.finance) &&
-          categoryEnabled(prefs, k) &&
-          SOURCE_TABLES[k].every(store.isFresh),
+        (k) => k !== 'log' && !latest.current.shut.includes(k) && categoryEnabled(prefs, k) && SOURCE_TABLES[k].every(store.isFresh),
       )
       const { done, changed } = staleSources(store.peek('notifications'), candidates, { today, kinds })
       const jobs = changed.map(({ row, patch }) => refreshNotification(row, patch))

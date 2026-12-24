@@ -106,7 +106,7 @@ export const useOnboarding = () => useSyncExternalStore(subscribe, () => state)
 /** Mount once in the signed-in shell: loads this account's progress, adopts the account copy, and decides whether a new account starts onboarding. */
 export function useOnboardingSync() {
   const { user } = useAuth()
-  const { row, loading, settings } = useSettings()
+  const { row, loading, error, settings } = useSettings()
   const remote = settings.onboarding_state
   const id = user?.id ?? null
 
@@ -120,7 +120,7 @@ export function useOnboardingSync() {
   }, [id])
 
   useEffect(() => {
-    if (!id || loading || uid !== id) return
+    if (!id || loading || error || uid !== id) return // settings that could not be loaded are not those of a new account
     const json = JSON.stringify(remote ?? {})
     if (json === lastRemote) return
     lastRemote = json
@@ -149,5 +149,5 @@ export function useOnboardingSync() {
     // account that has been used before is marked as existing, so nobody who has been here for months is walked through a welcome.
     if (!hasDecision(state)) state = { ...state, status: isNewAccount(row) && !automationSkip() ? 'in_progress' : 'existing' }
     commit(state)
-  }, [id, loading, remote, row])
+  }, [id, loading, error, remote, row])
 }

@@ -29,7 +29,7 @@ export function ScoreWeightsCard() {
     register,
     handleSubmit,
     reset,
-    startSave,
+    whileSaving,
     watch,
     formState: { errors, isDirty },
   } = useRecordForm({
@@ -42,9 +42,7 @@ export function ScoreWeightsCard() {
 
   const [submit, pending] = useAction(
     async (v) => {
-      const saved = startSave()
-      await save({ score_weights: Object.fromEntries(SCORE_CATEGORIES.map((c) => [c.key, v[c.key]])) })
-      saved(toForm(v))
+      await whileSaving(toForm(v), () => save({ score_weights: Object.fromEntries(SCORE_CATEGORIES.map((c) => [c.key, v[c.key]])) }))
     },
     { success: 'Score weights saved' },
   )

@@ -220,6 +220,7 @@ describe('DailyLogForm', () => {
       expect(mocks.saveHealth).toHaveBeenCalledWith(
         DAY,
         expect.objectContaining({ water_ml: 500, steps: 0, energy_level: 4, sleep_minutes: null }),
+        expect.objectContaining({ water_ml: 0, energy_level: null }), // as the form was filled
       ),
     )
   })
@@ -235,6 +236,7 @@ describe('DailyLogForm', () => {
       expect(mocks.saveHealth).toHaveBeenCalledWith(
         DAY,
         expect.objectContaining({ sleep_quality: 4, awakenings: 2, sleep_disturbances: ['Noise'] }),
+        expect.anything(),
       ),
     )
   })
@@ -251,7 +253,13 @@ describe('DailyLogForm', () => {
     form({ log: H({ sleep_quality: 3 }) })
     await user.click(screen.getByRole('button', { name: 'Sleep quality 3 of 5: Average' }))
     await user.click(submit())
-    await waitFor(() => expect(mocks.saveHealth).toHaveBeenCalledWith(DAY, expect.objectContaining({ sleep_quality: null })))
+    await waitFor(() =>
+      expect(mocks.saveHealth).toHaveBeenCalledWith(
+        DAY,
+        expect.objectContaining({ sleep_quality: null }),
+        expect.objectContaining({ sleep_quality: 3 }),
+      ),
+    )
   })
   it('an existing log loads, starts clean (button disabled) and offers Delete with a date in the prompt', async () => {
     const user = userEvent.setup()

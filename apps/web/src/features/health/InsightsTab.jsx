@@ -154,7 +154,8 @@ function RecapReminder() {
         { habit_prefs: { ...settings.habit_prefs, health_recap: prefs } },
         { ...settings, habit_prefs: { ...settings.habit_prefs, health_recap: before ?? prefs } },
       )
-      setDraft(null)
+      setBefore(prefs)
+      setDraft((d) => (d === prefs ? null : d)) // a change made meanwhile stays, to be saved next
     },
     { success: 'Recap reminder saved' },
   )

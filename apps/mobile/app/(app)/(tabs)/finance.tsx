@@ -288,7 +288,7 @@ export default function Finance() {
       <SavingsGoalForm visible={goalForm.open} goal={goalForm.goal} onClose={() => setGoalForm({ open: false, goal: null })} />
       <AmountSheet visible={!!funds} title={funds ? `Add to “${funds.name}”` : ''} description={funds ? `${money(funds.saved_paise)} of ${money(funds.target_paise)} saved` : undefined} label="Amount" submitLabel="Add" errorText="Enter an amount greater than 0." onSubmit={(p) => api.addSavingsFunds(funds, p)} onClose={() => setFunds(null)} />
       <FilterSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} period={period} resolved={resolved} onPeriod={changePeriod} filters={filters} onFilters={changeFilters} onClear={clearFilters} sort={sort} onSort={(v) => { setSort(v); setLimit(PAGE) }} categories={categories} />
-      <AmountSheet visible={budgetOpen} title={`Budget for ${fmtDay(m, 'MMMM yyyy')}`} description="Overrides your default monthly budget for this month only." label="Monthly expense budget" initial={fin.budget ? paiseToInput(fin.budget) : ''} submitLabel="Save budget" allowZero errorText="Enter a valid amount, e.g. 25000" onSubmit={(p) => api.setMonthBudget(m, p)} onClose={() => setBudgetOpen(false)} />
+      <AmountSheet visible={budgetOpen} title={`Budget for ${fmtDay(m, 'MMMM yyyy')}`} description="Overrides your default monthly budget for this month only." label="Monthly expense budget" initial={fin.budget ? paiseToInput(fin.budget) : ''} submitLabel="Save budget" allowZero errorText="Enter a valid amount, e.g. 25000" onSubmit={(p, unchanged) => (unchanged && fin.overall ? null : api.setMonthBudget(m, p))} onClose={() => setBudgetOpen(false)} />
     </SafeAreaView>
   )
 }

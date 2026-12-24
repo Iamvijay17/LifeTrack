@@ -35,7 +35,7 @@ export function WellnessTab({ logs, today, settings }: { logs: any[]; today: str
   const [measure, setMeasure] = useState('mood')
   const { rows: sessions } = useTable<any>('sleep_sessions')
   const [save, saving] = useAction(async () => {
-    await api.saveHealth(day, wellnessPayload(form, log))
+    await api.saveHealth(day, wellnessPayload(form, log), wellnessPayload(wellnessToForm(log), log))
     if (shownDay.current === day) baseline.current = form
   })
   const series: any[] = wellnessSeries(logs, { today, by, periods: 12, weekStartsOn: settings.week_starts_on })

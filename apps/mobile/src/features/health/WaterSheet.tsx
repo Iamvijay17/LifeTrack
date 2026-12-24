@@ -38,7 +38,7 @@ export function WaterSheet({ visible, onClose, date, current, goal }: { visible:
   const n = Number(custom)
   const canAddCustom = !pending && isValidCustomWater(n)
   // Beside the field, and on the keyboard's own key: below the field, the button was behind the keyboard on a small screen.
-  const addCustom = async () => { if (canAddCustom && await add(Math.floor(n))) setCustom('') }
+  const addCustom = async () => { if (canAddCustom && await add(Math.floor(n))) setCustom((now) => (now === custom ? '' : now)) } // the next amount may be typed by now
   return (
     <Sheet visible={visible} title="Log water" onClose={onClose}>
       <Txt muted>{total} ml{goal ? ` of ${goal} ml` : ''} today</Txt>

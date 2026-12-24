@@ -296,17 +296,31 @@ describe('nutrition', () => {
   })
   it('targets: one row per user, empty goals are stored as null, and the water goal goes to user_settings', async () => {
     await store.insert('user_settings', { water_goal_ml: 3000 }).catch(() => {})
-    await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: null }, 2500)
-    await api.saveNutritionGoals({ calorie_goal: 2000, protein_goal_g: 80 }, 2500)
+    await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: null, water_goal_ml: 2500 })
+    await api.saveNutritionGoals({ calorie_goal: 2000, protein_goal_g: 80, water_goal_ml: 2500 })
     expect(db('nutrition_settings')).toHaveLength(1)
     expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 2000, protein_goal_g: 80, carbs_goal_g: null })
     expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(2500)
   })
-  it('favourites are saved on the same row as the targets, without erasing them', async () => {
-    await api.saveNutritionGoals({ calorie_goal: 1800 })
-    await api.saveFavoriteFoods(['starter:idli', 'custom:abc'])
-    expect(db('nutrition_settings')).toHaveLength(1)
-    expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 1800, favorite_foods: ['starter:idli', 'custom:abc'] })
+  it('copied budgets never replace one that another device has set for the month', async () => {
+    await store.load('budgets')
+    const row = (category, amount_paise) => ({ month: '2026-12-01', category, amount_paise })
+    await adapter.insert('budgets', [row('Food', 800000)]) // another device; this one has not heard of it
+    await api.copyBudgets([row('Food', 500000), row('Travel', 200000)])
+    const amounts = (rows) => Object.fromEntries(rows.map((b) => [b.category, b.amount_paise]))
+    expect(amounts(db('budgets'))).toEqual({ Food: 800000, Travel: 200000 })
+    expect(amounts(store.peek('budgets'))).toEqual({ Food: 800000, Travel: 200000 })
+  })
+  it('targets saved from a form: only the changed ones are sent, and the water goal only when it was changed', async () => {
+    await api.saveNutritionGoals({ calorie_goal: 1800, protein_goal_g: 80, water_goal_ml: 2500 })
+    const before = { calorie_goal: 1800, protein_goal_g: 70, water_goal_ml: 3000 } // as the form was filled, before the two were changed elsewhere
+    await api.saveNutritionGoals({ ...before, calorie_goal: 2000 }, before)
+    expect(db('nutrition_settings')[0]).toMatchObject({ calorie_goal: 2000, protein_goal_g: 80 })
+    expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(2500)
+    expect(await api.saveNutritionGoals(before, before)).toBeNull()
+    await api.saveNutritionGoals({ ...before, water_goal_ml: null }, before)
+    expect(db('nutrition_settings')[0].calorie_goal).toBe(2000)
+    expect(db('user_settings').find((r) => r.user_id === A).water_goal_ml).toBe(0)
   })
   it('editing a starter food saves ONE copy per user, however many times (or from how many devices) it is saved', async () => {
     await store.load('foods')
@@ -345,6 +359,20 @@ describe('health, water, jobs, goals, focus', () => {
     expect(db('health_logs')[0].water_ml).toBe(0)
     await api.addWater('2026-11-03', 100) // a new day creates its own row
     expect(db('health_logs')).toHaveLength(2)
+  })
+  it('saveHealth with the form as it was filled sends only what was changed, and a day without a log still gets one', async () => {
+    await store.load('health_logs')
+    const empty = { bedtime: null, wake_time: null, sleep_minutes: null, water_ml: 0, weight_kg: null, notes: '' }
+    await api.saveHealth(TODAY, empty, empty)
+    expect(db('health_logs')).toHaveLength(1)
+    const upsert = vi.spyOn(adapter, 'upsert')
+    expect(await api.saveHealth(TODAY, empty, empty)).toBeNull()
+    expect(upsert).not.toHaveBeenCalled()
+    await adapter.update('health_logs', db('health_logs')[0].id, { water_ml: 900, notes: 'From the phone' }) // another device
+    await api.saveHealth(TODAY, { ...empty, bedtime: '23:00', wake_time: '07:00', sleep_minutes: 480 }, { ...empty, wake_time: '07:00' })
+    expect(upsert).toHaveBeenCalledWith('health_logs', [{ log_date: TODAY, bedtime: '23:00', wake_time: '07:00', sleep_minutes: 480 }], expect.anything())
+    expect(db('health_logs')[0]).toMatchObject({ water_ml: 900, notes: 'From the phone', sleep_minutes: 480 })
+    upsert.mockRestore()
   })
   it('moving an application to Applied stamps the date once and records history', async () => {
     const [a] = await store.insert('job_applications', [{ company: 'Acme', job_title: 'Dev' }])

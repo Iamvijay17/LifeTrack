@@ -8,10 +8,9 @@ import { Progress } from '@/components/ui/misc'
 import { budgetsToCopy, categoryBudgets } from '@/domain/finance'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
-import * as store from '@/hooks/store'
 import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
-import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
+import { copyBudgets } from '@/services/api'
 import { CategoryBudgetDialog } from './CategoryBudgetDialog'
 
 const TONE = { ok: 'success', warning: 'warning', danger: 'danger' }
@@ -23,9 +22,7 @@ const TONE = { ok: 'success', warning: 'warning', danger: 'danger' }
 export function CategoryBudgets({ budgets, transactions, month, overallPaise, money }) {
   const [dlg, setDlg] = useState({ open: false, budget: null })
   const remove = useConfirmedDelete('budgets', 'Budget removed')
-  const [copy, copying] = useAction((rows) => store.upsert('budgets', rows, { onConflict: CONFLICT_KEYS.budgets }), {
-    success: 'Budgets copied',
-  })
+  const [copy, copying] = useAction(copyBudgets, { success: 'Budgets copied' })
   const rows = month ? categoryBudgets(budgets, transactions, month) : []
   const missing = month ? budgetsToCopy(budgets, month) : []
   const allocated = rows.reduce((a, r) => a + r.allocated, 0)

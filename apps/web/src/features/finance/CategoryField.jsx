@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Controller } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select } from '@/components/ui/form'
@@ -14,9 +14,14 @@ export const categoryOptions = (type, transactions = []) => [
 export function CategoryField({ control, setValue, type, transactions, error }) {
   const [adding, setAdding] = useState(false)
   const [custom, setCustom] = useState('')
+  const nameOf = (text) => text.trim().slice(0, 40)
+  // The form follows what is typed, so saving without the Add button keeps the new category too. An emptied field gives the last one back.
+  const before = useRef('')
+  const typeCustom = (text) => {
+    setCustom(text)
+    setValue('category', nameOf(text) || before.current, { shouldValidate: true, shouldDirty: true })
+  }
   const commitCustom = () => {
-    const name = custom.trim().slice(0, 40)
-    if (name) setValue('category', name, { shouldValidate: true })
     setAdding(false)
     setCustom('')
   }
@@ -35,7 +40,7 @@ export function CategoryField({ control, setValue, type, transactions, error }) 
                 maxLength={40}
                 placeholder="New category name"
                 value={custom}
-                onChange={(e) => setCustom(e.target.value)}
+                onChange={(e) => typeCustom(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault()
@@ -50,7 +55,11 @@ export function CategoryField({ control, setValue, type, transactions, error }) 
           ) : (
             <Select
               value={field.value}
-              onChange={(e) => (e.target.value === ADD_NEW ? setAdding(true) : field.onChange(e.target.value))}
+              onChange={(e) => {
+                if (e.target.value !== ADD_NEW) return field.onChange(e.target.value)
+                before.current = field.value
+                setAdding(true)
+              }}
               onBlur={field.onBlur}
               ref={field.ref}
             >

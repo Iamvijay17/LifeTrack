@@ -7,6 +7,50 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (an account you already use, on a new device, web)
+When your settings could not be loaded at first (a server error, or the connection dropped), LifeTrack took your account for a new one: default topics and exercises you had deleted came back, and the welcome setup opened. It now waits until your settings are there.
+
+### Fixed (notifications)
+- Web: with Gym & fitness locked by name, the inbox no longer names today's workout.
+- Help, web and phone: "Why did my reminder not go off?" says how it works today (a push on the phone, also with LifeTrack closed).
+
+### Fixed (phone: a slow save no longer closes the next form)
+- If you close a form while it is still being saved and open it for the next entry, it stays open with what you are typing. Before, it closed when the first save ended, and the text was gone. This is for the forms of Finance, Food & Nutrition, Sleep & Health and Job Switch.
+
+### Fixed (Job Switch keeps what you enter)
+- The preparation list no longer puts back or removes items that another device has added or ticked meanwhile.
+- Removing a preparation item asks first, like removing an interview or a goal's milestone. Before, one tap on ✕ next to the item was enough.
+- A preparation item that could not be saved stays in the field instead of being lost. Phone: a second item added, or ticked, while the first is still being saved is saved too, and a text typed for one application no longer shows up in the next.
+- Phone: an application you save as **Applied** without a date gets today's date, as on the web. Before, it had none and was missing from the applications per week.
+- Web: undoing a move to **Applied** also takes back the applied date that the move had filled in.
+
+### Fixed (Finance keeps what you enter)
+- A new category you typed is saved with the transaction or bill, also when you save without its own Add button. Before, the category chosen earlier was saved.
+- An amount typed with a decimal comma is read right: **12,50** is 12.50. Before, it was saved as 1,250.
+- **Copy last month's** budgets no longer replaces a budget that another device has already set for this month.
+- Saving a budget without changing it keeps the amount set on another device.
+- Phone: a transaction or bill you are typing at midnight is no longer cleared when the day changes, and a budget amount you are typing stays when another device changes that budget.
+
+### Fixed (food and daily targets keep what you enter)
+- Saving one daily target no longer puts back the others, or the water goal, as they were before a change on another device.
+- Web: **Targets** and **Log food** open once your targets and foods have loaded. Before, the targets looked empty, and a food you had edited could be logged with the built-in numbers.
+- Web: first targets that could not be saved stay in the form.
+- Favourites: two stars given one after the other are both kept, and so are those given on another device.
+- A built-in food keeps its star when you edit its numbers, and when you reset it.
+- Quick add: a second food tapped while the first is still being saved is logged too. Before, that tap did nothing.
+- Going back to the food list while a food is still being saved keeps the picker open, with what you have picked since.
+
+### Fixed (health and water keep what you enter)
+- Height and weight target, health reminders and the weekly recap: a new target no longer puts back the height as it was before a change on another device, and a reminder you switch while the last change is still being saved is no longer switched back.
+- Saving a weight, a mood or a note no longer puts back, or empties, what another device saved for the same day: the daily log and the mood check-in send only what you changed.
+- A half-filled mood check-in is still there after a look at another tab. Before, it was gone.
+- Web: a day's first log, check-in or journal entry stays in the form when the save is refused. Before, the form was emptied.
+- Web: a check-in that is still being saved no longer shows up on the day you moved to.
+- Web: a nap form left open past midnight keeps what you typed.
+- An amount of water typed while the last one is being saved stays in the field, in Sleep & Health and in Food & Nutrition.
+- **Delete** in the daily log says that the day's mood check-in is deleted too, because both are one record.
+- A nap moved to another time always saves its length with its times.
+
 ### Added (Gym & Fitness: set types and supersets, web and phone)
 - **Mark a set as a warm-up, a drop set or to failure.** Tap the set's number in the workout form; it then shows W, D or F. Every set you saved before is a normal one.
 - **Warm-up sets no longer count** for personal records, the estimated 1RM, volume, exercise progress or the number of sets ("3 sets + 1 warm-up"). Drop sets and sets to failure do. History, Reports, Insights and the PDF follow the same rule. The CSV keeps every set and has the type and the superset as two new columns.
@@ -24,6 +68,11 @@ A phone with an older app keeps the marks of a workout it edits. Until it is upd
 - Tasks due today, overdue tasks, habits left, the planned workout, bills, budgets, interviews, follow-ups, topics to revise, goals and your health reminders now arrive as a push at their time. Before, they were made only while LifeTrack was open somewhere. Your categories, times and quiet hours apply, and nothing arrives twice when an app is open too. More than three at once are one push.
 - A module you locked stays private: it sends nothing, apart from the bedtime and wind-down reminders, which show no figures. With the lock on the whole app, a push about Finance, Jobs, Fitness or Health does not show its content.
 - For this the `send-reminders` function has to be deployed again. There is no migration.
+
+### Fixed (restoring a deleted record from the Audit History)
+A health log or an automation that was deleted before an update added a new field to it can be restored again. It was refused with "The old values no longer pass the current rules." Everything it had comes back; a field that is newer than the deletion gets its default.
+
+**Run `supabase/migrations/0044_restore_newer_columns.sql` for this.** Nothing else depends on it.
 
 ### Changed (the alert at the top)
 - Web: the alert is a quiet card under the top bar, in line with the page, instead of a coloured strip above everything.

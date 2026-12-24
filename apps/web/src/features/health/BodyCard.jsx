@@ -20,10 +20,12 @@ const signed = (n) => `${n > 0 ? '+' : ''}${n.toFixed(1)} kg`
 
 function BodyDialog({ open, onOpenChange, latestKg }) {
   const { settings, save } = useSettings()
+  const [from, setFrom] = useState(settings) // what the form was filled with: only what differs from it is saved
   const [form, setForm] = useState(() => toForm(bodyPrefsOf(settings)))
   const [problem, setProblem] = useState('')
   useEffect(() => {
     if (open) {
+      setFrom(settings)
       setForm(toForm(bodyPrefsOf(settings)))
       setProblem('')
     }
@@ -32,7 +34,7 @@ function BodyDialog({ open, onOpenChange, latestKg }) {
   }, [open])
   const [submit, saving] = useAction(
     async (habit_prefs) => {
-      await save({ habit_prefs })
+      await save({ habit_prefs }, from)
       onOpenChange(false)
     },
     { success: 'Body goals saved' },
@@ -49,7 +51,7 @@ function BodyDialog({ open, onOpenChange, latestKg }) {
         e.preventDefault()
         try {
           setProblem('')
-          submit(bodyPrefsPatch(settings, form, latestKg))
+          submit(bodyPrefsPatch(from, form, latestKg))
         } catch (err) {
           setProblem(err.message)
         }

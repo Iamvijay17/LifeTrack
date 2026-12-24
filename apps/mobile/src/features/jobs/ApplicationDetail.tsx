@@ -4,6 +4,7 @@ import { fmtDateTime, fmtDay, dateStrInTz, paiseToLpa, uid } from '@lifetrack/ut
 import { isSafeUrl } from '@lifetrack/core/notes'
 import { DEFAULT_PREP, JOB_STATUSES, STATUS_LABEL, applicationEvents, applicationHistory, interviewTone, prepProgress, statusTone } from '@lifetrack/core/jobs'
 import { api, store } from '../../data/client'
+import { saveOnNewest } from '../../hooks/saveOnNewest'
 import { useAction } from '../../hooks/useAction'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
@@ -28,13 +29,27 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 
 export function ApplicationDetail({ app, history, events, tz, today, onClose, onEdit, onSchedule, onEditInterview }: { app: any | null; history: any[]; events: any[]; tz: string; today: string; onClose: () => void; onEdit: (a: any) => void; onSchedule: (appId: string) => void; onEditInterview: (e: any) => void }) {
   const { colors } = useTheme()
-  const [newItem, setNewItem] = useState('')
+  const [draft, setDraft] = useState({ id: '', text: '' }) // the prep item being typed, and the application it is for
   const [move, moving] = useAction((s: string) => api.setApplicationStatus(app, s, today))
   const [del] = useAction(async () => { await store.remove('job_applications', app.id); onClose() })
-  const [savePrep] = useAction((list: any[]) => store.update('job_applications', app.id, { prep_checklist: list }))
+  // The list is saved whole, so each change is made on the list as the account has it by then: what another device added or ticked stays. `what` names the
+  // change: only a repeat of the same one is ignored while it is on its way.
+  const [savePrep] = useAction((_what: string, change: (list: any[]) => any[]) => saveOnNewest('job_applications', (row) => ({ prep_checklist: change(row?.prep_checklist ?? []) }), app.id), { per: (what) => what })
   const [delEvent] = useAction((id: string) => store.remove('interview_events', id))
   if (!app) return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>
   const checklist: any[] = app.prep_checklist ?? []
+  const newItem = draft.id === app.id ? draft.text : ''
+  const addItem = async () => {
+    const text = newItem.trim()
+    if (!text) return
+    const item = { id: uid(), text, done: false }
+    // The text stays until it is saved. By then the next one may be there.
+    if (await savePrep(`add ${text}`, (l) => [...l, item])) setDraft((d) => (d.id === app.id && d.text.trim() === text ? { id: '', text: '' } : d))
+  }
+  const addTemplate = () => {
+    const items = (DEFAULT_PREP as string[]).map((text) => ({ id: uid(), text, done: false }))
+    return savePrep('template', (l) => [...l, ...items.filter((i) => !l.some((x) => x.text === i.text))])
+  }
   const prep = prepProgress(checklist)
   const hist = applicationHistory(app.id, history) as any[]
   const evs = applicationEvents(app.id, events) as any[]
@@ -70,18 +85,18 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
         ))}
       </Section>
 
-      <Section title={`Preparation${checklist.length ? ` (${prep.done}/${prep.total} · ${prep.percent}%)` : ''}`} action={checklist.length === 0 ? <Button title="Use template" variant="ghost" onPress={() => savePrep((DEFAULT_PREP as string[]).map((text) => ({ id: uid(), text, done: false })))} /> : undefined}>
+      <Section title={`Preparation${checklist.length ? ` (${prep.done}/${prep.total} · ${prep.percent}%)` : ''}`} action={checklist.length === 0 ? <Button title="Use template" variant="ghost" onPress={addTemplate} /> : undefined}>
         {checklist.length ? <ProgressBar value={prep.percent} label="Preparation progress" /> : null}
         {checklist.map((i) => (
           <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} accessibilityLabel={i.text} onPress={() => savePrep(checklist.map((x) => (x.id === i.id ? { ...x, done: !x.done } : x)))} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} accessibilityLabel={i.text} onPress={() => savePrep(i.id, (l) => l.map((x) => (x.id === i.id ? { ...x, done: !i.done } : x)))} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? colors.success : colors.mutedForeground, backgroundColor: i.done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text> : null}</View>
               <Text style={{ flex: 1, color: i.done ? colors.mutedForeground : colors.foreground, textDecorationLine: i.done ? 'line-through' : 'none' }}>{i.text}</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${i.text}`} onPress={() => savePrep(checklist.filter((x) => x.id !== i.id))} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 16 }}>✕</Text></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${i.text}`} onPress={async () => { if (await confirm('Remove this item?', i.text, 'Remove')) savePrep(`remove ${i.id}`, (l) => l.filter((x) => x.id !== i.id)) }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 16 }}>✕</Text></Pressable>
           </View>
         ))}
-        <Field label="New prep item" value={newItem} onChangeText={setNewItem} placeholder="Add a prep item" returnKeyType="done" onSubmitEditing={() => { const t = newItem.trim(); if (t) { savePrep([...checklist, { id: uid(), text: t, done: false }]); setNewItem('') } }} />
+        <Field label="New prep item" value={newItem} onChangeText={(text) => setDraft({ id: app.id, text })} placeholder="Add a prep item" returnKeyType="done" onSubmitEditing={addItem} />
       </Section>
 
       <Section title="Status history">

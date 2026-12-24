@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
@@ -50,7 +50,10 @@ function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDeta
   const valid = q > 0 && q <= 100 && (!byWeight || !!customOption)
   const total = scaleNutrition(scaleNutrition(foodNutrition(food, variant), 1, serving.factor), valid ? q : 0)
   const draft = () => entryDraftFromFood(food, { variant, serving, quantity: valid ? Math.round(q * 100) / 100 : 1, meal, date: ctx.date, time: ctx.time })
-  const [add, pending] = useAction(async () => { await store.insert('food_logs', entryRow(draft())); onSaved() })
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  // Gone back to the foods meanwhile, or closed: what is open by then stays.
+  const [add, pending] = useAction(async () => { await store.insert('food_logs', entryRow(draft())); if (here.current) onSaved() })
   const step = (d: number) => setQty(String(Math.max(0.5, Math.round(((valid ? q : 1) + d) * 100) / 100)))
   return (<>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>

@@ -448,7 +448,7 @@ export function guessMeal(hour) {
 }
 
 // ---------------------------------------------------------- recent / frequent foods
-const keyOf = (l) => `${foodRefOf(l) ?? 'name'}|${norm(l.name)}`
+export const foodKeyOf = (l) => `${foodRefOf(l) ?? 'name'}|${norm(l.name)}`
 
 /** The foods eaten most recently, once each (newest first), with the entry they came from so it can be logged again in one tap. */
 export function recentFoods(logs, limit = 8) {
@@ -456,7 +456,7 @@ export function recentFoods(logs, limit = 8) {
   const out = []
   const newest = [...logs].sort((a, b) => b.log_date.localeCompare(a.log_date) || String(b.created_at).localeCompare(String(a.created_at)))
   for (const l of newest) {
-    const k = keyOf(l)
+    const k = foodKeyOf(l)
     if (seen.has(k)) continue
     seen.add(k)
     out.push({ key: k, ref: foodRefOf(l), name: l.name, entry: l })
@@ -469,7 +469,7 @@ export function recentFoods(logs, limit = 8) {
 export function frequentFoods(logs, limit = 8, minCount = 2) {
   const map = new Map()
   for (const l of logs) {
-    const k = keyOf(l)
+    const k = foodKeyOf(l)
     const cur = map.get(k)
     const newer = !cur || l.log_date > cur.entry.log_date || (l.log_date === cur.entry.log_date && String(l.created_at) > String(cur.entry.created_at))
     map.set(k, { key: k, ref: foodRefOf(l), name: l.name, count: (cur?.count ?? 0) + 1, entry: newer ? l : cur.entry })
@@ -499,11 +499,18 @@ export function duplicateDraft(entry, { date, meal = entry.meal_type, time = '' 
 }
 
 // ------------------------------------------------------------------ favourites
-export const toggleFavorite = (favorites, ref) => (favorites.includes(ref) ? favorites.filter((r) => r !== ref) : [...favorites, ref])
-/** Favourites that still point at a food that exists (a deleted custom food leaves nothing behind in the list). */
+/** What a food's star may be stored as. A built-in food you have edited is still that food: its star stays, also when you reset it. */
+const starsOf = (food) => (food.base_key ? [starterRef(food.base_key), food.ref] : [food.ref])
+/** The stored favourites with a food of the list starred, or not. */
+export const withFavorite = (favorites, food, on) => {
+  const own = starsOf(food)
+  if (!on) return favorites.filter((r) => !own.includes(r))
+  return own.some((r) => favorites.includes(r)) ? favorites : [...favorites, own[0]]
+}
+/** The favourites as refs of foods that exist (a deleted custom food leaves nothing behind in the list). */
 export const liveFavorites = (favorites, foods) => {
-  const refs = new Set(foods.map((f) => f.ref))
-  return favorites.filter((r) => refs.has(r))
+  const live = new Map(foods.flatMap((f) => starsOf(f).map((r) => [r, f.ref])))
+  return [...new Set(favorites.map((r) => live.get(r)).filter(Boolean))]
 }
 
 // ------------------------------------------------------------------------ water

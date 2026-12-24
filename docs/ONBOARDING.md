@@ -9,6 +9,8 @@ First-run setup for new accounts, one-time guided tours per module, and a place 
   progress stays on the device and nothing breaks.
 - **Who sees it:** the first time an account loads, `isNewAccount()` (no defaults seeded yet) starts onboarding (`status: in_progress`); an account that
   has been used before is marked `existing` and is never walked through a welcome. Status values: `in_progress`, `later`, `done`, `existing`.
+  Settings that could not be loaded (a server error, no connection) say nothing about the account: nothing is decided, and the default topics and
+  exercises are not created (`hooks/useSeedDefaults.js`), until they are there.
 - **Steps** (`lib/onboarding.js`): welcome → profile → modules → career & learning → fitness & wellness → finance → daily routine → dashboard look → confirm.
   Every step except welcome and confirm can be skipped. Answers are saved automatically as the person goes; Back/Next never lose them;
   "Do this later" (or Esc / ✕) closes without discarding; Settings → Setup & tours resumes at the same step.

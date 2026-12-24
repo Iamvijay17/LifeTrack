@@ -98,7 +98,14 @@ export function RecurringRuleDialog({
         </Field>
       </div>
       {startsInPast && <p className="text-xs text-muted-foreground">Every charge from this date up to today is added when you save.</p>}
-      <CategoryField control={control} setValue={setValue} type={type} transactions={transactions} error={errors.category?.message} />
+      <CategoryField
+        key={type}
+        control={control}
+        setValue={setValue}
+        type={type}
+        transactions={transactions}
+        error={errors.category?.message}
+      />
       <Field label="Payment method">
         <Select {...register('payment_method')}>
           {PAYMENT_METHODS.map((m) => (

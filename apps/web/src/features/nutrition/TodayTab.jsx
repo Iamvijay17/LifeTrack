@@ -43,7 +43,7 @@ export function TodayTab({ n, day, today, nowTime, setDay, actions, goalsDialog 
         <CalorieHero totals={totals} goals={goals} isToday={day === today} onEditGoals={goalsDialog} />
         <WaterCard day={water} goal={waterGoal} date={day} today={today} nowTime={nowTime} />
       </div>
-      <QuickAdd frequent={frequent} recent={recent} busy={actions.quickAdding} onPick={(entry) => actions.quickAdd(entry, day)} />
+      <QuickAdd frequent={frequent} recent={recent} onPick={(entry) => actions.quickAdd(entry, day)} />
       {empty && n.logs.length === 0 ? (
         <EmptyState
           title="Log your first meal"
