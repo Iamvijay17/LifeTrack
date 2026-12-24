@@ -6,7 +6,7 @@ import { StatCard } from '@/components/shared/StatCard'
 import { EmptyState } from '@/components/shared/states'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LockedCard } from '@/features/security/ModuleUnlock'
-import { CALORIE_TOLERANCE, foodBucket } from '@lifetrack/core/nutritionReport'
+import { CALORIE_TOLERANCE, foodBucket, loggedDaysText } from '@lifetrack/core/nutritionReport'
 import { fmtGrams, fmtKcal, fmtMl } from '@/domain/nutrition'
 import { buckets } from './pdf/templates'
 
@@ -50,12 +50,7 @@ export function ReportFood({ food, locked, today, weekStartsOn }) {
     <section data-module="nutrition" aria-label="Food & nutrition" className="space-y-4">
       <h2 className="text-base font-semibold">Food &amp; nutrition</h2>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={UtensilsCrossed}
-          label="Average calories"
-          value={orDash(food.kcalAvg, fmtKcal)}
-          sub={`${food.loggedDays} of ${food.days} days logged`}
-        />
+        <StatCard icon={UtensilsCrossed} label="Average calories" value={orDash(food.kcalAvg, fmtKcal)} sub={loggedDaysText(food)} />
         <StatCard
           label="Average protein"
           value={orDash(food.proteinAvg, fmtGrams)}

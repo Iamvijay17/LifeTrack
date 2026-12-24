@@ -143,10 +143,17 @@ function RecapReminder() {
   const { settings, save } = useSettings()
   const [draft, setDraft] = useState(null)
   const prefs = draft ?? healthRecapPrefs(settings)
-  const set = (patch) => setDraft({ ...prefs, ...patch })
+  const [before, setBefore] = useState(null) // what the draft started from: only what differs from it is saved
+  const set = (patch) => {
+    if (!draft) setBefore(prefs)
+    setDraft({ ...prefs, ...patch })
+  }
   const [submit, saving] = useAction(
     async () => {
-      await save({ habit_prefs: { ...settings.habit_prefs, health_recap: prefs } })
+      await save(
+        { habit_prefs: { ...settings.habit_prefs, health_recap: prefs } },
+        { ...settings, habit_prefs: { ...settings.habit_prefs, health_recap: before ?? prefs } },
+      )
       setDraft(null)
     },
     { success: 'Recap reminder saved' },

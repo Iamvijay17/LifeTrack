@@ -55,6 +55,12 @@ describe('tasks', () => {
     expect(done.started_at).toBe(started.started_at) // keeps the original start
     expect((await api.setTaskStatus(done, 'pending', TODAY)).completed_at).toBeNull()
   })
+  it('the next occurrence is a copy of the task as it is now, not as an old screen still shows it', async () => {
+    const t = await api.createTask({ title: 'Old title', due_date: TODAY, recurrence: 'daily' })
+    await client.from('tasks').update({ title: 'New title', due_date: '2026-11-08', recurrence: 'weekly' }).eq('id', t.id).select() // on another device
+    await api.setTaskStatus(t, 'done', TODAY)
+    expect(client.dump('tasks').filter((r) => r.status === 'pending')).toMatchObject([{ title: 'New title', due_date: '2026-11-15', recurrence: 'weekly' }])
+  })
   it('completing a recurring task creates the next occurrence, once; re-completing does not duplicate it', async () => {
     const t = await api.createTask({ title: 'daily', recurrence: 'daily', due_date: TODAY })
     await api.setTaskStatus(t, 'done', TODAY)
@@ -301,6 +307,13 @@ describe('health, water, jobs, goals, focus', () => {
     expect(db('focus_sessions')[0].label).toHaveLength(120)
     await api.recordFocus({ ...base, actualSeconds: 10 }) // a completed block is kept even if short
     expect(db('focus_sessions')).toHaveLength(2)
+  })
+  it('a focus block keeps the time it was started, and trying again does not save it twice', async () => {
+    const block = { id: '00000000-0000-4000-8000-0000000000f1', plannedMinutes: 25, actualSeconds: 1500, completed: true, date: TODAY, startedAt: Date.parse('2026-11-01T03:30:00Z') }
+    await api.recordFocus(block)
+    expect(db('focus_sessions')[0]).toMatchObject({ id: block.id, started_at: '2026-11-01T03:30:00.000Z' })
+    expect(await api.recordFocus(block)).toMatchObject({ id: block.id }) // the first try had arrived, only its answer was lost
+    expect(db('focus_sessions')).toHaveLength(1)
   })
 })
 

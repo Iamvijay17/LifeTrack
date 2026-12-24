@@ -155,7 +155,7 @@ press while the drawer is open. It still closes on Escape or a click outside, re
   see [KNOWN_ISSUES.md](KNOWN_ISSUES.md) U3).
 * Deleting a notification from History does not stop another device that has never seen it from making today's summary again. Dismiss is the normal way.
 * Desktop notifications need an open tab. No Web Push.
-* On the phone nothing pops up when a snooze ends: the notification is back in the inbox and the icon badge while the app is open (see §10).
+* The phone's alert at the end of a snooze is planned on that phone. A change made on another device reaches it the next time the app is open there (see §10).
 * A reminder's time is a wall-clock time: changing the timezone in Settings moves it with the zone.
 * Search is substring search over the title, text, category and priority; it is not ranked.
 
@@ -182,10 +182,19 @@ are the shared ones above; the phone adds only the screens.
   `countUnread`: a snoozed one counts again once it is due.
 * Snooze (the same choices, or a date and time), dismiss, mark read or unread, each shown at once and put back if saving fails. Dismiss and snooze offer Undo.
   A snoozed notification that is opened stays unread.
+* **When a snooze ends** the phone says so, with the app closed too: one local notification per snoozed notification (`snoozeAlerts.ts`), with its own title,
+  text and link. The server never pushes at the end of a snooze: `send-reminders` pushes a notification only when it makes it, so nobody is told twice.
+  * It is replanned from the server's rows whenever they or the settings change, so snoozes made on another device are included once the app has been open.
+    Dismissed, brought back, read, deleted or moved: the old one is cancelled.
+  * None for a category that is off, for a phone where push was turned off, or without the permission (it never asks). In quiet hours it waits until they
+    end, unless it is urgent and urgent ones may come through.
+  * While the unlocked app is open it is a message at the bottom of the screen, with Open. On the lock screen it shows the same text as a push does.
+  * Signing out cancels all of them. After a sign-in that only expired they stay, and are cancelled as soon as someone else signs in on that phone.
 * Tapping a notification opens its screen through `src/lib/deepLinks.ts`. "Dismiss read" replaces the old "Clear read", which deleted for good.
 * Quiet hours, smart notifications and categories are the account's own settings, so a change reaches the website. A save is built on the newest stored value
   and keeps keys the phone does not know. Desktop notifications are a browser matter and are not shown.
 * Reminders can be given a priority and a note, and are flagged Overdue.
 * Not on the phone: the priority and status filters, sorting, swipe to dismiss, a separate Reschedule for reminders (edit does it), and *making* smart
   notifications from other modules (apart from Health).
-* Tests: `apps/mobile/tests/notificationActions.test.ts`, `notificationSettings.test.ts`, `apps/mobile/tests-rn/notifications.test.tsx`.
+* Tests: `apps/mobile/tests/notificationActions.test.ts`, `notificationSettings.test.ts`, `snoozeAlerts.test.ts`, `apps/mobile/tests-rn/notifications.test.tsx`,
+  `snoozeAlerts.test.tsx`.

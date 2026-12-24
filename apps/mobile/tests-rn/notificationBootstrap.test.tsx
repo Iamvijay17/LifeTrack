@@ -13,13 +13,15 @@ jest.mock('expo-notifications', () => ({
   DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
   setNotificationHandler: jest.fn(),
   addPushTokenListener: jest.fn(() => ({ remove: jest.fn() })),
+  addNotificationReceivedListener: jest.fn(() => ({ remove: jest.fn() })),
   useLastNotificationResponse: () => mockLast,
   setBadgeCountAsync: jest.fn(async () => {}),
 }))
 jest.mock('../src/data/client', () => ({ api: { fireDueReminders: jest.fn(async () => {}) }, store: { update: (...a: unknown[]) => mockUpdate(...a) } }))
 jest.mock('../src/data/useTable', () => ({ useTable: () => ({ rows: [] }) }))
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { notification_prefs: {}, timezone: 'Asia/Kolkata' }, row: null }) }))
-jest.mock('../src/features/notifications/index', () => ({ ensureChannels: jest.fn(async () => {}), pushService: { refresh: jest.fn(async () => {}) } }))
+jest.mock('../src/features/notifications/index', () => ({ ensureChannels: jest.fn(async () => {}), pushService: { refresh: jest.fn(async () => {}) }, snoozeAlerts: { start: jest.fn(async () => {}), sync: jest.fn(async () => {}), resync: jest.fn(async () => {}) } }))
+jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ session: null }) }))
 jest.mock('../src/features/notifications/timerNotifier', () => ({ presentationFor: () => ({}) }))
 
 import { NotificationsBootstrap } from '../src/features/notifications/Bootstrap'

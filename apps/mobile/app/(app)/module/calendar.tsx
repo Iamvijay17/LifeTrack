@@ -5,8 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router'
 import { buildCalendarItems } from '@lifetrack/core/calendar'
 import { calendarPrefs, eventsNear, stepDate, viewRange } from '@lifetrack/core/calendarView'
 import { addDays, isValidDay, localDayMinutes, monthStart } from '@lifetrack/utils'
-import { api, queryClient } from '../../../src/data/client'
-import { tableKey } from '../../../src/data/queryStore'
+import { api } from '../../../src/data/client'
 import { DayList } from '../../../src/features/calendar/DayList'
 import { ItemDetails } from '../../../src/features/calendar/ItemDetails'
 import { ItemForm, type FormState } from '../../../src/features/calendar/ItemForm'
@@ -26,12 +25,11 @@ import { Button, Card, Txt } from '../../../src/ui'
 // The calendar itself needs these. The rest is context (interviews, reminders, deadlines): if one of them cannot be read, the calendar still works and says so.
 const CORE = ['tasks', 'calendar_events', 'calendar_event_exceptions'] as const
 const CONTEXT = ['interview_events', 'job_applications', 'reminders', 'goals', 'milestones', 'recurring_rules', 'learning_topics'] as const
-const loadedOnce = () => CORE.every((t) => queryClient.getQueryData(tableKey(t)) !== undefined)
 
 export default function Calendar() {
   const { colors } = useTheme()
   const router = useRouter()
-  const params = useLocalSearchParams<{ date?: string }>()
+  const params = useLocalSearchParams<{ date?: string; on?: string }>()
   const today = useToday()
   const nowMs = useNow(60_000)
   const { settings } = useSettings()
@@ -57,12 +55,16 @@ export default function Calendar() {
 
   const [details, setDetails] = useState<any | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
-  // The day in a link is the event's UTC day; its own is the one it is shown on here. A repeating event opens on its first time that was not cancelled.
+  // The day in a link from the search is the event's UTC day; its own is the one it is shown on here. A repeating event opens on its first time that was not
+  // cancelled, or on the one the link names (`on`, from Home).
   useOpenRecord(core, {
     event: { rows: core.data.calendar_events, open: (e) => {
       const day = localDayMinutes(Date.parse(e.starts_at), e.timezone || tz).date
-      const item = buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions } as any, { from: day, to: addDays(day, 400), tz, today, nowMs })[0]
-      setPicked(item?.date ?? day)
+      const between = (from: string, to: string): any[] => buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions } as any, { from, to, tz, today, nowMs })
+      const near = isValidDay(params.on) ? params.on : null
+      const named = near && isValidDay(params.date) ? between(addDays(params.date, -1), addDays(params.date, 1)).find((i) => i.occurrenceDate === near) : null
+      const item = named ?? between(day, addDays(day, 400))[0]
+      setPicked(named ? params.date! : item?.date ?? day)
       setDetails(item ?? null)
     } },
   })
@@ -70,17 +72,15 @@ export default function Calendar() {
   const select = useCallback((d: string) => setPicked(d), [])
   const create = () => setForm({ date })
   const refetch = () => Promise.all([core.refetch(), context.refetch()])
-  // Offline, or the server failed: what this phone already has stays on screen, with a note instead of an error page.
-  const stale = !!core.error && loadedOnce()
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(core.refreshing || context.refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <ModuleHeader title="Calendar" action={<Button title="＋ New" accessibilityLabel="New event or task" onPress={create} />} />
-        <DataGate loading={core.loading} error={stale ? null : core.error} onRetry={refetch}>
-          {stale || context.error ? (
+        <DataGate loading={core.loading} error={core.error} onRetry={refetch}>
+          {context.error ? (
             <Card>
-              <Txt variant="small" muted>{stale ? 'Could not refresh. Showing what was last loaded.' : 'Some interviews, reminders or deadlines could not be loaded.'}</Txt>
+              <Txt variant="small" muted>Some interviews, reminders or deadlines could not be loaded.</Txt>
               <Button title="Try again" variant="ghost" onPress={refetch} />
             </Card>
           ) : null}

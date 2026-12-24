@@ -2,7 +2,7 @@ import { Bar, BarChart, Line, LineChart, ComposedChart, Area, AreaChart, Referen
 import { Briefcase, Dumbbell, GraduationCap, Repeat, UtensilsCrossed, Wallet } from 'lucide-react'
 import { Chart, C, PALETTE, grid, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { AnimatedValue, Reveal } from '@/components/motion/primitives'
-import { CALORIE_TOLERANCE } from '@lifetrack/core/nutritionReport'
+import { CALORIE_TOLERANCE, loggedDaysText } from '@lifetrack/core/nutritionReport'
 import { fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 import { formatValue } from './format'
@@ -351,14 +351,7 @@ export function FoodTab({ report, money, locked }) {
   return (
     <Reveal className="space-y-4">
       <Grid>
-        <M
-          report={report}
-          k="kcalAvg"
-          label="Average calories"
-          money={money}
-          module="nutrition"
-          sub={`${f.loggedDays} of ${f.days} days logged`}
-        />
+        <M report={report} k="kcalAvg" label="Average calories" money={money} module="nutrition" sub={loggedDaysText(f)} />
         <M
           report={report}
           k="calorieTarget"

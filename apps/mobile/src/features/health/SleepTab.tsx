@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { DEBT_NOTE, SESSION_KINDS, sessionLabel, sleepDebt, validateSession } from '@lifetrack/core/healthWellness'
-import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtTimeOfDay, sleepMinutes } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
@@ -52,7 +52,7 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
         {sessions.length === 0 ? <Txt muted>No naps logged.</Txt> : [...sessions].sort((a, b) => `${b.log_date}${b.start_time}`.localeCompare(`${a.log_date}${a.start_time}`)).slice(0, 30).map((s) => (
           <View key={s.id} style={{ paddingVertical: 8, gap: 6 }}>
             <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(s.log_date, 'EEE, d MMM')} · {sessionLabel(s.kind)}</Text>
-            <Txt variant="small" muted>{s.start_time.slice(0, 5)}–{s.end_time.slice(0, 5)} · {fmtDuration(s.duration_minutes)}{isImportedSession(s) ? ' · Health Connect' : ''}{s.notes ? ` · ${s.notes}` : ''}</Txt>
+            <Txt variant="small" muted>{fmtTimeOfDay(s.start_time)}–{fmtTimeOfDay(s.end_time)} · {fmtDuration(s.duration_minutes)}{isImportedSession(s) ? ' · Health Connect' : ''}{s.notes ? ` · ${s.notes}` : ''}</Txt>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${sessionLabel(s.kind)} on ${fmtDay(s.log_date, 'd MMM')}`} onPress={() => open(s)} />
               <Button title="Delete" variant="ghost" accessibilityLabel={`Delete ${sessionLabel(s.kind)} on ${fmtDay(s.log_date, 'd MMM')}`} onPress={async () => { if (await confirm('Delete this sleep?')) remove(s.id) }} />

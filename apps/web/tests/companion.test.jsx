@@ -13,6 +13,7 @@ vi.mock('@/services/api', () => ({
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
 import { companionSnapshot } from '@/domain/companion'
+import { todayStr } from '@/lib/dates'
 import { CollapsedBar, HabitsWidget, QuickAddWidget, TasksWidget, TimerWidget, UpcomingWidget } from '@/features/companion/widgets'
 import { resetCompanionCache, setCompanionPrefs, useCompanionPrefs } from '@/features/companion/useCompanionPrefs'
 import { detectCapabilities, openCompanionWindow, useFloatingWindow } from '@/features/companion/window'
@@ -110,7 +111,7 @@ describe('TimerWidget', () => {
   const idle = () => ({ timer: null, left: 0, running: false, start: vi.fn(), pause: vi.fn(), resume: vi.fn(), stop: vi.fn(() => 600) })
   it('starts a focus block of the chosen length', async () => {
     const timer = idle()
-    render(<TimerWidget timer={timer} today={TODAY} />)
+    render(<TimerWidget timer={timer} tz="Asia/Kolkata" />)
     await userEvent.click(screen.getByRole('radio', { name: '50' }))
     await userEvent.click(screen.getByRole('button', { name: 'Start' }))
     expect(timer.start).toHaveBeenCalledWith({ mode: 'focus', plannedMinutes: 50, taskId: null, topicId: null, label: '' })
@@ -122,13 +123,13 @@ describe('TimerWidget', () => {
       running: true,
       left: 1200,
     }
-    render(<TimerWidget timer={timer} today={TODAY} />)
+    render(<TimerWidget timer={timer} tz="Asia/Kolkata" />)
     expect(screen.getByRole('timer', { name: 'Time left' })).toHaveTextContent('20:00')
     await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
     expect(timer.pause).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
     expect(mocks.recordFocus).toHaveBeenCalledWith(
-      expect.objectContaining({ plannedMinutes: 25, actualSeconds: 600, completed: false, date: TODAY }),
+      expect.objectContaining({ plannedMinutes: 25, actualSeconds: 600, completed: false, date: todayStr('Asia/Kolkata') }),
     )
   })
   it('says "saved" only when something was recorded: not for a stop under a minute, nor for a stopped break', async () => {
@@ -142,19 +143,19 @@ describe('TimerWidget', () => {
       left: 1200,
     })
     mocks.recordFocus.mockResolvedValueOnce(null) // under a minute: nothing stored
-    const { unmount } = render(<TimerWidget timer={running('focus')} today={TODAY} />)
+    const { unmount } = render(<TimerWidget timer={running('focus')} tz="Asia/Kolkata" />)
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
     expect(toast).toHaveBeenCalledWith('Stopped. Under a minute, so nothing was recorded.')
     expect(toast.success).not.toHaveBeenCalled()
     unmount()
-    render(<TimerWidget timer={running('short_break')} today={TODAY} />)
+    render(<TimerWidget timer={running('short_break')} tz="Asia/Kolkata" />)
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
     expect(mocks.recordFocus).toHaveBeenCalledTimes(1)
     expect(toast.success).not.toHaveBeenCalled()
   })
   it('offers Resume while paused', async () => {
     const timer = { ...idle(), timer: { mode: 'short_break', plannedMinutes: 5 }, running: false, left: 200 }
-    render(<TimerWidget timer={timer} today={TODAY} />)
+    render(<TimerWidget timer={timer} tz="Asia/Kolkata" />)
     await userEvent.click(screen.getByRole('button', { name: 'Resume' }))
     expect(timer.resume).toHaveBeenCalled()
     expect(mocks.recordFocus).not.toHaveBeenCalled()

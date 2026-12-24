@@ -1,6 +1,7 @@
 // Pomodoro timer state machine shared by web and mobile. Pure functions over a plain state object, driven by an
 // absolute end timestamp so it stays correct in the background and after a reload / app restart.
-// state: { mode, plannedMinutes, endsAt|null, pausedLeft|null, taskId, topicId, label, startedAt }
+// state: { mode, plannedMinutes, endsAt|null, pausedLeft|null, taskId, topicId, label, startedAt, id?, spent? }
+import { dateStrInTz } from '@lifetrack/utils'
 import { remainingSeconds } from './focus'
 
 export const FOCUS_MODE_LABEL = { focus: 'Focus', short_break: 'Short break', long_break: 'Long break' }
@@ -30,6 +31,17 @@ export const resumeFocus = (t, nowMs) => (t && t.endsAt == null ? { ...t, endsAt
 export const isFinished = (t, nowMs) => isRunning(t) && focusLeft(t, nowMs) === 0
 /** Seconds actually spent when stopping early. */
 export const spentSeconds = (t, nowMs) => (t ? t.plannedMinutes * 60 - focusLeft(t, nowMs) : 0)
+/** Stopped early: from now on it is a timer that has ended, like one that ran out, with the seconds really spent. */
+export const stopFocus = (t, nowMs) => ({ ...t, endsAt: nowMs, pausedLeft: null, spent: spentSeconds(t, nowMs) })
+
+/**
+ * What recordFocus() saves for a timer that ran out or was stopped. The day is the one it ended on, which is not always today: a timer that ran out
+ * while the app was closed is saved when it is opened again.
+ */
+export const focusRecord = (t, tz) => ({
+  id: t.id, plannedMinutes: t.plannedMinutes, actualSeconds: t.spent ?? t.plannedMinutes * 60, completed: t.spent == null,
+  taskId: t.taskId, topicId: t.topicId, label: t.label, startedAt: t.startedAt, date: dateStrInTz(t.endsAt, tz),
+})
 
 /** Display name for a recorded focus session. */
 export const focusSessionName = (s, tasks, topics) =>

@@ -586,7 +586,7 @@ T.food = ({ report, from, last, today, settings }) => {
           value: show(f.proteinAvg, fmtGrams),
           sub: goal.protein ? `Target ${fmtGrams(goal.protein)}` : 'No target set',
         },
-        { label: 'Days logged', value: `${f.loggedDays} of ${f.days}` },
+        { label: 'Days logged', value: f.days ? `${f.loggedDays} of ${f.days}` : DASH },
         f.calorieDays && { label: 'On calorie target', value: days(f.calorieDays) },
         f.proteinDays && { label: 'Protein target met', value: days(f.proteinDays) },
         f.waterAvgMl != null && {

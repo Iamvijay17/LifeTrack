@@ -144,6 +144,13 @@ describe('syncing', () => {
     s.later(AUTO_SYNC_GAP_MS)
     expect(await s.hc.sync(s.account())).toMatchObject({ status: 'done' })
   })
+  it('by hand, in the moment an automatic one finds that it is too early: imports all the same', async () => {
+    const s = await connected()
+    await s.hc.sync(s.account())
+    const [auto, byHand] = await Promise.all([s.hc.sync(s.account()), s.hc.sync(s.account(), { force: true })])
+    expect(auto).toEqual({ status: 'skipped', reason: 'recent' })
+    expect(byHand).toMatchObject({ status: 'done' })
+  })
   it('joins a sync that is already running, and makes another account wait its turn', async () => {
     const s = await connected()
     await s.hc.connect('u2')

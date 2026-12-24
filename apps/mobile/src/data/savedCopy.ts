@@ -321,25 +321,3 @@ export const createFirstLoad = (list: (table: string) => Promise<Row[]>, saved: 
   const copy = saved.get(table)
   return copy && sameRows(copy.rows, rows) ? copy.rows : rows
 }
-
-const isPlain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-/**
- * A change worked out from an old row, moved onto the current one. Settings are saved as whole objects ({ ...old, one: changed }), so sending one built from
- * the saved copy would undo what another device changed since. Only what differs from the old row is taken over: a form sends every field, also the ones nobody touched.
- */
-export function rebase(patch: Record<string, unknown>, old: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(patch).map(([k, v]) => {
-    const was = old[k]
-    const is = current[k]
-    if (k in old && k in current && JSON.stringify(v) === JSON.stringify(was)) return [k, is]
-    if (!isPlain(v) || !isPlain(is)) return [k, v]
-    const base = isPlain(was) ? was : {}
-    const next: Record<string, unknown> = { ...is }
-    for (const key of new Set([...Object.keys(base), ...Object.keys(v)])) {
-      if (JSON.stringify(base[key]) === JSON.stringify(v[key])) continue
-      if (key in v) next[key] = isPlain(v[key]) && isPlain(is[key]) ? rebase({ x: v[key] }, { x: base[key] }, { x: is[key] }).x : v[key]
-      else delete next[key]
-    }
-    return [k, next]
-  }))
-}

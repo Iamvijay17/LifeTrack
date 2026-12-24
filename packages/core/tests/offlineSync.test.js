@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { BACKOFF, backoffDelay, classifyError, coalesce, planRemove, planUpdate, resolvePatch } from '../src/offlineSync.js'
+import {
+  BACKOFF,
+  backoffDelay,
+  classifyError,
+  coalesce,
+  mergeJson,
+  mergeSettings,
+  needsCurrentSettings,
+  planRemove,
+  planUpdate,
+  resolvePatch,
+} from '../src/offlineSync.js'
 
 describe('classifyError', () => {
   it('sorts failures by what should happen next', () => {
@@ -115,7 +126,12 @@ describe('planUpdate (never overwrite newer server data silently)', () => {
 
 describe('planUpdate on JSON columns', () => {
   const plan = (base, mine, theirs, updated_at = 'T2') =>
-    planUpdate({ base: { id: 'r', c: base, updated_at: 'T1' }, patch: { c: mine }, server: { id: 'r', c: theirs, updated_at }, merge: ['c'] })
+    planUpdate({
+      base: { id: 'r', c: base, updated_at: 'T1' },
+      patch: { c: mine },
+      server: { id: 'r', c: theirs, updated_at },
+      merge: ['c'],
+    })
   it('the order of the keys is not a change', () => {
     const server = { id: 'r', c: { b: 2, a: 1 }, updated_at: 'T2' }
     const sent = planUpdate({ base: { id: 'r', c: { a: 1, b: 2 }, updated_at: 'T1' }, patch: { c: { a: 1, b: 3 } }, server })
@@ -134,7 +150,11 @@ describe('planUpdate on JSON columns', () => {
     expect(plan({ a: 2, b: 1 }, { a: 2, b: 2 }, { a: 3, b: 1 }, 'T1')).toMatchObject({ action: 'apply', patch: { c: { a: 3, b: 2 } } })
   })
   it('columns that are not listed are still compared whole', () => {
-    const args = { base: { c: { a: 1, b: 1 }, updated_at: 'T1' }, patch: { c: { a: 2, b: 1 } }, server: { c: { a: 1, b: 2 }, updated_at: 'T2' } }
+    const args = {
+      base: { c: { a: 1, b: 1 }, updated_at: 'T1' },
+      patch: { c: { a: 2, b: 1 } },
+      server: { c: { a: 1, b: 2 }, updated_at: 'T2' },
+    }
     expect(planUpdate(args).action).toBe('conflict')
   })
 })
@@ -159,5 +179,48 @@ describe('resolvePatch', () => {
       { key: 'c', mine: 3 },
     ]
     expect(resolvePatch(fields, { b: 'theirs', c: 'mine' })).toEqual({ a: 1, c: 3 })
+  })
+})
+
+describe('settings kept as JSON', () => {
+  const list = (...xs) => ({ habit_prefs: { quick_logs: xs } })
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, on: false, schedule: { from: '09:00', to: '21:00' } }))
+  it('mergeSettings takes over only what was changed', () => {
+    const shown = { habit_prefs: { a: 1, b: { x: 1, y: 1 }, gone: 1 }, theme: 'dark' }
+    const current = { habit_prefs: { a: 2, b: { x: 1, y: 9 }, gone: 1, added: 3 }, theme: 'light' }
+    expect(mergeSettings({ habit_prefs: { a: 1, b: { x: 5, y: 1 } }, theme: 'system' }, shown, current)).toEqual({
+      habit_prefs: { a: 2, b: { x: 5, y: 9 }, added: 3 },
+      theme: 'system',
+    })
+    expect(mergeSettings({ theme: 'dark', other: 1 }, shown, current)).toEqual({ theme: 'light', other: 1 }) // a form sends untouched fields too
+    expect(mergeSettings({ habit_prefs: { a: 1 } }, {}, { habit_prefs: { z: 1 } })).toEqual({ habit_prefs: { z: 1, a: 1 } })
+  })
+  it('a balance that belongs together is saved as it was chosen', () => {
+    const patch = { score_weights: { learning: 50, career: 50 } }
+    expect(mergeSettings(patch, { score_weights: { learning: 50, career: 25 } }, { score_weights: { learning: 10, career: 25 } })).toEqual(
+      patch,
+    )
+    expect(needsCurrentSettings(patch)).toBe(false)
+    expect(needsCurrentSettings({ habit_prefs: {} })).toBe(true)
+  })
+  it('lists are merged by id: added, changed and removed on either side', () => {
+    expect(mergeSettings(list(a, c), list(a), list(a, b))).toEqual(list(a, b, c))
+    expect(mergeSettings(list(b), list(a, b), list(a, b, c))).toEqual(list(b, c))
+    expect(mergeSettings(list({ ...a, on: true }, b), list(a, b), list({ ...a, question: 'Q' }))).toEqual(
+      list({ ...a, on: true, question: 'Q' }),
+    )
+    expect(mergeSettings(list(a), {}, list(b))).toEqual(list(b, a)) // before anything had loaded
+    expect(mergeSettings(list(), list(a), list(a, b))).toEqual(list(b))
+  })
+  it('the parts of a schedule are not mixed, and an item removed there but changed here is a clash', () => {
+    const mine = { ...a, schedule: { from: '20:00', to: '21:00' } }
+    const theirs = { ...a, schedule: { from: '09:00', to: '10:00' } }
+    expect(mergeJson([a], [mine], [theirs])).toEqual({ value: [mine], clash: true })
+    expect(mergeJson([a], [mine], [])).toEqual({ value: [mine], clash: true })
+    expect(mergeJson([a], [], [theirs])).toEqual({ value: [], clash: true })
+  })
+  it('other lists count as one value', () => {
+    expect(mergeJson([1], [1, 2], [1, 3])).toEqual({ value: [1, 2], clash: true })
+    expect(mergeJson({ pinned: ['/a'] }, { pinned: ['/a'], x: 1 }, { pinned: ['/b'] }).value).toEqual({ pinned: ['/b'], x: 1 })
   })
 })

@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { mergeJson } from '@lifetrack/core/offlineSync'
 import { db } from '@/services/db'
 import { patch, tracked } from '@/hooks/store'
 import { isNewAccount, normalizeOnboarding } from '@/lib/onboarding'
@@ -22,7 +23,8 @@ let state = normalizeOnboarding({})
 const subs = new Set()
 const emit = () => subs.forEach((f) => f())
 const subscribe = (f) => (subs.add(f), () => subs.delete(f))
-let lastRemote = null // JSON of the account copy we last read or wrote, so echoes of our own write are not taken for another device's change
+let lastRemote = null // JSON of the account copy we last read, so the same copy is looked at once
+let base = null // the account copy `state` was last in step with (or that is being written now); null: not known on this visit
 let timer = null
 
 // Automated tests (unit and browser) set this so a brand-new test account is not covered by the welcome dialog. It never touches a real account's
@@ -35,15 +37,28 @@ export const automationSkip = () => {
   }
 }
 
+const sameState = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const hasDecision = (s) => s.status !== undefined
 
+/** Progress made here and on another device, together (a tour finished on either stays finished). Where both changed the same thing the newer copy wins. */
+const together = (was, mine, theirs) =>
+  normalizeOnboarding(theirs.at > mine.at ? mergeJson(was, theirs, mine).value : mergeJson(was, mine, theirs).value)
+
 async function pushToAccount() {
+  timer = null
   const body = state
+  const was = base
+  const mine = uid
+  base = body
   try {
-    const rows = await tracked(() => db.upsert('user_settings', [{ onboarding_state: body }], { onConflict: 'user_id' }))
-    lastRemote = JSON.stringify(body)
-    patch('user_settings', rows)
+    await tracked(async () => {
+      const theirs = normalizeOnboarding((await db.list('user_settings'))[0]?.onboarding_state)
+      if (mine !== uid) return // signed out meanwhile
+      const send = hasDecision(theirs) ? together(was, body, theirs) : body
+      patch('user_settings', await db.upsert('user_settings', [{ onboarding_state: send }], { onConflict: 'user_id' }))
+    })
   } catch {
+    if (base === body) base = was
     /* progress stays on this device; nothing the person did is lost */
   }
 }
@@ -99,6 +114,7 @@ export function useOnboardingSync() {
     if (id === uid) return
     uid = id
     lastRemote = null
+    base = null
     state = id ? read(id) : normalizeOnboarding({})
     emit()
   }, [id])
@@ -110,10 +126,16 @@ export function useOnboardingSync() {
     lastRemote = json
     const fromAccount = normalizeOnboarding(remote)
     if (hasDecision(fromAccount)) {
-      // This device changed it after the account's copy was written (a save still in flight, or a reload right after a choice): keep ours and send it.
-      if (hasDecision(state) && state.at > fromAccount.at) return commit(state)
-      if (JSON.stringify(fromAccount) !== JSON.stringify(state)) {
-        state = fromAccount
+      // What this device changed that the account does not have (a save still in flight, or a reload right after a choice) is kept, and sent.
+      const unsent = hasDecision(state) && (base ? true : state.at > fromAccount.at)
+      const next = unsent ? together(base ?? undefined, state, fromAccount) : fromAccount
+      base = fromAccount
+      if (!sameState(next, fromAccount)) {
+        if (!timer || !sameState(next, state)) commit(next) // otherwise it is about to be sent
+        return
+      }
+      if (!sameState(next, state)) {
+        state = next
         try {
           localStorage.setItem(KEY(id), JSON.stringify(state))
         } catch {

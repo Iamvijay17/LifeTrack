@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
-import { fmtDay, fmtDuration, formatMoney } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtTimeOfDay, formatMoney } from '@lifetrack/utils'
 import { QUICK_KINDS, WIDGETS, WIDGETS_NEEDING_DATA, dashboardData, isBrandNew, isWidgetOn, relTime, widgetOrder } from '@lifetrack/core/dashboard'
 import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
@@ -20,7 +20,9 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useAuth } from '../../../src/providers/AuthProvider'
 import { useTheme } from '../../../src/providers/ThemeProvider'
+import { itemRoute } from '../../../src/features/dashboard/links'
 import { Ring, ScoreCard } from '../../../src/features/dashboard/parts'
+import { useCompleteTask } from '../../../src/features/planner/taskActions'
 import { useQuick } from '../../../src/features/quick/QuickActions'
 import { BarChart } from '../../../src/ui/charts'
 import { Sheet } from '../../../src/ui/Sheet'
@@ -45,7 +47,8 @@ const ACTIVITY_MODULE: Record<string, any> = { task: 'planner', study: 'learning
 /** Ticks here and nowhere else, so a second passing re-renders only these few characters. */
 function LiveClock({ tz, color }: { tz: string; color: string }) {
   const now = useNow(1000)
-  return <Text accessibilityLabel={`Current time ${timeStrInTz(new Date(now), tz)}`} style={{ color, fontSize: 30, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -1 }}>{timeStrInTz(new Date(now), tz)}</Text>
+  const time = fmtTimeOfDay(timeStrInTz(new Date(now), tz))
+  return <Text accessibilityLabel={`Current time ${time}`} style={{ color, fontSize: 30, fontWeight: '600', fontVariant: ['tabular-nums'], letterSpacing: -1 }}>{time}</Text>
 }
 const HeroChip = ({ children }: { children: ReactNode }) => {
   const { colors } = useTheme()
@@ -55,9 +58,7 @@ const HeroChip = ({ children }: { children: ReactNode }) => {
 type IconName = React.ComponentProps<typeof Ionicons>['name']
 const KIND_ICON: Record<string, IconName> = { task: 'checkmark-circle-outline', study: 'book-outline', workout: 'barbell-outline', money: 'wallet-outline', job: 'briefcase-outline', habit: 'repeat-outline' }
 const UPCOMING_ICON: Record<string, IconName> = { event: 'calendar-outline', overdue: 'alert-circle-outline', task: 'checkbox-outline', interview: 'briefcase-outline', followup: 'send-outline', goal: 'flag-outline', milestone: 'flag-outline', reminder: 'notifications-outline', recurring: 'repeat-outline' }
-const UPCOMING_ROUTE: Record<string, string> = { overdue: '/planner', task: '/planner', interview: '/module/jobs', followup: '/module/jobs', goal: '/module/goals', milestone: '/module/goals', reminder: '/module/notifications', recurring: '/finance' }
 const AGENDA_ICON: Record<string, IconName> = { event: 'calendar-outline', task: 'ellipse-outline', habit: 'repeat-outline', workout: 'barbell-outline', interview: 'briefcase-outline', reminder: 'notifications-outline', revision: 'school-outline', followup: 'send-outline', bill: 'wallet-outline' }
-const AGENDA_ROUTE: Record<string, string> = { task: '/planner', habit: '/habits', workout: '/module/fitness', interview: '/module/jobs', reminder: '/module/notifications', revision: '/module/learning', followup: '/module/jobs', bill: '/finance' }
 const GUIDE_ROUTE: Record<string, string> = { habit: '/habits', goal: '/module/goals', health: '/module/health' }
 const GUIDE_QUICK: Record<string, string> = { task: 'task', money: 'expense' }
 
@@ -68,6 +69,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
   const next = nextTimed(agenda, nowTime)
   const row = (i: any) => {
     const completable = i.kind === 'task' || i.kind === 'habit'
+    const time = fmtTimeOfDay(i.time)
     return (
       <Accent key={i.id} module={AGENDA_MODULE[i.kind]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, backgroundColor: next?.id === i.id ? colors.muted : 'transparent', borderRadius: 12 }}>
@@ -76,10 +78,10 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
           ) : (
             <View style={{ width: 44, alignItems: 'center' }}><IconTile name={AGENDA_ICON[i.kind]} size={26} soft /></View>
           )}
-          <Pressable accessibilityRole="link" accessibilityLabel={i.kind === 'event' ? `Event: ${i.title}${i.time ? `, ${i.time}` : ''}` : i.title} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
+          <Pressable accessibilityRole="link" accessibilityLabel={i.kind === 'event' ? `Event: ${i.title}${time ? `, ${time}` : ''}` : i.title} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
             <StrikeText done={i.done} containerStyle={{ flex: 1 }} style={{ fontSize: 16, color: i.done ? colors.mutedForeground : colors.foreground }}>{i.title}</StrikeText>
             {i.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{signFor(i.txnType)}{money(i.amount_paise)}</Text> : null}
-            {i.time ? <Text style={{ color: colors.mutedForeground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{i.time}</Text> : null}
+            {time ? <Text style={{ color: colors.mutedForeground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{time}</Text> : null}
           </Pressable>
         </View>
       </Accent>
@@ -106,7 +108,7 @@ const NO_DATA = { tasks: [], studySessions: [], workouts: [], healthLogs: [], tr
 
 /**
  * Home opens from the rows saved on this phone while the server is asked. It may, because nothing on it opens an edit form on a stored row: keep it that way,
- * or let that part wait (see freshOnly.ts).
+ * or let that part wait (see freshOnly.ts). A row in Today or Upcoming opens its record on that record's own screen, which waits for the server.
  */
 export default function Home() {
   return <FreshOnly.Provider value={false}><Dashboard /></FreshOnly.Provider>
@@ -130,12 +132,10 @@ function Dashboard() {
   const { rows: exceptions } = useTable('calendar_event_exceptions')
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
   const healthLogs = useHealthLogs(data.health_logs)
-  // Completing a repeating task copies it to its next day, so it must be the task as it is now, not as it was saved on this phone.
-  const setTask = async (t: any, status: string) => api.setTaskStatus(await store.current('tasks', t), status, today)
-  const [complete] = useAction((t: any) => setTask(t, 'done'))
+  const [complete] = useCompleteTask(today)
   // Ticking a row in Today: tasks and habits can be completed (and un-ticked) in place.
   const [toggleAgenda] = useAction(async (i: any) => {
-    if (i.kind === 'task') return setTask(i.source, i.done ? 'pending' : 'done')
+    if (i.kind === 'task') return i.done ? api.setTaskStatus(await store.current('tasks', i.source), 'pending', today) : complete(i.source)
     return api.setHabitStatus(i.refId, today, i.done ? null : 'done')
   })
   const [toggleWidget] = useAction((k: string, v: boolean) => save({ dashboard_widgets: { ...settings.dashboard_widgets, [k]: v } }))
@@ -190,7 +190,7 @@ function Dashboard() {
               ))}
             </Card>
           ) : null,
-    today: on('today') ? <TodayAgenda agenda={d.agenda} nowTime={timeStrInTz(new Date(), settings.timezone).slice(0, 5)} money={money} onToggle={toggleAgenda} onOpen={(i: any) => router.navigate((i.kind === 'event' ? `/module/calendar?date=${today}` : AGENDA_ROUTE[i.kind]) as never)} /> : null,
+    today: on('today') ? <TodayAgenda agenda={d.agenda} nowTime={timeStrInTz(new Date(), settings.timezone).slice(0, 5)} money={money} onToggle={toggleAgenda} onOpen={(i: any) => router.navigate(itemRoute(i, today) as never)} /> : null,
     score: on('score') ? <ScoreCard result={d.score} weekAvg={d.weekAvg} /> : null,
     progress: on('progress') ? (
             <Card>
@@ -234,11 +234,11 @@ function Dashboard() {
                 <Txt variant="small" muted>next 7 days</Txt>
               </View>
               {d.upcoming.items.length === 0 ? <Txt muted>Nothing due. Interviews, deadlines and reminders will show up here.</Txt> : d.upcoming.items.map((u: any) => (
-                <Pressable key={u.id} accessibilityRole="link" onPress={() => router.navigate((u.kind === 'event' ? `/module/calendar?date=${u.date}` : UPCOMING_ROUTE[u.kind]) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+                <Pressable key={u.id} accessibilityRole="link" onPress={() => router.navigate(itemRoute(u, today) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                   <Ionicons name={UPCOMING_ICON[u.kind]} size={18} color={u.overdue ? colors.danger : colors.mutedForeground} />
                   <Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{u.title}</Text>
                   {u.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{signFor(u.txnType)}{money(u.amount_paise)}</Text> : null}
-                  <Text style={{ color: u.overdue ? colors.danger : colors.mutedForeground, fontSize: 13 }}>{dueLabel(u, today, (x: string) => fmtDay(x, 'd MMM'))}</Text>
+                  <Text style={{ color: u.overdue ? colors.danger : colors.mutedForeground, fontSize: 13 }}>{dueLabel({ ...u, time: fmtTimeOfDay(u.time) }, today, (x: string) => fmtDay(x, 'd MMM'))}</Text>
                 </Pressable>
               ))}
               {d.upcoming.more > 0 ? <Txt variant="small" muted>and {d.upcoming.more} more</Txt> : null}

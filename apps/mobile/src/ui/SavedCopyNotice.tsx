@@ -9,8 +9,9 @@ import { savedCopy } from '../data/savedCopyDevice'
 import { useSettings } from '../hooks/useSettings'
 import { useTheme } from '../providers/ThemeProvider'
 
-// Only an answer or a failure changes it; a query is added while a screen is being drawn, when nothing else may be updated.
-const onCache = (cb: () => void) => queryClient.getQueryCache().subscribe((e) => { if (e.type === 'updated' || e.type === 'removed') cb() })
+// An answer, a failure, or a screen that starts or stops using a table. Not 'added': that happens while a screen is being drawn, when nothing else may be updated.
+const CHANGES = ['updated', 'removed', 'observerAdded', 'observerRemoved']
+const onCache = (cb: () => void) => queryClient.getQueryCache().subscribe((e) => { if (CHANGES.includes(e.type)) cb() })
 const loadedSince = () => staleSince(queryClient)
 /**
  * Whether older data is on screen because the server cannot be reached: the copy saved on this phone, which only Home shows, or what was loaded before the

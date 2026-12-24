@@ -5,58 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { notificationSettings } from '@lifetrack/core/notifications'
 
-const net = vi.hoisted(() => ({ online: true, row: null, tick: 0, delays: [], fail: null }))
+vi.mock('@/services/db', () => import('./settingsServer'))
 
-/** Postgres stores jsonb with its keys sorted, so what comes back is in another order than what was sent. */
-const jsonb = (v) =>
-  v && typeof v === 'object' && !Array.isArray(v)
-    ? Object.fromEntries(
-        Object.keys(v)
-          .sort((a, b) => a.length - b.length || (a < b ? -1 : 1))
-          .map((k) => [k, jsonb(v[k])]),
-      )
-    : v
-const write = (patch) => {
-  net.row = {
-    id: 's1',
-    user_id: 'u1',
-    ...net.row,
-    ...jsonb(patch),
-    updated_at: new Date(Date.UTC(2026, 0, 1) + ++net.tick * 1000).toISOString(),
-  }
-  return structuredClone(net.row)
-}
-const gate = async () => {
-  if (!net.online) throw new AppError("Can't reach the server.", { isNetwork: true })
-  if (net.fail) throw net.fail
-  if (net.failOnce) {
-    const e = net.failOnce
-    net.failOnce = null
-    throw e
-  }
-}
-vi.mock('@/services/db', () => ({
-  isDevMode: false,
-  db: {
-    list: async () => (await gate(), net.row ? [structuredClone(net.row)] : []),
-    get: async () => (await gate(), structuredClone(net.row)),
-    find: async () => (await gate(), net.row ? [structuredClone(net.row)] : []),
-    insert: async (_t, rows) => {
-      await gate()
-      if (net.row) throw new AppError('That record already exists.', { code: '23505' }) // one row per person
-      return [write(rows[0])]
-    },
-    upsert: async (_t, rows) => {
-      await gate()
-      const wait = net.delays.shift()
-      if (wait) await new Promise((r) => setTimeout(r, wait))
-      return [write(rows[0])]
-    },
-    update: async (_t, _id, patch) => (await gate(), write(patch)),
-    subscribe: () => () => {},
-  },
-}))
-
+import { net, resetNet, write } from './settingsServer'
 import { AppError } from '@/services/errors'
 import * as store from '@/hooks/store'
 import * as sync from '@/sync'
@@ -77,7 +28,7 @@ const open = async (row) => {
 }
 
 beforeEach(() => {
-  Object.assign(net, { online: true, row: null, delays: [], fail: null, failOnce: null })
+  resetNet()
   globalThis.indexedDB = new IDBFactory()
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => net.online })
   idbMod._reset()

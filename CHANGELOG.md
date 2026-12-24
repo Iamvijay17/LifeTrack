@@ -7,6 +7,45 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (the phone tells you when a snooze ends)
+Snooze a notification and the phone alerts you when the time is up, also with LifeTrack closed. A tap opens what it is about. It follows your categories and quiet hours (it then waits until they end, unless it is urgent), and it is cancelled when you dismiss the notification, bring it back or snooze it to another time.
+
+### Added (exercise progress on the phone)
+In Gym & Fitness → History, tap a personal record or **Exercise progress** to see how an exercise has moved over your training days: top weight, volume, top reps and estimated one-rep max. Any exercise you have trained can be picked. The same numbers as the web's Progress tab.
+
+### Fixed (focus timer)
+- **Phone: a finished session is no longer lost without a connection.** It said "25 minutes recorded" even when saving had failed. Now it is kept on the phone, with "Save now", and saved the next time Focus is opened.
+- **Phone: the timer belongs to the person who started it.** On a shared phone it could be saved to the account of whoever signed in next. Signing out also cancels the timer notifications.
+- A session that ended while LifeTrack was closed counts for the day it ended on, not the day the app is opened again. The list shows when a session was started, not when it was saved.
+- Reports and Insights say "nothing logged yet today" instead of "0 of 0 days logged".
+
+### Added (everyday shortcuts on the phone)
+- **Home opens the record itself**: tap a task, event, interview, follow-up, goal, reminder, bill or topic under Today or Upcoming and its own sheet opens. For a repeating event it is the day you tapped.
+- **Undo after completing a task**, on Home and in the Planner. It puts back the status the task had. As on the web, a repeating task has no Undo, because its next one has already been made.
+- **Planner**: "Move to today" in a task's actions (with Undo), and a tap on the day's title opens the calendar to go to any date.
+
+### Fixed (settings changed on two devices)
+- Quick-log reminders, health reminders, calendar settings, the workout plan, focus breaks and saved reports no longer disappear or change back when you use LifeTrack on two devices or make quick changes.
+- A quick-log reminder added on the phone before your settings have loaded no longer replaces your existing ones.
+- A new look chosen offline on the website is kept and reaches your account, and a setting changed offline no longer appears to switch back before it is sent.
+
+### Fixed (dates and times on the phone)
+The phone and its home screen widget now follow the date format and the 12 or 24-hour clock chosen in Settings on the web. A change shows at once, also on a screen that is already open.
+
+### Fixed (the phone app, after trying it on an Android emulator)
+- **Calendar events and repeating tasks can be saved from the phone.** Both failed before, because the app made an id the database refuses.
+- **The Planner list scrolls to its end again.** With a long Overdue section, today's tasks could not be reached.
+- The keyboard no longer covers the field you are typing in or the button below it.
+- The end of every page is clear of Android's navigation bar.
+- Text boxes with several lines have their border back and are readable in the dark theme. Success, warning and danger badges are readable. A long title no longer pushes Cancel off a sheet.
+- Undo and other short messages are drawn over the screen instead of behind it.
+- A lost connection no longer replaces lists that were already loaded with "Could not load". They stay, and a line at the bottom says when they were loaded.
+- Tapping "Rest over" returns to the workout you were filling in instead of opening a second Fitness screen over it.
+- Home shows your saved data sooner after a cold start.
+
+### Fixed (completing a repeating task)
+The next task is made from the task as it is now. Before, a page left open could bring back an old title, time or repeat rule that had been changed on another device.
+
 ### Added (search results open the record, phone)
 Tap a search result and the record itself opens: the note, the job application, the event, or the task, expense, habit and so on with its actions, on the right day, month or tab. Closing it leaves you in the module, and Back returns to your results. Notifications about one note or application open it too. If the record has been deleted, the app says so.
 

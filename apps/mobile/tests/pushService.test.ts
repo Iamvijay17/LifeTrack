@@ -24,6 +24,15 @@ describe('permission mapping', () => {
   })
 })
 
+it('knows a phone where push was turned off from one where nobody chose', async () => {
+  const { svc } = make({}, { status: 'granted', canAskAgain: true })
+  expect(await svc.turnedOff()).toBe(false)
+  await svc.disable()
+  expect(await svc.turnedOff()).toBe(true)
+  await svc.enable()
+  expect(await svc.turnedOff()).toBe(false)
+})
+
 describe('enable()', () => {
   it('asks for permission, registers the token with platform and device name, and remembers it', async () => {
     const { svc, rpc, requestPermission, state, m } = make()
