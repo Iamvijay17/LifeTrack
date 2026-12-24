@@ -100,6 +100,18 @@ describe('what waited goes out once, in order', () => {
     e1.stop()
     e2.stop()
   })
+  it('a workout goes out with every set as it was marked, also when the answer got lost', async () => {
+    await add('workouts', { id: 'w1', workout_date: '2026-12-24', name: 'Push' })
+    const set = (n, set_type, superset) => ({ id: `s${n}`, workout_id: 'w1', exercise_name: 'Bench', set_number: n, reps: 8, weight_kg: 60, set_type, superset })
+    const rows = [set(1, 'warmup', null), set(2, 'normal', 1), set(3, 'drop', 1)]
+    await queue.enqueue({ table: 'exercise_logs', kind: 'insert', rows })
+    expect(queue.overlay('exercise_logs', [])).toMatchObject(rows)
+    server.lose = ['insert', 'insert']
+    for (let i = 0; i < 3; i++) await send()
+    expect(server.rows('exercise_logs')).toMatchObject(rows)
+    expect(server.rows('workouts')).toHaveLength(1)
+    expect(left()).toEqual([])
+  })
   it('a new row waits for the row it mentions', async () => {
     server.refuse = [Object.assign(new Error('busy'), { status: 503 })]
     await add('tasks', { id: 't1', title: 'parent' })
