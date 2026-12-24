@@ -441,6 +441,38 @@ describe('useSmartNotifications', () => {
     })
   })
 
+  describe('Fitness locked by name', () => {
+    const KEY = `src:workout:${D}`
+    beforeEach(() => {
+      mocks.settings = settingsFor({ user: { workout_plan: { 3: 'r1' } } }) // D is a Wednesday
+      mocks.tables = { routines: [{ id: 'r1', name: 'Leg day', exercises: [], archived_at: null }], workouts: [], notifications: [] }
+    })
+    afterEach(() => (mocks.locked = null))
+
+    it('does not name today’s workout, although the routines are still there to read', async () => {
+      mocks.locked = 'fitness'
+      const locked = await run()
+      expect(mocks.raise).not.toHaveBeenCalled()
+      locked.unmount()
+      mocks.locked = null
+      await run()
+      expect(mocks.raise).toHaveBeenCalledWith(expect.objectContaining({ key: KEY, title: 'Today’s workout: Leg day' }))
+    })
+    it('leaves the one in the inbox alone: hidden workouts are not "no workout"', async () => {
+      mocks.tables.notifications = [
+        N({ id: 'w', kind: 'workout', dedupe_key: KEY, title: 'Today’s workout: Leg day', body: 'Planned for today' }),
+      ]
+      mocks.settings = settingsFor() // no plan any more: with Fitness open it is taken down
+      mocks.locked = 'fitness'
+      const locked = await run()
+      expect(mocks.read).not.toHaveBeenCalled()
+      locked.unmount()
+      mocks.locked = null
+      await run()
+      expect(mocks.read).toHaveBeenCalledTimes(1)
+    })
+  })
+
   describe('the "not logged today" nudge', () => {
     const logged = { id: 'x1', type: 'expense', amount_paise: 100, txn_date: '2026-11-10', recurring_rule_id: null }
     beforeEach(() => {

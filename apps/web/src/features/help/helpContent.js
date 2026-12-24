@@ -550,7 +550,7 @@ export const FAQ = [
   {
     cat: 'Reminders',
     q: 'Why did my reminder not go off?',
-    a: 'Reminders fire while LifeTrack is open in a browser or the app, on any of your devices. If it is closed, you will see the reminder in your Inbox the next time you open it, marked as missed with the time it was due. Also check that the reminder’s type is switched on under Preferences in Notifications, and that quiet hours are not holding the pop-up (the notification is still in your Inbox).',
+    a: 'On your phone, reminders arrive even with LifeTrack closed once push is switched on there (Notifications, then Settings, in the phone app). On a computer they pop up while LifeTrack is open in a browser. Either way the reminder is in your Inbox, marked as missed with the time it was due if nobody saw it. Also check that the reminder’s type is switched on under Preferences in Notifications, and that quiet hours are not holding the pop-up.',
   },
   {
     cat: 'Reminders',
