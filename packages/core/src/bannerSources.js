@@ -2,7 +2,7 @@
 //   announcements   product news, offers and maintenance notices kept in the database (table `announcements`), filtered by audience
 //   signals         things in the person's own data that deserve a nudge now: an important reminder, a deadline, a goal falling behind
 // Pure, and shared by the web app and the phone. Every function returns banner candidates; `selectBanners` (banners.js) decides which are shown.
-import { diffDays } from '@lifetrack/utils'
+import { diffDays, fmtDay } from '@lifetrack/utils'
 import { bucketOf, BUCKETS } from './flags'
 import { compareVersions, DAY_MS } from './banners'
 import { goalPercent, isOverdue } from './goals'
@@ -76,15 +76,32 @@ const OPEN = new Set(['pending', 'in_progress'])
 const HIGH = new Set(['high', 'urgent'])
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+// "Daily review: 2026-12-16" and "Daily review: 2026-12-17" are one thing on two days.
+const undated = (title) => String(title ?? '').replace(/[\s:,–-]+\d{4}-\d{2}-\d{2}$/, '')
+const NAMED = 2
+/** Overdue tasks in one line, oldest first. A task that comes back every day is named once: "Daily review, 8 times since 16 Dec". */
+export function overdueLine(tasks) {
+  const sorted = [...tasks].sort((a, b) => a.due_date.localeCompare(b.due_date))
+  const groups = new Map()
+  for (const t of sorted) groups.set(undated(t.title), [...(groups.get(undated(t.title)) ?? []), t])
+  const all = [...groups]
+  if (all.length === 1 && sorted.length > 1) return `${all[0][0]}, ${sorted.length} times since ${fmtDay(sorted[0].due_date, 'd MMM')}`
+  const named = all.slice(0, NAMED)
+  const rest = sorted.length - named.reduce((n, [, list]) => n + list.length, 0)
+  return [...named.map(([name, list]) => (list.length > 1 ? `${name} ×${list.length}` : list[0].title)), ...(rest ? [`+${rest} more`] : [])].join(' · ')
+}
+const isOverdueDigest = (n) => String(n.dedupe_key ?? '').startsWith('src:tasks-overdue:')
+
 /**
  * Banners made from the person's own data.
  *   data  { tasks, goals, milestones, sessions, notifications }   (any may be missing). Pass `milestones` or `sessions` as null while they are not
  *         known (loading, or the read failed): a goal's progress is worked out from them, so nothing is said about goals until then.
- *   ctx   { today: 'YYYY-MM-DD', nowMs }
+ *   ctx   { today: 'YYYY-MM-DD', nowMs, recovery, bell }
+ *         recovery: the path of the screen that finds new times for overdue tasks, if the app has one; bell: every screen shows the notification bell.
  * At most one banner per rule, so an enormous backlog is still one line. Each key names the thing and the day it is about, so a dismissal
  * hides today's banner but a new deadline (a different key) is shown.
  */
-export function signalBanners({ tasks = [], goals = [], milestones = [], sessions = [], notifications = [] } = {}, { today, nowMs = Date.now() }) {
+export function signalBanners({ tasks = [], goals = [], milestones = [], sessions = [], notifications = [] } = {}, { today, nowMs = Date.now(), recovery = null, bell = false }) {
   const out = []
 
   // An important reminder: the newest unread high / urgent notification from the last day.
@@ -92,15 +109,21 @@ export function signalBanners({ tasks = [], goals = [], milestones = [], session
     .filter((n) => isUnread(n, nowMs) && HIGH.has(normalizePriority(n.priority)) && nowMs - Date.parse(n.created_at) < DAY_MS)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
   if (important) {
+    const overdue = isOverdueDigest(important)
+    // Counted from the tasks themselves, so it is right the moment one is done. Without them (not loaded, locked) the notification speaks for itself.
+    const late = overdue ? tasks.filter((t) => OPEN.has(t.status) && t.due_date && t.due_date < today) : []
+    const plan = overdue && recovery
     out.push({
       key: `reminder:${important.id}`,
       source: 'signal',
       kind: 'reminder',
-      title: important.title,
-      body: important.body ?? '',
+      title: late.length ? plural(late.length, 'overdue task') : important.title,
+      body: late.length ? overdueLine(late) : (important.body ?? ''),
+      ...(overdue ? { icon: 'clock' } : {}),
       priority: normalizePriority(important.priority) === 'urgent' ? 85 : 75,
-      primary: { label: 'Open', action: { type: 'route', to: safeLink(important.link) } },
-      secondary: { label: 'All notifications', action: { type: 'drawer', drawer: 'notifications' } },
+      primary: { label: plan ? 'Plan them' : 'Open', action: { type: 'route', to: plan ? recovery : safeLink(important.link) } },
+      secondary: bell ? null : { label: 'All notifications', action: { type: 'drawer', drawer: 'notifications' } },
+      hide_on: overdue ? ['/planner', ...(recovery ? [recovery] : [])] : [], // those pages show the overdue tasks themselves
     })
   }
 

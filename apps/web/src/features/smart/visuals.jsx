@@ -43,17 +43,16 @@ export const BannerIcon = ({ name, className }) => {
   return <Icon className={className} aria-hidden />
 }
 
-/** How each severity looks. Colours come from the app's own tokens, so both themes and every accent follow. */
+/**
+ * How each severity looks. The card itself stays neutral and only its icon carries the colour; a critical notice also gets a coloured edge. Colours come
+ * from the app's own tokens, so both themes and every accent follow.
+ */
 export const TONE = {
-  info: { box: 'border-mod/30 bg-mod/10', tile: 'bg-mod/15 text-mod-text', ring: 'focus-visible:ring-mod' },
-  promo: {
-    box: 'border-mod/30 bg-gradient-to-r from-mod/15 via-mod/5 to-transparent',
-    tile: 'bg-mod/20 text-mod-text',
-    ring: 'focus-visible:ring-mod',
-  },
-  success: { box: 'border-success/30 bg-success/10', tile: 'bg-success/15 text-success', ring: 'focus-visible:ring-success' },
-  warning: { box: 'border-warning/35 bg-warning/10', tile: 'bg-warning/15 text-warning', ring: 'focus-visible:ring-warning' },
-  critical: { box: 'border-danger/40 bg-danger/10', tile: 'bg-danger/15 text-danger', ring: 'focus-visible:ring-danger' },
+  info: { box: 'border-border', tile: 'bg-mod/15 text-mod-text', ring: 'focus-visible:ring-mod' },
+  promo: { box: 'border-border', tile: 'bg-mod/20 text-mod-text', ring: 'focus-visible:ring-mod' },
+  success: { box: 'border-border', tile: 'bg-success/15 text-success', ring: 'focus-visible:ring-success' },
+  warning: { box: 'border-border', tile: 'bg-warning/15 text-warning', ring: 'focus-visible:ring-warning' },
+  critical: { box: 'border-danger/50', tile: 'bg-danger/15 text-danger', ring: 'focus-visible:ring-danger' },
 }
 
 /** Small built-in pictures. Drawn here, never fetched, so no announcement can pull in an image from another site. */

@@ -139,6 +139,13 @@ describe('GlobalBanner', () => {
     expect(screen.getByTestId('where')).toHaveTextContent('/finance')
     expect(bannerStore.get().dismissed.k1).toBeTruthy()
   })
+  it('has no button on the page the button would open', async () => {
+    publishFeed({ visible: [b({ kind: 'reminder', primary: { label: 'Open', action: { type: 'route', to: '/finance' } } })], hidden: [] })
+    shell(<GlobalBanner />, '/finance')
+    expect(await screen.findByText('Hello there')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Dismiss: Hello there' })).toBeVisible()
+  })
   it('the drawer button opens the notification drawer; a missing-info button keeps the banner', async () => {
     const banner = b({
       kind: 'missing_info',
