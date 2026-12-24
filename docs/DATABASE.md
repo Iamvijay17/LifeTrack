@@ -269,6 +269,7 @@ All RPCs: `revoke all … from public, anon; grant execute … to authenticated`
 | `0041_calendar_alert_claims.sql` | `calendar_alert_claims`, trigger `claim_calendar_alert`, four partial indexes | An alert raised twice after its notification was deleted |
 | `0042_health_import.sql` | `health_logs.imported`, `sleep_sessions.imported` (one row per source record), `import_health()` | **Health Connect import** (see [HEALTH_AUDIT.md](HEALTH_AUDIT.md), P2). Additive; needs `0034`. Everything else works without it |
 | `0043_set_types_supersets.sql` | `exercise_logs.set_type`, `exercise_logs.superset`, a new `replace_exercise_logs()` | **Set types and supersets** (see [GYM_FITNESS.md](GYM_FITNESS.md) §5, §10). Additive. Without it workouts are saved as before; only one with marks asks for this file |
+| `0044_restore_newer_columns.sql` | A new `audit_restore()` | Restoring a record that was deleted before a later migration added a `not null` column to its table (see [AUDIT_HISTORY.md](AUDIT_HISTORY.md)). Additive; needs `0027`. Nothing else depends on it |
 
 Operational notes:
 

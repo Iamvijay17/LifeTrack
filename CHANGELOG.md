@@ -25,6 +25,11 @@ A phone with an older app keeps the marks of a workout it edits. Until it is upd
 - A module you locked stays private: it sends nothing, apart from the bedtime and wind-down reminders, which show no figures. With the lock on the whole app, a push about Finance, Jobs, Fitness or Health does not show its content.
 - For this the `send-reminders` function has to be deployed again. There is no migration.
 
+### Fixed (restoring a deleted record from the Audit History)
+A health log or an automation that was deleted before an update added a new field to it can be restored again. It was refused with "The old values no longer pass the current rules." Everything it had comes back; a field that is newer than the deletion gets its default.
+
+**Run `supabase/migrations/0044_restore_newer_columns.sql` for this.** Nothing else depends on it.
+
 ### Changed (the alert at the top)
 - Web: the alert is a quiet card under the top bar, in line with the page, instead of a coloured strip above everything.
 - Web: overdue tasks have a **Plan them** button that opens Smart Recovery with new times. Before, "Open" led to the Planner, where you often already were. The Planner lists these tasks itself, so the alert stays away there.
