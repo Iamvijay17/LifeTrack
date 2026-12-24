@@ -7,6 +7,7 @@ import { getRandomBytes } from 'expo-crypto'
 import { Platform } from 'react-native'
 import { supabase } from '../../lib/supabase'
 import { createPushService, installSecretFrom } from './pushService'
+import { createSnoozeAlerts } from './snoozeAlerts'
 import { createTimerNotifier } from './timerNotifier'
 
 const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? (Constants as { easConfig?: { projectId?: string } }).easConfig?.projectId
@@ -43,6 +44,18 @@ export const timerNotifier = createTimerNotifier({
   cancel: (id) => Notifications.cancelScheduledNotificationAsync(id),
   storage: AsyncStorage,
   canNotify: async () => (await Notifications.getPermissionsAsync()).granted,
+})
+
+/** One local notification for the end of each snooze. */
+export const snoozeAlerts = createSnoozeAlerts({
+  schedule: ({ id, atMs, title, body, data }) => Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { title, body, data, sound: 'default' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: atMs, channelId: 'reminders' },
+  }),
+  scheduled: async () => (await Notifications.getAllScheduledNotificationsAsync()).map((n) => ({ id: n.identifier, data: n.content.data })),
+  cancel: (id) => Notifications.cancelScheduledNotificationAsync(id),
+  canNotify: async () => (await Notifications.getPermissionsAsync()).granted && !(await pushService.turnedOff()),
 })
 
 const ASKED_KEY = 'lifetrack:timer-notification-asked'

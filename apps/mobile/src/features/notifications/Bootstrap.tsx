@@ -8,26 +8,37 @@ import { healthRecapCandidates, healthRecapPrefs } from '@lifetrack/core/healthI
 import { dueCandidates } from '@lifetrack/core/notificationSources'
 import { categoryEnabled, countUnread } from '@lifetrack/core/notifications'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
-import { api, store } from '../../data/client'
+import { api, queryClient, store } from '../../data/client'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { useTable } from '../../data/useTable'
-import type { Row } from '../../data/queryStore'
+import { tableKey, type Row } from '../../data/queryStore'
 import { useNow } from '../../hooks/useNow'
 import { useSettings } from '../../hooks/useSettings'
-import { ensureChannels, pushService } from './index'
+import { useAuth } from '../../providers/AuthProvider'
+import { showSmartToast } from '../smart/SmartToast'
+import { ensureChannels, pushService, snoozeAlerts } from './index'
 import { notificationIdFromData, routeFromNotificationData } from './payload'
+import { isSnoozeAlert } from './snoozeAlerts'
 import { presentationFor } from './timerNotifier'
 import { useSettleSources } from './useSettleSources'
 
+// Whether NotificationsBootstrap is mounted, so also: signed in and not locked. Then the app itself says that a snooze has ended.
+let inApp = false
+
 // While the app is open, show incoming notifications as banners (and in the notification list) with sound.
 Notifications.setNotificationHandler({
-  handleNotification: async (n) => presentationFor(n.request.content.data, AppState.currentState ?? 'active'),
+  handleNotification: async (n) => presentationFor(n.request.content.data, AppState.currentState ?? 'active', inApp),
 })
 
 // Taps already acted on. useLastNotificationResponse keeps returning the SAME last response for as long as the process lives, and this component is mounted
 // again every time the app lock opens (nothing is mounted while it is locked), so the memory must outlive the component: otherwise every unlock would
 // re-open the screen of a notification tapped hours ago.
 const handled = new Set<string>()
+
+const markRead = (data: unknown) => {
+  const nid = notificationIdFromData(data)
+  if (nid) store.update('notifications', nid, { read_at: new Date().toISOString() }).catch(() => {})
+}
 
 /** Mounted for the signed-in, unlocked app: channels, token refresh, tap routing, unread badge and the reminder fallback runner. */
 export function NotificationsBootstrap() {
@@ -54,12 +65,34 @@ export function NotificationsBootstrap() {
     if (handled.has(id) || last.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return
     handled.add(id)
     const data = last.notification.request.content.data
-    const nid = notificationIdFromData(data)
-    if (nid) store.update('notifications', nid, { read_at: new Date().toISOString() }).catch(() => {})
+    markRead(data)
     // A timer belongs to the screen it was started on. If that is still the one in front, stay there: a second copy on top would hide a half-filled workout.
     const go = data?.kind === 'timer' ? router.navigate : router.push
     setTimeout(() => go(routeFromNotificationData(data) as never), 0) // let the navigator mount first on a cold start
   }, [last, router])
+
+  // The end of a snooze (see snoozeAlerts.ts): scheduled on this phone, and kept in step with the notifications and the settings.
+  const userId = useAuth().session?.user?.id
+  useEffect(() => { if (userId) snoozeAlerts.start(userId).catch(() => {}) }, [userId])
+  useEffect(() => {
+    // Only from the server's own answer: before it, "no rows" would cancel everything.
+    if (!userId || !row || queryClient.getQueryData(tableKey('notifications')) === undefined) return
+    snoozeAlerts.sync({ rows, tz: settings.timezone, prefs: settings.notification_prefs, notificationSettings: settings.notification_settings }).catch(() => {})
+  }, [userId, row, rows, settings.timezone, settings.notification_prefs, settings.notification_settings])
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') snoozeAlerts.resync().catch(() => {}) }) // the permission may have changed
+    return () => sub.remove()
+  }, [])
+  useEffect(() => {
+    inApp = true
+    const sub = Notifications.addNotificationReceivedListener((n) => {
+      const { title, body, data } = n.request.content
+      if (!isSnoozeAlert(data) || AppState.currentState !== 'active') return
+      const open = () => { markRead(data); router.push(routeFromNotificationData(data) as never) }
+      showSmartToast({ id: n.request.identifier, title: title ?? '', description: body || undefined, duration: 10_000, action: { label: 'Open', onPress: open } })
+    })
+    return () => { inApp = false; sub.remove() }
+  }, [router])
 
   // App icon badge = what is unread in the inbox: a snoozed or dismissed one does not count, and a snoozed one counts again when it is due.
   const unread = countUnread(rows, useNow(30_000))

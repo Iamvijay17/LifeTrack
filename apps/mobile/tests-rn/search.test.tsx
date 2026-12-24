@@ -25,7 +25,7 @@ jest.mock('expo-router', () => ({
 }))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
-jest.mock('../src/features/notifications', () => ({ pushService: { unregister: async () => {} }, askForTimerNotificationsOnce: jest.fn(), timerNotifier: { sync: jest.fn(async () => {}), cancel: jest.fn(async () => {}) } }))
+jest.mock('../src/features/notifications', () => ({ pushService: { unregister: async () => {} }, snoozeAlerts: { signOut: async () => {} }, askForTimerNotificationsOnce: jest.fn(), timerNotifier: { sync: jest.fn(async () => {}), cancel: jest.fn(async () => {}) } }))
 jest.mock('../src/features/quicklog', () => ({ quickLogs: { signOut: async () => {} } }))
 jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ session: { user: { id: 'u1' } }, loading: false, email: 'ann@example.com', displayName: 'Ann Lee' }) }))
 

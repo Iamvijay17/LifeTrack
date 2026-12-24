@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (the phone tells you when a snooze ends)
+Snooze a notification and the phone alerts you when the time is up, also with LifeTrack closed. A tap opens what it is about. It follows your categories and quiet hours (it then waits until they end, unless it is urgent), and it is cancelled when you dismiss the notification, bring it back or snooze it to another time.
+
 ### Added (exercise progress on the phone)
 In Gym & Fitness → History, tap a personal record or **Exercise progress** to see how an exercise has moved over your training days: top weight, volume, top reps and estimated one-rep max. Any exercise you have trained can be picked. The same numbers as the web's Progress tab.
 
