@@ -2,11 +2,12 @@
 //   announcements   product news, offers and maintenance notices kept in the database (table `announcements`), filtered by audience
 //   signals         things in the person's own data that deserve a nudge now: an important reminder, a deadline, a goal falling behind
 // Pure, and shared by the web app and the phone. Every function returns banner candidates; `selectBanners` (banners.js) decides which are shown.
-import { diffDays, fmtDay } from '@lifetrack/utils'
+import { diffDays } from '@lifetrack/utils'
 import { bucketOf, BUCKETS } from './flags'
 import { compareVersions, DAY_MS } from './banners'
 import { goalPercent, isOverdue } from './goals'
 import { isUnread, normalizePriority, safeLink } from './notifications'
+import { overdueLine } from './overdueLine'
 
 // ---------------------------------------------------------------------------------------------------------------------- announcements
 /** The kinds an announcement may be. (Missing-information and signal banners are made by the app, never by an announcement row.) */
@@ -75,21 +76,6 @@ export const announcementBanners = (rows, ctx) => (rows ?? []).map((r) => announ
 const OPEN = new Set(['pending', 'in_progress'])
 const HIGH = new Set(['high', 'urgent'])
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
-
-// "Daily review: 2026-12-16" and "Daily review: 2026-12-17" are one thing on two days.
-const undated = (title) => String(title ?? '').replace(/[\s:,–-]+\d{4}-\d{2}-\d{2}$/, '')
-const NAMED = 2
-/** Overdue tasks in one line, oldest first. A task that comes back every day is named once: "Daily review, 8 times since 16 Dec". */
-export function overdueLine(tasks) {
-  const sorted = [...tasks].sort((a, b) => a.due_date.localeCompare(b.due_date))
-  const groups = new Map()
-  for (const t of sorted) groups.set(undated(t.title), [...(groups.get(undated(t.title)) ?? []), t])
-  const all = [...groups]
-  if (all.length === 1 && sorted.length > 1) return `${all[0][0]}, ${sorted.length} times since ${fmtDay(sorted[0].due_date, 'd MMM')}`
-  const named = all.slice(0, NAMED)
-  const rest = sorted.length - named.reduce((n, [, list]) => n + list.length, 0)
-  return [...named.map(([name, list]) => (list.length > 1 ? `${name} ×${list.length}` : list[0].title)), ...(rest ? [`+${rest} more`] : [])].join(' · ')
-}
 const isOverdueDigest = (n) => String(n.dedupe_key ?? '').startsWith('src:tasks-overdue:')
 
 /**
