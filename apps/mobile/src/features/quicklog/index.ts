@@ -43,6 +43,7 @@ export const quickLogs = createQuickLogs({
   hasSession: async () => !!supabase && !!(await supabase.auth.getSession()).data.session,
   rpc: async (fn, args) => { if (!supabase) return fail('not configured'); return shape(await supabase.rpc(fn, args)) },
   upsert: async (table, row, onConflict) => { if (!supabase) return fail('not configured'); return shape(await supabase.from(table).upsert(row, { onConflict })) },
+  drinks: async (date) => { if (!supabase) return fail('not configured'); return shape(await supabase.from('water_logs').select('id, log_time, amount_ml').eq('log_date', date)) },
   canNotify: async () => (await Notifications.getPermissionsAsync()).granted,
 })
 

@@ -13,6 +13,7 @@ import { checkPlacement, dismissKey, rescheduleKey, sameSlot } from '@lifetrack/
 import { isOpen } from '@lifetrack/core/tasks'
 import { changedFields } from '@lifetrack/core/formChanges'
 import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
+import { classifyError } from '@lifetrack/core/offlineSync'
 import { AppError, SET_TYPES_MISSING } from './errors'
 import { createAutomationApi } from './automation'
 import { createChallengeApi } from './challenges'
@@ -21,6 +22,7 @@ import { createTimeAuditApi } from './timeAudit'
 /**
  * Domain operations that span more than one row. `store` is the app's cache/mutation layer and must provide
  * insert, update, upsert, remove, removeMany, rpc, patch, patchGroup, peek, load and refetch (web: hooks/store.js; mobile: TanStack Query adapter).
+ * When a table cannot be fetched, refetch rejects or resolves to the error.
  */
 export function createApi(store) {
 
@@ -56,6 +58,38 @@ export function createApi(store) {
     }
   }
   const deleteRow = (table, id) => store.remove(table, id)
+
+  /** Additions that got no answer: what was added to what → when, and how to find it. */
+  const unanswered = new Map()
+  const SAME_ONE_MS = 5 * 60_000
+  /**
+   * A drink, or money for a savings goal, is added inside the database, under no id from here that would tell that it is the same one (addRow). When the
+   * answer gets lost, the person is told that it failed and adds it again. So the same on what still looks the same is looked for first: it may have arrived.
+   * Once the screen shows it, or some minutes later, it is another one.
+   * @param {unknown[]} what the addition, and the rows or the total it was added to as the person saw them
+   * @param {() => any} find looks for it in the rows, after they have been fetched
+   * @param {string[]} tables
+   * @param {() => Promise<any>} add
+   */
+  async function addOnce(what, find, tables, add) {
+    const key = JSON.stringify(what)
+    const last = unanswered.get(key)
+    if (last && Date.now() - last.at < SAME_ONE_MS) {
+      last.at = Date.now()
+      const failed = (await Promise.all(tables.map((t) => store.refetch(t)))).find((e) => e instanceof AppError)
+      if (failed) throw failed // it may be there or not: nothing is added
+      const there = last.find()
+      if (there) { unanswered.delete(key); return there }
+    }
+    try {
+      const out = await add()
+      unanswered.delete(key)
+      return out
+    } catch (e) {
+      if (['network', 'transient'].includes(classifyError(e))) unanswered.set(key, { at: Date.now(), find })
+      throw e
+    }
+  }
 
   // ------------------------------------------------------------------- tasks
   /** `id`: from a form, as in addRow. */
@@ -250,9 +284,13 @@ export function createApi(store) {
   }
   /** Atomic on the server (`water_ml = water_ml + ml`), so two devices adding water at once never lose an increment. */
   async function addWater(date, ml) {
-    const row = await store.rpc('add_water', { p_date: date, p_ml: ml })
-    store.patch('health_logs', [row])
-    return row
+    const day = () => store.peek('health_logs').find((h) => h.log_date === date)
+    const before = day()?.water_ml ?? 0
+    return addOnce(['water total', date, before, ml], () => (day()?.water_ml === Math.max(0, before + ml) ? day() : null), ['health_logs'], async () => {
+      const row = await store.rpc('add_water', { p_date: date, p_ml: ml })
+      store.patch('health_logs', [row])
+      return row
+    })
   }
 
   /**
@@ -285,10 +323,16 @@ export function createApi(store) {
    */
   async function logWater(date, ml, time = null) {
     if (!Number.isInteger(ml) || ml < 1 || ml > 5000) throw new AppError('Enter an amount between 1 and 5000 ml.')
-    const { entry, health } = await store.rpc('log_water', { p_date: date, p_ml: ml, p_time: time })
-    store.patch('water_logs', [entry])
-    store.patch('health_logs', [health]) // the function also raised the day's total there
-    return entry
+    const drinks = () => store.peek('water_logs').filter((w) => w.log_date === date)
+    const before = drinks().map((w) => w.id)
+    const minute = (t) => (t ?? '').slice(0, 5)
+    const find = () => drinks().find((w) => !before.includes(w.id) && w.amount_ml === ml && minute(w.log_time) === minute(time))
+    return addOnce(['water', date, before, ml], find, ['water_logs', 'health_logs'], async () => {
+      const { entry, health } = await store.rpc('log_water', { p_date: date, p_ml: ml, p_time: time })
+      store.patch('water_logs', [entry])
+      store.patch('health_logs', [health]) // the function also raised the day's total there
+      return entry
+    })
   }
   /** Removes one water entry and takes its amount off the day's total (same transaction). Use this, never a plain delete. */
   async function removeWaterLog(entry) {
@@ -366,12 +410,16 @@ export function createApi(store) {
     if (added.length < rows.length) await store.refetch('budgets')
     return added
   }
-  /** Adds to a savings goal inside the database (add_savings), so additions from several devices never overwrite each other. */
+  /** Adds to a savings goal inside the database (add_savings), so additions from several devices never overwrite each other. `goal`: as the person sees it. */
   async function addSavingsFunds(goal, paise) {
     if (!Number.isInteger(paise) || paise <= 0) throw new AppError('Enter an amount greater than 0.')
-    const row = await store.rpc('add_savings', { p_goal: goal.id, p_paise: paise }) // atomic on the server
-    store.patch('savings_goals', [row])
-    return row
+    const now = () => store.peek('savings_goals').find((g) => g.id === goal.id)
+    const after = (now() ?? goal).saved_paise + paise
+    return addOnce(['savings', goal.id, goal.saved_paise, paise], () => (now()?.saved_paise === after ? now() : null), ['savings_goals'], async () => {
+      const row = await store.rpc('add_savings', { p_goal: goal.id, p_paise: paise }) // atomic on the server
+      store.patch('savings_goals', [row])
+      return row
+    })
   }
 
   // ------------------------------------------------------------------ seeding

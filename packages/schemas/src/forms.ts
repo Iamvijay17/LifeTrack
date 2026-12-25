@@ -249,7 +249,7 @@ export const applicationFormSchema = z.object({
   job_title: z.string().trim().min(1, 'Job title is required').max(120),
   jd_url: z.string().trim().refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Must start with http:// or https://'),
   location: z.string().max(120),
-  salary_lpa: z.string().refine((v) => v.trim() === '' || parseMoney(v) !== null, 'Enter a number like 12 or 18.5'),
+  salary_lpa: z.string().refine((v) => v.trim() === '' || lpaToPaise(v) !== null, 'Enter a number like 12 or 18.5'),
   applied_date: day,
   source: z.string().max(60),
   status: z.enum(APPLICATION_STATUSES),

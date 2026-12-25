@@ -71,7 +71,10 @@ function showCopy(table) {
   })
 }
 
-/** Resolves once the server has answered (or could not be reached), also when `copyFirst` has put the device's copy on screen before that. */
+/**
+ * Resolves once the server has answered, or could not be reached or refused (then to that error, the table's state says the rest), also when `copyFirst`
+ * has put the device's copy on screen before that.
+ */
 export function load(table, { force = false, copyFirst = false } = {}) {
   const cur = get(table)
   if (copyFirst && (cur.status === 'idle' || cur.status === 'loading')) showCopy(table)
@@ -92,25 +95,29 @@ export function load(table, { force = false, copyFirst = false } = {}) {
         rows = await db.list(table)
       } catch (e) {
         if (my !== epoch) return
+        const failure = toAppError(e)
         // A failed background refresh keeps the data already on screen; only a failed first load is an error state.
         const savedAt = unconfirmed.get(table)
-        if (get(table).status === 'ready' && savedAt === undefined) return
-        const failure = toAppError(e)
+        if (get(table).status === 'ready' && savedAt === undefined) return failure
         if (isSessionExpiredError(failure)) void handleExpiredSession()
         if (savedAt !== undefined) {
           // Only the device's copy is on screen. No connection: it stays, marked as such. Refused by the server: it must not stay.
           if (failure.isNetwork) set(table, { cachedAt: savedAt })
           else set(table, { rows: EMPTY.rows, status: 'error', error: failure.message })
-          return void confirmed(table)
+          confirmed(table)
+          return failure
         }
         if (failure.isNetwork) {
           // No connection: show the copy kept from the last visit (with the changes still waiting to be sent laid over it).
           const copy = await sync.hydrate(table)
           if (my !== epoch) return
-          if (copy) return void set(table, { rows: sync.overlay(table, copy.rows), status: 'ready', error: null, cachedAt: copy.savedAt })
+          if (copy) {
+            set(table, { rows: sync.overlay(table, copy.rows), status: 'ready', error: null, cachedAt: copy.savedAt })
+            return failure
+          }
         }
         set(table, { status: 'error', error: failure.message })
-        return
+        return failure
       }
       if (my !== epoch) return
       rows = sync.overlay(table, rows) // changes still waiting in the outbox stay visible

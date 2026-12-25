@@ -40,12 +40,15 @@ export function formatMoney(paise: number | null | undefined, currency = 'INR', 
   return f.format(value)
 }
 
-/** Annual package helpers: users enter lakhs per annum (LPA); stored as paise per year. */
+/** Annual package helpers: users enter lakhs per annum (LPA); stored as paise per year. A lakh goes five digits further than a rupee: 12.34567 is ₹12,34,567. */
 export const lpaToPaise = (lpa: unknown): number | null => {
-  const p = parseMoney(lpa)
-  return p == null ? null : p * 100000
+  const [, lakhs = lpa, finer = ''] = /^(.*\.\d\d)(\d{1,5})$/.exec(String(lpa ?? '').trim()) ?? []
+  const p = parseMoney(lakhs)
+  const paise = p == null ? NaN : p * 100000 + Number(finer.padEnd(5, '0'))
+  return Number.isSafeInteger(paise) ? paise : null
 }
-export const paiseToLpa = (paise: number | null | undefined): number | null => (paise == null ? null : paise / 100 / 100000)
+/** Divided once, so that what a form shows for it is read back to the same paisa. */
+export const paiseToLpa = (paise: number | null | undefined): number | null => (paise == null ? null : paise / 10_000_000)
 
 /** '12 LPA' for a stored package (paise per year), or null when there is none. */
 export const formatLpa = (paise: number | null | undefined): string | null => (paise == null ? null : `${paiseToLpa(paise)} LPA`)

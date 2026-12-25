@@ -7,6 +7,13 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (water and savings: added again after a lost connection, it counts once)
+- When the connection breaks just after a drink or money for a savings goal has arrived, the app says that it could not reach the server, and you add it again. That counted twice. Now the app looks first whether the last one is there, on web and phone.
+- Phone: a drink you answered from a reminder, and that waited for a connection, was added a second time by itself if the first try had arrived after all. Now it is there once.
+
+### Fixed (Job Switch: a package to the rupee)
+- The package takes as many decimals as you need: 12.34567 LPA is ₹12,34,567. Before, more than two were refused, and an application that had such a package could not be saved again.
+
 ### Fixed (phone: saved again after a lost connection, a record is there once)
 - When the connection breaks just after a save has arrived, the app says that it could not reach the server, and you save again. That added the record a second time. Now it is the same one, as you saved it last. This is for a bill, recurring rule, savings goal, food of your own, job application, interview and preparation item. (Transactions, food entries and naps are kept on the phone by themselves and sent once, since 2.9.54.)
 

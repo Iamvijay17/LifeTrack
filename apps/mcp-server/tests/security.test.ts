@@ -279,7 +279,8 @@ describe('limits and failures', () => {
       const me = await limited.person()
       const { token } = await me.token()
       const statuses = []
-      for (let i = 0; i < 8; i++) {
+      // The count starts again with each minute of the clock, and one can begin in the middle: 12 are too many wherever that falls.
+      for (let i = 0; i < 12; i++) {
         const res = await fetch(`${limited.url}/mcp`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: JSON.stringify(rpcBody) })
         statuses.push(res.status)
         if (res.status === 429) expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0)

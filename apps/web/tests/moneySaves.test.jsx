@@ -6,12 +6,15 @@ import { beforeEach, expect, it, vi } from 'vitest'
 vi.mock('@/services/db', () => import('@lifetrack/data/testing/tableServer'))
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 
-import { addedElsewhere, elsewhere, server } from '@lifetrack/data/testing/tableServer'
+import { toast } from 'sonner'
+import { AppError } from '@lifetrack/data'
+import { addedElsewhere, db, elsewhere, loseAnswer, server } from '@lifetrack/data/testing/tableServer'
 import { pickOption } from './pickers'
-import { TODAY, click, open, row, startEmpty } from './savesKit'
+import { TODAY, click, open, row, startEmpty, type } from './savesKit'
 import { BudgetDialog } from '@/features/finance/BudgetDialog'
 import { CategoryBudgetDialog } from '@/features/finance/CategoryBudgetDialog'
 import { CategoryBudgets } from '@/features/finance/CategoryBudgets'
+import { SavingsGoals } from '@/features/finance/SavingsGoals'
 import { TransactionDialog } from '@/features/finance/TransactionDialog'
 
 beforeEach(startEmpty)
@@ -94,4 +97,25 @@ it('the usual budget, saved as it is, is set for this month', async () => {
   await click('Save')
   await waitFor(() => expect(server.rows.budgets).toHaveLength(1))
   expect(row('budgets')).toMatchObject({ month: '2026-12-01', category: '', amount_paise: 3000000 })
+})
+it('money for a savings goal is added once, also when the answer got lost and it is added again', async () => {
+  const goal = { name: 'Bike', target_paise: 5000000, saved_paise: 100000 }
+  await open({ savings_goals: [goal] }, 'savings_goals', () => <SavingsGoals money={(p) => `₹${p / 100}`} />, 'Actions for Bike')
+  await click('Actions for Bike')
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Add funds' }))
+  await type('Amount', '500')
+  loseAnswer()
+  await click('Add')
+  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+  // It cannot be looked for yet: nothing more is added, and the amount stays in the form.
+  const list = vi.spyOn(db, 'list').mockRejectedValue(new AppError('No connection', { isNetwork: true }))
+  await click('Add')
+  await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2))
+  expect(screen.getByLabelText('Amount')).toHaveValue('500')
+  list.mockRestore()
+  await click('Add')
+  await waitFor(() => expect(screen.queryByLabelText('Amount')).toBeNull())
+  expect(row('savings_goals').saved_paise).toBe(150000)
+  expect(screen.getByText(/₹1500/)).toBeInTheDocument()
+  expect(server.sent.filter(([what]) => what === 'add_savings')).toHaveLength(1)
 })

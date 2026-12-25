@@ -4,7 +4,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { JOB_STATUSES, STATUS_LABEL } from '@/domain/jobs'
 import { APPLICATION_SOURCES } from '@/domain/defaults'
 import { optionalDay } from '@/lib/validation'
-import { lpaToPaise, paiseToLpa, parseMoney } from '@/lib/money'
+import { lpaToPaise, paiseToLpa } from '@/lib/money'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { saveEdit } from '@/services/api'
@@ -18,7 +18,7 @@ const schema = z.object({
     .trim()
     .refine((v) => v === '' || /^https?:\/\/\S+$/i.test(v), 'Must start with http:// or https://'),
   location: z.string().max(120),
-  salary_lpa: z.string().refine((v) => v.trim() === '' || parseMoney(v) !== null, 'Enter a number like 12 or 18.5'),
+  salary_lpa: z.string().refine((v) => v.trim() === '' || lpaToPaise(v) !== null, 'Enter a number like 12 or 18.5'),
   applied_date: optionalDay,
   source: z.string().max(60),
   status: z.enum(JOB_STATUSES),

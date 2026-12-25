@@ -764,3 +764,94 @@ describe('adding a record from a form (addRow)', () => {
     expect(update).not.toHaveBeenCalled()
   })
 })
+
+describe('adding to a total again, because the answer got lost', () => {
+  const unreachable = () => toAppError(new TypeError('Failed to fetch'))
+  /** The next database function is run, and nobody hears of it. */
+  const loseTheAnswer = () => {
+    const { rpc } = adapter
+    vi.spyOn(adapter, 'rpc').mockImplementationOnce(async (...args) => { await rpc(...args); throw unreachable() })
+  }
+  const NOT_REACHED = "Can't reach the server"
+  const water = () => ({ drinks: db('water_logs').length, total: db('health_logs')[0]?.water_ml })
+  beforeEach(() => Promise.all(['water_logs', 'health_logs', 'savings_goals'].map((t) => store.load(t))))
+
+  it('a drink that had arrived is found and not added a second time; the one after that is another', async () => {
+    loseTheAnswer()
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    expect(await api.logWater(TODAY, 250, '09:01')).toMatchObject({ amount_ml: 250, log_time: '09:00' })
+    expect(water()).toEqual({ drinks: 1, total: 250 })
+    expect(store.peek('health_logs')[0].water_ml).toBe(250) // on the screen too
+    await api.logWater(TODAY, 250, '09:02')
+    expect(water()).toEqual({ drinks: 2, total: 500 })
+  })
+  it('a drink that had not arrived is added', async () => {
+    vi.spyOn(adapter, 'rpc').mockRejectedValueOnce(unreachable())
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    await api.logWater(TODAY, 250, '09:01')
+    expect(water()).toEqual({ drinks: 1, total: 250 })
+  })
+  it('the same amount is another drink once the screen shows the first, and so is another amount', async () => {
+    loseTheAnswer()
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    await api.logWater(TODAY, 500, '09:01') // the refresh after it brings the first one
+    await store.refetch('water_logs')
+    await api.logWater(TODAY, 250, '09:01')
+    expect(water()).toEqual({ drinks: 3, total: 1000 })
+  })
+  it('a drink that was logged on another device meanwhile is not taken for it', async () => {
+    vi.spyOn(adapter, 'rpc').mockRejectedValueOnce(unreachable())
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    await adapter.rpc('log_water', { p_date: TODAY, p_ml: 250, p_time: '09:01' })
+    await api.logWater(TODAY, 250, '09:01')
+    expect(water()).toEqual({ drinks: 2, total: 500 })
+  })
+  it('the same with only the total of a day, as while Nutrition is locked', async () => {
+    await api.addWater(TODAY, 100)
+    loseTheAnswer()
+    await expect(api.addWater(TODAY, 250)).rejects.toThrow(NOT_REACHED)
+    expect((await api.addWater(TODAY, 250)).water_ml).toBe(350)
+    expect((await api.addWater(TODAY, 250)).water_ml).toBe(600)
+    loseTheAnswer()
+    await expect(api.addWater(TODAY, -5000)).rejects.toThrow(NOT_REACHED) // it stops at 0
+    expect((await api.addWater(TODAY, -5000)).water_ml).toBe(0)
+  })
+  it('money for a savings goal is added once, also when another device has added some since the form was opened', async () => {
+    const [shown] = await store.insert('savings_goals', [{ name: 'Bike', target_paise: 1000000, saved_paise: 10000 }])
+    await adapter.rpc('add_savings', { p_goal: shown.id, p_paise: 3000 })
+    await store.refetch('savings_goals')
+    loseTheAnswer()
+    await expect(api.addSavingsFunds(shown, 50000)).rejects.toThrow(NOT_REACHED)
+    expect((await api.addSavingsFunds(shown, 50000)).saved_paise).toBe(63000)
+    // The form is opened again, with what is saved by now: the same amount is meant once more.
+    expect((await api.addSavingsFunds(store.peek('savings_goals')[0], 50000)).saved_paise).toBe(113000)
+    expect(db('savings_goals')[0].saved_paise).toBe(113000)
+  })
+  it.each([
+    ['the refresh fails', () => vi.spyOn(store, 'refetch').mockRejectedValueOnce(unreachable())],
+    ['the refresh ends with the error, as on the web', () => vi.spyOn(store, 'refetch').mockResolvedValueOnce(unreachable())],
+  ])('nothing is added while it cannot be looked for (%s)', async (_how, fail) => {
+    loseTheAnswer()
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    fail()
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    await api.logWater(TODAY, 250, '09:01')
+    expect(water()).toEqual({ drinks: 1, total: 250 })
+  })
+  it('some minutes later it is another one, whatever became of the first', async () => {
+    loseTheAnswer()
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow(NOT_REACHED)
+    const later = Date.now() + 6 * 60_000
+    vi.spyOn(Date, 'now').mockReturnValue(later)
+    try { await api.logWater(TODAY, 250, '09:06') } finally { vi.mocked(Date.now).mockRestore() }
+    expect(water()).toEqual({ drinks: 2, total: 500 })
+  })
+  it('a refusal is an answer: nothing is looked for', async () => {
+    const refetch = vi.spyOn(store, 'refetch')
+    vi.spyOn(adapter, 'rpc').mockRejectedValueOnce(toAppError({ code: '42501', message: 'permission denied' }))
+    await expect(api.logWater(TODAY, 250, '09:00')).rejects.toThrow()
+    await api.logWater(TODAY, 250, '09:00')
+    expect(refetch).not.toHaveBeenCalled()
+    expect(water()).toEqual({ drinks: 1, total: 250 })
+  })
+})

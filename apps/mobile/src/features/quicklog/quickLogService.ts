@@ -23,6 +23,8 @@ export interface QuickLogDeps {
   hasSession: () => Promise<boolean>
   rpc: (fn: string, args: Record<string, unknown>) => Promise<DbResult>
   upsert: (table: string, row: Record<string, unknown>, onConflict: string) => Promise<DbResult>
+  /** The drinks of a day: id, log_time and amount_ml. */
+  drinks: (date: string) => Promise<DbResult>
   /** true when the OS lets us show notifications; never prompts */
   canNotify: () => Promise<boolean>
   now?: () => number
@@ -55,7 +57,7 @@ const slotDate = (id: string, tz: string) => { const m = /^ql-[a-z0-9]+-(\d{10,}
 const missingFunction = (e: { message: string; code?: string }) => e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message)
 /** Failures worth trying again later: no network, or a lock (the app lock or a Nutrition / Health module lock) that opening the app clears. */
 const retryable = (e: { message: string; code?: string }) => /network|fetch|timeout|timed out|offline|failed to connect/i.test(e.message) || e.code === '42501' || /row-level security|permission denied|locked/i.test(e.message)
-const thrown = (e: any) => ({ ok: false as const, error: { message: String(e?.message ?? e) } })
+const thrown = (e: any) => ({ ok: false as const, error: { message: String(e?.message ?? e), code: e?.code as string | undefined } })
 
 export function createQuickLogs(d: QuickLogDeps) {
   const now = d.now ?? Date.now
@@ -121,14 +123,29 @@ export function createQuickLogs(d: QuickLogDeps) {
     return r.error ? { ok: false, error: r.error } : { ok: true, totalMl: Number(r.data?.health?.water_ml ?? NaN) || null }
   }
 
+  /**
+   * Is this answer there already? It is, when it was only the server's word that got lost. That matters for a drink, which would be added a second time; the
+   * others set a value. `taken`: the drinks that were found for another answer.
+   */
+  const arrived = async (p: Pending, taken: Set<string>) => {
+    if (p.type !== 'water') return false
+    const r = await d.drinks(p.date)
+    if (r.error && retryable(r.error)) throw r.error
+    const drink = (r.data ?? []).find((w: any) => w.amount_ml === p.value && w.log_time?.slice(0, 5) === p.time && !taken.has(w.id))
+    if (drink) taken.add(drink.id)
+    return !!drink
+  }
+  const again = async (p: Pending, taken: Set<string>) => ((await arrived(p, taken)) ? { ok: true as const } : log(p.type, p.value, p.date, p.time))
+
   /** Answers that could not be logged at the time (no network, a lock) are tried again here. */
   const flushPending = () => serial(async () => {
     const list = await read<Pending[]>(PENDING_KEY, [])
     if (!list.length || !(await d.hasSession())) return 0
     const left: Pending[] = []
+    const taken = new Set<string>()
     let done = 0
     for (const p of list) {
-      const r = await log(p.type, p.value, p.date, p.time).catch(thrown)
+      const r = await again(p, taken).catch(thrown)
       if (r.ok) done += 1
       else if (retryable(r.error)) left.push(p)
     }

@@ -120,7 +120,7 @@ Full-suite results: see the final message for the numbers and the failures that 
 
 ## Limits (be aware)
 
-- **Database functions (RPCs)** – `add_water`, `log_water`, `add_savings`, `replace_exercise_logs` – compute on the server and are not safe to replay, so they report "can't reach the server" offline instead of queuing. Quick water logging and savings deposits need a connection; their rows are visible offline.
+- **Database functions (RPCs)** – `add_water`, `log_water`, `add_savings`, `replace_exercise_logs` – compute on the server and are not safe to replay, so they report "can't reach the server" offline instead of queuing. Quick water logging and savings deposits need a connection; their rows are visible offline. When the answer to a drink or a deposit gets lost and the person adds it again, it is looked for first and counts once (`addOnce` in `packages/data/src/api.js`).
 - **Background Sync only wakes an open window.** The service worker cannot send because it deliberately never gets the session. With no window open, the queue is sent at the next visit.
 - **Write-ahead is on failure, not before every request.** A change is queued when the request fails or the browser reports offline. A tab closed in the middle of a live request still triggers the existing "unsaved changes" prompt.
 - **Locked apps cannot be opened offline** (the lock and PIN are verified by the server). Intentional.
@@ -142,7 +142,7 @@ Everyday changes made without a connection are kept on the phone and sent when t
 | Tasks: add, edit, tick, move, delete. Habits: tick, skip, untick. Transactions, notes, journal, food log, the day log and check-in, sleep entries, body measurements: add, edit, delete | Everything else: water, savings deposits, workouts, calendar events, habits and goals themselves, bills, timers, reminders, budgets, settings |
 
 `WAITS` in `apps/mobile/src/data/sync.ts` is the list. Water, savings and workouts are saved by database functions that take no id, so an answer that got lost
-would count twice. The others are worked out from what the server has at that moment (a series of events, the next bill), or were left out of the first version.
+would count twice if they were sent again by themselves. The others are worked out from what the server has at that moment (a series of events, the next bill), or were left out of the first version.
 To add a table: it is written with `store.insert` / `update` / `upsert` / `remove`, no step that needs the server comes after it, and its unique keys are in
 `CONFLICT_KEYS` (`packages/constants/src/schema.js`).
 
