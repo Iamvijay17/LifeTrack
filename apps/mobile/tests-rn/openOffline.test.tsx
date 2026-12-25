@@ -5,7 +5,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 // The app being opened without a connection: the real root, sign-in, lock, Home, store and queue. Only the server (an in-memory database with the real
 // rules), the router, the files and the key store are replaced. What the server said about the lock, and to whom, is all that decides whether it opens.
 const mockPhone: { signedIn: any; tell: (event: string, session: any) => void } = { signedIn: null, tell: () => {} }
-const mockLock: { state: any } = { state: null }
+const mockLock: { state: any; answers: Promise<void> | null } = { state: null, answers: null }
+/** Tables whose download never gets an answer, not even a failure. */
+const mockHanging = new Set<string>()
 const mockDisk = new Map<string, string>()
 const mockKeys = new Map<string, string>()
 
@@ -19,21 +21,19 @@ jest.mock('../src/lib/supabase', () => {
     try { const out = await send(...args); connection.reached(); return out }
     catch (e: any) { if (e.isNetwork) connection.lost(); else connection.reached(); throw e }
   }
-  ;(globalThis as any).__watched = watched
   return {
     isConfigured: true,
-    db: new Proxy(server.db, { get: (db: any, name: string) => watched(db[name]) }),
+    db: new Proxy(server.db, { get: (db: any, name: string) => (table: string, ...args: any[]) => (name === 'list' && mockHanging.has(table) ? new Promise(() => {}) : watched(db[name])(table, ...args)) }),
     storedSession: { read: async () => mockPhone.signedIn, remove: async () => { mockPhone.signedIn = null }, renewAgain: () => {} },
     supabase: { auth: { startAutoRefresh: () => {}, stopAutoRefresh: () => {} } },
     authService: { getSession: async () => null, onChange: (cb: any) => { mockPhone.tell = cb; return () => {} } },
   }
 })
 jest.mock('../src/lib/security', () => {
-  const asked = (globalThis as any).__asked = { times: 0 }
   const answer = async () => {
-    asked.times++
     const { AppError } = require('@lifetrack/data')
     if (!(globalThis as any).__server.online) throw new AppError("Can't reach the server.", { isNetwork: true })
+    await mockLock.answers
     return mockLock.state
   }
   const verifyPin = async () => {
@@ -41,7 +41,7 @@ jest.mock('../src/lib/security', () => {
     ;(globalThis as any).__server.locked = () => false
     return { ok: true, reason: null, triesLeft: null, lockoutSeconds: 0, signedOut: false, failedAttempts: 0 }
   }
-  return { security: { getState: answer, unlockAfterLogin: answer, touch: async () => true, lock: async () => {}, verifyPin, deviceKeys: {} } }
+  return { security: { getState: answer, unlockAfterLogin: answer, touch: async () => true, lock: async () => {}, verifyPin, setPin: answer, deviceKeys: {} } }
 })
 jest.mock('../src/data/savedCopyDevice', () => {
   const { createSavedCopy } = jest.requireActual('../src/data/savedCopy')
@@ -87,6 +87,7 @@ import Home from '../app/(app)/(tabs)/index'
 import { connection } from '../src/data/connection'
 import { queryClient } from '../src/data/client'
 import { savedCopy } from '../src/data/savedCopyDevice'
+import { useSecurity } from '../src/features/security/SecurityProvider'
 import { sync } from '../src/data/syncDevice'
 import { useTable } from '../src/data/useTable'
 import { QuickActionsProvider } from '../src/features/quick/QuickActions'
@@ -94,13 +95,15 @@ import { DataGate } from '../src/ui/controls'
 import { SavedCopyNotice } from '../src/ui/SavedCopyNotice'
 
 const { todayStr } = require('@lifetrack/utils')
-const TODAY: string = todayStr('Asia/Kolkata')
+// A place where it is another day than in the one the app falls back on: always true for one of these two.
+const ZONE = ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].find((z) => todayStr(z) !== todayStr('Asia/Kolkata'))!
+const TODAY: string = todayStr(ZONE)
 const server = (globalThis as any).__server
 const NO_LOCK = { appLockEnabled: false, locked: false, lockScope: 'app', lockedModules: [], sessionUnlocked: true, autoLockSeconds: 300, pinLength: 4, lockoutSeconds: 0 }
 const LOCK = { ...NO_LOCK, appLockEnabled: true }
 const LOCKED = { ...LOCK, locked: true, sessionUnlocked: false }
 const person = (id: string) => ({ user: { id, email: `${id}@b.c`, user_metadata: {} } })
-const TABLES = ['tasks', 'habits', 'habit_logs', 'notes', 'transactions']
+const TABLES = ['tasks', 'habits', 'habit_logs', 'notes', 'user_settings']
 
 /** The signed-in app: Home, the quick forms and the line at the bottom. `Extra` is one more page that is open. */
 let opened = 0
@@ -114,7 +117,7 @@ const wait = (ms = 50) => act(async () => { await new Promise((r) => setTimeout(
 async function start(id: string | null = 'u1', { online = true, lock = NO_LOCK }: { online?: boolean; lock?: object } = {}) {
   Object.assign(server, { online, user: id ?? 'nobody', locked: () => !!(lock as any).locked })
   mockPhone.signedIn = id && person(id)
-  mockLock.state = lock
+  Object.assign(mockLock, { state: lock, answers: null })
   opened = 0
   require('../src/features/security/lastAnswerDevice').appStarts()
   await render(<Root />)
@@ -140,10 +143,12 @@ const add = async (table: string, row: object) => (await server.other.insert(tab
 
 beforeEach(async () => {
   Extra = () => null
+  mockHanging.clear()
   Object.assign(server, { online: true, user: 'u1', locked: () => false })
   for (const t of TABLES) await server.other.removeMany(t, server.rows(t).map((r: any) => r.id))
   mockKeys.clear()
   mockDisk.clear()
+  await add('user_settings', { timezone: ZONE })
   await add('tasks', { title: 'Water plants', due_date: TODAY, status: 'pending', priority: 'medium', category: 'Personal' })
   await add('habits', { name: 'Walk', frequency: 'daily', days_of_week: [], weekly_target: 3, start_date: '2026-10-20', color: '#22C55E' })
 })
@@ -160,7 +165,9 @@ describe('no app lock at the server\'s last word', () => {
     expect(home()).toBe(true)
     expect(screen.getByText(/^Can’t reach the server. Home shows data saved /)).toBeTruthy()
     await tick('Complete Water plants')
-    await tick('Complete Walk')
+    await press('Complete habit')
+    await press('○ Walk')
+    await press('Close')
     await press('Add task')
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Buy milk')
     await press('Add task')
@@ -170,9 +177,15 @@ describe('no app lock at the server\'s last word', () => {
     expect(screen.getByText(/^Can’t reach the server. 3 changes are waiting to be saved/)).toBeTruthy()
     expect(titles()).toEqual(['Water plants pending'])
 
+    let answer = () => {}
+    mockLock.answers = new Promise((r) => { answer = r })
     server.online = true
+    server.log.length = 0
     await press(/3 changes are waiting/)
     await press('Try now')
+    await wait(300)
+    expect(server.writes()).toEqual([]) // what the server says about the lock comes first
+    await act(async () => answer())
     await waitFor(() => expect(sync.getStatus()).toMatchObject({ total: 0, offline: false }))
     expect(titles()).toEqual(['Water plants done', 'Buy milk pending'])
     expect(server.rows('tasks')[1].due_date).toBe(TODAY)
@@ -214,10 +227,13 @@ describe('no app lock at the server\'s last word', () => {
       const { rows, loading, error, refetch } = useTable<any>('notes')
       return <DataGate loading={loading} error={error} onRetry={refetch}>{rows.map((r) => <Text key={r.id}>{r.title}</Text>)}</DataGate>
     }
+    mockHanging.add('notes')
     await start('u1', { online: false })
     expect(home()).toBe(true)
-    expect(screen.getByText('Could not load')).toBeTruthy() // any other page needs a connection first
+    // Any other page needs a connection first, and says so before the library gives up.
+    await waitFor(() => expect(screen.getByText('Could not load')).toBeTruthy(), { timeout: 4000 })
     expect(screen.getByText("Can't reach the server. Check your internet connection.")).toBeTruthy()
+    mockHanging.clear()
     server.online = true
     await waitFor(() => expect(screen.getByText('A note')).toBeTruthy(), { timeout: 7000 })
     expect(screen.queryByText(/an.t reach the server/)).toBeNull()
@@ -238,6 +254,16 @@ describe('stays closed without a connection', () => {
   }, 20_000)
   it('when there was a lock at the last word', async () => {
     await start('u1', { lock: LOCK })
+    expect(home()).toBe(true)
+    await close()
+    await offline()
+  }, 20_000)
+  it('when a lock was being switched on from this phone, and the answer got lost', async () => {
+    let sec: ReturnType<typeof useSecurity>
+    Extra = function Grab() { sec = useSecurity(); return null }
+    await start()
+    server.online = false
+    await act(async () => { await expect(sec.api!.setPin('2486')).rejects.toThrow() })
     expect(home()).toBe(true)
     await close()
     await offline()

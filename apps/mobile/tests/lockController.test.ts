@@ -569,6 +569,38 @@ describe('without a connection', () => {
       await vi.advanceTimersByTimeAsync(1_000)
       expect(next.seen).toEqual(['loading', 'error'])
     })
+    it('and says so at once when another request finds out that there is no connection', async () => {
+      const p = phone()
+      p.server.slow = 24 * 60 * 60_000
+      const app = p.open()
+      app.c.setUser('u1'); await settle()
+      expect(app.seen).toEqual(['loading'])
+      app.connection.lost(); await settle()
+      expect(app.seen).toEqual(['loading', 'error'])
+    })
+    it('the last word about one person does not open it for the next, who signs in while it is being looked up', async () => {
+      let found = (_: boolean) => {}
+      const has = vi.fn(async () => false).mockImplementationOnce(() => new Promise<boolean>((r) => { found = r }))
+      const m = make({}, { memory: { has, note: async () => {}, forget: async () => {} } })
+      m.api.getState.mockRejectedValue(new TypeError('Network request failed'))
+      m.c.setUser('u1'); await settle()
+      m.c.setUser('u2'); await settle()
+      found(true); await settle()
+      expect(m.c.getSnapshot().status).toBe('error')
+    })
+    it('nor sooner than after its own moment', async () => {
+      const p = phone()
+      close(await p.start('u2'))
+      p.server.slow = 9_000
+      const app = p.open()
+      app.c.setUser('u1')
+      await vi.advanceTimersByTimeAsync(OPEN_AFTER_MS - 1_000)
+      app.c.setUser('u2')
+      await vi.advanceTimersByTimeAsync(OPEN_AFTER_MS - 1)
+      expect(app.status()).toBe('loading')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(app.status()).toBe('unchecked')
+    })
     it('an answer that was overtaken by a newer one is dropped', async () => {
       const p = phone()
       close(await p.start())
@@ -619,6 +651,39 @@ describe('without a connection', () => {
       await vi.advanceTimersByTimeAsync(60_000)
       expect(p.server.asked).toBeGreaterThan(2)
     })
+    it('no more once there is an answer, whoever asked', async () => {
+      const p = phone()
+      p.server.failure = err('PGRST301', 'JWT expired')
+      const app = await p.start()
+      expect(vi.getTimerCount()).toBe(1)
+      p.server.up(true)
+      app.c.appCameBack(); await settle()
+      expect(app.status()).toBe('ready')
+      expect(vi.getTimerCount()).toBe(0)
+    })
+    it('soon again after "Try again", and for another person', async () => {
+      const p = phone()
+      p.server.up(false)
+      const app = await p.start()
+      const next = async () => { p.server.asked = 0; await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS[0]); return p.server.asked }
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + 10_000)
+      expect(await next()).toBe(0) // every half minute by now
+      await app.c.retry()
+      expect(await next()).toBe(1)
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      app.c.setUser('u2'); await settle()
+      expect(await next()).toBe(1)
+    })
+    it('ends when the app is closed, also for a question that is under way', async () => {
+      const p = phone()
+      p.server.slow = 1000
+      p.server.up(false)
+      const app = p.open()
+      app.c.setUser('u1')
+      close(app)
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect([p.server.asked, vi.getTimerCount()]).toEqual([1, 0])
+    })
     it('ends with signing out', async () => {
       const p = phone()
       p.server.up(false)
@@ -664,7 +729,7 @@ describe('without a connection', () => {
       const app = await p.start()
       app.signOut.mockImplementation(() => new Promise<void>((r) => { setTimeout(() => { app.c.setUser(null); r() }, 8_000) }))
       p.server.failure = err('28000')
-      app.connection.reached(); await settle()
+      app.c.appCameBack(); await settle()
       expect(app.seen).toEqual(['loading', 'unchecked', 'loading'])
       await vi.advanceTimersByTimeAsync(20_000)
       expect(app.seen).toEqual(['loading', 'unchecked', 'loading', 'idle'])
@@ -681,6 +746,16 @@ describe('without a connection', () => {
       app.c.setUser('u1')
       await vi.advanceTimersByTimeAsync(20_000)
       expect(app.seen).toEqual(['loading'])
+    })
+    it('nor is the server asked again meanwhile', async () => {
+      const p = phone()
+      p.server.failure = err('PGRST301', 'JWT expired')
+      const app = await p.start()
+      app.signOut.mockImplementation(() => new Promise<void>(() => {}))
+      p.server.failure = err('28000')
+      app.c.appCameBack(); await settle()
+      expect(vi.getTimerCount()).toBe(0)
+      expect(app.signOut).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -704,6 +779,11 @@ describe('without a connection', () => {
       expect(p.entries.size).toBe(0)
       void app.c.refresh(); await vi.advanceTimersByTimeAsync(1_000)
       expect(p.entries.size).toBe(1) // it did not come to a lock after all, and the server says so
+    })
+    it('nor one that comes while it is still under way', async () => {
+      const p = phone()
+      const app = await p.start()
+      await app.c.switchOn(async () => { await app.c.refresh(); await settle(); expect(p.entries.size).toBe(0) })
     })
   })
 })

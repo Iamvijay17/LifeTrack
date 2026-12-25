@@ -145,16 +145,13 @@ describe('the order of the news', () => {
 
 describe('the sign-in on this phone', () => {
   it('is nothing when it is damaged or not complete', async () => {
-    const { entries, net } = await signedIn(0)
-    const app = open(entries, net)
-    const key = [...entries.keys()].find((k) => k.endsWith('.0'))!
-    const kept = entries.get(key)!
-    expect(await app.stored.read()).not.toBeNull()
-    for (const text of ['{', 'null', '7', '{}', kept.replace('"refresh_token"', '"other"'), kept.replace('"access_token"', '"other"'), kept.replace('"user"', '"other"')]) {
-      entries.set(key, text)
-      expect(await app.stored.read(), text.slice(0, 20)).toBeNull()
-    }
-    app.close()
+    const whole = { access_token: 'A', refresh_token: 'R', user: { id: 'me' } }
+    const read = (text: string | null | Error) => createStoredSession({ auth: { storageKey: 'here' } } as any, {
+      getItem: async (key) => { if (text instanceof Error) throw text; return key === 'here' ? text : null }, removeItem: async () => {},
+    }).read()
+    expect(await read(JSON.stringify(whole))).toEqual(whole)
+    const parts = [{ access_token: undefined }, { refresh_token: undefined }, { user: undefined }, { user: {} }].map((o) => JSON.stringify({ ...whole, ...o }))
+    for (const text of [null, '', '{', 'null', '7', '{}', ...parts, new Error('the key store does not answer')]) expect(await read(text), String(text)).toBeNull()
   })
   it('signing out without a connection: once it is removed, the library says so at once, without asking anybody', async () => {
     const { entries, net } = await signedIn(5 * HOUR)

@@ -101,7 +101,7 @@ export function createSync({ disk, db, connection, isOpen, wake = () => {}, now 
         db: timed,
         queue,
         applied: (table, what) => confirmed(table, what),
-        online: () => active && !unsure && (knocking || !connection.isDown()),
+        online: () => active && !unsure && (knocking || !connection.isDown()), // nothing at all is sent while this says no
         isOpen: (table) => ask(limits.send, () => isOpen(table)),
         now,
         rand,
@@ -128,7 +128,7 @@ export function createSync({ disk, db, connection, isOpen, wake = () => {}, now 
   let knocking = false
   /** Send everything that waits, if the app is on the screen. While the server cannot be reached, this is also how it is noticed that it can be again. */
   function go() {
-    if (!engine || unsure) return
+    if (!engine) return
     tries = 0
     if (connection.isDown()) void knock()
     else void engine.flush({ force: true })
@@ -178,7 +178,7 @@ export function createSync({ disk, db, connection, isOpen, wake = () => {}, now 
     layers()
     tell()
     // Something new, or something a round that belongs to an earlier opening has settled.
-    if (!engine || unsure || engine.getSnapshot().running) return
+    if (!engine || engine.getSnapshot().running) return
     if (connection.isDown()) { tries = 0; again(SOON_MS) } else engine.schedule()
   })
 

@@ -150,6 +150,7 @@ export function createLockController(deps: LockDeps) {
       if (mine !== epoch) return snap.state
       if (deps.isSessionEnded(e)) {
         // Signed out from another device: the access token still works for a while, the session does not. Back to the sign-in screen.
+        epoch++ // once: another question may be under way
         stopAsking()
         void deps.memory.forget()
         if (unchecked()) set({ status: 'loading', state: null, error: null }) // open on an old word only: closed before the rest is tidied up
@@ -172,10 +173,9 @@ export function createLockController(deps: LockDeps) {
   async function withoutAnswer(e?: unknown) {
     if (!unanswered()) return
     if (e !== undefined) askAgain()
-    if (unchecked()) return
     const mine = epoch
     const open = (e === undefined || nobodyAnswered(e)) && (await deps.memory.has(userId!))
-    if (mine !== epoch || !unanswered() || unchecked()) return // it came after all, or somebody else was faster
+    if (mine !== epoch || !unanswered() || unchecked()) return // it came after all, or the app is open already
     if (open) set({ status: 'unchecked', state: null, error: null })
     else if (e !== undefined) set({ status: 'error', state: null, error: deps.errorMessage(e) })
   }
@@ -325,6 +325,8 @@ export function createLockController(deps: LockDeps) {
     },
 
     dispose() {
+      userId = null
+      epoch++ // an answer that is still on its way is for nobody
       stopAll()
       listeners.clear()
     },

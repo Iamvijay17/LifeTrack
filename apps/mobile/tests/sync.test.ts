@@ -829,7 +829,10 @@ describe('the app was opened without an answer about its lock', () => {
     await app.store.insert('tasks', { title: 'now' })
     expect(app.store.shown('tasks')).toMatchObject([{ title: 'from last time' }, { title: 'now' }])
     app.connection.lost()
+    app.sync.setActive(false)
+    app.sync.setActive(true)
     await wait(600_000)
+    expect(vi.getTimerCount()).toBe(0)
     server.online = true
     app.connection.reached()
     await app.store.insert('tasks', { title: 'the server is there by now' })

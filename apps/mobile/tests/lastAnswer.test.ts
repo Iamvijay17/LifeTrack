@@ -96,6 +96,15 @@ describe('a key store that does not work', () => {
     await m.memory.note('u1', false)
     expect(m.entries.size).toBe(0)
   })
+  it('an entry that was written after all, although the key store reported a failure, is taken away too', async () => {
+    const m = make()
+    await m.memory.forget()
+    m.store.setItemAsync.mockImplementationOnce(async (k, v) => { m.entries.set(k, v); return broken() })
+    await m.memory.note('u1', true)
+    expect(m.entries.size).toBe(1)
+    await m.memory.note('u1', false)
+    expect(m.entries.size).toBe(0)
+  })
   it('writing fails: the app stays closed without a connection, and the next answer is kept', async () => {
     const m = make()
     m.store.setItemAsync.mockImplementationOnce(broken)
