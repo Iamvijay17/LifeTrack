@@ -9,7 +9,8 @@ jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableSer
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn(), error: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('expo-notifications', () => ({ getPermissionsAsync: async () => ({ granted: false }) }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), setParams: jest.fn() }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
+const mockPush = jest.fn()
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, setParams: jest.fn() }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
 jest.mock('../src/hooks/useToday', () => ({ useToday: () => '2026-12-24' }))
 jest.mock('../src/features/quicklog/index', () => ({ ensureNotificationPermission: jest.fn(), quickLogs: {} }))
 const mockUser = { id: 'u1', user_metadata: { display_name: 'Ann' } }
@@ -33,7 +34,7 @@ import { Button } from '../src/ui'
 const TZ = 'Asia/Kolkata'
 const none = () => {}
 beforeEach(() => { jest.spyOn(Alert, 'alert').mockImplementation(() => {}) })
-afterEach(async () => { await endClean(); jest.restoreAllMocks() })
+afterEach(async () => { await endClean(); jest.restoreAllMocks(); mockPush.mockClear() })
 afterAll(() => new Promise((done) => setTimeout(done, 800))) // the sheet's animation
 
 /** Taps a button once it is there: the screen is still loading. */
@@ -44,20 +45,37 @@ const toldItFailed = (why: RegExp) => waitFor(() => expect(Alert.alert).toHaveBe
 /** Presses the last button of the question that was asked last: the one that says yes. */
 const sayYes = () => act(async () => { jest.mocked(Alert.alert).mock.lastCall![2]!.at(-1)!.onPress!() })
 
-it('an expense being typed on Home stays when the task added before it has been saved', async () => {
-  const Home = () => { const { open: start } = useQuick(); return <><Button title="A task" onPress={() => start('task')} /><Button title="An expense" onPress={() => start('expense')} /></> }
-  await open({}, null, () => <QuickActionsProvider><Home /></QuickActionsProvider>)
-  await tap('A task')
-  await type('Title', 'Milk')
-  const go = slow()
-  await press('Add task')
-  await tap('Close')
-  await tap('An expense')
-  await type(/^Amount/, '250')
-  await go()
-  await waitFor(() => expect(server.rows.tasks).toHaveLength(1))
-  await settle()
-  expect(value(/^Amount/)).toBe('250')
+describe('Home', () => {
+  function Home() {
+    const quick = useQuick()
+    return <>{(['task', 'study', 'expense'] as const).map((kind) => <Button key={kind} title={`Quick ${kind}`} onPress={() => quick.open(kind)} />)}</>
+  }
+  const start = () => open({ study_sessions: [] }, 'study_sessions', () => <QuickActionsProvider><Home /></QuickActionsProvider>)
+  it.each([
+    ['the task added before it has been saved', 'task', 'Add task', 'tasks'],
+    ['the study timer started before it is running', 'study', 'Start timer', 'study_sessions'],
+  ] as const)('an expense being typed stays when %s', async (_what, kind, save, table) => {
+    await start()
+    await tapFirst(`Quick ${kind}`)
+    if (kind === 'task') await type('Title', 'Milk')
+    const go = slow()
+    await press(save)
+    await tap('Close')
+    await tap('Quick expense')
+    await type(/^Amount/, '250')
+    await go()
+    await waitFor(() => expect(server.rows[table]).toHaveLength(1))
+    await settle()
+    expect(value(/^Amount/)).toBe('250')
+    expect(mockPush).not.toHaveBeenCalled()
+  })
+  it('a study timer that has started is shown', async () => {
+    await start()
+    await tapFirst('Quick study')
+    await tap('Start timer')
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/module/learning'))
+    expect(screen.queryByRole('button', { name: 'Start timer' })).toBeNull()
+  })
 })
 
 describe('a missing detail', () => {

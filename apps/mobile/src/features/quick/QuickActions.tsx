@@ -9,6 +9,7 @@ import { useTables } from '../../hooks/useTables'
 import { useHealthLogs } from '../health/useHealthLogs'
 import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useToday } from '../../hooks/useToday'
 import { habitStats } from '@lifetrack/core/habits'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -32,9 +33,10 @@ function StudyStart({ onClose }: { onClose: () => void }) {
   const { data } = useTables('goals', 'learning_topics', 'study_sessions')
   const [target, setTarget] = useState('')
   const running = data.study_sessions.some((s: any) => s.status === 'running')
-  const [start, pending] = useAction(async () => { await api.startStudy(parseStudyTarget(target, data.goals), today); onClose(); afterSheetClose(() => router.push('/module/learning')) })
+  const openTimer = () => { onClose(); afterSheetClose(() => router.push('/module/learning')) }
+  const [start, pending] = useSheetSave(true, openTimer, async () => { await api.startStudy(parseStudyTarget(target, data.goals), today); return true })
   return (
-    <Sheet visible title="Start study session" onClose={onClose} footer={running ? <Button title="Open timer" onPress={() => { onClose(); afterSheetClose(() => router.push('/module/learning')) }} /> : <Button title="Start timer" onPress={start} loading={pending} />}>
+    <Sheet visible title="Start study session" onClose={onClose} footer={running ? <Button title="Open timer" onPress={openTimer} /> : <Button title="Start timer" onPress={start} loading={pending} />}>
       {running ? <Txt muted>A timer is already running. Stop it on the Learning screen before starting another.</Txt>
         : (<><Txt muted>The timer keeps running on all your devices.</Txt><SelectField label="What are you studying?" value={target} options={studyTargetOptions(data.goals, data.learning_topics)} onChange={setTarget} /></>)}
     </Sheet>
