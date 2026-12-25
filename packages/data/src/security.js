@@ -68,9 +68,12 @@ const DEVICE_KEYS_MIGRATION = '0014_device_keys.sql'
  * @param options   { functionName } of the passkey Edge Function (web), { deviceFunctionName } of the phone-key Edge Function (mobile)
  */
 export const createSupabaseSecurity = (supabase, { functionName = 'webauthn', deviceFunctionName = 'device-key' } = {}) => {
-  const rpc = async (fn, args, migration) => {
-    const { data, error } = await supabase.rpc(fn, args)
-    if (error) throw fromDb(error, migration)
+  /** `signal`: a request its caller has given up on is cut off. */
+  const rpc = async (fn, args, migration, signal) => {
+    const asking = supabase.rpc(fn, args)
+    const { data, error, status } = await (signal ? asking.abortSignal(signal) : asking)
+    // `status` goes along: a gateway's error page has no code, and only the status says that nobody has answered the question (see classifyError).
+    if (error) throw fromDb(status ? Object.assign(error, { status }) : error, migration)
     return data
   }
 
@@ -102,8 +105,8 @@ export const createSupabaseSecurity = (supabase, { functionName = 'webauthn', de
 
   return {
     // ---------------------------------------------------------------- app lock
-    async getState() {
-      return normalizeState(await rpc('security_state'))
+    async getState({ signal } = {}) {
+      return normalizeState(await rpc('security_state', undefined, undefined, signal))
     },
     async setPin(pin, { autoLockSeconds = null } = {}) {
       return normalizeState(await rpc('set_pin', { p_pin: pin, p_auto_lock_seconds: autoLockSeconds }))
@@ -125,8 +128,8 @@ export const createSupabaseSecurity = (supabase, { functionName = 'webauthn', de
       return normalizeState(await rpc('reset_app_lock', { p_new_pin: newPin }))
     },
     /** Right after a password sign-in: opens the brand-new session without asking for the PIN (the server decides if it is eligible). Resolves to the state. */
-    async unlockAfterLogin() {
-      return normalizeState(await rpc('unlock_after_login'))
+    async unlockAfterLogin({ signal } = {}) {
+      return normalizeState(await rpc('unlock_after_login', undefined, undefined, signal))
     },
     async lock() {
       await rpc('lock_app')

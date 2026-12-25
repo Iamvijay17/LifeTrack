@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { quickLogsOf } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
 import { listTable, store } from '../../data/client'
+import { connection } from '../../data/connection'
 import { tableKey, type Row } from '../../data/queryStore'
 import { db } from '../../lib/supabase'
 import { useSettings } from '../../hooks/useSettings'
@@ -47,11 +48,12 @@ export function QuickLogSync() {
       if (AppState.currentState !== 'active') return
       quickLogs.handleResponse(r).then((res) => { if (res === 'logged') refresh() }).catch(() => {})
     })
-    // Answers that could not be logged at the time (no network, a lock) are added once the app is open and unlocked.
+    // Answers that could not be logged at the time (no network, a lock) are added once the app is open and unlocked, and has a connection.
     const flush = () => { quickLogs.flushPending().then((n) => { if (n > 0) refresh() }).catch(() => {}) }
     flush()
     const state = AppState.addEventListener('change', (s) => { if (s === 'active') flush() })
-    return () => { tap.remove(); state.remove() }
+    const off = connection.subscribe(() => { if (!connection.isDown()) flush() })
+    return () => { tap.remove(); state.remove(); off() }
   }, [android])
 
   return null

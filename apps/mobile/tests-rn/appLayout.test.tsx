@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 
 // The signed-in layout: everything that acts by itself is mounted where the saved copy does not count, and a lost connection is said out loud.
 const mockRefetch = jest.fn()
+const mockTryNow = jest.fn()
 const mockListeners = new Set<() => void>()
 const mockSince: { value: number | null; tell: () => void } = { value: null, tell: () => mockListeners.forEach((l) => l()) }
 const mockWaiting = { total: 0 }
@@ -26,7 +27,7 @@ jest.mock('../src/data/client', () => ({ store: { refetchLoaded: () => mockRefet
 jest.mock('../src/data/savedCopyDevice', () => ({ savedCopy: { subscribe: (l: () => void) => { mockListeners.add(l); return () => { mockListeners.delete(l) } }, offlineSince: () => mockSince.value } }))
 jest.mock('../src/data/syncDevice', () => {
   const status = [0, 1].map((n) => ({ offline: false, sending: false, signIn: false, waiting: n, failed: 0, conflicts: 0, total: n }))
-  return { sync: { subscribe: (l: () => void) => { mockListeners.add(l); return () => { mockListeners.delete(l) } }, getStatus: () => status[mockWaiting.total] } }
+  return { sync: { subscribe: (l: () => void) => { mockListeners.add(l); return () => { mockListeners.delete(l) } }, getStatus: () => status[mockWaiting.total], tryNow: () => mockTryNow() } }
 })
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { timezone: 'Asia/Kolkata' } }) }))
 jest.mock('../src/providers/RealtimeSync', () => ({ RealtimeSync: () => null }))
@@ -58,6 +59,7 @@ it('says so while the copy on screen cannot be refreshed, and tries again on a t
   await act(async () => { mockSince.value = Date.parse('2026-12-24T03:30:00Z'); mockSince.tell() })
   await fireEvent.press(screen.getByRole('button', { name: /Can’t reach the server. Home shows data saved/ }))
   expect(mockRefetch).toHaveBeenCalledTimes(1)
+  expect(mockTryNow).toHaveBeenCalledTimes(1) // asks about the lock first when the app is open on its last word only
 })
 
 it('a toast is drawn over the screens, not behind them', async () => {

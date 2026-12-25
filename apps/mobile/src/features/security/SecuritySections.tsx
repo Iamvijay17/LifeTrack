@@ -4,6 +4,7 @@ import { AUTO_LOCK_OPTIONS } from '@lifetrack/core/security'
 import { toAppError } from '@lifetrack/data'
 import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
+import { UNREACHABLE } from '../../data/lostConnection'
 import { useAction } from '../../hooks/useAction'
 import { useAuth } from '../../providers/AuthProvider'
 import { warningFor } from '../sync/leaving'
@@ -61,7 +62,7 @@ export function AppLockSection() {
       </Section>
     )
   }
-  if (!st) return null
+  if (!st) return <Section title="App lock"><Txt muted>{UNREACHABLE.message}</Txt></Section> // open on the server's last word
   const since = st.pinSetAt ? new Date(st.pinSetAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null
   const mode = wizard ?? lastMode.current
   return (
@@ -233,7 +234,7 @@ export function SessionsSection() {
   return (
     <Section title="Where you're signed in" desc="Each phone or browser that is signed in to your account. Sign out any you do not recognise.">
       {error ? <Alertish><Txt variant="small" style={{ color: colors.danger }}>{error}</Txt></Alertish> : null}
-      {sessions === null ? <Txt muted>Loading…</Txt> : sessions.map((s) => {
+      {sessions === null ? <Txt muted>{sec.status === 'unchecked' ? UNREACHABLE.message : 'Loading…'}</Txt> : sessions.map((s) => {
         const d = describeDevice(s.userAgent)
         return (
           <View key={s.id} style={{ gap: 6, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.border }}>

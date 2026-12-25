@@ -76,6 +76,8 @@ export const createSupabaseAuth = (supabase, redirects = {}, { verifierClient } 
   async deleteAccount() {
     const { error } = await supabase.rpc('delete_my_account')
     if (error) throw toAppError(error)
-    await supabase.auth.signOut().catch(() => {})
+    // Every session has gone with the account. `local` takes the sign-in off this device before it asks the server: a connection that goes at this moment
+    // must not leave it here.
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => {})
   },
 })

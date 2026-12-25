@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { whileReachable } from '../src/data/ask'
 import { createConnection } from '../src/data/connection'
 import { createDownloads } from '../src/data/downloads'
 
@@ -49,6 +50,60 @@ describe('is the server there', () => {
     expect(await slow).toBeUndefined()
     expect(await c.whileUp(Promise.resolve('done'), 1000)).toBe('done')
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('a download while the server is out of reach', () => {
+  const forever = new Promise<string>(() => {})
+  /** What has become of it so far. */
+  const follow = (work: Promise<string>) => {
+    const end = { is: 'waiting' }
+    work.then((v) => { end.is = v }, (e) => { end.is = e.isNetwork ? 'no connection' : e.message })
+    return end
+  }
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  it('gives what the work gives, and nothing is left behind', async () => {
+    const c = createConnection()
+    c.lost()
+    expect(await whileReachable(c, Promise.resolve('rows'))).toBe('rows')
+    await expect(whileReachable(c, Promise.reject(new Error('refused')))).rejects.toThrow('refused')
+    c.reached()
+    c.lost()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('is given up after 3 seconds when that was known from the start', async () => {
+    const c = createConnection()
+    c.lost()
+    const end = follow(whileReachable(c, forever))
+    await pass(2_999)
+    expect(end.is).toBe('waiting')
+    await pass(1)
+    expect(end.is).toBe('no connection')
+  })
+  it('after 10 when the connection goes meanwhile, and never while it is there or comes back in time', async () => {
+    const c = createConnection()
+    const end = follow(whileReachable(c, forever))
+    await pass(600_000)
+    c.lost()
+    await pass(9_999)
+    c.reached()
+    await pass(600_000)
+    expect(end.is).toBe('waiting')
+    c.lost()
+    await pass(9_999)
+    expect(end.is).toBe('waiting')
+    await pass(1)
+    expect(end.is).toBe('no connection')
+  })
+  it('known to be gone, but it comes back in time', async () => {
+    const c = createConnection()
+    c.lost()
+    const end = follow(whileReachable(c, forever))
+    await pass(2_000)
+    c.reached()
+    await pass(600_000)
+    expect(end.is).toBe('waiting')
   })
 })
 

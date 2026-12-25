@@ -1,13 +1,13 @@
 # Offline-first & smart sync (web and phone)
 
-Web: implemented Nov 24 2026. Phone: everyday changes wait for a connection since Dec 24 2026, with the same queue and the same conflict rules; what is different
-there is in [The phone app](#the-phone-app). No new services, no paid dependencies, no AI. The only new package is `fake-indexeddb` (dev dependency, tests only).
+Web: implemented Nov 24 2026. Phone: everyday changes wait for a connection since Dec 24 2026, with the same queue and the same conflict rules, and without an app lock
+the app opens without a connection too; what is different there is in [The phone app](#the-phone-app). No new services, no paid dependencies, no AI. The only new package is `fake-indexeddb` (dev dependency, tests only).
 
 ## What the person gets
 
 This part and the next ones describe the web.
 
-- Install the app (already existed: `lib/install.js`, manifest, shortcuts) and open **any page they have opened before with no connection**.
+- Install the app (already existed: `lib/install.js`, manifest, shortcuts) and open **any page they have opened before with no connection**, as long as the app stays open (see [Limits](#limits-be-aware)).
 - Lists and screens show the **last data from the server** (kept encrypted on the device) with a banner saying changes are saved on the device.
 - Create, edit and delete work offline for every table written through the data store (tasks, habits, notes, finance, health, goals, jobs, calendar, and so on). Changes are queued and sent when the connection returns.
 - **Sync pill** in the header (only appears when something is waiting, offline, signing in, or needs attention) and a **Sync Center** dialog listing each waiting change, with Try again / Discard for failures and a side-by-side chooser for conflicts.
@@ -123,7 +123,7 @@ Full-suite results: see the final message for the numbers and the failures that 
 - **Database functions (RPCs)** – `add_water`, `log_water`, `add_savings`, `replace_exercise_logs` – compute on the server and are not safe to replay, so they report "can't reach the server" offline instead of queuing. Quick water logging and savings deposits need a connection; their rows are visible offline. When the answer to a drink or a deposit gets lost and the person adds it again, it is looked for first and counts once (`addOnce` in `packages/data/src/api.js`).
 - **Background Sync only wakes an open window.** The service worker cannot send because it deliberately never gets the session. With no window open, the queue is sent at the next visit.
 - **Write-ahead is on failure, not before every request.** A change is queued when the request fails or the browser reports offline. A tab closed in the middle of a live request still triggers the existing "unsaved changes" prompt.
-- **Locked apps cannot be opened offline** (the lock and PIN are verified by the server). Intentional.
+- **The web app cannot be opened, or loaded again, without a connection.** The server is asked about the app lock first, and without an answer the page stays closed. That is intentional with a lock; without one the phone app [opens](#opening-without-a-connection) and the web does not do so yet.
 - **A server error while saving with a connection is not queued:** the person is told, and nothing is saved. Only a missing connection is.
 - Notifications are never queued (the app raises them itself; a replay would announce twice).
 - A person who signs out with unsent changes keeps them (encrypted) for their next sign-in on this device; a shared-computer user should sync before signing out. The sign-out dialog does not yet warn about this.
@@ -152,6 +152,7 @@ To add a table: it is written with `store.insert` / `update` / `upsert` / `remov
 | --- | --- |
 | `data/sync.ts` | What the phone adds to the shared queue: which tables wait, who may see the changes and when, what a save does when no answer comes, when to try again. Pure |
 | `data/connection.ts` | Whether the server can be reached, learned from the requests themselves |
+| `data/ask.ts` | How long a request or a page's download is waited for before it counts as no connection |
 | `data/downloads.ts` | A table that was asked for before a change was confirmed, and arrives after it, does not take that change off the screen |
 | `data/waiting.ts`, `waitingDevice.ts` | The queue's disk: one encrypted file per change; the second file holds the real files, key store and cipher |
 | `data/syncDevice.ts` | Puts the real parts together |
@@ -181,7 +182,8 @@ To add a table: it is written with `store.insert` / `update` / `upsert` / `remov
 - **One account, one key.** A change is a file in the app's private documents folder, in a folder of its account, sealed with AES-256-GCM. The key is that account's
   own, in the Keychain / Keystore, and never leaves the phone: the files in a phone backup cannot be opened elsewhere. Each file is bound to its account and its
   own name. Another person who signs in on the same phone never sees or sends them.
-- **Locked means closed here too.** Nothing is read, shown or sent before the server has said that the app is unlocked, or while it is locked.
+- **Locked means closed here too.** Nothing is read, shown or sent before the server has said that the app is unlocked, or while it is locked. Opened
+  [without a connection](#opening-without-a-connection), the app reads and shows them, and sends nothing before the server has answered.
 - **Not in the cache folder**, where the saved copy is: the system may empty that. Unlike the copy, a file that cannot be read is left where it is, and a key store
   that does not answer never leads to a new key.
 
@@ -191,8 +193,10 @@ The phone also keeps the last rows of the tables Home reads, so that opening the
 (`apps/mobile/src/data/savedCopy.ts`, device parts in `savedCopyDevice.ts`).
 
 - **Home only.** An edit form is filled once, when it opens. Filled from a saved copy it would show old values as if they were today's. So every screen waits for the
-  server unless it opts out with `<FreshOnly.Provider value={false}>`, and only Home does, because nothing on it opens a form on a stored row. Without a
-  connection the other pages show what was loaded since the app was opened: a page that was not opened with a connection stays empty until there is one.
+  server unless it opts out with `<FreshOnly.Provider value={false}>`. Only Home does, because nothing on it opens a form on a stored row, and with it the quick
+  forms for a new task, expense or application and the list of habits to tick: they need the person's day, currency and habits, and no stored row either. Without
+  a connection the other pages show what was loaded since the app was opened. A page that has nothing yet says after 3 seconds that the server cannot be
+  reached, and fills itself when it can.
 - **Beside the cache, never in it.** `useTable` / `useTables` lay the copy under the screen and say `unconfirmed` until the server has answered.
   `store.peek`, `store.load` and the query cache itself only ever hold server rows, so the widget and every runner are unaffected by it.
 - **Nothing acts on it.** The jobs in `app/(app)/_layout.tsx` are mounted inside `<FreshOnly.Provider value>` (also the default), where a copy counts as "still loading", and
@@ -202,13 +206,40 @@ The phone also keeps the last rows of the tables Home reads, so that opening the
   says since when (`src/data/lostConnection.ts`); only a screen with nothing loaded shows the error. While changes wait the line is about them, and the age of the
   data is in the list it opens.
 - **Storage:** one AES-256-GCM file per table in the app's private cache folder (not in phone backups). The key and whose it is are in the Keychain / Keystore.
-- **Privacy:** nothing is decrypted until the server has said the app is unlocked. Locking empties the memory; the encrypted files stay, so the next unlock is
-  fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.
+- **Privacy:** nothing is decrypted until the server has said the app is unlocked, or, without a connection, unless it said the last time that there is no app
+  lock (below). Locking empties the memory; the encrypted files stay, so the next unlock is fast too. Tables of modules with a lock of their own are never saved. Signing out, deleting the account or another person signing in removes files and key.
+
+### Opening without a connection
+
+When the server does not answer, the app opens only if **its last word for this account on this phone was "no app lock"**. Home then shows the saved copy, and what can
+be ticked or added there waits like any other change. Everybody else gets "Can't check your security settings", as before.
+
+| File (`apps/mobile/src/`) | Role |
+| --- | --- |
+| `features/security/lastAnswer.ts`, `lastAnswerDevice.ts` | The last word: one entry in the Keychain / Keystore, that this account has no app lock. There is no entry for anything else |
+| `features/security/lockController.ts` | When the app opens without an answer (status `'unchecked'`), and when the server is asked again |
+| `lib/storedSession.ts` | Who is signed in, read from the phone at once. An hour after the last renewal the sign-in library first tries to renew it, for 25 seconds without a connection, and then says that nobody is signed in |
+
+- **It stays closed** when there was a lock (of the whole app or of single modules), when the server has never answered for this account on this phone, when somebody
+  else used the phone last, after signing out or deleting the account, and when the entry cannot be read. An answer that is not about the lock (a refusal, a sign-in that is not accepted) never
+  opens it either: only no answer at all does, or a server that is out of order (5xx).
+- **How soon:** at once when there is no connection, and after 5 seconds when the answer is slow.
+- **The server is asked again** when any request gets an answer, when the app comes back to the screen, on "Try now" or a tap on the line at the bottom, and by itself after
+  5, 10, 20 and then every 30 seconds. Its answer counts at once: a lock closes the app and empties the memory, and a session that was ended elsewhere signs out.
+- **No waiting change is sent before that answer.** If it is a lock, they go out after unlocking.
+- **Nothing acts on what is missing.** The jobs that run by themselves (reminders, recurring transactions, banners, the number on the app icon) start when the server's rows
+  are there. Answers to quick-log reminders that could not be saved are added when the connection is back.
+- **Switching the lock on from this phone** removes the entry before the request is sent. If the answer to it gets lost, the app no longer opens without a connection.
+- **What this gives up:** a lock switched on from another device, or this phone signed out from there, is not noticed while the phone has no connection
+  ([APP_SECURITY.md](APP_SECURITY.md) §9.1).
+- **Signing out without a connection** removes the sign-in from this phone at once. The server does not hear of it: the phone stays in "Where you're signed in" on the
+  other devices, and can be signed out there.
 
 ### Limits
 
-- The lock state always comes from the server, so starting the app with no connection at all still ends on "Can't check your security settings".
+- With an app lock the app does not open without a connection: only the server knows whether it is unlocked.
 - A page that was not opened with a connection since the app was started has nothing to edit. Adding from Home works.
+- Nothing tells the app that the connection is back; it finds out with its next request, at most half a minute later while something waits. "Try now" asks at once.
 - The home screen widget and the answer buttons of the quick-log reminders have their own ways of saving: a tap on the widget still needs a connection.
 - A timer that runs out while the phone is asleep sends nothing: iOS and Android stop an app in the background. Opening it sends what waits.
 
@@ -217,5 +248,10 @@ The phone also keeps the last rows of the tables Home reads, so that opening the
 - `apps/mobile/tests/sync.test.ts` – the phone's store, queue and engine over a server that can be switched off, go silent, lose its answers or refuse: every table that
   waits, the order of saves, another device's changes, the app closed and opened again, another person, the lock, a full disk.
 - `connection.test.ts`, `waiting.test.ts` (the files: a crash at every step, damage, a key that is gone), `syncWords.test.ts`, `queryStore.test.ts`, `savedCopy.test.ts`.
+- `lockController.test.ts` (block "without a connection") and `lastAnswer.test.ts` – when the app opens without an answer, when it does not, and what the first answer does.
+  `storedSession.test.ts` – who is signed in, with the real sign-in library: a sign-in that has run out, signing out and deleting the account while the connection goes.
+- `apps/mobile/tests-rn/openOffline.test.tsx` – the whole app, from its root to Home, opened without a connection: with no lock, with a lock at the last answer, never
+  answered, another account before (which sees nothing of the first one's copy), signed out or the account deleted in between, and a lock that is found when the
+  connection is back.
 - `apps/mobile/tests-rn/waitingChanges.test.tsx` – the line, the list, the choices and the questions before leaving, drawn for real; `lockScreen` and `securityScreen` for the
   other places that sign out.

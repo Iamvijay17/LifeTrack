@@ -206,8 +206,14 @@ export function LockScreen() {
 }
 
 /** Shown instead of the app when the server cannot be asked whether the app is locked: the safe answer is "don't show it". */
-export function SecurityUnavailable({ message, onRetry }: { message: string | null; onRetry: () => void }) {
+export function SecurityUnavailable({ message, onRetry }: { message: string | null; onRetry: () => Promise<unknown> }) {
   const { session } = useAuth()
+  const [asking, setAsking] = useState(false)
+  const retry = async () => {
+    setAsking(true)
+    await Promise.all([onRetry(), sleep(600)]) // without a connection the answer is there at once: long enough to see that it was tried
+    setAsking(false)
+  }
   return (
     <SafeAreaView accessibilityViewIsModal style={{ flex: 1, backgroundColor: LOCK.bg, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <StatusBar style="light" />
@@ -216,8 +222,9 @@ export function SecurityUnavailable({ message, onRetry }: { message: string | nu
         <Text accessibilityRole="header" style={{ color: LOCK.text, fontSize: 19, fontWeight: '600', textAlign: 'center' }}>Can't check your security settings</Text>
         <Text style={{ color: LOCK.muted, fontSize: 14, textAlign: 'center' }}>{message || 'Check your connection and try again.'} LifeTrack stays closed until it can.</Text>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Try again" onPress={onRetry} style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: LOCK.primary }}>
-            <Text style={{ color: '#fff', fontWeight: '600', fontSize: 16 }}>Try again</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Try again" accessibilityState={{ disabled: asking, busy: asking }} disabled={asking} onPress={() => { void retry() }}
+            style={{ minHeight: 46, minWidth: 112, paddingHorizontal: 22, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: LOCK.primary }}>
+            {asking ? <ActivityIndicator color="#fff" /> : <Text style={{ color: '#fff', fontWeight: '600', fontSize: 16 }}>Try again</Text>}
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="Sign out" onPress={() => { void askAndSignOut(session?.user?.id) }} style={{ minHeight: 46, paddingHorizontal: 22, borderRadius: 14, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: LOCK.border }}>
             <Text style={{ color: LOCK.text, fontWeight: '500', fontSize: 16 }}>Sign out</Text>

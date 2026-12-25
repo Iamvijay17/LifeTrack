@@ -59,6 +59,12 @@ describe('Security & Privacy: app lock', () => {
     expect(screen.queryByRole('button', { name: 'Turn on app lock' })).toBeNull()
     expect(screen.queryByText('Fingerprint & face unlock')).toBeNull()
   })
+  it('open without a connection, on the server\'s last word: says that it cannot be reached instead of loading for ever', async () => {
+    await show(sec({ status: 'unchecked', state: null, enabled: false }))
+    expect(screen.getAllByText("Can't reach the server. Check your internet connection.")).toHaveLength(2) // the lock, and where you are signed in
+    expect(screen.queryByText('Loading…')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Turn on app lock' })).toBeNull()
+  })
   it('with no lock: says so, and turns it on with a PIN chosen twice', async () => {
     const value = sec({ state: { ...STATE, appLockEnabled: false, pinLength: null }, enabled: false })
     await show(value)

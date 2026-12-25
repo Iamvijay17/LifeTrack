@@ -26,6 +26,7 @@ const SECTIONS = [
       { q: 'Is my data private?', a: 'Your data is stored against your own account and is only readable by you.' },
       { q: 'How do I back up my data?', a: 'Use Data Export on the web app: download a JSON backup, or export tables as CSV. A backup can be restored into any account and never deletes what is already there.' },
       { q: 'Can I use it without a connection?', a: 'Yes, for everyday changes: tasks, habit ticks, transactions, notes, the journal, food, the day log, sleep and body measurements. They are kept on the phone and saved to your account when the connection is back and LifeTrack is open. A line at the bottom says how many are waiting; tap it to see them. Water, workouts and calendar events need a connection.' },
+      { q: 'Why does LifeTrack not open without a connection?', a: 'It does when your account has no app lock: Home shows the data it had last. With an app lock it needs a connection, because only your account knows whether it is unlocked.' },
       { q: 'My changes are not showing on another device.', a: 'Both devices must be signed in to the same account. Reopen the app, or refresh the web page, to fetch the latest data. Account & sync check in More shows which account you are signed in to.' },
     ],
   },

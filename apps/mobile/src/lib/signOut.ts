@@ -3,8 +3,9 @@ import { pushService, snoozeAlerts, timerNotifier } from '../features/notificati
 import { quickLogs } from '../features/quicklog'
 import { recentSearches } from '../features/search'
 import { forgetBannerState, stopBannerStore } from '../features/smart/state'
+import { connection } from '../data/connection'
 import { savedCopy } from '../data/savedCopyDevice'
-import { authService } from './supabase'
+import { authService, storedSession } from './supabase'
 
 /** Sign out, first removing this device's push token from the account so the next user on a shared phone never receives it. */
 export async function signOutCleanly() {
@@ -17,9 +18,11 @@ export async function signOutCleanly() {
   restTimer.skip()
   await recentSearches.wipe() // never throws
   // This phone keeps nothing about what the person dismissed or skipped (it stays on their account for next time).
-  const id = (await authService!.getSession().catch(() => null))?.user?.id
+  const id = ((await storedSession?.read()) ?? (await authService!.getSession().catch(() => null)))?.user?.id
   stopBannerStore()
   if (id) await forgetBannerState(id)
   await savedCopy.wipe() // the rows saved for a fast start, and their key
+  // Without a connection the library would first try for 25 seconds to renew a sign-in that has run out. With nothing left to renew it signs out at once.
+  if (connection.isDown()) await storedSession?.remove()
   await authService!.signOut()
 }
