@@ -32,7 +32,7 @@ export function BarChart({ data, height = 160, color, unit = '', summary, refLin
             return (
               <G key={`${d.label}-${i}`}>
                 <Rect x={x} y={height - padB - h} width={bar} height={Math.max(h, v > 0 ? 2 : 0)} rx={Math.min(6, bar / 2)} fill="url(#bar)" />
-                {v > 0 && !crowded ? <SvgText x={x + bar / 2} y={height - padB - h - 4} fontSize={10} fill={colors.mutedForeground} textAnchor="middle">{d.value}{unit}</SvgText> : null}
+                {v > 0 && !crowded ? <SvgText x={x + bar / 2} y={height - padB - h - 4} fontSize={10} fill={colors.mutedForeground} textAnchor="middle">{`${d.value}${unit}`}</SvgText> : null}
                 {i % step === 0 ? <SvgText x={x + bar / 2} y={height - 6} fontSize={11} fill={colors.mutedForeground} textAnchor={crowded && i === 0 ? 'start' : 'middle'}>{d.label}</SvgText> : null}
               </G>
             )
@@ -74,7 +74,8 @@ export function LineChart({ data, height = 160, color, unit = '', summary }: { d
               {i % step === 0 ? <SvgText x={x(i)} y={height - 6} fontSize={10} fill={colors.mutedForeground} textAnchor="middle">{d.label}</SvgText> : null}
             </G>
           ))}
-          <SvgText x={w - padX} y={padT - 4} fontSize={10} fill={colors.mutedForeground} textAnchor="end">{data.at(-1)!.value}{unit}</SvgText>
+          {/* One string: as two, only the first is aligned to the right and the other runs out of the picture. */}
+          <SvgText x={w - padX} y={padT - 4} fontSize={10} fill={colors.mutedForeground} textAnchor="end">{`${data.at(-1)!.value}${unit}`}</SvgText>
         </Svg>
         </FadeIn>
       ) : <View style={{ height }} />}
