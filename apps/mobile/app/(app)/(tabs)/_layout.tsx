@@ -12,6 +12,10 @@ const tab = (title: string, icon: IconName, activeIcon: IconName) => ({
   tabBarIcon: ({ color, size, focused }: { color: ColorValue; size: number; focused: boolean }) => <Ionicons name={focused ? activeIcon : icon} size={size} color={color as string} />,
 })
 
+// Less motion makes the change of tabs immediate; it does not take the transition away. Switching that off while tabs are open left every hidden page at the
+// opacity it was hidden with, so each one was blank when it was opened again.
+const AT_ONCE = { animation: 'timing' as const, config: { duration: 0 } }
+
 /** The five primary destinations. Everything else is a stack screen pushed above these, so each platform gets its native back behaviour. */
 export default function TabsLayout() {
   const { colors } = useTheme()
@@ -22,7 +26,7 @@ export default function TabsLayout() {
   const navigation = useNavigation()
   const [onTop] = useState(() => navigation.getState()?.routes[0]?.key !== key)
   return (
-    <Tabs backBehavior={onTop ? 'none' : 'firstRoute'} tabBar={(props) => <LifeTabBar {...props} />} screenOptions={{ headerShown: false, animation: still ? 'none' : 'shift', sceneStyle: { backgroundColor: colors.background } }}>
+    <Tabs backBehavior={onTop ? 'none' : 'firstRoute'} tabBar={(props) => <LifeTabBar {...props} />} screenOptions={{ headerShown: false, animation: 'shift', transitionSpec: still ? AT_ONCE : undefined, sceneStyle: { backgroundColor: colors.background } }}>
       <Tabs.Screen name="index" options={tab('Dashboard', 'home-outline', 'home')} />
       <Tabs.Screen name="planner" options={tab('Planner', 'calendar-outline', 'calendar')} />
       <Tabs.Screen name="habits" options={tab('Habits', 'repeat-outline', 'repeat')} />
