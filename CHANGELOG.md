@@ -7,6 +7,17 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (phone: LifeTrack opens without a connection)
+- **With no connection, LifeTrack now opens** and shows Home with the data it had last. Tick tasks and habits, and add tasks and expenses: they are saved when the connection is back.
+- **Only without an app lock.** With an app lock, or with single modules locked, it still needs a connection to open, because only your account knows whether it is unlocked.
+- A lock you switch on from another device, or signing this phone out from there, takes effect once LifeTrack reaches the server again.
+
+### Changed (phone: without a connection)
+- A page that cannot be loaded says so after 3 seconds. Before, it could take 40. It loads by itself when the connection is back.
+- Signing out without a connection works at once. Before, it could take half a minute.
+- After a lost connection, changes from your other devices show up by themselves again. Before, that sometimes took until you left the app and came back.
+- "Can't check your security settings": "Try again" shows that it is trying.
+
 ### Fixed (phone: saved again after a lost connection, a record is there once)
 - When the connection breaks just after a save has arrived, the app says that it could not reach the server, and you save again. That added the record a second time. Now it is the same one, as you saved it last. This is for a bill, recurring rule, savings goal, food of your own, job application, interview and preparation item. (Transactions, food entries and naps are kept on the phone by themselves and sent once, since 2.9.54.)
 
