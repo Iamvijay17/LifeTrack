@@ -17,7 +17,7 @@
     "@lifetrack/constants": "workspace:*",
     "@lifetrack/core": "workspace:*",
     "@lifetrack/utils": "workspace:*",
-    "@supabase/supabase-js": "^2.120.0"
+    "@supabase/supabase-js": "^2.121.0"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
