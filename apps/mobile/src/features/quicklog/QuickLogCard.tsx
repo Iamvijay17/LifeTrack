@@ -8,6 +8,7 @@ import { waterDay } from '@lifetrack/core/nutrition'
 import { store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useToday } from '../../hooks/useToday'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Chip, ChipGroup, TimeField } from '../../ui/controls'
@@ -30,7 +31,7 @@ export function QuickLogCard() {
   const [blocked, setBlocked] = useState(false)
   const android = Platform.OS === 'android'
   const writeList = (list: any[]) => save({ habit_prefs: { ...settings.habit_prefs, quick_logs: list } })
-  const [persist, saving] = useAction(async (list: any[]) => { await writeList(list); setEditing(null) })
+  const [persist, saving] = useSheetSave(editing, () => setEditing(null), async (_newId, _still, list: any[]) => { await writeList(list); return true })
   const [toggle] = useAction(async (item: any, on: boolean) => {
     setMessage('')
     if (on && android) {

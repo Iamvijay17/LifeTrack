@@ -3,15 +3,19 @@ import { uid } from '@lifetrack/utils'
 import { useAction } from './useAction'
 
 /**
- * The Save of a form in a sheet: `save` answers true once it is stored, and the sheet closes. A slow save can end after the person has closed the sheet and
- * opened it for the next record. That one stays open, with what is being typed. `save` is given the id for a new record: the same one for as long as the
- * sheet is open, so that saving again after a lost answer does not add a second record (see api.addRow).
+ * The Save of a form in a sheet: once it is stored `save` answers true (or what `onClose` wants to know), and the sheet closes. A slow save can end after
+ * the person has closed the sheet and opened the next one. That one stays open, with what is being typed.
+ * `open`: whether the sheet is open, or what it is showing. `save` is given:
+ *  · the id for a new record, the same one for as long as the sheet is open: saving again after a lost answer does not add a second record (see api.addRow);
+ *  · `still()`, whether the sheet it began in is still open: a message for that sheet is seen by nobody otherwise, or is shown in the next one.
  */
-export function useSheetSave(visible: boolean, onClose: () => void, save: (newId: string) => Promise<true | undefined>) {
-  const turn = useRef('') // another one each time the sheet opens or closes
-  useEffect(() => { turn.current = uid() }, [visible])
-  return useAction(async () => {
+export function useSheetSave<T, A extends unknown[]>(open: unknown, onClose: (saved: T) => void, save: (newId: string, still: () => boolean, ...args: A) => Promise<T | undefined>, opts?: { errorTitle?: string }) {
+  const turn = useRef('') // another one each time the sheet opens or closes, and none once it is gone
+  useEffect(() => { turn.current = uid(); return () => { turn.current = '' } }, [open])
+  return useAction(async (...args: A) => {
     const mine = turn.current
-    if (await save(mine) && turn.current === mine) onClose()
-  })
+    const still = () => turn.current === mine
+    const saved = await save(mine, still, ...args)
+    if (saved !== undefined && still()) onClose(saved)
+  }, opts)
 }

@@ -5,9 +5,9 @@ import { REPEAT_PRESETS, describeRule } from '@lifetrack/core/calendarRecurrence
 import { LINK_TYPES, blankValues, moveStart, ruleChanged, ruleFromValues, toPayload, valuesFromItem } from '@lifetrack/core/calendarForm'
 import { RECURRENCES } from '@lifetrack/core/recurrence'
 import { calendarItemFormSchema } from '@lifetrack/schemas'
-import { fmtDay, uid, weekday } from '@lifetrack/utils'
+import { fmtDay, weekday } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTables } from '../../hooks/useTables'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -131,7 +131,6 @@ const LinkFields = memo(function LinkFields({ type, id, error, set }: { type: st
 export function ItemForm({ state, prefs, today, onClose }: { state: FormState | null; prefs: any; today: string; onClose: (savedOn?: string) => void }) {
   const item = state?.item ?? null
   const initial = useMemo<any>(() => (item ? valuesFromItem(item) : blankValues({ kind: 'event', at: { date: state && 'date' in state ? state.date : today }, prefs, today })), [state]) // eslint-disable-line react-hooks/exhaustive-deps -- once per opening, so typing is never overwritten
-  const newId = useMemo(() => uid(), [state]) // eslint-disable-line react-hooks/exhaustive-deps -- kept for retries: the same event can never be created twice
   const { values, errors, set, reset, validate, edit } = useZodForm(calendarItemFormSchema, initial)
   const v = values as any
   useEffect(() => { if (state) reset(initial, item?.row) }, [state]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -139,18 +138,18 @@ export function ItemForm({ state, prefs, today, onClose }: { state: FormState | 
 
   // An existing event keeps the zone it was planned in: its times are shown in that zone, so they must be read back in it too.
   const tz = item ? zoneOfItem(item, prefs.timezone) : prefs.timezone
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(state, (day: string) => onClose(day || undefined), async (newId) => {
     const valid = validate()
     if (!valid) return
     const { kind, values: row } = toPayload(valid, { tz }) as { kind: string; values: any }
-    if (!item) await (kind === 'task' ? api.createTask(row) : api.createCalendarEvent({ ...row, id: newId }))
+    if (!item) await (kind === 'task' ? api.createTask : api.createCalendarEvent)({ ...row, id: newId })
     else if (kind === 'task') await api.saveEdit('tasks', edit((x) => (toPayload(x, { tz }) as { values: any }).values), row)
     else {
       const scope = item.row.rrule ? await askScope('edit', { ruleChanged: ruleChanged(item, row.rrule, valid.start_date) }) : 'all'
       if (!scope) return // cancelled: the form stays open with everything typed
       await api.saveCalendarEvent(item.row, row, { scope, occurrenceDate: item.occurrenceDate })
     }
-    onClose(valid.start_date || undefined)
+    return valid.start_date
   })
 
   if (!state) return <Sheet visible={false} title="" onClose={() => onClose()}>{null}</Sheet>

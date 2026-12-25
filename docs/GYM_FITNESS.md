@@ -65,7 +65,7 @@ Flow: [DATA_FLOW.md §5](DATA_FLOW.md).
 | Log a workout | Date, name, kind, duration (0–1440 min), cardio minutes, cardio distance (km), notes, and any number of exercises each with any number of sets |
 | Sets, reps, weights | `reps` integer ≥ 0, `weight` kg ≥ 0 (decimals allowed, `numeric(6,2)`), both ≤ 1000 in the form; bodyweight exercises use weight 0 |
 | Edit | `saveWorkout` updates the workout, then `replace_exercise_logs` swaps all sets in one transaction (no duplicates on retry) |
-| Create | Inserts the workout then its sets; if the sets fail the workout is removed again ("no half-saved workouts") |
+| Create | Inserts the workout then its sets; if the sets fail the workout is removed again ("no half-saved workouts"). Saved again from the same phone form, it is the same workout |
 | Today card | One-tap *log*, *rest day*, *skipped*, with Undo (`offDayWorkout` creates the marker row) |
 | Delete | Deleting a workout deletes its sets (cascade) |
 | Cardio → steps | `cardioSteps()` adds ≈ 1,300 steps per km, or ≈ 100 steps per minute (cardio minutes, or Duration for a `cardio` workout) to the day's steps shown in Sleep & Health and the score |

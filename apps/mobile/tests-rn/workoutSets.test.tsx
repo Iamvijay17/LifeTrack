@@ -110,7 +110,7 @@ describe('set types', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Log workout' }))
     await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not save', expect.stringMatching(/run supabase\/migrations\/0043_set_types_supersets\.sql.*set every set to Normal/)))
     expect(onClose).not.toHaveBeenCalled()
-    expect(sent('remove workouts')).toBe('workouts-0') // no workout is left without its sets
+    expect(sent('remove workouts')).toBe(sent('workouts')[0].id) // no workout is left without its sets
     await mark(1, 'Warm-up 1', 'Normal')
     await save()
     expect(sent('exercise_logs')).toHaveLength(6)

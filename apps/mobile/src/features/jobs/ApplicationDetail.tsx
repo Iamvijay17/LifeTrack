@@ -6,6 +6,7 @@ import { DEFAULT_PREP, JOB_STATUSES, STATUS_LABEL, applicationEvents, applicatio
 import { api, store } from '../../data/client'
 import { saveOnNewest } from '../../hooks/saveOnNewest'
 import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
@@ -32,7 +33,7 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
   const [draft, setDraft] = useState({ id: '', text: '' }) // the prep item being typed, and the application it is for
   const failed = useRef({ id: '', text: '' }) // an item that could not be saved. It may have arrived all the same, so the same text keeps its id.
   const [move, moving] = useAction((s: string) => api.setApplicationStatus(app, s, today))
-  const [del] = useAction(async () => { await store.remove('job_applications', app.id); onClose() })
+  const [del] = useSheetSave(app?.id, onClose, async () => { await store.remove('job_applications', app.id); return true })
   // The list is saved whole, so each change is made on the list as the account has it by then: what another device added or ticked stays. `what` names the
   // change: only a repeat of the same one is ignored while it is on its way.
   const [savePrep] = useAction((_what: string, change: (list: any[]) => any[]) => saveOnNewest('job_applications', (row) => ({ prep_checklist: change(row?.prep_checklist ?? []) }), app.id), { per: (what) => what })

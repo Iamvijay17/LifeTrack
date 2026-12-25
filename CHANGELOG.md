@@ -10,6 +10,15 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Fixed (phone: saved again after a lost connection, a record is there once)
 - When the connection breaks just after a save has arrived, the app says that it could not reach the server, and you save again. That added the record a second time. Now it is the same one, as you saved it last. This is for a bill, recurring rule, savings goal, food of your own, job application, interview and preparation item. (Transactions, food entries and naps are kept on the phone by themselves and sent once, since 2.9.54.)
 
+### Fixed (phone: every form keeps what you enter)
+- A form you are filling at midnight is no longer emptied when the day changes: a goal, habit, reminder, study session, task, workout (with every set in it) and body measurements.
+- If you close a form while it is still being saved and open the next one, that one stays open with what you are typing. This now holds for the forms of the Planner, Calendar, Habits, Goals, Reminders, Learning, Notes, Time Audit and Gym, for quick-log reminders and for the missing setup details. Also when the next one is another kind (a task or a study timer and then an expense, from Home), and when the first was being deleted or ticked off (a job application, a task or event in the Calendar).
+- Saved again after the connection broke, a record is there once: now also a goal, milestone, habit, reminder, study session, topic, exercise of your own, routine and workout.
+- A calendar event that you change and save again after the connection broke has that change. Before, the form closed as if it was saved, and the change was missing.
+- A milestone typed while the last one is being saved stays in the field.
+- A new reminder is saved also while the last one, due at once, is still being announced. Before, **Set reminder** did nothing.
+- A block of time that turns out to be taken after you have closed its form: the app now says that it was not saved. Before, it was gone without a word.
+
 ### Fixed (web: a locked module shows nothing of a change that still waits)
 - With only some modules locked, a change in one of them that is not saved yet (made without a connection, or waiting for your choice) showed its text and amount in the Sync Center, and counted in pages such as Reports. While the module is locked, the Sync Center now only says "A change in Finance", with a button to unlock it. It is saved after unlocking, as before.
 

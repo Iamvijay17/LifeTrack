@@ -2,8 +2,8 @@ import { useEffect } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { HABIT_COLORS, WEEKDAY_OPTIONS } from '@lifetrack/constants/defaults'
 import { blankHabit, habitFormSchema, habitToForm } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { api } from '../../data/client'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
@@ -13,14 +13,15 @@ import { Button, Field } from '../../ui'
 export function HabitForm({ visible, habit, today, onClose }: { visible: boolean; habit: any | null; today: string; onClose: () => void }) {
   const { colors } = useTheme()
   const { values, errors, set, reset, validate, edit } = useZodForm(habitFormSchema, blankHabit(today, HABIT_COLORS[0]))
-  useEffect(() => { if (visible) reset(habit ? habitToForm(habit) : blankHabit(today, HABIT_COLORS[0]), habit) }, [visible, habit?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Not again when the day changes while it is open: that would clear what has been typed.
+  useEffect(() => { if (visible) reset(habit ? habitToForm(habit) : blankHabit(today, HABIT_COLORS[0]), habit) }, [visible, habit?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     if (habit) await api.saveEdit('habits', edit(), v) // logs are untouched: history is preserved
-    else await store.insert('habits', v)
-    onClose()
+    else await api.addRow('habits', newId, v)
+    return true
   })
   const days = (values.days_of_week ?? []) as number[]
   return (

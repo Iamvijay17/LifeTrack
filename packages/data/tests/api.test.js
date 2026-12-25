@@ -47,6 +47,12 @@ describe('tasks', () => {
     expect(r.series_id).toBeTruthy()
     expect((await api.createTask({ title: 'once', due_date: TODAY })).series_id).toBeNull()
   })
+  it('from a form, saved again under the same id because the answer got lost, it is one task, as it was saved last', async () => {
+    const task = { id: '22222222-2222-4222-8222-222222222222', title: 'Rent', recurrence: 'monthly', due_date: TODAY }
+    await api.createTask(task)
+    await api.createTask({ ...task, title: 'Pay rent' })
+    expect(db('tasks').map((t) => [t.id, t.title, !!t.series_id])).toEqual([[task.id, 'Pay rent', true]])
+  })
   it('status changes stamp started_at / completed_at and reopening clears completed_at', async () => {
     const t = await api.createTask({ title: 'x', due_date: TODAY })
     const started = await api.setTaskStatus(t, 'in_progress', TODAY)
@@ -185,6 +191,37 @@ describe('workouts', () => {
   it('never leaves a half-saved workout: failing sets roll the workout back', async () => {
     await expect(api.saveWorkout(w, [{ ...sets[0], reps: -1 }], undefined)).rejects.toThrow(/Invalid insert payload/)
     expect(db('workouts')).toHaveLength(0)
+  })
+  describe('saved again under the same id, because an answer got lost', () => {
+    const ID = '22222222-2222-4222-8222-222222222222'
+    const noAnswer = () => toAppError(new TypeError('Network request failed'))
+    /** The next insert into the table is done, but nobody hears of it. */
+    const loseAnswer = (table) => {
+      const insert = adapter.insert
+      const spy = vi.spyOn(adapter, 'insert').mockImplementation(async (t, rows) => {
+        const out = await insert(t, rows)
+        if (t !== table) return out
+        spy.mockRestore()
+        throw noAnswer()
+      })
+    }
+    it('the answer about the workout: it is one workout, with the sets as they were saved last', async () => {
+      loseAnswer('workouts')
+      await expect(api.saveWorkout(w, sets, undefined, ID)).rejects.toThrow(/reach the server/)
+      expect(db('workouts')).toHaveLength(1) // it did arrive, without its sets
+      await api.saveWorkout({ ...w, name: 'Push v2' }, [{ ...sets[0], reps: 8 }], undefined, ID)
+      expect(db('workouts').map((x) => [x.id, x.name])).toEqual([[ID, 'Push v2']])
+      expect(db('exercise_logs').map((s) => [s.workout_id, s.reps])).toEqual([[ID, 8]])
+    })
+    it('the answer about its sets, and the workout could not be taken back either: it is one workout, each set once', async () => {
+      loseAnswer('exercise_logs')
+      vi.spyOn(adapter, 'remove').mockRejectedValueOnce(noAnswer())
+      await expect(api.saveWorkout(w, sets, undefined, ID)).rejects.toThrow(/reach the server/)
+      expect(db('exercise_logs')).toHaveLength(1) // both did arrive
+      await api.saveWorkout(w, sets, undefined, ID)
+      expect(db('workouts')).toHaveLength(1)
+      expect(db('exercise_logs')).toHaveLength(1)
+    })
   })
   describe('set types and supersets', () => {
     const bench = { ...sets[0], set_type: 'warmup', superset: 1 }

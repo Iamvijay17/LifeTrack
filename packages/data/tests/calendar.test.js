@@ -62,12 +62,12 @@ describe('createCalendarEvent', () => {
     expect(e).toMatchObject({ title: 'Standup', priority: 'medium', all_day: false, description: '', alert_minutes: [10] })
     expect(dump('calendar_events')).toHaveLength(1)
   })
-  it('a retry with the same id returns the first event instead of creating a second', async () => {
+  it('a retry with the same id changes the first event instead of creating a second', async () => {
     const id = '22222222-2222-4222-8222-222222222222'
     const first = await api.createCalendarEvent({ ...standup(), id })
-    const again = await api.createCalendarEvent({ ...standup(), id })
-    expect(again.id).toBe(first.id)
-    expect(dump('calendar_events')).toHaveLength(1)
+    const again = await api.createCalendarEvent({ ...standup(), title: 'Daily standup', id })
+    expect(again).toMatchObject({ id: first.id, title: 'Daily standup' })
+    expect(dump('calendar_events').map((e) => e.title)).toEqual(['Daily standup'])
   })
   it('rejects fields the table does not have (the schema guard)', async () => {
     await expect(api.createCalendarEvent({ ...standup(), bogus: 1 })).resolves.toBeTruthy() // pickEvent drops unknown keys, so nothing leaks to the database

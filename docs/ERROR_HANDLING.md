@@ -60,7 +60,7 @@ Some failures are signals, not problems, and are swallowed deliberately:
 | Starting a study timer | `23505` on the one-running-timer index | A timer is already running (maybe on another device) | Refetch and show "A study timer is already running…" |
 | Adding a record from a phone form again, because the answer to the first save got lost (`api.addRow`) | `23505` on the primary key | The first save had arrived | Update that row with what the form holds now. The id is made when the form opens (`useSheetSave`) |
 | Saving a copy of a built-in food | `23505` on `(user_id, base_key)` | Another device saved a copy first | Refetch and update that one |
-| Saving a new workout's sets fails | any | Avoid half-saved workouts | The new workout row is deleted again, the error is shown |
+| Saving a new workout's sets fails | any | Avoid half-saved workouts | The new workout row is deleted again, the error is shown. Saved again under the same id (`saveWorkout`, `newId`), a workout that did arrive gets the sets as they are now |
 | Cache write racing a fetch | — | A fetch started before a local write may hold an old snapshot | The store discards it and refetches (max 3 attempts) |
 
 ## 4. Edge Function

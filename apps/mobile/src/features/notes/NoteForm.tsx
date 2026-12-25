@@ -3,7 +3,7 @@ import { Switch, View, Text } from 'react-native'
 import { NOTE_CATEGORIES } from '@lifetrack/core/notes'
 import { blankNote, noteFormSchema, noteToForm, noteToPayload } from '@lifetrack/schemas'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Markdown } from '../../ui/Markdown'
@@ -16,12 +16,12 @@ export function NoteForm({ visible, note, goals, tasks, categories, onClose }: {
   const { values, errors, set, reset, validate, edit } = useZodForm(noteFormSchema, blankNote())
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   useEffect(() => { if (visible) { setMode('write'); reset(note ? noteToForm(note) : blankNote(), note) } }, [visible, note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = noteToPayload(v)
-    if (note) await api.saveEdit('notes', edit(noteToPayload), row); else await store.insert('notes', row)
-    onClose()
+    if (note) await api.saveEdit('notes', edit(noteToPayload), row); else await api.addRow('notes', newId, row)
+    return true
   })
   const cats = [...new Set([...NOTE_CATEGORIES, ...categories, values.category])].filter(Boolean)
   return (
