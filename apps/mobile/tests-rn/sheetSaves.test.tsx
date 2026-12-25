@@ -150,9 +150,11 @@ const ADDS: [string, string, string, unknown][] = [
   ['a reminder', 'reminders', 'title', '260'],
   ['a study session', 'study_sessions', 'duration_seconds', 15600],
   ['a learning goal', 'goals', 'title', '260'],
+  ['a topic', 'learning_topics', 'name', '260'],
   ['a note', 'notes', 'title', '260'],
   ['a task', 'tasks', 'title', '260'],
   ['an event', 'calendar_events', 'title', '260'],
+  ['an exercise', 'exercises', 'name', '260'],
   ['a routine', 'routines', 'notes', '260'],
   ['a workout', 'workouts', 'name', '260'],
 ]
@@ -178,6 +180,20 @@ describe('a new record whose answer got lost, saved again', () => {
     await fillIn(fields)
     await tap(save)
     await waitFor(() => expect(server.rows[table]).toHaveLength(2)) // the next one is another record
+  })
+  it.each([
+    ['a topic', 'learning_topics', { group_name: 'Frontend', name: 'Hooks' }],
+    ['an exercise', 'exercises', { name: 'Squat' }],
+  ])('%s with the name of another one is refused: it says so, the form stays, and the other one is as it was', async (what, table, other) => {
+    const [, view, save, fields] = FORMS.find(([name]) => name === what)!
+    await open({ [table]: [other] }, null, view)
+    const before = structuredClone(server.rows[table])
+    await tap('Open')
+    await fillIn(fields)
+    await tap(save)
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Could not save', 'That record already exists.'))
+    expect(value(fields[0]![0])).toBe(fields[0]![1])
+    expect(server.rows[table]).toEqual(before)
   })
   it('a task from the calendar is there once, as it was saved last', async () => {
     await open({}, null, behind((s, today) => <NewEvent {...s} today={today} />))
