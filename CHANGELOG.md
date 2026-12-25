@@ -8,7 +8,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
 ### Fixed (phone: saved again after a lost connection, a record is there once)
-- When the connection breaks just after a save has arrived, the app says that it could not reach the server, and you save again. That added the record a second time. Now it is the same one, as you saved it last. This is for a transaction, bill, recurring rule, savings goal, food, food entry, nap, job application, interview and preparation item.
+- When the connection breaks just after a save has arrived, the app says that it could not reach the server, and you save again. That added the record a second time. Now it is the same one, as you saved it last. This is for a bill, recurring rule, savings goal, food of your own, job application, interview and preparation item. (Transactions, food entries and naps are kept on the phone by themselves and sent once, since 2.9.54.)
+
+### Fixed (web: a locked module shows nothing of a change that still waits)
+- With only some modules locked, a change in one of them that is not saved yet (made without a connection, or waiting for your choice) showed its text and amount in the Sync Center, and counted in pages such as Reports. While the module is locked, the Sync Center now only says "A change in Finance", with a button to unlock it. It is saved after unlocking, as before.
 
 ### Fixed (an account you already use, on a new device, web)
 When your settings could not be loaded at first (a server error, or the connection dropped), LifeTrack took your account for a new one: default topics and exercises you had deleted came back, and the welcome setup opened. It now waits until your settings are there.

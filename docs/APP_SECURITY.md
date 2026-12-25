@@ -126,14 +126,15 @@ Choose under Security & Privacy → App lock → *What to lock*. It reuses the s
 - **What the page does while a module is locked.** The dashboard computes every figure from data with the locked modules' tables emptied (so the Life Score, activity, upcoming and Today figures leave them out, and a line says so
   with an *Unlock* button), the sidebar shows a padlock, **Quick add** asks to unlock instead of opening a form the database would refuse, and **Data Export** waits until everything is unlocked (a backup or erase made
   meanwhile would silently skip the locked modules). On unlock, or lock, the page drops what it loaded and reloads.
+  A change in a locked module that is not saved yet (made without a connection) stays out of every page, and the **Sync Center** only names the module, with an *Unlock* button.
 - **Server functions.** They use the service role, which passes every row-level policy, so each one that hands data out asks for the lock itself. The **Google Integration** refuses a locked session (with module locks only, listing calendars and syncing the calendar still work,
   because a Drive backup holds every table). The **webhook delivery log** hides rows that carry a locked module's data (migration `0038_webhook_delivery_locks.sql`). The **server routine runner** does not read a module-locked table while Journal & notes is open,
   because its report would be a readable note; such a routine waits for the app. The **notification job** (`send-reminders`) does not read a module that is locked by name and says nothing about it (Health
   still says bedtime and winding down); with the whole-app lock its pushes about Finance, Jobs, Fitness and Health show no content, and Finance is not spelled out in the inbox
   ([NOTIFICATIONS.md](NOTIFICATIONS.md) §7). API keys are not covered ([WEBHOOKS_API.md](WEBHOOKS_API.md)).
 - **Not covered.** Pages that add up several modules (Analytics, Reports, Planner, Calendar) simply see empty data for a locked module on a Supabase build; they are not replaced by a lock. Notifications that were already
-  created (for example a budget warning) are not locked. The **mobile app** does not know module locks yet: with module locks on, the phone shows the locked modules as empty until it is marked *trusted*
-  (Security & Privacy → Where you're signed in), which opens them for that device. The DEV backend has no server, so it only hides the modules on screen.
+  created (for example a budget warning) are not locked. The **mobile app** has no lock of its own for each module: with module locks on, the phone asks for the PIN
+  (or a fingerprint or face) before it shows anything (§9), and that opens them all. The DEV backend has no server, so it only hides the modules on screen.
 - **Deploying.** Run `0012_security.sql`, then `0015_module_locks.sql` (additive, safe to re-run, off by default for every account; the number 0014 is held by the phone-biometrics work). Until it runs, the choice is not
   offered and the lock behaves as in §4. Then run `0038_webhook_delivery_locks.sql` (needs 0015 and 0027) and redeploy the `google-integration`, `webhook-dispatch` and
   `run-automations` functions.

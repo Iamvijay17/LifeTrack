@@ -51,7 +51,8 @@ export function createApi(store) {
     try { return await store.insert(table, { ...values, id }) }
     catch (e) {
       if (e?.code !== '23505') throw e
-      return store.update(table, id, values) // the first one had arrived after all
+      // The first one had arrived after all. Or nothing has this id, and what is there already is another record (a nap at the same time): then say that.
+      return store.update(table, id, values).catch((none) => { throw none?.code === 'PGRST116' ? e : none })
     }
   }
   const deleteRow = (table, id) => store.remove(table, id)

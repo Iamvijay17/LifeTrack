@@ -714,6 +714,12 @@ describe('adding a record from a form (addRow)', () => {
     expect(db('savings_goals').map((g) => g.name)).toEqual(['Red bike'])
     expect(update).toHaveBeenCalledTimes(1)
   })
+  it('refused because of another record (a nap at the same time, added on another device): it says so, and that one stays as it is', async () => {
+    const nap = { log_date: TODAY, kind: 'nap', start_time: '13:00', end_time: '13:30', duration_minutes: 30 }
+    await adapter.insert('sleep_sessions', [nap])
+    await expect(api.addRow('sleep_sessions', ID, { ...nap, end_time: '14:00', duration_minutes: 60 })).rejects.toThrow('That record already exists.')
+    expect(db('sleep_sessions').map((s) => s.end_time)).toEqual(['13:30'])
+  })
   it('any other refusal is told, and nothing is updated', async () => {
     vi.spyOn(store, 'insert').mockRejectedValue(toAppError({ code: '23514', message: 'check' }))
     const update = vi.spyOn(store, 'update')
