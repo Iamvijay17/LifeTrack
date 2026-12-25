@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay } from '@lifetrack/utils'
+import { fmtDay, uid } from '@lifetrack/utils'
 import { daysLeft, daysLeftLabel, goalList, goalSourceLabel, goalsSummary, isOverdue, orderedMilestones, PERIODS, periodLabel } from '@lifetrack/core/goals'
 import { milestoneFormSchema } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
@@ -20,18 +20,21 @@ import { CheckCircle, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Badge, Chip, DataGate, DateField, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Field, Txt } from '../../../src/ui'
 
+/** The milestone being typed. It has its id already, so that saving it again after a lost answer does not add a second one (see api.addRow). */
+const nextMilestone = () => ({ id: uid(), title: '', due: '' })
+
 function Milestones({ goal, milestones }: { goal: any; milestones: any[] }) {
   const { colors } = useTheme()
-  const [title, setTitle] = useState('')
-  const [due, setDue] = useState('')
+  const [draft, setDraft] = useState(nextMilestone)
+  const { title, due } = draft
   const [error, setError] = useState('')
   const mine = orderedMilestones(goal.id, milestones)
   const [add, adding] = useAction(async () => {
     const r = milestoneFormSchema.safeParse({ title, due_date: due })
     if (!r.success) { setError(r.error.issues[0].message); return }
     setError('')
-    await store.insert('milestones', { goal_id: goal.id, title: r.data.title, due_date: r.data.due_date || null, position: mine.length })
-    setTitle(''); setDue('')
+    await api.addRow('milestones', draft.id, { goal_id: goal.id, title: r.data.title, due_date: r.data.due_date || null, position: mine.length })
+    setDraft((d) => (d === draft ? nextMilestone() : { ...d, id: uid() })) // the next one may be typed by now
   })
   const [toggle] = useAction((m: any) => api.toggleMilestone(m))
   const [remove] = useAction((id: string) => store.remove('milestones', id))
@@ -47,8 +50,8 @@ function Milestones({ goal, milestones }: { goal: any; milestones: any[] }) {
           </Pressable>
         </View>
       ))}
-      <Field label="New milestone" value={title} onChangeText={setTitle} error={error} placeholder="Add a milestone" maxLength={160} returnKeyType="done" onSubmitEditing={add} />
-      <DateField label="Milestone due date" value={due} onChange={setDue} clearable />
+      <Field label="New milestone" value={title} onChangeText={(t) => setDraft((d) => ({ ...d, title: t }))} error={error} placeholder="Add a milestone" maxLength={160} returnKeyType="done" onSubmitEditing={add} />
+      <DateField label="Milestone due date" value={due} onChange={(day) => setDraft((d) => ({ ...d, due: day }))} clearable />
       <Button title="Add milestone" variant="ghost" onPress={add} loading={adding} />
     </View>
   )

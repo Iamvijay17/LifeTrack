@@ -1,5 +1,6 @@
 // The phone's Job Switch with the real store: what has been entered is not lost to a refused save, a slow connection or another device. (The kit is
 // savesKit.tsx.)
+import { useState } from 'react'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 
 jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableServer'))
@@ -7,10 +8,11 @@ jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jes
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 import { Alert } from 'react-native'
-import { elsewhere, loseAnswer, refuse, server } from '@lifetrack/data/testing/tableServer'
-import { TODAY, endClean, open, press, row, slow, tap, type, value } from './savesKit'
+import { addedElsewhere, elsewhere, loseAnswer, refuse, server } from '@lifetrack/data/testing/tableServer'
+import { TODAY, endClean, heard, open, press, row, slow, tap, type, value } from './savesKit'
 import { ApplicationDetail } from '../src/features/jobs/ApplicationDetail'
 import { ApplicationForm } from '../src/features/jobs/forms'
+import { Button } from '../src/ui'
 
 beforeEach(() => { jest.spyOn(Alert, 'alert').mockImplementation(() => {}) })
 afterEach(endClean)
@@ -102,6 +104,46 @@ describe('the preparation list', () => {
     await rerender(detail(9)) // closed
     await rerender(detail(1))
     await waitFor(() => expect(value(NEW)).toBe(''))
+  })
+})
+
+describe('deleting an application', () => {
+  /** The list, and the application that was picked from it, as on the Job Switch screen. */
+  function Apps({ rows }: { rows: any[] }) {
+    const [id, setId] = useState<string | null>(null)
+    return <>{rows.map((a) => <Button key={a.id} title={`See ${a.company}`} onPress={() => setId(a.id)} />)}<ApplicationDetail app={rows.find((a) => a.id === id) ?? null} history={[]} events={[]} tz="Asia/Kolkata" today={TODAY} onClose={() => setId(null)} onEdit={none} onSchedule={none} onEditInterview={none} /></>
+  }
+  /** Asks to delete Acme and says yes. */
+  const start = async () => {
+    await open({ job_applications: [app(), app({ company: 'Globex' })] }, 'job_applications', (rows) => <Apps rows={rows} />)
+    await waitFor(() => screen.getByRole('button', { name: 'See Acme' }))
+    await tap('See Acme')
+    const go = slow()
+    await press('Delete')
+    await act(async () => jest.mocked(Alert.alert).mock.lastCall![2]!.at(-1)!.onPress!())
+    return async () => {
+      await go()
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'See Acme' })).toBeNull())
+      await act(async () => { await new Promise((r) => setTimeout(r, 20)) })
+    }
+  }
+  it('another one that was opened meanwhile stays open, with what is typed there', async () => {
+    const deleted = await start()
+    await tap('Close')
+    await tap('See Globex')
+    await type(NEW, 'Read the job post')
+    await deleted()
+    expect(value(NEW)).toBe('Read the job post')
+  })
+  it('closes it for good: brought back on another device, it does not open by itself', async () => {
+    const acme = { ...app(), id: 'job_applications-1' }
+    const deleted = await start()
+    await deleted()
+    expect(value(NEW)).toBeUndefined()
+    await addedElsewhere('job_applications', acme)
+    await heard('job_applications')
+    await waitFor(() => screen.getByRole('button', { name: 'See Acme' }))
+    expect(value(NEW)).toBeUndefined()
   })
 })
 

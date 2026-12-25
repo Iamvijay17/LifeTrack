@@ -5,7 +5,7 @@ import { exercisesFromSets, routineToExercises, workoutRows } from '@lifetrack/c
 import { joinSuperset, restOnSave, restOnTick, splitSuperset, withSupersets } from '@lifetrack/core/workoutSets'
 import { blankExercise, blankMeasurement, blankRoutine, blankWorkout, exerciseFormSchema, measurementFormSchema, measurementFormToPayloads, routineFormSchema, workoutFormSchema, workoutFormToPayload, workoutToForm } from '@lifetrack/schemas'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
@@ -22,7 +22,7 @@ const multiline = { multiline: true, numberOfLines: 2, style: { minHeight: 64, t
 export function ExerciseForm({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { values, errors, set, reset, validate } = useZodForm(exerciseFormSchema, blankExercise())
   useEffect(() => { if (visible) reset(blankExercise()) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => { const v = validate(); if (!v) return; await store.insert('exercises', v); onClose() })
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => { const v = validate(); if (!v) return; await api.addRow('exercises', newId, v); return true })
   return (
     <Sheet visible={visible} title="New exercise" onClose={onClose} footer={<Button title="Add exercise" onPress={save} loading={pending} />}>
       <Field label="Name" value={values.name} onChangeText={(t) => set('name', t)} error={errors.name} autoFocus maxLength={80} />
@@ -38,11 +38,11 @@ export function RoutineForm({ visible, routine, library, onClose }: { visible: b
   const { colors } = useTheme()
   const { values, errors, set, reset, validate, edit: filled } = useZodForm(routineFormSchema, blankRoutine())
   useEffect(() => { if (visible) reset(routine ? { name: routine.name, notes: routine.notes ?? '', exercises: routine.exercises } : blankRoutine(), routine) }, [visible, routine?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
-    if (routine) await api.saveEdit('routines', filled(routineRow), routineRow(v)); else await store.insert('routines', routineRow(v))
-    onClose()
+    if (routine) await api.saveEdit('routines', filled(routineRow), routineRow(v)); else await api.addRow('routines', newId, routineRow(v))
+    return true
   })
   const rows = values.exercises as any[]
   const setRows = (next: any[]) => set('exercises', next as any)
@@ -74,19 +74,20 @@ export function RoutineForm({ visible, routine, library, onClose }: { visible: b
 export function WorkoutForm({ visible, workout, sets, routines, library, today, date, routineId, onClose }: { visible: boolean; workout: any | null; sets: any[]; routines: any[]; library: any[]; today: string; date: string; routineId: string | null; onClose: () => void }) {
   const { colors } = useTheme()
   const { values, errors, set, reset, validate } = useZodForm(workoutFormSchema, blankWorkout(date))
+  // Not again when the day changes while it is open: that would clear every set that has been logged.
   useEffect(() => {
     if (!visible) return
     if (workout) { reset(workoutToForm(workout, exercisesFromSets(sets))); return }
     const r = routineId ? routines.find((x) => x.id === routineId) : null
     reset(r ? { ...blankWorkout(date), routine_id: r.id, name: r.name, exercises: routineToExercises(r) } : blankWorkout(date))
-  }, [visible, workout?.id, date, routineId]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  }, [visible, workout?.id, routineId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     // A cardio workout hides the exercise rows: they are neither checked nor saved (a routine's sets would otherwise be logged unseen).
     const v = validate(values.kind === 'cardio' ? { ...values, exercises: [] } : undefined)
     if (!v) return
-    await api.saveWorkout(workoutFormToPayload(v), workoutRows(v.exercises, library), workout)
+    await api.saveWorkout(workoutFormToPayload(v), workoutRows(v.exercises, library), workout, newId)
     if (!workout) restOnSave(restTimer, ex)
-    onClose()
+    return true
   })
   const ex = values.exercises as any[]
   const setEx = (next: any[]) => set('exercises', next as any)
@@ -138,14 +139,15 @@ export function WorkoutForm({ visible, workout, sets, routines, library, today, 
 
 export function MeasurementForm({ visible, today, onClose }: { visible: boolean; today: string; onClose: () => void }) {
   const { values, errors, set, reset, validate } = useZodForm(measurementFormSchema, blankMeasurement(today))
-  useEffect(() => { if (visible) reset(blankMeasurement(today)) }, [visible, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  // Not again when the day changes while it is open: that would clear what has been typed.
+  useEffect(() => { if (visible) reset(blankMeasurement(today)) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return
     const { body, weight, date } = measurementFormToPayloads(v)
     if (body) await store.upsert('body_measurements', body, { onConflict: 'user_id,measured_on' })
     if (weight != null) await api.saveHealth(date, { weight_kg: weight })
-    onClose()
+    return true
   })
   const num = (k: 'weight_kg' | 'chest_cm' | 'waist_cm' | 'hips_cm' | 'arm_cm' | 'thigh_cm' | 'body_fat_pct', label: string) =>
     <Field label={label} value={String(values[k] ?? '')} onChangeText={(t) => set(k, t as any)} error={errors[k]} keyboardType="decimal-pad" maxLength={6} />

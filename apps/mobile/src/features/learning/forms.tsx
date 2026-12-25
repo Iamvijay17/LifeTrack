@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { parseRevisionDates, parseStudyTarget } from '@lifetrack/core/learning'
 import { blankLearningGoal, blankSession, blankTopic, learningGoalFormSchema, learningGoalToForm, learningGoalToPayload, sessionFormSchema, sessionFormToPayload, sessionToForm, topicFormSchema, topicToForm, topicToPayload } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { api } from '../../data/client'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, SelectField } from '../../ui/controls'
@@ -13,14 +13,15 @@ const multiline = { multiline: true, numberOfLines: 3, style: { minHeight: 80, t
 
 export function SessionForm({ visible, session, goals, topics, today, onClose }: { visible: boolean; session: any | null; goals: any[]; topics: any[]; today: string; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(sessionFormSchema(today), blankSession(today))
-  useEffect(() => { if (visible) reset(session ? sessionToForm(session) : blankSession(today), session) }, [visible, session?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  // Not again when the day changes while it is open: that would clear what has been typed.
+  useEffect(() => { if (visible) reset(session ? sessionToForm(session) : blankSession(today), session) }, [visible, session?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate() as any
     if (!v) return
     const toRow = (x: any) => sessionFormToPayload(x, parseStudyTarget(x.target, goals), !!session)
     const row = toRow(v)
-    if (session) await api.saveEdit('study_sessions', edit(toRow), row); else await store.insert('study_sessions', row)
-    onClose()
+    if (session) await api.saveEdit('study_sessions', edit(toRow), row); else await api.addRow('study_sessions', newId, row)
+    return true
   })
   return (
     <Sheet visible={visible} title={session ? 'Edit session' : 'Log a study session'} onClose={onClose} footer={<Button title={session ? 'Save changes' : 'Log session'} onPress={save} loading={pending} />}>
@@ -36,12 +37,12 @@ export function SessionForm({ visible, session, goals, topics, today, onClose }:
 export function LearningGoalForm({ visible, goal, topics, onClose }: { visible: boolean; goal: any | null; topics: any[]; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(learningGoalFormSchema, blankLearningGoal())
   useEffect(() => { if (visible) reset(goal ? learningGoalToForm(goal) : blankLearningGoal(), goal) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = learningGoalToPayload(v, topics)
-    if (goal) await api.saveEdit('goals', edit((x) => learningGoalToPayload(x, topics)), row); else await store.insert('goals', row)
-    onClose()
+    if (goal) await api.saveEdit('goals', edit((x) => learningGoalToPayload(x, topics)), row); else await api.addRow('goals', newId, row)
+    return true
   })
   return (
     <Sheet visible={visible} title={goal ? 'Edit goal' : 'New learning goal'} onClose={onClose} footer={<Button title={goal ? 'Save changes' : 'Create goal'} onPress={save} loading={pending} />}>
@@ -59,14 +60,14 @@ export function TopicForm({ visible, topic, groups, today, onClose }: { visible:
   const first = groups[0] ?? 'Frontend'
   const { values, errors, set, reset, validate, edit } = useZodForm(topicFormSchema, blankTopic(first))
   useEffect(() => { if (visible) reset(topic ? topicToForm(topic) : blankTopic(first), topic) }, [visible, topic?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     let dates: string[]
     try { dates = parseRevisionDates(v.revision_dates) } catch (e) { throw e }
     const row = topicToPayload(v, dates)
-    if (topic) await api.saveEdit('learning_topics', edit((x) => topicToPayload(x, parseRevisionDates(x.revision_dates))), row); else await store.insert('learning_topics', row)
-    onClose()
+    if (topic) await api.saveEdit('learning_topics', edit((x) => topicToPayload(x, parseRevisionDates(x.revision_dates))), row); else await api.addRow('learning_topics', newId, row)
+    return true
   })
   return (
     <Sheet visible={visible} title={topic ? `Edit ${topic.name}` : 'New topic'} onClose={onClose} footer={<Button title="Save topic" onPress={save} loading={pending} />}>

@@ -4,7 +4,7 @@ import { formBaseline } from '@lifetrack/core/formChanges'
 import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
 import { fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { DateField, SelectField, TimeField } from '../../ui/controls'
@@ -49,7 +49,7 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
   const span = shown ? localParts(shown, tz) : null
   const crosses = !!span && span.endDate !== span.date
 
-  const [save, pending] = useAction(async (f: Form, fit: boolean = false) => {
+  const [save, pending] = useSheetSave(visible, onClose, async (_newId, still, f: Form, fit: boolean = false) => {
     const from = entry ? opened : null
     const toRow = (x: Form) => {
       const times = timesFromForm(from?.entry ?? range, x, tz)
@@ -60,11 +60,12 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
     const before = from && formBaseline(from.entry, () => toRow(from.form))
     try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now(), before }) }
     catch (e: any) {
+      if (!still()) throw e // closed meanwhile: said here, nobody would see it
       if (e?.code === '23P01' && e.overlaps) { setClash({ message: e.message, fit: e.fit, form: f }); return }
       if (e?.name === 'AppError' && !e.code) { setProblem(e.message); return }
       throw e
     }
-    onClose()
+    return true
   })
   return (
     <Sheet visible={visible} title={entry ? 'Edit time' : 'Add time'} onClose={onClose} footer={<Button title={entry ? 'Save changes' : 'Log time'} onPress={() => { setClash(null); setProblem(''); save(form) }} loading={pending} />}>

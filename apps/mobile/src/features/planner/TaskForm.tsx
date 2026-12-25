@@ -3,7 +3,7 @@ import { RECURRENCES } from '@lifetrack/core/recurrence'
 import { PRIORITIES } from '@lifetrack/constants/defaults'
 import { TASK_CATEGORIES, blankTask, type TaskForm as TaskFormValues, taskFormSchema, taskFormToPayload, taskToForm } from '@lifetrack/schemas'
 import { api } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField } from '../../ui/controls'
@@ -15,14 +15,15 @@ const taskRow = (v: Parameters<typeof taskFormToPayload>[0]) => { const row = ta
 export function TaskForm({ visible, task, defaultDate, onClose }: { visible: boolean; task: any | null; defaultDate: string; onClose: () => void }) {
   const form = useZodForm(taskFormSchema, blankTask(defaultDate))
   const { values, errors, set, reset, validate, edit } = form
-  useEffect(() => { if (visible) reset(task ? taskToForm(task) : blankTask(defaultDate), task) }, [visible, task?.id, defaultDate]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Not again when the day changes while it is open: that would clear what has been typed.
+  useEffect(() => { if (visible) reset(task ? taskToForm(task) : blankTask(defaultDate), task) }, [visible, task?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [save, pending] = useAction(async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     if (task) await api.saveEdit('tasks', edit(taskRow), taskRow(v))
-    else await api.createTask(taskFormToPayload(v))
-    onClose()
+    else await api.createTask({ ...taskFormToPayload(v), id: newId })
+    return true
   })
   return (
     <Sheet visible={visible} title={task ? 'Edit task' : 'New task'} onClose={onClose} footer={<Button title={task ? 'Save changes' : 'Add task'} onPress={save} loading={pending} />}>

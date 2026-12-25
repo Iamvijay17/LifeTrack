@@ -7,7 +7,7 @@ import { timeText } from '@lifetrack/core/calendarView'
 import { RECURRENCES } from '@lifetrack/core/recurrence'
 import { fmtDay } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTables } from '../../hooks/useTables'
 import { webLinkToRoute } from '../../lib/deepLinks'
 import { MODULES } from '../../lib/modules'
@@ -54,9 +54,9 @@ function LinkedRecord({ row, onNavigate }: { row: any; onNavigate: (route: strin
 export function ItemDetails({ item, prefs, today, onClose, onEdit, onNavigate }: { item: any | null; prefs: any; today: string; onClose: () => void; onEdit: (i: any) => void; onNavigate: (route: string) => void }) {
   const { colors } = useTheme()
   const [askScope, scopeSheet] = useScope()
-  const [toggle, toggling] = useAction(async () => { await api.setTaskStatus(item.row, item.done ? 'pending' : 'done', today); onClose() })
+  const [toggle, toggling] = useSheetSave(item, onClose, async () => { await api.setTaskStatus(item.row, item.done ? 'pending' : 'done', today); return true })
   // The question is asked over this sheet, and the sheet closes only once the delete has gone through.
-  const [remove, removing] = useAction(async () => {
+  const [remove, removing] = useSheetSave(item, onClose, async () => {
     if (item.kind === 'event' && item.row.rrule) {
       const scope = await askScope('delete')
       if (!scope) return
@@ -66,7 +66,7 @@ export function ItemDetails({ item, prefs, today, onClose, onEdit, onNavigate }:
       if (item.kind === 'event') await api.deleteCalendarEvent(item.row, { scope: 'all' })
       else await store.remove('tasks', item.id)
     }
-    onClose()
+    return true
   }, { errorTitle: 'Could not delete' })
   if (!item) return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>
   const busy = toggling || removing

@@ -58,13 +58,14 @@ export function createApi(store) {
   const deleteRow = (table, id) => store.remove(table, id)
 
   // ------------------------------------------------------------------- tasks
+  /** `id`: from a form, as in addRow. */
   function createTask(input) {
-    const row = { ...input }
+    const { id, ...row } = input
     if (row.recurrence && row.recurrence !== 'none') {
       if (!row.due_date) throw new AppError('Recurring tasks need a due date.')
       row.series_id = row.series_id ?? uid()
     }
-    return store.insert('tasks', row)
+    return id ? addRow('tasks', id, row) : store.insert('tasks', row)
   }
 
   async function setTaskStatus(task, status, today) {
@@ -198,11 +199,16 @@ export function createApi(store) {
   const discardStudy = (session) => store.update('study_sessions', session.id, { status: 'discarded', ended_at: nowIso() })
 
   // ----------------------------------------------------------------- workouts
-  async function saveWorkout(workout, sets, existing) {
+  async function saveWorkout(workout, sets, existing, newId = uid()) {
     const full = sets.map((s) => ({ ...s, set_type: s.set_type ?? 'normal', superset: s.superset ?? null }))
     const marked = full.some((s) => s.set_type !== 'normal' || s.superset != null)
     if (!existing) {
-      const w = await store.insert('workouts', workout)
+      let w
+      try { w = await store.insert('workouts', { ...workout, id: newId }) }
+      catch (e) {
+        if (e?.code !== '23505') throw e
+        return saveWorkout(workout, sets, { id: newId }) // the first one had arrived after all, maybe with its sets: from here on it is an edit
+      }
       if (sets.length) {
         // Both columns came with migration 0043. An unmarked workout does not name them, so it is saved without that migration too. A marked one names
         // them on every row: in one insert, a key that only some rows have is stored as null on the others.
@@ -567,20 +573,8 @@ export function createApi(store) {
   }
   const exceptionsOf = (event) => store.peek('calendar_event_exceptions').filter((x) => x.event_id === event.id)
 
-  /** Creates an event. Pass `id` (a fresh uuid made when the form opened) and a retry or a double submit can never create two. */
-  async function createCalendarEvent(values) {
-    const row = { id: uid(), ...pickEvent(values) }
-    row.id = values.id ?? row.id
-    try {
-      return await store.insert('calendar_events', row)
-    } catch (e) {
-      if (e?.code !== '23505') throw e
-      await store.refetch('calendar_events') // the first attempt went through
-      const mine = store.peek('calendar_events').find((r) => r.id === row.id)
-      if (mine) return mine
-      throw e
-    }
-  }
+  /** Creates an event. Pass `id` (a fresh uuid made when the form opened) and a retry or a double submit can never create two: it is there once, as saved last. */
+  const createCalendarEvent = (values) => addRow('calendar_events', values.id ?? uid(), pickEvent(values))
 
   /**
    * After a series changed, moves the edits made to single occurrences along with them (see carryOccurrence) and deletes the ones whose occurrence is gone:

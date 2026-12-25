@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Text } from 'react-native'
 import { CURRENCIES } from '@lifetrack/utils'
 import { completionOf, formFields, planSave, sectionOf, skipKey, validateSection } from '@lifetrack/core/setupCompletion'
-import { useAction } from '../../hooks/useAction'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useToday } from '../../hooks/useToday'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
@@ -52,22 +52,22 @@ function MissingInfoForm({ sectionKey }: { sectionKey: string }) {
     setFields(list); setValues({} as Record<string, string>); setErrors({} as Record<string, string>)
   }, [granted, setup.ready, setup.snapshot, setup.state, section])
 
-  const [save, saving] = useAction(async () => {
+  const [save, saving] = useSheetSave(true, closeSmartModal, async (newId) => {
     const keys = fields.map((f) => f.key)
     const { ok, errors: found, clean } = validateSection(section.key, values, keys, setup.snapshot.settings?.habit_prefs?.routine)
     if (!ok) { setErrors(found as Record<string, string>); return }
     setErrors({})
     const ops = planSave(section.key, clean, { settings: setup.snapshot.settings, today })
-    await applySetupOps(ops, setup.snapshot.settings)
+    await applySetupOps(ops, setup.snapshot.settings, newId)
     // What was typed is now the answer, so any earlier "don't ask again" for these fields no longer applies.
     const wasSkipped = keys.map((k) => skipKey(section.key, k)).filter((k) => (setup.state.skipped as any)[k]?.on)
     if (wasSkipped.length) bannerActions.skip(wasSkipped, false)
-    closeSmartModal()
     const after = completionOf({ ...setup.snapshot, ...afterSnapshot(setup.snapshot, ops, today) }, setup.state, { closed: setup.closed })
     if (after.complete) {
       pushLocalBanner({ key: 'setup:complete', kind: 'success', title: 'Your profile is complete', body: 'LifeTrack now has everything it asked for. Thank you!', primary: null, secondary: null })
       showSmartToast({ id: 'setup:complete', tone: 'success', title: 'Setup complete', description: 'Everything LifeTrack asked for is in.' })
     } else showSmartToast({ id: `saved:${section.key}`, tone: 'success', title: `${section.label} saved`, description: `${after.percent}% of your setup is done.` })
+    return true
   })
 
   const skip = () => {

@@ -5,9 +5,9 @@ import { REMINDER_KINDS, REPEATS, clientNowTime, withAnchorDay } from '@lifetrac
 import { PRIORITIES } from '@lifetrack/core/notifications'
 import { blankReminder, reminderFormSchema, reminderToForm, reminderToPayload } from '@lifetrack/schemas'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
-import { api, store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { api } from '../../data/client'
 import { useSettings } from '../../hooks/useSettings'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, TimeField } from '../../ui/controls'
@@ -19,16 +19,17 @@ const reminderRow = (v: Parameters<typeof reminderToPayload>[0]) => withAnchorDa
 export function ReminderForm({ visible, reminder, today, onClose }: { visible: boolean; reminder: any | null; today: string; onClose: () => void }) {
   const { settings } = useSettings()
   const { values, errors, set, reset, validate, edit } = useZodForm(reminderFormSchema, blankReminder(today))
-  useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today), reminder) }, [visible, reminder?.id, today]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useAction(async () => {
+  // Not again when the day changes while it is open: that would clear what has been typed.
+  useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today), reminder) }, [visible, reminder?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = reminderRow(v)
-    if (reminder) await api.saveEdit('reminders', reminderEdit(edit(reminderRow)), row); else await store.insert('reminders', row)
-    onClose()
-    // A reminder that is already due notifies immediately, as on web (an explicit action, so no grace period).
+    if (reminder) await api.saveEdit('reminders', reminderEdit(edit(reminderRow)), row); else await api.addRow('reminders', newId, row)
+    // A reminder that is already due notifies immediately, as on web (an explicit action, so no grace period). The sheet does not wait for that.
     const tz = settings.timezone
-    await api.fireDueReminders(todayStr(tz), timeStrInTz(new Date(), tz), settings.notification_prefs, { tz }).catch(() => {})
+    void api.fireDueReminders(todayStr(tz), timeStrInTz(new Date(), tz), settings.notification_prefs, { tz }).catch(() => {})
+    return true
   })
   return (
     <Sheet visible={visible} title={reminder ? 'Edit reminder' : 'New reminder'} onClose={onClose} footer={<Button title={reminder ? 'Save changes' : 'Set reminder'} onPress={save} loading={pending} />}>
