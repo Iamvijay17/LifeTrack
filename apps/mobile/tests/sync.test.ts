@@ -17,17 +17,19 @@ let server: any
 let clock: number
 let running: { close(): void }[]
 
-/** The app being started on this phone. `close()` is the system ending it: nothing that was only in memory is left. */
-function start(user = ME, { unlocked = true } = {}) {
+/**
+ * The app being started on this phone. `close()` is the system ending it: nothing that was only in memory is left. `ask`: there was no answer about the lock.
+ */
+function start(user = ME, { unlocked = true, ask, wake }: { unlocked?: boolean; ask?: () => void; wake?: () => void } = {}) {
   const connection = createConnection()
   const downloads = createDownloads()
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const sync = createSync({ disk: p.open(), db: server.db as SyncDb, connection, isOpen: async (t) => !server.locked(t), now: () => clock, rand: () => 0.5 })
+  const sync = createSync({ disk: p.open(), db: server.db as SyncDb, connection, isOpen: async (t) => !server.locked(t), wake, now: () => clock, rand: () => 0.5 })
   const list = downloads.watched((t) => server.db.list(t))
   const store = createQueryStore({ ...server.db, list } as DbAdapter, qc, undefined, sync, downloads)
   sync.onConfirmed(store.confirmed)
   sync.setOwner(user)
-  sync.setAccess(unlocked)
+  sync.setAccess(unlocked, ask)
   const app = { sync, store, connection, qc, api: createApi({ ...store, peek: store.shown } as any), close: () => { sync.setActive(false); sync.setOwner(null); qc.clear() } }
   running.push(app)
   return app
@@ -806,6 +808,92 @@ describe('the app lock', () => {
     await wait(61_000)
     expect(server.rows('tasks')).toMatchObject([{ title: 'b' }])
   })
+})
+
+describe('the app was opened without an answer about its lock', () => {
+  /** One change waits from last time. */
+  const leftOver = async () => {
+    const before = start()
+    server.online = false
+    await before.store.insert('tasks', { title: 'from last time' })
+    before.close()
+    server.log.length = 0
+  }
+  const titles = () => server.rows('tasks').map((r: any) => r.title)
+  it('changes are shown and kept, but nothing is sent before there is one, whatever the connection does', async () => {
+    await leftOver()
+    const ask = vi.fn()
+    const app = start(ME, { ask })
+    await settle()
+    expect(app.store.shown('tasks')).toMatchObject([{ title: 'from last time' }])
+    await app.store.insert('tasks', { title: 'now' })
+    expect(app.store.shown('tasks')).toMatchObject([{ title: 'from last time' }, { title: 'now' }])
+    app.connection.lost()
+    await wait(600_000)
+    server.online = true
+    app.connection.reached()
+    await app.store.insert('tasks', { title: 'the server is there by now' })
+    app.sync.setActive(false)
+    app.sync.setActive(true)
+    await wait(600_000)
+    expect([server.log, ask.mock.calls.length, vi.getTimerCount()]).toEqual([[], 0, 0])
+    expect(status(app)).toEqual([3, 0, 0])
+
+    app.sync.setAccess(true) // the answer: no lock
+    await wait(1000)
+    expect(titles()).toEqual(['from last time', 'now', 'the server is there by now'])
+    expect(status(app)).toEqual([0, 0, 0])
+    await app.store.insert('tasks', { title: 'direct' })
+    expect(titles()).toHaveLength(4)
+  })
+  it('"Try now" asks for the answer', async () => {
+    await leftOver()
+    const ask = vi.fn()
+    const app = start(ME, { ask })
+    await settle()
+    app.sync.tryNow()
+    await settle()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(server.log).toEqual([])
+    app.sync.setAccess(true)
+    await wait(1000)
+    app.sync.tryNow()
+    expect(ask).toHaveBeenCalledTimes(1)
+  })
+  it('the answer is a lock: nothing is shown any more, and nothing is sent until it is open', async () => {
+    await leftOver()
+    server.online = true
+    const app = start(ME, { ask: () => {} })
+    await app.store.insert('tasks', { title: 'now' })
+    app.sync.setAccess(false)
+    await wait(600_000)
+    expect([app.store.shown('tasks'), app.sync.entries(), app.sync.getStatus().total, server.log]).toEqual([[], [], 0, []])
+    expect(await app.sync.count(ME)).toBe(2)
+    app.sync.setAccess(true)
+    await wait(1000)
+    expect(titles()).toEqual(['from last time', 'now'])
+  })
+  it('the answer is there before the waiting changes have been read', async () => {
+    await leftOver()
+    server.online = true
+    const app = start(ME, { ask: () => {} })
+    app.sync.setAccess(true)
+    await wait(1000)
+    expect(titles()).toEqual(['from last time'])
+  })
+})
+
+it('before each new attempt it lets go what would hold the request back', async () => {
+  const wake = vi.fn()
+  const app = start(ME, { wake })
+  await app.store.insert('tasks', { title: 'a' })
+  expect(wake).not.toHaveBeenCalled()
+  server.online = false
+  await app.store.insert('tasks', { title: 'b' })
+  await wait(1000)
+  expect(wake).toHaveBeenCalledTimes(1)
+  app.sync.tryNow()
+  expect(wake).toHaveBeenCalledTimes(2)
 })
 
 describe('what a screen draws', () => {

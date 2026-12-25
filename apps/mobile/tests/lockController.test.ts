@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createLockController, type LockDeps } from '../src/features/security/lockController'
+import { ask } from '../src/data/ask'
+import { createConnection } from '../src/data/connection'
+import { createLastAnswer } from '../src/features/security/lastAnswer'
+import { ASK_AGAIN_MS, OPEN_AFTER_MS, createLockController, type LockDeps } from '../src/features/security/lockController'
 import type { PinResult, SecurityState } from '../src/features/security/lockPolicy'
 
 // The behaviour of the app lock on a phone, with a fake clock and a fake server: when it locks, what it asks the server, and what it does when the server cannot
@@ -9,6 +12,10 @@ const st = (over: Partial<SecurityState> = {}): SecurityState => ({ appLockEnabl
 const err = (code: string, message = code) => Object.assign(new Error(message), { code })
 const ok: PinResult = { ok: true, reason: null, triesLeft: null, lockoutSeconds: 0, signedOut: false, failedAttempts: 0 }
 
+/** What a phone keeps while the app is closed. */
+const keyStore = (entries = new Map<string, string>()) => ({
+  getItemAsync: async (k: string) => entries.get(k) ?? null, setItemAsync: async (k: string, v: string) => void entries.set(k, v), deleteItemAsync: async (k: string) => void entries.delete(k),
+})
 function make(initial: Partial<SecurityState> = {}, over: Partial<LockDeps> = {}) {
   const server = { state: st(initial), touch: true as boolean, lockFails: false }
   const api = {
@@ -19,8 +26,12 @@ function make(initial: Partial<SecurityState> = {}, over: Partial<LockDeps> = {}
     verifyPin: vi.fn(async () => ok),
   }
   const signOut = vi.fn(async () => {})
-  const c = createLockController({ api, signOut, isNotInstalled: (e: any) => e?.code === 'NOT_INSTALLED', isSessionEnded: (e: any) => e?.code === '28000', errorMessage: (e: any) => String(e?.message ?? e), ...over })
-  return { c, api, signOut, server }
+  const connection = createConnection()
+  const c = createLockController({
+    api, signOut, connection, memory: createLastAnswer(keyStore(), () => ({})),
+    isNotInstalled: (e: any) => e?.code === 'NOT_INSTALLED', isSessionEnded: (e: any) => e?.code === '28000', errorMessage: (e: any) => String(e?.message ?? e), ...over,
+  })
+  return { c, api, signOut, server, connection }
 }
 const settle = () => vi.advanceTimersByTimeAsync(0)
 /** A controller that has been told who is signed in and has had its first answer. */
@@ -87,7 +98,7 @@ describe('the first look', () => {
     m.c.setUser('u1'); await settle()
     expect(m.c.getSnapshot()).toMatchObject({ status: 'error', error: 'Network request failed', state: null, locked: false })
     const retry = m.c.retry()
-    expect(m.c.getSnapshot().status).toBe('loading')
+    expect(m.c.getSnapshot().status).toBe('error') // the screen stays until there is an answer
     await retry
     expect(m.c.getSnapshot()).toMatchObject({ status: 'ready', error: null })
   })
@@ -96,6 +107,14 @@ describe('the first look', () => {
     m.api.getState.mockRejectedValueOnce(new Error('offline'))
     expect(await m.c.refresh()).toMatchObject({ appLockEnabled: true })
     expect(m.c.getSnapshot()).toMatchObject({ status: 'ready', locked: false })
+  })
+  it('nor does a blip close the app on a database without the lock', async () => {
+    const m = make()
+    m.api.getState.mockRejectedValueOnce(err('NOT_INSTALLED')).mockRejectedValue(new Error('Network request failed'))
+    m.c.setUser('u1'); await settle()
+    await m.c.refresh()
+    expect(m.c.getSnapshot().status).toBe('unsupported')
+    expect(vi.getTimerCount()).toBe(0)
   })
   it('does nothing for nobody: no calls without a signed-in person', async () => {
     const m = make()
@@ -118,6 +137,15 @@ describe('who is signed in', () => {
     release(st({ locked: false, sessionId: 'u1s' })) // …and arrives late
     await settle()
     expect(m.c.getSnapshot().state?.sessionId).toBe('u2s') // dropped
+  })
+  it('the next person gets an answer also when a lock request of the one before is still on its way', async () => {
+    const m = await ready()
+    m.api.lock.mockImplementationOnce(() => new Promise<void>(() => {}))
+    void m.c.lockNow()
+    m.c.setUser(null)
+    m.server.state = st({ appLockEnabled: false })
+    m.c.setUser('u2'); await settle()
+    expect(m.c.getSnapshot()).toMatchObject({ status: 'ready', locked: false })
   })
   it('looks again quietly for the same person (a token refresh): the screen does not blink back to loading', async () => {
     const m = await ready()
@@ -246,6 +274,16 @@ describe('lock now', () => {
     expect(m.c.getSnapshot().locked).toBe(true)
     expect(m.api.getState).toHaveBeenCalledTimes(1)
     done(); await p
+    expect(m.c.getSnapshot().locked).toBe(true)
+  })
+  it('nor can the answer to a question from before it', async () => {
+    const m = await ready()
+    let answer: (s: SecurityState) => void = () => {}
+    m.api.getState.mockImplementationOnce(() => new Promise<SecurityState>((r) => { answer = r }))
+    void m.c.refresh()
+    await m.c.lockNow()
+    answer(st({ locked: false }))
+    await settle()
     expect(m.c.getSnapshot().locked).toBe(true)
   })
   it('still locks the screen when the request is lost (the server\'s inactivity window closes the data)', async () => {
@@ -390,5 +428,282 @@ describe('entering the PIN', () => {
     await expect(m.c.unlockWithPin('1357')).resolves.toMatchObject({ signedOut: true })
     m.api.getState.mockRejectedValueOnce(err('28000'))
     await m.c.refresh()
+  })
+})
+
+describe('without a connection', () => {
+  const NO_LOCK = { appLockEnabled: false, locked: false }
+  /** A phone and its server. Every `open` starts the app afresh; only what the phone keeps is still there. */
+  function phone(state: Partial<SecurityState> = NO_LOCK) {
+    const entries = new Map<string, string>()
+    const server = { state: st(state), failure: null as unknown, slow: 0, asked: 0, up(yes: boolean) { server.failure = yes ? null : new TypeError('Network request failed') } }
+    const answer = async () => {
+      server.asked++
+      const { failure } = server
+      const state = { ...server.state }
+      if (server.slow) await new Promise((r) => setTimeout(r, server.slow))
+      if (failure) throw failure
+      return state
+    }
+    function open() {
+      const connection = createConnection()
+      const memory = createLastAnswer(keyStore(entries), () => ({}))
+      const question = () => vi.fn(() => ask(connection, 20_000, answer))
+      const m = make({}, { connection, memory, api: { getState: question(), unlockAfterLogin: question(), touch: async () => true, lock: async () => {}, verifyPin: async () => ok } })
+      const seen: string[] = []
+      m.c.subscribe(() => { const s = m.c.getSnapshot(); seen.push(s.locked ? 'locked' : s.status) })
+      return { c: m.c, signOut: m.signOut, connection, memory, seen, status: () => seen[seen.length - 1] }
+    }
+    /** Opened, and the first answer (or none) has come. */
+    async function start(uid = 'u1') {
+      const app = open()
+      app.c.setUser(uid); await settle()
+      return app
+    }
+    return { server, entries, open, start }
+  }
+  const close = (app: { c: { dispose(): void } }) => app.c.dispose()
+
+  describe('the app opens only when the last word for this account was "no app lock"', () => {
+    it('it was: the app opens, and is not closed again when the answer is the same', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      expect(app.c.getSnapshot()).toMatchObject({ status: 'unchecked', state: null, locked: false, enabled: false, error: null })
+      p.server.up(true)
+      app.connection.reached(); await settle()
+      expect(app.seen).toEqual(['loading', 'unchecked', 'ready'])
+    })
+    it('a database without the lock is the same as no lock', async () => {
+      const p = phone()
+      p.server.failure = err('NOT_INSTALLED')
+      close(await p.start())
+      p.server.up(false)
+      expect((await p.start()).status()).toBe('unchecked')
+    })
+    const closed: [string, (p: ReturnType<typeof phone>) => Promise<unknown>][] = [
+      ['a lock was on', async (p) => { p.server.state = st({ locked: false }); close(await p.start()) }],
+      ['only some modules were locked', async (p) => { p.server.state = st({ lockScope: 'modules', lockedModules: ['finance'], sessionUnlocked: true }); close(await p.start()) }],
+      ['the lock was switched on after a time without one', async (p) => { close(await p.start()); p.server.state = st({ locked: false }); close(await p.start()) }],
+      ['the server has never answered', async () => {}],
+      ['the answer was about another account', async (p) => close(await p.start('u2'))],
+      ['another account was signed in since', async (p) => { close(await p.start()); close(await p.start('u2')) }],
+      ['the person signed out on this phone since', async (p) => { const app = await p.start(); app.c.setUser(null); await app.memory.forget(); close(app) }],
+    ]
+    it.each(closed)('closed: %s', async (_, before) => {
+      const p = phone()
+      await before(p)
+      p.server.up(false)
+      const app = await p.start()
+      expect(app.c.getSnapshot()).toMatchObject({ status: 'error', state: null })
+      expect(app.seen).not.toContain('unchecked')
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(app.seen).not.toContain('unchecked')
+    })
+  })
+
+  describe('a lock that was switched on meanwhile', () => {
+    it('closes the app as soon as the server answers, and the next start without a connection too', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      p.server.state = st({ locked: true })
+      p.server.up(true)
+      app.connection.reached(); await settle()
+      expect(app.seen).toEqual(['loading', 'unchecked', 'locked'])
+      close(app)
+      p.server.up(false)
+      expect((await p.start()).status()).toBe('error')
+    })
+    it('is noticed without any news about the connection as well, by asking again', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      p.server.state = st({ locked: true })
+      p.server.up(true)
+      await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS[0]!)
+      expect(app.status()).toBe('locked')
+    })
+    it('is noticed when the connection comes back while the app is in use, also when an answer was known', async () => {
+      const p = phone()
+      const app = await p.start()
+      app.connection.lost()
+      p.server.state = st({ locked: true })
+      app.connection.reached(); await settle()
+      expect(app.seen).toEqual(['loading', 'ready', 'locked'])
+    })
+  })
+
+  describe('a server that takes its time', () => {
+    it('opens after a moment on the last word, and the answer still counts when it comes', async () => {
+      const p = phone()
+      close(await p.start())
+      Object.assign(p.server, { slow: 9_000, state: st({ locked: false }) })
+      const app = p.open()
+      app.c.setUser('u1')
+      await vi.advanceTimersByTimeAsync(OPEN_AFTER_MS - 1)
+      expect(app.seen).toEqual(['loading'])
+      await vi.advanceTimersByTimeAsync(1)
+      expect(app.seen).toEqual(['loading', 'unchecked'])
+      await vi.advanceTimersByTimeAsync(4_000)
+      expect(app.c.getSnapshot()).toMatchObject({ status: 'ready', enabled: true })
+      expect(p.server.asked).toBe(2) // once for each start
+    })
+    it('without such a word it waits for the answer, and says so when none comes', async () => {
+      const p = phone()
+      p.server.slow = 9_000
+      const app = p.open()
+      app.c.setUser('u1')
+      await vi.advanceTimersByTimeAsync(9_000)
+      expect(app.seen).toEqual(['loading', 'ready'])
+      close(app)
+      p.entries.clear()
+      p.server.slow = 24 * 60 * 60_000
+      const next = p.open()
+      next.c.setUser('u1')
+      await vi.advanceTimersByTimeAsync(19_000)
+      expect(next.seen).toEqual(['loading'])
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(next.seen).toEqual(['loading', 'error'])
+    })
+    it('an answer that was overtaken by a newer one is dropped', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.slow = 9_000
+      const app = p.open()
+      app.c.setUser('u1') // "no lock", on its way for 9 seconds
+      Object.assign(p.server, { slow: 0, state: st({ locked: true }) })
+      await vi.advanceTimersByTimeAsync(1_000)
+      app.c.setUser('u1'); await settle()
+      expect(app.status()).toBe('locked')
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(app.status()).toBe('locked')
+      expect(await app.memory.has('u1')).toBe(false)
+    })
+  })
+
+  describe('asking again', () => {
+    it.each(['unchecked', 'error'])('later and later, until there is an answer (%s)', async (status) => {
+      const p = phone()
+      if (status === 'unchecked') close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      expect(app.status()).toBe(status)
+      p.server.asked = 0
+      const asked: number[] = []
+      for (let s = 1; s <= 125; s++) {
+        await vi.advanceTimersByTimeAsync(1_000)
+        if (p.server.asked) { asked.push(s); p.server.asked = 0 }
+      }
+      expect(asked).toEqual([5, 15, 35, 65, 95, 125])
+      expect(app.status()).toBe(status)
+      p.server.up(true)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(app.status()).toBe('ready')
+      expect(vi.getTimerCount()).toBe(0)
+    })
+    it('not while the app is in the background; at once when it comes back', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      p.server.asked = 0
+      app.c.appWentBackground()
+      await vi.advanceTimersByTimeAsync(10 * 60_000)
+      expect(p.server.asked).toBe(0)
+      app.c.appCameBack(); await settle()
+      expect(p.server.asked).toBe(1)
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(p.server.asked).toBeGreaterThan(2)
+    })
+    it('ends with signing out', async () => {
+      const p = phone()
+      p.server.up(false)
+      const app = await p.start()
+      app.c.setUser(null)
+      expect(vi.getTimerCount()).toBe(0)
+      p.server.asked = 0
+      app.connection.lost(); app.connection.reached(); await settle()
+      expect(p.server.asked).toBe(0)
+    })
+  })
+
+  describe('an answer that says nothing about the lock', () => {
+    const refusals: [string, unknown][] = [['a refusal', err('42501', 'permission denied')], ['a sign-in that is not accepted', err('PGRST301', 'JWT expired')], ['nonsense', new TypeError("null is not an object (evaluating 's.locked')")]]
+    it.each(refusals)('%s never opens the app', async (_, failure) => {
+      const p = phone()
+      close(await p.start())
+      p.server.failure = failure
+      expect((await p.start()).status()).toBe('error')
+    })
+    it('does not close it either when it is open on the last word', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      p.server.failure = err('PGRST301', 'JWT expired')
+      app.connection.reached(); await settle()
+      expect(app.seen).toEqual(['loading', 'unchecked'])
+      p.server.up(true)
+      await vi.advanceTimersByTimeAsync(5_000)
+      expect(app.status()).toBe('ready')
+    })
+    it('a server that is out of order is the same as one that cannot be reached', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.failure = Object.assign(new Error('<html>Bad gateway</html>'), { status: 502 })
+      expect((await p.start()).status()).toBe('unchecked')
+    })
+    it('a session that was ended elsewhere closes the app before anything else, and is not opened again', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.up(false)
+      const app = await p.start()
+      app.signOut.mockImplementation(() => new Promise<void>((r) => { setTimeout(() => { app.c.setUser(null); r() }, 8_000) }))
+      p.server.failure = err('28000')
+      app.connection.reached(); await settle()
+      expect(app.seen).toEqual(['loading', 'unchecked', 'loading'])
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(app.seen).toEqual(['loading', 'unchecked', 'loading', 'idle'])
+      expect(app.signOut).toHaveBeenCalledTimes(1)
+      p.server.up(false)
+      expect((await p.start()).status()).toBe('error')
+    })
+    it('the same at the start, while the signing out takes its time', async () => {
+      const p = phone()
+      close(await p.start())
+      p.server.failure = err('28000')
+      const app = p.open()
+      app.signOut.mockImplementation(() => new Promise<void>(() => {}))
+      app.c.setUser('u1')
+      await vi.advanceTimersByTimeAsync(20_000)
+      expect(app.seen).toEqual(['loading'])
+    })
+  })
+
+  describe('switching the lock on from this phone', () => {
+    it('counts from the start: when the answer gets lost, the app no longer opens without a connection', async () => {
+      const p = phone()
+      const app = await p.start()
+      const lost = app.c.switchOn(async () => { expect(await app.memory.has('u1')).toBe(false); throw new TypeError('Network request failed') })
+      await expect(lost).rejects.toThrow('Network request failed')
+      close(app)
+      p.server.up(false)
+      expect((await p.start()).status()).toBe('error')
+    })
+    it('an answer from before it, or from while it was under way, does not take that back; the next one does', async () => {
+      const p = phone()
+      const app = await p.start()
+      p.server.slow = 1_000
+      void app.c.refresh() // asked before
+      expect(await app.c.switchOn(async () => { void app.c.refresh(); return 'done' })).toBe('done')
+      await vi.advanceTimersByTimeAsync(2_000)
+      expect(p.entries.size).toBe(0)
+      void app.c.refresh(); await vi.advanceTimersByTimeAsync(1_000)
+      expect(p.entries.size).toBe(1) // it did not come to a lock after all, and the server says so
+    })
   })
 })

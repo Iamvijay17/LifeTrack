@@ -6,25 +6,30 @@ import * as SecureStore from 'expo-secure-store'
 import { getRandomBytes } from 'expo-crypto'
 import { isNotInstalled, isSessionEnded, toAppError } from '@lifetrack/data'
 import { normalizeModules, tableClosed, tablesOf } from '@lifetrack/core/moduleLocks'
+import { ask } from '../../data/ask'
 import { queryClient } from '../../data/client'
+import { connection } from '../../data/connection'
 import { savedCopy } from '../../data/savedCopyDevice'
 import { sync } from '../../data/syncDevice'
 import { signOutCleanly } from '../../lib/signOut'
 import { security, type SecurityApi } from '../../lib/security'
+import { storedSession } from '../../lib/supabase'
 import { useAuth } from '../../providers/AuthProvider'
 import { createDeviceKeys, type BiometricSupport, type DeviceKeys, type UnlockResult } from './deviceKey'
+import { lastAnswer } from './lastAnswerDevice'
 import { createLockController, type LockController, type LockSnapshot } from './lockController'
 import type { PinResult, SecurityState } from './lockPolicy'
 
 // The app lock on this phone. It DISPLAYS the lock; the database decides it (docs/APP_SECURITY.md §2). While the server says this session is locked the
-// app is not mounted at all (see Gate in app/_layout.tsx), cached rows are dropped, and before the first answer arrives nothing renders either.
+// app is not mounted at all (see Gate in app/_layout.tsx), cached rows are dropped, and before the first answer arrives nothing renders either, unless the
+// server cannot be reached and its last word for this account on this phone was that there is no app lock (status 'unchecked', see lockController.ts).
 
 export interface BiometricInfo { support: BiometricSupport | null; enrolledHere: boolean; broken: boolean; /** The id the server gave this phone's key. */ keyId: string | null }
 export interface SecurityValue extends LockSnapshot {
   /** The phone's own fingerprint / face: what the sensor can do, and whether this phone holds a key for the signed-in account. */
   biometrics: BiometricInfo
   refresh: () => Promise<SecurityState | null>
-  retry: () => void
+  retry: () => Promise<unknown>
   lockNow: () => Promise<void>
   unlockWithPin: (pin: string) => Promise<PinResult>
   unlockWithBiometrics: () => Promise<UnlockResult>
@@ -50,17 +55,36 @@ const NO_BIOMETRICS: BiometricInfo = { support: null, enrolledHere: false, broke
 const UNCONFIGURED: LockSnapshot = { status: 'unsupported', state: null, error: null, locked: false, enabled: false }
 const inert = { subscribe: () => () => {}, getSnapshot: () => UNCONFIGURED }
 
+/** A question about the lock without an answer after this long is given up, and counts as no connection. */
+const ANSWER_WITHIN_MS = 20_000
+const NO_CONNECTION = "Can't reach the server. Check your internet connection."
+
 /** Everything the lock needs that touches the device, built once. */
 function build() {
   if (!security) return null
+  const server = security
   const controller = createLockController({
-    api: security,
+    api: {
+      ...server,
+      getState() {
+        storedSession?.renewAgain()
+        return ask(connection, ANSWER_WITHIN_MS, server.getState)
+      },
+      unlockAfterLogin: () => ask(connection, ANSWER_WITHIN_MS, server.unlockAfterLogin),
+    },
     signOut: signOutCleanly,
     isNotInstalled,
     isSessionEnded,
-    errorMessage: (e) => toAppError(e).message,
+    errorMessage: (e) => { const { isNetwork, message } = toAppError(e); return isNetwork ? NO_CONNECTION : message },
+    memory: lastAnswer,
+    connection,
     keyboardVisible: () => Keyboard.isVisible(),
   })
+  const api: SecurityApi = {
+    ...server,
+    setPin: (...args) => controller.switchOn(() => server.setPin(...args)),
+    resetAppLock: (...args) => controller.switchOn(() => server.resetAppLock(...args)),
+  }
   const deviceKeys = createDeviceKeys({
     api: security.deviceKeys,
     store: SecureStore,
@@ -70,7 +94,7 @@ function build() {
     hold: controller.hold,
     deviceName: () => Device.deviceName || Device.modelName || null,
   })
-  return { controller, deviceKeys }
+  return { controller, deviceKeys, api }
 }
 
 export function SecurityProvider({ children }: { children: ReactNode }) {
@@ -80,6 +104,7 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
   if (built.current === undefined) built.current = build()
   const controller: LockController | null = built.current?.controller ?? null
   const deviceKeys = built.current?.deviceKeys ?? null
+  const api = built.current?.api ?? null
   const snap = useSyncExternalStore(controller?.subscribe ?? inert.subscribe, controller?.getSnapshot ?? inert.getSnapshot)
 
   // Who is signed in, and which session: a new sign-in (even by the same person) starts a fresh look.
@@ -100,14 +125,15 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (snap.locked) queryClient.clear() }, [snap.locked])
 
   // The rows saved on this phone are opened only once the lock has been passed. A module with a lock of its own is never saved, even while it is unlocked.
-  const open = !!userId && !snap.locked && (snap.status === 'ready' || snap.status === 'unsupported')
+  const unchecked = snap.status === 'unchecked'
+  const open = !!userId && !snap.locked && (unchecked || snap.status === 'ready' || snap.status === 'unsupported')
   const lockedModules = snap.state?.appLockEnabled && snap.state.lockScope === 'modules' ? normalizeModules(snap.state.lockedModules).join() : ''
   useEffect(() => {
     const keys = lockedModules ? lockedModules.split(',') : []
-    sync.setAccess(open)
+    sync.setAccess(open, unchecked ? () => { void controller?.refresh() } : undefined)
     savedCopy.setAccess({ open, closed: (table) => tableClosed(keys, table) })
     if (keys.length) void savedCopy.forget(tablesOf(keys))
-  }, [open, lockedModules, userId])
+  }, [open, unchecked, lockedModules, userId, controller])
 
   // Biometrics: what the sensor can do, and whether this phone holds a key for this account.
   const [bio, setBio] = useState<BiometricInfo>(NO_BIOMETRICS)
@@ -130,17 +156,17 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
     ...snap,
     biometrics: bio,
     refresh: () => controller?.refresh() ?? Promise.resolve(null),
-    retry: () => { controller?.retry() },
+    retry: () => controller?.retry() ?? Promise.resolve(null),
     lockNow: () => controller?.lockNow() ?? Promise.resolve(),
     unlockWithPin: (pin) => controller!.unlockWithPin(pin),
     unlockWithBiometrics,
     finishUnlock: () => controller?.finishUnlock() ?? Promise.resolve(null),
     refreshBiometrics,
     noteActivity: () => controller?.noteActivity(),
-    api: security,
+    api,
     deviceKeys,
     userId,
-  }), [snap, bio, controller, unlockWithBiometrics, refreshBiometrics, deviceKeys, userId])
+  }), [snap, bio, controller, api, unlockWithBiometrics, refreshBiometrics, deviceKeys, userId])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

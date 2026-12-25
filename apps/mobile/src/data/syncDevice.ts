@@ -2,7 +2,7 @@
 import { AppError, isNotInstalled, isSessionEnded } from '@lifetrack/data'
 import { tableOpen } from '@lifetrack/core/moduleLocks'
 import { security } from '../lib/security'
-import { db } from '../lib/supabase'
+import { db, storedSession } from '../lib/supabase'
 import { connection } from './connection'
 import { createSync, type SyncDb } from './sync'
 import { waitingDisk } from './waitingDevice'
@@ -16,4 +16,4 @@ async function isOpen(table: string): Promise<boolean> {
   }
 }
 
-export const sync = createSync({ disk: waitingDisk, db: db as unknown as SyncDb, connection, isOpen })
+export const sync = createSync({ disk: waitingDisk, db: db as unknown as SyncDb, connection, isOpen, wake: () => storedSession?.renewAgain() })

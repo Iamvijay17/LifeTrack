@@ -3,12 +3,16 @@ import * as Linking from 'expo-linking'
 import { createSupabaseAdapter, createSupabaseAuth, createSupabaseClient, hasCredentials } from '@lifetrack/data'
 import { connection } from '../data/connection'
 import { createChunkedStorage } from './chunkedStorage'
+import { createStoredSession } from './storedSession'
 
 // PUBLIC values only (inlined at build time). Authorisation is enforced by Row Level Security, never by the client.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
 
 export const isConfigured = hasCredentials(url, anonKey)
+
+/** The session lives in the OS keychain/keystore (chunked: sessions exceed SecureStore's per-value limit). */
+const storage = createChunkedStorage(SecureStore)
 
 /** Every request goes through here, so the app knows at once when one gets no answer (data/connection.ts). */
 const send = connection.watched((input, init) => fetch(input, init))
@@ -17,8 +21,7 @@ export const supabase = isConfigured
   ? createSupabaseClient({
       url: url!,
       anonKey: anonKey!,
-      // Session lives in the OS keychain/keystore (chunked: sessions exceed SecureStore's per-value limit).
-      auth: { storage: createChunkedStorage(SecureStore), detectSessionInUrl: false, flowType: 'pkce' },
+      auth: { storage, detectSessionInUrl: false, flowType: 'pkce' },
       // Labels database requests so the audit history can say they came from the phone (native fetch is not bound by browser CORS rules).
       global: {
         fetch: (input: RequestInfo | URL, init?: RequestInit) => {
@@ -31,6 +34,9 @@ export const supabase = isConfigured
       },
     })
   : null
+
+/** The sign-in on this phone without waiting for the library, which first renews one that has run out. */
+export const storedSession = supabase ? createStoredSession(supabase, storage) : null
 
 export const authService = supabase
   ? createSupabaseAuth(supabase, {
