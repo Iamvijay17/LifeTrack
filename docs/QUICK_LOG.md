@@ -48,7 +48,8 @@ same list: it is saved with your account in `user_settings.habit_prefs.quick_log
 `@lifetrack/core/quickLog` (pure, shared with the website) plans the moments (`planAll`) for today and tomorrow, at most 100 in all. The service
 (`quickLogService.ts`, all device parts injected) schedules one local notification per moment (`ql-<item>-<time>`), keeps its plan in AsyncStorage, and
 re-plans only when something changed. Reminders are removed on sign-out and when everything is switched off. If a tap cannot be saved (no network, or the app lock /
-a module lock refuses it) the answer is kept and added the next time the app is open and unlocked.
+a module lock refuses it) the answer is kept and added the next time the app is open and unlocked. A drink is looked for first: when only the server's answer got lost,
+it is there already.
 
 ## What was not tested (no phone here)
 

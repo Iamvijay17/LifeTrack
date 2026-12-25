@@ -13,7 +13,7 @@ const input = (items: object[], over: Partial<SyncInput> = {}, extra: object = {
 const ok = (health: object | null = { water_ml: 1750 }): DbResult => ({ data: { entry: {}, health }, error: null })
 const fine: DbResult = { data: null, error: null }
 
-function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; session?: boolean; notify?: boolean; now?: () => number } = {}) {
+function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; drinks?: (date: string) => Promise<DbResult>; session?: boolean; notify?: boolean; now?: () => number } = {}) {
   const m = new Map<string, string>()
   const scheduled = new Map<string, { atMs: number; content: any }>()
   const presented: { id: string; title: string; body: string }[] = []
@@ -33,6 +33,7 @@ function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert
     hasSession: async () => opts.session ?? true,
     rpc: async (fn, args) => { rpcCalls.push({ fn, args }); return (opts.rpc ?? (async () => ok()))(fn, args) },
     upsert: async (table, row, onConflict) => { upserts.push({ table, row, onConflict }); return (opts.upsert ?? (async () => fine))(table, row, onConflict) },
+    drinks: opts.drinks ?? (async () => ({ data: [], error: null })),
     canNotify: async () => opts.notify ?? true,
     now: opts.now ?? (() => NOW),
     sleep: async () => {},
@@ -211,6 +212,64 @@ describe('a button tap', () => {
     expect(await svc.flushPending()).toBe(0)
     expect(m.has('lifetrack:quick-log-pending')).toBe(false)
     expect(rpcCalls.at(-1)!.args).toMatchObject({ p_date: '2026-12-10', p_ml: 250 })
+  })
+  describe('the drink arrived, only the server’s word got lost', () => {
+    const lost: DbResult = { data: null, error: { message: 'Network request failed' } }
+    /** A server that keeps the drinks it is sent. `silent`: it does, and nobody hears of it. */
+    const server = () => {
+      const rows: { id: string; log_time: string; amount_ml: number }[] = []
+      const s = { rows, silent: true, away: false, rpc: async (_fn: string, a: any): Promise<DbResult> => {
+        if (s.away) return lost
+        rows.push({ id: `d${rows.length + 1}`, log_time: `${a.p_time}:00`, amount_ml: a.p_ml })
+        return s.silent ? lost : ok()
+      }, drinks: async (): Promise<DbResult> => (s.away ? lost : { data: rows, error: null }) }
+      return s
+    }
+    it('it is not added a second time, and the answer no longer waits', async () => {
+      const s = server()
+      const { svc, m } = make(s)
+      expect(await svc.handleResponse(tap('ql:water:250'))).toBe('queued')
+      s.silent = false
+      expect(await svc.flushPending()).toBe(1)
+      expect(s.rows).toHaveLength(1)
+      expect(m.has('lifetrack:quick-log-pending')).toBe(false)
+    })
+    it('two answers of the same minute: the one that arrived counts for one of them', async () => {
+      const s = server()
+      const { svc } = make(s)
+      await svc.handleResponse(tap('ql:water:250', 'ql-1'))
+      s.away = true
+      await svc.handleResponse(tap('ql:water:250', 'ql-2'))
+      s.away = s.silent = false
+      expect(await svc.flushPending()).toBe(2)
+      expect(s.rows).toHaveLength(2)
+    })
+    it('another amount, or another time, is not that drink', async () => {
+      const s = server()
+      s.rows.push({ id: 'a', log_time: '10:10:00', amount_ml: 500 }, { id: 'b', log_time: '09:00:00', amount_ml: 250 })
+      s.away = true
+      const { svc } = make(s)
+      await svc.handleResponse(tap('ql:water:250'))
+      s.away = s.silent = false
+      expect(await svc.flushPending()).toBe(1)
+      expect(s.rows).toHaveLength(3)
+    })
+    it('while it cannot be looked for, it goes on waiting and nothing is sent', async () => {
+      const s = server()
+      const { svc, rpcCalls, m } = make({ rpc: s.rpc, drinks: async () => lost })
+      await svc.handleResponse(tap('ql:water:250'))
+      expect(await svc.flushPending()).toBe(0)
+      expect(rpcCalls).toHaveLength(1)
+      expect(JSON.parse(m.get('lifetrack:quick-log-pending')!)).toHaveLength(1)
+    })
+    it('a database without the table of drinks: it is sent, as before', async () => {
+      let away = true
+      const { svc, rpcCalls } = make({ rpc: async () => (away ? lost : ok()), drinks: async () => ({ data: null, error: { message: 'relation "water_logs" does not exist', code: '42P01' } }) })
+      await svc.handleResponse(tap('ql:water:250'))
+      away = false
+      expect(await svc.flushPending()).toBe(1)
+      expect(rpcCalls).toHaveLength(2)
+    })
   })
   it('a lock (app lock or module lock) also keeps the answer for later, for any type', async () => {
     const lock: DbResult = { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } }

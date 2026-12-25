@@ -122,6 +122,10 @@ describe('money properties', () => {
   it('LPA helpers convert annual packages exactly', () => {
     expect([lpaToPaise('18.5'), lpaToPaise('abc'), lpaToPaise('')]).toEqual([185000000, null, null])
     expect([paiseToLpa(185000000), paiseToLpa(null)]).toEqual([18.5, null])
+    expect(['12.345', '12.34567', '₹12.34567', '12.3456789', '12.34567891', '12.34567x'].map(lpaToPaise)).toEqual([123450000, 123456700, 123456700, 123456789, null, null])
+    expect(lpaToPaise('999999999')).toBeNull() // more paise than a number holds exactly
+    // Whatever is stored can be saved again as the form shows it.
+    for (let i = 0; i < 2000; i++) { const paise = int(10, 999_999_999_999); expect(lpaToPaise(String(paiseToLpa(paise))), `${paise}`).toBe(paise) }
   })
 })
 

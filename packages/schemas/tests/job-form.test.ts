@@ -25,6 +25,11 @@ describe('application form', () => {
     expect(applicationToPayload(applicationFormSchema.parse({ ...base, company: 'A', job_title: 'B' }))).toMatchObject({ salary_paise: null, applied_date: null, followup_date: null })
     expect(applicationToForm({ company: 'X', job_title: 'Y', salary_paise: 185000000, notes: null })).toMatchObject({ company: 'X', salary_lpa: '18.5', notes: '' })
   })
+  it('a package to the rupee (₹12,34,567) can be typed, and saved again as it is shown', () => {
+    const form = applicationToForm({ company: 'X', job_title: 'Y', status: 'offer', salary_paise: 123456700 })
+    expect(form.salary_lpa).toBe('12.34567')
+    expect(applicationToPayload(applicationFormSchema.parse(form)).salary_paise).toBe(123456700)
+  })
 })
 describe('interview form', () => {
   const id = crypto.randomUUID()
