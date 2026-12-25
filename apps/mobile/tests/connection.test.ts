@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toAppError } from '@lifetrack/data'
 import { whileReachable } from '../src/data/ask'
-import { createConnection } from '../src/data/connection'
+import { createConnection, NO_ANSWER_MS } from '../src/data/connection'
 import { createDownloads } from '../src/data/downloads'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -16,7 +17,7 @@ describe('is the server there', () => {
     const fetch = c.watched(send)
     expect(c.isDown()).toBe(false)
     expect(await fetch('u', { method: 'GET' })).toBe('200')
-    expect(send).toHaveBeenCalledWith('u', { method: 'GET' })
+    expect(send).toHaveBeenCalledWith('u', { method: 'GET', signal: expect.any(AbortSignal) })
     await expect(fetch('u')).rejects.toThrow('fetch failed')
     await expect(fetch('u')).rejects.toThrow('fetch failed')
     expect(c.isDown()).toBe(true)
@@ -33,6 +34,32 @@ describe('is the server there', () => {
     expect(c.isDown()).toBe(false)
     await expect(fetch('u', { signal: new AbortController().signal })).rejects.toThrow()
     expect(c.isDown()).toBe(true)
+  })
+  it('a request that the server takes and never answers is cut off after a while, and counts as no connection', async () => {
+    const c = createConnection()
+    // The phone's network: a request ends with an answer or when it is cut off, and until then it is one of the five that Android allows.
+    let busy = 0
+    const silent = (_: unknown, init: { signal: AbortSignal }) => new Promise((_ok, no) => {
+      busy++
+      init.signal.addEventListener('abort', () => { busy--; no(new Error('Aborted')) })
+    })
+    const all = Promise.allSettled(Array.from({ length: 5 }, () => c.watched(silent)('u')))
+    await vi.advanceTimersByTimeAsync(NO_ANSWER_MS - 1)
+    expect([busy, c.isDown()]).toEqual([5, false])
+    await vi.advanceTimersByTimeAsync(1)
+    expect([busy, c.isDown()]).toEqual([0, true])
+    for (const r of await all) expect(toAppError((r as PromiseRejectedResult).reason).isNetwork).toBe(true) // the person reads "Can't reach the server"
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('a request can still be cut off by its caller while it is on its way, and nothing is left behind', async () => {
+    const c = createConnection()
+    const caller = new AbortController()
+    const fetch = c.watched((_: unknown, init: { signal: AbortSignal }) => new Promise((_ok, no) => { init.signal.addEventListener('abort', () => no(new Error('Aborted'))) }))
+    const cut = expect(fetch('u', { signal: caller.signal })).rejects.toThrow('Aborted')
+    caller.abort()
+    await cut
+    expect(c.isDown()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
   })
   it('waiting ends with the work, when the connection goes, or when it takes too long', async () => {
     const c = createConnection()

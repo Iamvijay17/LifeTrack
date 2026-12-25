@@ -151,7 +151,7 @@ To add a table: it is written with `store.insert` / `update` / `upsert` / `remov
 | File (`apps/mobile/src/`) | Role |
 | --- | --- |
 | `data/sync.ts` | What the phone adds to the shared queue: which tables wait, who may see the changes and when, what a save does when no answer comes, when to try again. Pure |
-| `data/connection.ts` | Whether the server can be reached, learned from the requests themselves |
+| `data/connection.ts` | Whether the server can be reached, learned from the requests themselves. A request that gets no answer for a minute is cut off (`NO_ANSWER_MS`): Android has no more than five at a time on their way to one server, and five silent ones would hold up everything else until the app is started again |
 | `data/ask.ts` | How long a request or a page's download is waited for before it counts as no connection |
 | `data/downloads.ts` | A table that was asked for before a change was confirmed, and arrives after it, does not take that change off the screen |
 | `data/waiting.ts`, `waitingDevice.ts` | The queue's disk: one encrypted file per change; the second file holds the real files, key store and cipher |

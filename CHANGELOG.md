@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: a server that says nothing)
+- When the server took requests and never answered, the phone could stop loading and saving until you started the app again, also after the server was back. Now a request without an answer ends after a minute, and the app goes on.
+
 ### Added (phone: LifeTrack opens without a connection)
 - **With no connection, LifeTrack now opens** and shows Home with the data it had last. Tick tasks and habits, and add tasks and expenses: they are saved when the connection is back.
 - **Only without an app lock.** With an app lock, or with single modules locked, it still needs a connection to open, because only your account knows whether it is unlocked.

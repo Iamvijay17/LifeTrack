@@ -3,6 +3,13 @@
 
 type Fetch = (input: any, init?: any) => Promise<any>
 
+/**
+ * How long a request may take, with everything it downloads. A server that accepts a request and then says nothing would hold it for ever, and Android has no
+ * more than five at a time on their way to one server: five of those, and nothing gets through any more until the app is started again. Long enough for a
+ * first download over a slow connection.
+ */
+export const NO_ANSWER_MS = 60_000
+
 export function createConnection() {
   let down = false
   const listeners = new Set<() => void>()
@@ -21,16 +28,27 @@ export function createConnection() {
     subscribe,
     /**
      * The fetch every request to the server goes through. The library tries a failed download three more times before it says so (7 seconds), and a change made
-     * meanwhile should not have to wait for that. A request that was cut off here says nothing about the connection.
+     * meanwhile should not have to wait for that. A request that its caller cut off says nothing about the connection; one that got no answer in time does.
      */
-    watched: (send: Fetch): Fetch => async (input, init) => {
+    watched: (send: Fetch, ms = NO_ANSWER_MS): Fetch => async (input, init) => {
+      const caller: AbortSignal | undefined = init?.signal ?? undefined
+      const cut = new AbortController()
+      const stop = () => cut.abort()
+      if (caller?.aborted) stop()
+      else caller?.addEventListener('abort', stop)
+      let late = false
+      const timer = setTimeout(() => { late = true; stop() }, ms)
       try {
-        const answer = await send(input, init)
+        const answer = await send(input, { ...init, signal: cut.signal })
         set(false)
         return answer
       } catch (e) {
-        if (!init?.signal?.aborted) set(true)
+        if (late) { set(true); throw new TypeError('fetch failed: no answer in time') } // as one that found no connection: it may have arrived or not
+        if (!caller?.aborted) set(true)
         throw e
+      } finally {
+        clearTimeout(timer)
+        caller?.removeEventListener('abort', stop)
       }
     },
     /** Waits for `work`, but no longer than until it turns out that the server cannot be reached, or `ms` have passed: then the answer is undefined. */
