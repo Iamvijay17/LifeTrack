@@ -130,7 +130,8 @@ const kick = () => {
 /** Keep a change on this device until it can be sent (see `Change` in @lifetrack/data/offlineQueue). */
 export const keep = (change) => (void outbox.enqueue(change), kick())
 
-export const overlay = (table, rows) => outbox.overlay(table, rows)
+/** The waiting changes laid over the server's rows, except in a module that is locked: the server shows nothing of it, and neither do they. */
+export const overlay = (table, rows) => (isClosed(table) ? rows : outbox.overlay(table, rows))
 export const hasQueued = (table, id) => outbox.hasQueued(table, id)
 export const rowState = (table, id) => outbox.stateOfRow(table, id)
 

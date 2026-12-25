@@ -712,6 +712,21 @@ describe('what the queue used to get wrong', () => {
     expect(server.current.rows('habit_logs')).toEqual([])
   })
 
+  it('what waits in a module that is locked shows nowhere until it is unlocked', async () => {
+    await boot()
+    await loaded('transactions')
+    setOnline(false)
+    await store.insert('transactions', { category: 'Food', amount_paise: 123400 })
+    const lockModule = (closed) => (sync.setClosedTables((t) => closed && t === 'transactions'), store.resetStore()) // as SecurityProvider does
+    lockModule(true)
+    setOnline(true)
+    const unlock = lockedOut()
+    expect(await loaded('transactions')).toEqual([])
+    unlock()
+    lockModule(false)
+    expect((await loaded('transactions')).map((t) => t.category)).toEqual(['Food'])
+  })
+
   it('what is done to a new row whose answer was lost is kept: an edit, and a delete', async () => {
     await boot()
     await loaded('tasks')

@@ -703,3 +703,27 @@ describe('saving an edit form (saveEdit)', () => {
     expect(db('foods')[0]).toMatchObject({ name: 'My idli', kcal: 60, notes: 'from the phone' })
   })
 })
+
+describe('adding a record from a form (addRow)', () => {
+  const ID = '22222222-2222-4222-8222-222222222222'
+  const goal = { name: 'Bike', target_paise: 5000000 }
+  it('saved again under the same id, because the answer got lost, it is one row, as it was saved last', async () => {
+    await api.addRow('savings_goals', ID, goal)
+    const update = vi.spyOn(store, 'update')
+    expect(await api.addRow('savings_goals', ID, { ...goal, name: 'Red bike' })).toMatchObject({ id: ID, name: 'Red bike' })
+    expect(db('savings_goals').map((g) => g.name)).toEqual(['Red bike'])
+    expect(update).toHaveBeenCalledTimes(1)
+  })
+  it('refused because of another record (a nap at the same time, added on another device): it says so, and that one stays as it is', async () => {
+    const nap = { log_date: TODAY, kind: 'nap', start_time: '13:00', end_time: '13:30', duration_minutes: 30 }
+    await adapter.insert('sleep_sessions', [nap])
+    await expect(api.addRow('sleep_sessions', ID, { ...nap, end_time: '14:00', duration_minutes: 60 })).rejects.toThrow('That record already exists.')
+    expect(db('sleep_sessions').map((s) => s.end_time)).toEqual(['13:30'])
+  })
+  it('any other refusal is told, and nothing is updated', async () => {
+    vi.spyOn(store, 'insert').mockRejectedValue(toAppError({ code: '23514', message: 'check' }))
+    const update = vi.spyOn(store, 'update')
+    await expect(api.addRow('savings_goals', ID, goal)).rejects.toThrow('One of the values is not allowed.')
+    expect(update).not.toHaveBeenCalled()
+  })
+})

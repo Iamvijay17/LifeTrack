@@ -5,6 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const server = vi.hoisted(() => ({ rows: [], online: true, other: null }))
+const locks = vi.hoisted(() => ({ closed: [], unlock: null }))
+vi.mock('@/features/security/useModuleLocks', () => ({ useModuleLocks: () => locks }))
 let onLine = true
 let AppError
 vi.mock('@/services/db', () => {
@@ -42,6 +44,7 @@ beforeEach(async () => {
   onLine = true
   server.rows = []
   server.online = true
+  Object.assign(locks, { closed: [], unlock: vi.fn() })
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => onLine })
   vi.resetModules()
   AppError = (await import('@/services/errors')).AppError
@@ -125,6 +128,24 @@ describe('sync indicators', () => {
     const entry = await screen.findByTestId('sync-entry')
     expect(entry).toHaveTextContent('Read')
     expect(entry).toHaveTextContent('Habit ticked, 24 Dec')
+  })
+
+  it('a change in a locked module is only said to be there, with a way to unlock it', async () => {
+    await mods.sync.start('u1')
+    await mods.store.load('transactions')
+    locks.closed = ['health', 'finance']
+    render(<Harness />)
+    go(false)
+    await act(() =>
+      mods.store.insert('transactions', { type: 'expense', amount_paise: 123400, category: 'Food', description: 'Secret lunch' }),
+    )
+    await userEvent.click(await screen.findByTestId('sync-pill'))
+    const entry = await screen.findByTestId('sync-entry')
+    expect(entry).toHaveTextContent('A change in Finance')
+    expect(document.body.textContent).not.toMatch(/Secret lunch|1,234|Food/)
+    await userEvent.click(within(entry).getByRole('button', { name: 'Unlock Finance' }))
+    expect(locks.unlock).toHaveBeenCalledWith('finance')
+    await waitFor(() => expect(screen.queryByTestId('sync-entry')).toBeNull()) // out of the way of the PIN pad
   })
 
   it('asks the person to choose when the same field changed on two devices, and keeps the server data until they do', async () => {

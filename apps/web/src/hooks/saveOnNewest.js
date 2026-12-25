@@ -36,14 +36,9 @@ export async function saveOnNewest(table, change, notLoaded) {
   )
 }
 
-/** The same for a list kept in one row of many (an application's preparation list). */
+/** The same for a list kept in one row of many (an application's preparation list). While a change to the row waits to be sent, the next one goes behind it. */
 export const changeRow = (table, id, change) =>
   inTurn(`${table} ${id}`, async (before) => {
     await before
-    return update(table, id, change(peek(table).find((r) => r.id === id)), {
-      newest: async () => {
-        const row = await db.get(table, id)
-        return change(row && sync.overlay(table, [row])[0]) // with what this device changed offline and has not sent yet
-      },
-    })
+    return update(table, id, change(peek(table).find((r) => r.id === id)), { newest: async () => change(await db.get(table, id)) })
   })

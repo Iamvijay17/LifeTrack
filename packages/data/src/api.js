@@ -40,6 +40,21 @@ export function createApi(store) {
     const patch = changedFields(table, edit.before, values)
     return Object.keys(patch).length ? store.update(table, edit.row.id, patch) : edit.row
   }
+  /**
+   * Add a row from a form. `id` is a fresh uuid made when the form opened. When the answer to a save gets lost, the person is told that it failed and saves
+   * again: under the same id that is the same row, as the form has it by then, and never a second one.
+   * @param {string} table
+   * @param {string} id
+   * @param {object} values
+   */
+  async function addRow(table, id, values) {
+    try { return await store.insert(table, { ...values, id }) }
+    catch (e) {
+      if (e?.code !== '23505') throw e
+      // The first one had arrived after all. Or nothing has this id, and what is there already is another record (a nap at the same time): then say that.
+      return store.update(table, id, values).catch((none) => { throw none?.code === 'PGRST116' ? e : none })
+    }
+  }
   const deleteRow = (table, id) => store.remove(table, id)
 
   // ------------------------------------------------------------------- tasks
@@ -809,5 +824,5 @@ export function createApi(store) {
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, copyBudgets, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, addRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, copyBudgets, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }

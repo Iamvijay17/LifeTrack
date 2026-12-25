@@ -1,9 +1,11 @@
 import { useState, useSyncExternalStore } from 'react'
-import { AlertTriangle, CloudOff, RefreshCw, Check, LogIn } from 'lucide-react'
+import { AlertTriangle, CloudOff, RefreshCw, Check, Lock, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
+import { moduleLabel, tableClosed } from '@lifetrack/core/moduleLocks'
 import { describeEntry, fieldLabel, showValue, timeAgo } from '@lifetrack/core/offlineDescribe'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
+import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { peek } from '@/hooks/store'
 import { cn } from '@/lib/utils'
 import { discard, resolve, retry, syncNow, useQueue, useSyncStatus } from '@/sync'
@@ -147,6 +149,25 @@ function Entry({ entry }) {
   )
 }
 
+/** A change in a module that is locked right now: where it is, and nothing about what it says. It cannot be sent before the unlocking either. */
+function LockedEntry({ module, onUnlock }) {
+  return (
+    <li
+      className="flex items-center justify-between gap-3 rounded-lg border border-border p-3"
+      data-testid="sync-entry"
+      data-status="locked"
+    >
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">A change in {moduleLabel(module)}</p>
+        <p className="text-xs text-muted-foreground">Locked. It is saved once you unlock it.</p>
+      </div>
+      <Button size="sm" variant="outline" aria-label={`Unlock ${moduleLabel(module)}`} onClick={onUnlock}>
+        <Lock className="h-4 w-4" /> Unlock
+      </Button>
+    </li>
+  )
+}
+
 function confirmDiscard(entry) {
   // Discarding is the one way a change can be lost, so it asks first.
   if (window.confirm('Discard this change? It will not be saved to your account and cannot be recovered.')) discard(entry.id)
@@ -156,6 +177,7 @@ export function SyncCenter() {
   const open = useOpen()
   const s = useSyncStatus()
   const queue = useQueue()
+  const { closed, unlock } = useModuleLocks()
   const [busy, setBusy] = useState(false)
   const run = async () => {
     setBusy(true)
@@ -198,9 +220,12 @@ export function SyncCenter() {
         )}
         {queue.length > 0 && (
           <ul className="space-y-2" aria-label="Changes not yet saved">
-            {queue.map((e) => (
-              <Entry key={e.id} entry={e} />
-            ))}
+            {queue.map((e) => {
+              const module = closed.find((key) => tableClosed([key], e.table))
+              if (!module) return <Entry key={e.id} entry={e} />
+              const ask = () => (openSyncCenter(false), unlock(module)) // the PIN pad is a dialog of its own
+              return <LockedEntry key={e.id} module={module} onUnlock={ask} />
+            })}
           </ul>
         )}
       </div>
