@@ -6,6 +6,7 @@ import { queryClient, store } from '../data/client'
 import { staleSince } from '../data/lostConnection'
 import { FreshOnly } from '../data/freshOnly'
 import { savedCopy } from '../data/savedCopyDevice'
+import { sync } from '../data/syncDevice'
 import { WaitingSheet, useSyncStatus } from '../features/sync/WaitingSheet'
 import { waitingLine } from '../features/sync/words'
 import { useSettings } from '../hooks/useSettings'
@@ -45,7 +46,7 @@ function Notice() {
   return (
     <>
       {waiting ? <Line text={waiting} hint="Shows the changes that are not saved yet" onPress={() => setList(true)} />
-        : old ? <Line text={`Can’t reach the server. ${old} Tap to try again.`} hint="Tries to load the latest data" onPress={() => { void store.refetchLoaded() }} /> : null}
+        : old ? <Line text={`Can’t reach the server. ${old} Tap to try again.`} hint="Tries to load the latest data" onPress={() => { sync.tryNow(); void store.refetchLoaded() }} /> : null}
       <WaitingSheet visible={list} onClose={() => setList(false)} note={old} />
     </>
   )

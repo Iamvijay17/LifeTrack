@@ -7,6 +7,23 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: a server that says nothing)
+- When the server took requests and never answered, the phone could stop loading and saving until you started the app again, also after the server was back. Now a request without an answer ends after a minute, and the app goes on.
+
+### Added (phone: LifeTrack opens without a connection)
+- **With no connection, LifeTrack now opens** and shows Home with the data it had last. Tick tasks and habits, and add tasks and expenses: they are saved when the connection is back.
+- **Only without an app lock.** With an app lock, or with single modules locked, it still needs a connection to open, because only your account knows whether it is unlocked.
+- A lock you switch on from another device, or signing this phone out from there, takes effect once LifeTrack reaches the server again.
+
+### Changed (phone: without a connection)
+- A page that cannot be loaded says so after 3 seconds. Before, it could take 40. It loads by itself when the connection is back.
+- Signing out without a connection works at once. Before, it could take half a minute.
+- After a lost connection, changes from your other devices show up by themselves again. Before, that sometimes took until you left the app and came back.
+- "Can't check your security settings": "Try again" shows that it is trying.
+
+### Fixed (web and phone: deleting your account)
+- When the connection dropped just after your account was deleted, the browser or phone stayed signed in to it. Now it is signed out in any case.
+
 ### Fixed (water and savings: added again after a lost connection, it counts once)
 - When the connection breaks just after a drink or money for a savings goal has arrived, the app says that it could not reach the server, and you add it again. That counted twice. Now the app looks first whether the last one is there, on web and phone.
 - Phone: a drink you answered from a reminder, and that waited for a connection, was added a second time by itself if the first try had arrived after all. Now it is there once.

@@ -67,10 +67,12 @@ describe('createSupabaseAuth', () => {
     await expect(createSupabaseAuth(offline).signOut()).resolves.toBeUndefined()
     expect(calls).toEqual(['global', 'local'])
   })
-  it('deleteAccount calls the RPC, then signs out (even if that sign-out fails); an RPC error stops before signing out', async () => {
-    const c = mkClient({ auth: { signOut: async () => { throw new Error('already gone') } } })
+  it('deleteAccount calls the RPC, then signs this device out (even if that fails); an RPC error stops before signing out', async () => {
+    const signOut = vi.fn(async () => { throw new Error('already gone') })
+    const c = mkClient({ auth: { signOut } })
     await expect(createSupabaseAuth(c).deleteAccount()).resolves.toBeUndefined()
     expect(c.rpc).toHaveBeenCalledWith('delete_my_account')
+    expect(signOut.mock.calls).toEqual([[{ scope: 'local' }]]) // the one that does not need the server
     const failing = mkClient({ top: { rpc: async () => ({ error: { message: 'not authenticated' } }) } })
     await expect(createSupabaseAuth(failing).deleteAccount()).rejects.toThrow('not authenticated')
     expect(failing.auth.signOut).not.toHaveBeenCalled()

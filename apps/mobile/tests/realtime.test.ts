@@ -69,6 +69,24 @@ describe('realtime sync timing', () => {
     expect(db.subscribe).toHaveBeenCalledTimes(2)
   })
 
+  it('or when the connection is back, unless the channel is still there, is about to be opened, or the app has left the screen', () => {
+    const { rt, db, handlers } = setup()
+    rt.reconnect()
+    rt.start(); rt.reconnect()
+    expect(db.subscribe).not.toHaveBeenCalled() // the first screen still gets the network first
+    vi.advanceTimersByTime(REALTIME_DEFAULTS.firstConnectDelayMs)
+    rt.reconnect()
+    expect(db.subscribe).toHaveBeenCalledTimes(1)
+    for (let i = 0; i < REALTIME_DEFAULTS.maxFailures; i++) handlers[0].onStatus!('TIMED_OUT')
+    rt.reconnect(); rt.reconnect()
+    expect(db.subscribe).toHaveBeenCalledTimes(2)
+    for (let i = 1; i < REALTIME_DEFAULTS.maxFailures; i++) handlers[1].onStatus!('TIMED_OUT') // counted from the start again
+    rt.reconnect()
+    expect(db.subscribe).toHaveBeenCalledTimes(2)
+    rt.stop(); rt.reconnect()
+    expect(db.subscribe).toHaveBeenCalledTimes(2)
+  })
+
   it('a success in between resets the failure count', () => {
     const { rt, handlers, closed } = setup()
     rt.start(); vi.advanceTimersByTime(REALTIME_DEFAULTS.firstConnectDelayMs)

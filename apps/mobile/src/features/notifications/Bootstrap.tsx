@@ -44,7 +44,7 @@ const markRead = (data: unknown) => {
 export function NotificationsBootstrap() {
   const router = useRouter()
   const { settings, row } = useSettings()
-  const { rows } = useTable<Row & { read_at: string | null }>('notifications')
+  const { rows, loading, error } = useTable<Row & { read_at: string | null }>('notifications')
   const prefs = useRef(settings.notification_prefs)
   prefs.current = settings.notification_prefs
   useSettleSources()
@@ -95,8 +95,10 @@ export function NotificationsBootstrap() {
   }, [router])
 
   // App icon badge = what is unread in the inbox: a snoozed or dismissed one does not count, and a snoozed one counts again when it is due.
+  // Until the inbox has been loaded, which needs a connection, it stays as it is.
   const unread = countUnread(rows, useNow(30_000))
-  useEffect(() => { Notifications.setBadgeCountAsync(unread).catch(() => {}) }, [unread])
+  const known = !loading && !error
+  useEffect(() => { if (known) Notifications.setBadgeCountAsync(unread).catch(() => {}) }, [known, unread])
 
   // Fallback: if the server job is not running, turn due reminders into notifications from the app. It waits a short grace
   // period so the server (which also sends the push) always goes first. Idempotent via the notification dedupe key.

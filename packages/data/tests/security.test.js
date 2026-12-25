@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { classifyError } from '@lifetrack/core/offlineSync'
 import {
   createSupabaseAuth,
   createSupabaseSecurity,
@@ -164,6 +165,22 @@ describe('errors', () => {
       .getState()
       .catch((x) => x)
     expect(off.isNetwork).toBe(true)
+  })
+  it("a gateway's error page is no answer to the question, unlike a refusal by the database", async () => {
+    const page = { message: '<html><h1>502 Bad Gateway</h1></html>' }
+    const ask = (answer) => createSupabaseSecurity(mk({ rpc: async () => answer })).getState().catch((x) => x) // prettier-ignore
+    expect(classifyError(await ask({ data: null, error: page, status: 502 }))).toBe('transient')
+    expect(classifyError(await ask({ data: null, error: { message: 'permission denied', code: '42501' }, status: 403 }))).toBe('permanent')
+  })
+  it('the question about the lock can be cut off by whoever is asking', async () => {
+    const cut = new AbortController()
+    const signals = []
+    const sb = mk()
+    sb.rpc.mockImplementation(() => ({ abortSignal: async (signal) => { signals.push(signal); return { data: { locked: true }, error: null } } })) // prettier-ignore
+    const s = createSupabaseSecurity(sb)
+    expect((await s.getState({ signal: cut.signal })).locked).toBe(true)
+    expect((await s.unlockAfterLogin({ signal: cut.signal })).locked).toBe(true)
+    expect(signals).toEqual([cut.signal, cut.signal])
   })
 })
 

@@ -4,7 +4,8 @@
 //  - it waits a few seconds before the first connection, so the websocket and its ~100 table bindings do not compete with the first screen's data;
 //  - a burst of events for one table (a batch insert, or the echo of this phone's own write) is one refetch, not one per event;
 //  - the connect, the foreground and TanStack's focus refetch all want "catch up" at the same moment: tables fetched a moment ago are skipped;
-//  - a channel the server keeps refusing is given up on (until the next foreground) instead of being retried for ever with the full payload.
+//  - a channel the server keeps refusing is given up on (until the next foreground, or until the connection is back) instead of being retried for ever with
+//    the full payload.
 
 export interface RealtimeStore {
   invalidate(table: string): unknown
@@ -41,7 +42,7 @@ export function createRealtime(deps: RealtimeDeps) {
   const onStatus = (status: string) => {
     if (status === 'SUBSCRIBED') { failures = 0; deps.store.refetchLoaded(o.freshMs) }
     else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-      // supabase-js reconnects by itself, each time with every binding. After a few refusals stop: the next foreground tries again.
+      // supabase-js reconnects by itself, each time with every binding. After a few refusals stop: the next foreground or connection tries again.
       if (++failures >= o.maxFailures) { off?.(); off = undefined }
     }
   }
@@ -71,6 +72,12 @@ export function createRealtime(deps: RealtimeDeps) {
         connect()
         deps.store.refetchLoaded(o.freshMs) // events were missed while the socket was suspended
       }
+    },
+    /** The server can be reached again: a channel that was given up on meanwhile is opened anew. */
+    reconnect() {
+      if (!running || off || connectTimer) return
+      failures = 0
+      connect()
     },
     /** Sockets are suspended in the background. */
     stop() { running = false; disconnect() },

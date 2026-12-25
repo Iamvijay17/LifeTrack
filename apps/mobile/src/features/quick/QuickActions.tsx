@@ -4,6 +4,7 @@ import { useRouter } from 'expo-router'
 import { QUICK_KINDS } from '@lifetrack/core/dashboard'
 import { parseStudyTarget } from '@lifetrack/core/learning'
 import { api } from '../../data/client'
+import { FreshOnly } from '../../data/freshOnly'
 import { useTable } from '../../data/useTable'
 import { useTables } from '../../hooks/useTables'
 import { useHealthLogs } from '../health/useHealthLogs'
@@ -47,13 +48,13 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
   const { colors } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
-  const { data, loading } = useTables('habits', 'habit_logs')
+  const { data, loading, error } = useTables('habits', 'habit_logs')
   const [toggle, pending] = useAction((id: string, done: boolean) => api.setHabitStatus(id, today, done ? null : 'done'))
   const list: any[] = (habitStats(data.habits, data.habit_logs, today, settings.week_starts_on) as any[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
   return (
     <Sheet visible title="Complete habits" onClose={onClose}>
       <Txt muted>Tap to check in for today.</Txt>
-      {loading ? <Txt muted>Loading…</Txt> : list.length === 0 ? <Txt muted style={{ textAlign: 'center' }}>No habits due today. 🎉</Txt> : list.map((s) => {
+      {loading ? <Txt muted>Loading…</Txt> : error ? <Txt muted>{error.message}</Txt> : list.length === 0 ? <Txt muted style={{ textAlign: 'center' }}>No habits due today. 🎉</Txt> : list.map((s) => {
         const done = s.today?.status === 'done'
         return <Button key={s.habit.id} title={`${done ? '✓ ' : '○ '}${s.habit.name}`} variant={done ? 'primary' : 'ghost'} disabled={pending} onPress={() => toggle(s.habit.id, done)} />
       })}
@@ -75,21 +76,29 @@ function WorkoutQuick({ onClose }: { onClose: () => void }) {
   return <WorkoutForm visible workout={null} sets={[]} routines={data.routines} library={data.exercises} today={today} date={today} routineId={null} onClose={onClose} />
 }
 
+function NewEntry({ kind, onClose }: { kind: QuickKind; onClose: () => void }) {
+  const today = useToday()
+  if (kind === 'task') return <TaskForm visible task={null} defaultDate={today} onClose={onClose} />
+  if (kind === 'expense') return <TransactionForm visible txn={null} defaultType="expense" today={today} onClose={onClose} />
+  if (kind === 'application') return <ApplicationForm visible app={null} defaultStatus="interested" today={today} onClose={onClose} />
+  return null
+}
+
 /** Opens the same forms the full screens use, from anywhere. Each is mounted only while open so its tables load on demand. */
 export function QuickActionsProvider({ children }: { children: ReactNode }) {
   const [kind, setKind] = useState<QuickKind | null>(null)
-  const today = useToday()
   const close = useCallback(() => setKind(null), [])
   const value = useMemo(() => ({ open: setKind }), [])
   return (
     <Ctx.Provider value={value}>
       {children}
-      {kind === 'task' ? <TaskForm visible task={null} defaultDate={today} onClose={close} /> : null}
-      {kind === 'expense' ? <TransactionForm visible txn={null} defaultType="expense" today={today} onClose={close} /> : null}
-      {kind === 'application' ? <ApplicationForm visible app={null} defaultStatus="interested" today={today} onClose={close} /> : null}
+      {/* These may go by the rows saved on this phone, as Home does: a new entry opens on no stored row, and habits are only ticked. */}
+      <FreshOnly.Provider value={false}>
+        {kind ? <NewEntry kind={kind} onClose={close} /> : null}
+        {kind === 'habit' ? <HabitQuick onClose={close} /> : null}
+      </FreshOnly.Provider>
       {kind === 'water' ? <WaterQuick onClose={close} /> : null}
       {kind === 'study' ? <StudyStart onClose={close} /> : null}
-      {kind === 'habit' ? <HabitQuick onClose={close} /> : null}
       {kind === 'workout' ? <WorkoutQuick onClose={close} /> : null}
     </Ctx.Provider>
   )

@@ -1,14 +1,18 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { errorToShow, failedTables, staleSince } from '../src/data/lostConnection'
+import { toAppError } from '@lifetrack/data'
+import { UNREACHABLE, errorToShow, failedTables, staleSince } from '../src/data/lostConnection'
 
 const offline = new Error('Network request failed')
+const failed = new Error('Something went wrong')
 const refused = Object.assign(new Error('No permission'), { code: '42501' })
 
 describe('errorToShow', () => {
   it.each([
     ['nothing went wrong', { data: [], error: null }, null],
-    ['a first load that failed', { data: undefined, error: offline }, offline],
+    ['a first load that failed', { data: undefined, error: failed }, failed],
+    ['a first load without a connection', { data: undefined, error: offline }, UNREACHABLE],
+    ['the same, already in words that are meant for a save', { data: undefined, error: toAppError(offline) }, UNREACHABLE],
     ['a refresh that failed for lack of a connection: the rows stay', { data: [], error: offline }, null],
     ['a table the server refuses, also when there were rows', { data: [], error: refused }, refused],
   ])('%s', (_name, q, want) => expect(errorToShow(q)).toBe(want))

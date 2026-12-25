@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createConnection } from '../src/data/connection'
+import { toAppError } from '@lifetrack/data'
+import { whileReachable } from '../src/data/ask'
+import { createConnection, NO_ANSWER_MS } from '../src/data/connection'
 import { createDownloads } from '../src/data/downloads'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -15,7 +17,7 @@ describe('is the server there', () => {
     const fetch = c.watched(send)
     expect(c.isDown()).toBe(false)
     expect(await fetch('u', { method: 'GET' })).toBe('200')
-    expect(send).toHaveBeenCalledWith('u', { method: 'GET' })
+    expect(send).toHaveBeenCalledWith('u', { method: 'GET', signal: expect.any(AbortSignal) })
     await expect(fetch('u')).rejects.toThrow('fetch failed')
     await expect(fetch('u')).rejects.toThrow('fetch failed')
     expect(c.isDown()).toBe(true)
@@ -33,6 +35,32 @@ describe('is the server there', () => {
     await expect(fetch('u', { signal: new AbortController().signal })).rejects.toThrow()
     expect(c.isDown()).toBe(true)
   })
+  it('a request that the server takes and never answers is cut off after a while, and counts as no connection', async () => {
+    const c = createConnection()
+    // The phone's network: a request ends with an answer or when it is cut off, and until then it is one of the five that Android allows.
+    let busy = 0
+    const silent = (_: unknown, init: { signal: AbortSignal }) => new Promise((_ok, no) => {
+      busy++
+      init.signal.addEventListener('abort', () => { busy--; no(new Error('Aborted')) })
+    })
+    const all = Promise.allSettled(Array.from({ length: 5 }, () => c.watched(silent)('u')))
+    await vi.advanceTimersByTimeAsync(NO_ANSWER_MS - 1)
+    expect([busy, c.isDown()]).toEqual([5, false])
+    await vi.advanceTimersByTimeAsync(1)
+    expect([busy, c.isDown()]).toEqual([0, true])
+    for (const r of await all) expect(toAppError((r as PromiseRejectedResult).reason).isNetwork).toBe(true) // the person reads "Can't reach the server"
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('a request can still be cut off by its caller while it is on its way, and nothing is left behind', async () => {
+    const c = createConnection()
+    const caller = new AbortController()
+    const fetch = c.watched((_: unknown, init: { signal: AbortSignal }) => new Promise((_ok, no) => { init.signal.addEventListener('abort', () => no(new Error('Aborted'))) }))
+    const cut = expect(fetch('u', { signal: caller.signal })).rejects.toThrow('Aborted')
+    caller.abort()
+    await cut
+    expect(c.isDown()).toBe(false)
+    expect(vi.getTimerCount()).toBe(0)
+  })
   it('waiting ends with the work, when the connection goes, or when it takes too long', async () => {
     const c = createConnection()
     const forever = new Promise<string>(() => {})
@@ -49,6 +77,60 @@ describe('is the server there', () => {
     expect(await slow).toBeUndefined()
     expect(await c.whileUp(Promise.resolve('done'), 1000)).toBe('done')
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('a download while the server is out of reach', () => {
+  const forever = new Promise<string>(() => {})
+  /** What has become of it so far. */
+  const follow = (work: Promise<string>) => {
+    const end = { is: 'waiting' }
+    work.then((v) => { end.is = v }, (e) => { end.is = e.isNetwork ? 'no connection' : e.message })
+    return end
+  }
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  it('gives what the work gives, and nothing is left behind', async () => {
+    const c = createConnection()
+    c.lost()
+    expect(await whileReachable(c, Promise.resolve('rows'))).toBe('rows')
+    await expect(whileReachable(c, Promise.reject(new Error('refused')))).rejects.toThrow('refused')
+    c.reached()
+    c.lost()
+    expect(vi.getTimerCount()).toBe(0)
+  })
+  it('is given up after 3 seconds when that was known from the start', async () => {
+    const c = createConnection()
+    c.lost()
+    const end = follow(whileReachable(c, forever))
+    await pass(2_999)
+    expect(end.is).toBe('waiting')
+    await pass(1)
+    expect(end.is).toBe('no connection')
+  })
+  it('after 10 when the connection goes meanwhile, and never while it is there or comes back in time', async () => {
+    const c = createConnection()
+    const end = follow(whileReachable(c, forever))
+    await pass(600_000)
+    c.lost()
+    await pass(9_999)
+    c.reached()
+    await pass(600_000)
+    expect(end.is).toBe('waiting')
+    c.lost()
+    await pass(9_999)
+    expect(end.is).toBe('waiting')
+    await pass(1)
+    expect(end.is).toBe('no connection')
+  })
+  it('known to be gone, but it comes back in time', async () => {
+    const c = createConnection()
+    c.lost()
+    const end = follow(whileReachable(c, forever))
+    await pass(2_000)
+    c.reached()
+    await pass(600_000)
+    expect(end.is).toBe('waiting')
   })
 })
 
