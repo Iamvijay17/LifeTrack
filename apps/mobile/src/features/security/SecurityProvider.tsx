@@ -9,6 +9,7 @@ import { normalizeModules, tableClosed, tablesOf } from '@lifetrack/core/moduleL
 import { ask } from '../../data/ask'
 import { queryClient } from '../../data/client'
 import { connection } from '../../data/connection'
+import { UNREACHABLE } from '../../data/lostConnection'
 import { savedCopy } from '../../data/savedCopyDevice'
 import { sync } from '../../data/syncDevice'
 import { signOutCleanly } from '../../lib/signOut'
@@ -57,7 +58,6 @@ const inert = { subscribe: () => () => {}, getSnapshot: () => UNCONFIGURED }
 
 /** A question about the lock without an answer after this long is given up, and counts as no connection. */
 const ANSWER_WITHIN_MS = 20_000
-const NO_CONNECTION = "Can't reach the server. Check your internet connection."
 
 /** Everything the lock needs that touches the device, built once. */
 function build() {
@@ -75,7 +75,7 @@ function build() {
     signOut: signOutCleanly,
     isNotInstalled,
     isSessionEnded,
-    errorMessage: (e) => { const { isNetwork, message } = toAppError(e); return isNetwork ? NO_CONNECTION : message },
+    errorMessage: (e) => (toAppError(e).isNetwork ? UNREACHABLE : toAppError(e)).message,
     memory: lastAnswer,
     connection,
     keyboardVisible: () => Keyboard.isVisible(),

@@ -2,6 +2,7 @@ import { AppState } from 'react-native'
 import { QueryClient, focusManager, isCancelledError } from '@tanstack/react-query'
 import { createApi } from '@lifetrack/data'
 import { createQueryStore, type DbAdapter, type Row } from './queryStore'
+import { whileReachable } from './ask'
 import { connection } from './connection'
 import { createDownloads } from './downloads'
 import { failedTables } from './lostConnection'
@@ -14,7 +15,7 @@ import { db } from '../lib/supabase'
 // A screen shows cached rows at once and re-pulls them in the background only if they are older than staleTime. Each re-pull is a whole-table download, so on
 // a slow phone 30 s meant almost every screen visit started one. Realtime, the foreground catch-up and the app's own writes keep the cache current meanwhile.
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: shouldRetry, staleTime: 120_000, refetchOnReconnect: true } },
+  defaultOptions: { queries: { retry: (n, e) => !connection.isDown() && shouldRetry(n, e), staleTime: 120_000, refetchOnReconnect: true } },
 })
 // A table stays as long as the app runs: a page that was opened once can be opened again, and added to, when the connection has gone.
 queryClient.setQueryDefaults(['table'], { gcTime: Infinity })
@@ -39,8 +40,9 @@ queryClient.getQueryCache().subscribe((e) => {
 
 const lister = createTableLister<Row>((t) => (db as unknown as DbAdapter).list(t))
 const downloads = createDownloads()
+const firstLoad = createFirstLoad(downloads.watched(lister), savedCopy)
 /** Every table read goes through here (hooks and store alike): a table the database does not have is asked for once, not on every screen visit. */
-export const listTable = Object.assign(createFirstLoad(downloads.watched(lister), savedCopy), { missing: lister.missing })
+export const listTable = Object.assign((table: string) => whileReachable(connection, firstLoad(table)), { missing: lister.missing })
 export const store = createQueryStore({ ...(db as unknown as DbAdapter), list: listTable }, queryClient, savedCopy, sync, downloads)
 sync.onConfirmed(store.confirmed)
 // The server answers again: what the screens could not load is asked for, without a tap.
