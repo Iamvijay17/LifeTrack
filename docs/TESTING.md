@@ -24,8 +24,8 @@ run the commands to get live results.
 | Security: real browser incl. a WebAuthn virtual authenticator | Playwright | `apps/web/e2e/security*.spec.js` | 2 | 20 |
 | Device keys: migration 0014 (the phone's biometric keys) | Vitest + PGlite | `supabase/tests/pglite/deviceKeys.test.ts` | 1 | 58 |
 | Device keys: verifier, `device-key` function decisions, client API | Vitest + a software phone (OpenSSL) | `packages/core/tests/device-key*.test.js`, `packages/data/tests/deviceKeys.test.js` | 3 | 56 |
-| Mobile app lock: signer, device-key service against the real function logic, rules, controller, opening without a connection | Vitest (fake clock, fake server) | `apps/mobile/tests/{ecdsa,deviceKey,lockPolicy,lockController,lastAnswer,storedSession}.test.ts` | 6 | 186 |
-| Mobile app lock: root Gate, lock screen, PIN pad, Security screen, notification remount, the whole app without a connection | jest-expo + RN Testing Library | `apps/mobile/tests-rn/{gate,lockScreen,securityScreen,notificationBootstrap,openOffline}.test.tsx` | 5 | 80 |
+| Mobile app lock: signer, device-key service against the real function logic, rules, controller, opening without a connection | Vitest (fake clock, fake server) | `apps/mobile/tests/{ecdsa,deviceKey,lockPolicy,lockController,lastAnswer,storedSession}.test.ts` | 6 | 188 |
+| Mobile app lock: root Gate, lock screen, PIN pad, Security screen, notification remount, the whole app without a connection | jest-expo + RN Testing Library | `apps/mobile/tests-rn/{gate,lockScreen,securityScreen,notificationBootstrap,openOffline}.test.tsx` | 5 | 85 |
 | Mobile app lock: Android and iOS Hermes bundles | `expo export --platform android --platform ios` | `apps/mobile` | — | builds |
 | Database: RLS over the real HTTP API | Vitest | `supabase/tests/api` | 1 | part of 39 |
 | Edge Function | `deno test` | `supabase/functions/send-reminders/index.test.ts` | 1 | 4 |

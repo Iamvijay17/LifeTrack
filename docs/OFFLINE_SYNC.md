@@ -221,7 +221,7 @@ be ticked or added there waits like any other change. Everybody else gets "Can't
 | `lib/storedSession.ts` | Who is signed in, read from the phone at once. An hour after the last renewal the sign-in library first tries to renew it, for 25 seconds without a connection, and then says that nobody is signed in |
 
 - **It stays closed** when there was a lock (of the whole app or of single modules), when the server has never answered for this account on this phone, when somebody
-  else used the phone last, after signing out, and when the entry cannot be read. An answer that is not about the lock (a refusal, a sign-in that is not accepted) never
+  else used the phone last, after signing out or deleting the account, and when the entry cannot be read. An answer that is not about the lock (a refusal, a sign-in that is not accepted) never
   opens it either: only no answer at all does, or a server that is out of order (5xx).
 - **How soon:** at once when there is no connection, and after 5 seconds when the answer is slow.
 - **The server is asked again** when any request gets an answer, when the app comes back to the screen, on "Try now" or a tap on the line at the bottom, and by itself after
@@ -249,8 +249,9 @@ be ticked or added there waits like any other change. Everybody else gets "Can't
   waits, the order of saves, another device's changes, the app closed and opened again, another person, the lock, a full disk.
 - `connection.test.ts`, `waiting.test.ts` (the files: a crash at every step, damage, a key that is gone), `syncWords.test.ts`, `queryStore.test.ts`, `savedCopy.test.ts`.
 - `lockController.test.ts` (block "without a connection") and `lastAnswer.test.ts` – when the app opens without an answer, when it does not, and what the first answer does.
-  `storedSession.test.ts` – who is signed in, with the real sign-in library and a sign-in that has run out.
+  `storedSession.test.ts` – who is signed in, with the real sign-in library: a sign-in that has run out, signing out and deleting the account while the connection goes.
 - `apps/mobile/tests-rn/openOffline.test.tsx` – the whole app, from its root to Home, opened without a connection: with no lock, with a lock at the last answer, never
-  answered, another account before, signed out in between, and a lock that is found when the connection is back.
+  answered, another account before (which sees nothing of the first one's copy), signed out or the account deleted in between, and a lock that is found when the
+  connection is back.
 - `apps/mobile/tests-rn/waitingChanges.test.tsx` – the line, the list, the choices and the questions before leaving, drawn for real; `lockScreen` and `securityScreen` for the
   other places that sign out.

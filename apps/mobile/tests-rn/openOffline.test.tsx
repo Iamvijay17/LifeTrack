@@ -26,7 +26,11 @@ jest.mock('../src/lib/supabase', () => {
     db: new Proxy(server.db, { get: (db: any, name: string) => (table: string, ...args: any[]) => (name === 'list' && mockHanging.has(table) ? new Promise(() => {}) : watched(db[name])(table, ...args)) }),
     storedSession: { read: async () => mockPhone.signedIn, remove: async () => { mockPhone.signedIn = null }, renewAgain: () => {} },
     supabase: { auth: { startAutoRefresh: () => {}, stopAutoRefresh: () => {} } },
-    authService: { getSession: async () => null, onChange: (cb: any) => { mockPhone.tell = cb; return () => {} } },
+    authService: {
+      getSession: async () => null,
+      onChange: (cb: any) => { mockPhone.tell = cb; return () => {} },
+      deleteAccount: async () => { mockPhone.signedIn = null; mockPhone.tell('SIGNED_OUT', null) }, // what the library does: tests/storedSession.test.ts
+    },
   }
 })
 jest.mock('../src/lib/security', () => {
@@ -91,6 +95,7 @@ import { useSecurity } from '../src/features/security/SecurityProvider'
 import { sync } from '../src/data/syncDevice'
 import { useTable } from '../src/data/useTable'
 import { QuickActionsProvider } from '../src/features/quick/QuickActions'
+import { AccountSection } from '../src/features/settings/parts'
 import { DataGate } from '../src/ui/controls'
 import { SavedCopyNotice } from '../src/ui/SavedCopyNotice'
 
@@ -135,6 +140,8 @@ async function close() {
 const home = () => screen.queryByText('Customize') !== null
 const closed = () => screen.queryByText("Can't check your security settings") !== null
 const lockScreen = () => screen.queryByLabelText('LifeTrack is locked') !== null
+/** What this phone keeps about who used it: what is known about the lock, the copy and its key. */
+const kept = () => [...mockKeys.keys(), ...mockDisk.keys()]
 /** The last one with this name: a form lies over the screen it was opened from. */
 const press = (name: string | RegExp) => act(async () => { await fireEvent.press(screen.getAllByRole('button', { name }).at(-1)!) })
 const tick = (name: string) => act(async () => { await fireEvent.press(screen.getAllByLabelText(name)[0]!) })
@@ -280,8 +287,11 @@ describe('stays closed without a connection', () => {
   it('when this person signed out on this phone in between', async () => {
     await start()
     expect(home()).toBe(true)
+    expect(kept().length).toBeGreaterThan(1)
     await act(async () => { mockPhone.tell('SIGNED_OUT', null) })
     expect(screen.getByText('Sign in')).toBeTruthy()
+    await wait()
+    expect(kept()).toEqual([])
     server.online = false
     await act(async () => { mockPhone.tell('SIGNED_IN', person('u1')) }) // and the connection goes right after signing in again
     await wait()
@@ -289,4 +299,41 @@ describe('stays closed without a connection', () => {
     await close()
     await offline()
   }, 20_000)
+  it('when the account was deleted on this phone', async () => {
+    Extra = AccountSection
+    await start()
+    expect(home()).toBe(true)
+    expect(kept().length).toBeGreaterThan(1)
+    await press('Delete account…')
+    await fireEvent.changeText(screen.getByLabelText(/^Type .* to confirm$/), 'DELETE')
+    await press('Delete everything')
+    await waitFor(() => expect(screen.getByText('Sign in')).toBeTruthy())
+    await wait()
+    expect(kept()).toEqual([])
+    await close()
+    await offline()
+  }, 20_000)
 })
+
+it('nobody sees the data of the person who used this phone before, with or without a connection', async () => {
+  const theirs = () => screen.queryAllByText('Water plants').length > 0
+  await start('u1')
+  expect([home(), theirs()]).toEqual([true, true])
+  await close()
+  await start('u2', { online: false })
+  expect([home(), closed(), theirs()]).toEqual([false, true, false])
+  await close()
+  TABLES.forEach((t) => mockHanging.add(t))
+  await start('u2') // their own rows are still on their way, and nothing else takes their place
+  expect(theirs()).toBe(false)
+  await close()
+  mockHanging.clear()
+  await start('u2')
+  expect([home(), theirs()]).toEqual([true, false])
+  await close()
+  await start('u2', { online: false }) // the server has said "no app lock" about this one as well
+  expect([home(), theirs()]).toEqual([true, false])
+  await close()
+  await start('u1', { online: false }) // and the first one's data has gone from the phone with the other sign-in
+  expect([home(), closed(), theirs()]).toEqual([false, true, false])
+}, 20_000)

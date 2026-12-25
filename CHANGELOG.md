@@ -18,6 +18,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - After a lost connection, changes from your other devices show up by themselves again. Before, that sometimes took until you left the app and came back.
 - "Can't check your security settings": "Try again" shows that it is trying.
 
+### Fixed (web and phone: deleting your account)
+- When the connection dropped just after your account was deleted, the browser or phone stayed signed in to it. Now it is signed out in any case.
+
 ### Fixed (phone: saved again after a lost connection, a record is there once)
 - When the connection breaks just after a save has arrived, the app says that it could not reach the server, and you save again. That added the record a second time. Now it is the same one, as you saved it last. This is for a bill, recurring rule, savings goal, food of your own, job application, interview and preparation item. (Transactions, food entries and naps are kept on the phone by themselves and sent once, since 2.9.54.)
 

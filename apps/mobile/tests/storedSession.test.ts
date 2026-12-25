@@ -15,7 +15,7 @@ const signIn = (exp: number, name: string) => ({ access_token: `${b64({ alg: 'HS
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 
 /** The app being opened on a phone that keeps `entries`. */
-function open(entries: Map<string, string>, net: { online: boolean; rejected?: boolean; asked: string[] }) {
+function open(entries: Map<string, string>, net: { online: boolean; rejected?: boolean; asked: string[]; last?: string; then?: () => Promise<Response> }) {
   const storage = createChunkedStorage({ getItemAsync: async (k) => entries.get(k) ?? null, setItemAsync: async (k, v) => void entries.set(k, v), deleteItemAsync: async (k) => void entries.delete(k) })
   const client = createSupabaseClient({
     url: 'https://abc.supabase.co', anonKey: 'PUBLIC', auth: { storage, detectSessionInUrl: false, flowType: 'pkce' },
@@ -24,6 +24,7 @@ function open(entries: Map<string, string>, net: { online: boolean; rejected?: b
         const path = new URL(String(url)).pathname
         net.asked.push(path)
         if (!net.online) throw new TypeError('Network request failed')
+        if (net.then && net.asked.includes(net.last!) && path !== net.last) return net.then()
         if (path === '/auth/v1/token') return net.rejected ? json({ code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' }, 400) : json(signIn(secs() + HOUR, 'RENEWED'))
         if (path === '/auth/v1/user') return json(signIn(0, '').user)
         if (path === '/auth/v1/logout') return new Response(null, { status: 204 })
@@ -180,6 +181,21 @@ describe('the sign-in on this phone', () => {
     await pass(120)
     expect(app.news.at(-1)).toBe('signed out')
     expect(await app.stored.read()).toBeNull()
+    app.close()
+  })
+  it.each([
+    ['breaks off', async () => { throw new TypeError('Network request failed') }],
+    ['goes quiet', () => new Promise<Response>(() => {})],
+  ])('deleting the account takes it off the phone, also when the connection %s right after that', async (_, then) => {
+    const { entries, net } = await signedIn(60)
+    const app = open(entries, net)
+    await pass(1)
+    Object.assign(net, { last: '/rest/v1/rpc/delete_my_account', then })
+    void app.auth.deleteAccount()
+    await pass(1)
+    expect(net.asked).toContain('/rest/v1/rpc/delete_my_account')
+    expect(app.news.at(-1)).toBe('signed out')
+    expect(entries.size).toBe(0)
     app.close()
   })
   it('after a failed renewal the library waits a minute; "renew again" ends that', async () => {
