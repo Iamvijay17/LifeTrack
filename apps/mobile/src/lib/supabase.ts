@@ -1,6 +1,7 @@
 import * as SecureStore from 'expo-secure-store'
 import * as Linking from 'expo-linking'
 import { createSupabaseAdapter, createSupabaseAuth, createSupabaseClient, hasCredentials } from '@lifetrack/data'
+import { connection } from '../data/connection'
 import { createChunkedStorage } from './chunkedStorage'
 
 // PUBLIC values only (inlined at build time). Authorisation is enforced by Row Level Security, never by the client.
@@ -8,6 +9,9 @@ const url = process.env.EXPO_PUBLIC_SUPABASE_URL
 const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
 
 export const isConfigured = hasCredentials(url, anonKey)
+
+/** Every request goes through here, so the app knows at once when one gets no answer (data/connection.ts). */
+const send = connection.watched((input, init) => fetch(input, init))
 
 export const supabase = isConfigured
   ? createSupabaseClient({
@@ -19,10 +23,10 @@ export const supabase = isConfigured
       global: {
         fetch: (input: RequestInfo | URL, init?: RequestInit) => {
           const href = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-          if (!href.includes('/rest/v1/')) return fetch(input, init)
+          if (!href.includes('/rest/v1/')) return send(input, init)
           const headers = new Headers(init?.headers)
           headers.set('x-lifetrack-source', 'mobile')
-          return fetch(input, { ...init, headers })
+          return send(input, { ...init, headers })
         },
       },
     })

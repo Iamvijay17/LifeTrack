@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-
 const mockRefetch = jest.fn()
 const mockListeners = new Set<() => void>()
 const mockSince: { value: number | null; tell: () => void } = { value: null, tell: () => mockListeners.forEach((l) => l()) }
+const mockWaiting = { total: 0 }
 const mockPages: { tabs?: any; other?: any } = {}
 // A function declaration: the mocks below are lifted above everything else in the file.
 function mockProbe(name: string) {
@@ -23,6 +24,10 @@ jest.mock('expo-router', () => {
 jest.mock('react-native-safe-area-context', () => ({ ...require('react-native-safe-area-context/jest/mock').default, useSafeAreaInsets: () => ({ top: 24, bottom: 48, left: 0, right: 0 }) }))
 jest.mock('../src/data/client', () => ({ store: { refetchLoaded: () => mockRefetch() }, queryClient: { getQueryCache: () => ({ subscribe: () => () => {}, getAll: () => [] }) } }))
 jest.mock('../src/data/savedCopyDevice', () => ({ savedCopy: { subscribe: (l: () => void) => { mockListeners.add(l); return () => { mockListeners.delete(l) } }, offlineSince: () => mockSince.value } }))
+jest.mock('../src/data/syncDevice', () => {
+  const status = [0, 1].map((n) => ({ offline: false, sending: false, signIn: false, waiting: n, failed: 0, conflicts: 0, total: n }))
+  return { sync: { subscribe: (l: () => void) => { mockListeners.add(l); return () => { mockListeners.delete(l) } }, getStatus: () => status[mockWaiting.total] } }
+})
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: { timezone: 'Asia/Kolkata' } }) }))
 jest.mock('../src/providers/RealtimeSync', () => ({ RealtimeSync: () => null }))
 jest.mock('../src/providers/ThemeSync', () => ({ ThemeSync: () => null }))
@@ -69,4 +74,10 @@ it('pages end above the system navigation bar; the tabs leave that to their bar,
   expect(mockPages.tabs.paddingBottom).toBeUndefined()
   await act(async () => { mockSince.value = Date.parse('2026-12-24T03:30:00Z'); mockSince.tell() }) // the offline line now sits under the pages
   expect(mockPages.other.paddingBottom).toBe(0)
+  await act(async () => { mockSince.value = null; mockSince.tell() })
+  expect(mockPages.other.paddingBottom).toBe(48)
+  await act(async () => { mockWaiting.total = 1; mockSince.tell() }) // and so does the one about changes that wait
+  expect(mockPages.other.paddingBottom).toBe(0)
+  expect(screen.getByRole('button', { name: /1 change is waiting to be saved/ })).toBeOnTheScreen()
+  mockWaiting.total = 0
 })

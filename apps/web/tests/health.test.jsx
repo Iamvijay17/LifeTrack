@@ -485,10 +485,9 @@ describe('daily log water vs logged drinks', () => {
   it('deleting the day’s log keeps the water from drinks', async () => {
     mocks.confirm.mockResolvedValue(true)
     mocks.remove.mockResolvedValue(true)
-    mocks.addWater.mockResolvedValue({})
     render(form({ log: H({ water_ml: 900 }), drinksMl: 750 }))
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(mocks.addWater).toHaveBeenCalledWith(DAY, 750))
+    await waitFor(() => expect(mocks.saveHealth).toHaveBeenCalledWith(DAY, { water_ml: 750 }))
     expect(mocks.confirm.mock.calls[0][0].description).toMatch(/750 ml.*drinks/)
   })
   it('the water dialog shows the drinks too', () => {

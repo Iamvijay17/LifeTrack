@@ -34,7 +34,7 @@ Money is stored as integer paise, dates as `yyyy-MM-dd` strings in the user's ow
 | Food & Nutrition (293 built-in foods) | ✅ | Web and mobile; migrations 0009/0010 |
 | Exercise database (876 exercises, 1,746 photos; 3 exercises have none) | ✅ | Web and mobile |
 | Server-side reminder push | 🟡 | Written and unit-tested; never run against a live project (`README.md` "Honest status") |
-| Offline editing | ✅ web · ❌ mobile | The web queues changes; the phone's Home shows its saved copy until the server answers ([OFFLINE_SYNC.md](OFFLINE_SYNC.md)) |
+| Offline editing | ✅ web · ✅ everyday changes on mobile | Changes wait, encrypted, on the device and are sent when the connection is back ([OFFLINE_SYNC.md](OFFLINE_SYNC.md)); on the phone not yet tried on a real device |
 | Nutrition-aware scoring, barcode scan, meal plans | ❌ / 📋 | See [ROADMAP.md](ROADMAP.md) |
 | Admin console | ❌ | None exists, so there is no ADMIN_GUIDE |
 

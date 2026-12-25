@@ -8,7 +8,7 @@ Questions about using LifeTrack are answered in-app (Help & Support) and in [USE
 
 **Is there an AI assistant?** No. The product is deliberately "no AI, no estimation": reports, scores and analytics are sums, counts and averages of what you entered. None is planned in this repository.
 
-**Does it work offline?** No. It is online-first: offline you get a banner and writes fail visibly. The PWA caches only the app shell (and exercise photos once viewed).
+**Does it work offline?** Partly. Changes made without a connection wait, encrypted, on the device and are sent later. The web does this for nearly every change and opens every page it has shown before. The phone does it for everyday changes, on the pages that were open before the connection went. Water, savings deposits and workouts need a connection. See [OFFLINE_SYNC.md](OFFLINE_SYNC.md).
 
 **Who can see my data?** Only your account, enforced by database row-level security. There is no admin console, sharing, or analytics SDK ([SECURITY.md](SECURITY.md)). The project owner who runs the Supabase project can technically read the database.
 

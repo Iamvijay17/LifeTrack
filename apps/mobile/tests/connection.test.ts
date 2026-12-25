@@ -1,0 +1,81 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createConnection } from '../src/data/connection'
+import { createDownloads } from '../src/data/downloads'
+
+beforeEach(() => { vi.useFakeTimers() })
+afterEach(() => { vi.useRealTimers() })
+
+describe('is the server there', () => {
+  it('any answer says yes, no answer says no, and only a change is told', async () => {
+    const c = createConnection()
+    const news: boolean[] = []
+    const off = c.subscribe(() => news.push(c.isDown()))
+    const answers = [Promise.resolve('200'), Promise.reject(new TypeError('fetch failed')), Promise.reject(new TypeError('fetch failed')), Promise.resolve('502')]
+    const send = vi.fn(() => answers.shift()!)
+    const fetch = c.watched(send)
+    expect(c.isDown()).toBe(false)
+    expect(await fetch('u', { method: 'GET' })).toBe('200')
+    expect(send).toHaveBeenCalledWith('u', { method: 'GET' })
+    await expect(fetch('u')).rejects.toThrow('fetch failed')
+    await expect(fetch('u')).rejects.toThrow('fetch failed')
+    expect(c.isDown()).toBe(true)
+    expect(await fetch('u')).toBe('502') // a gateway with a problem is still an answer
+    expect(news).toEqual([true, false])
+    off()
+    c.lost()
+    expect(news).toHaveLength(2)
+  })
+  it('a request that was cut off on purpose says nothing', async () => {
+    const c = createConnection()
+    const fetch = c.watched(async () => { throw new Error('aborted') })
+    await expect(fetch('u', { signal: AbortSignal.abort() })).rejects.toThrow()
+    expect(c.isDown()).toBe(false)
+    await expect(fetch('u', { signal: new AbortController().signal })).rejects.toThrow()
+    expect(c.isDown()).toBe(true)
+  })
+  it('waiting ends with the work, when the connection goes, or when it takes too long', async () => {
+    const c = createConnection()
+    const forever = new Promise<string>(() => {})
+    expect(await c.whileUp(Promise.resolve('done'), 1000)).toBe('done')
+    await expect(c.whileUp(Promise.reject(new Error('refused')), 1000)).rejects.toThrow('refused')
+    const cut = c.whileUp(forever, 1000)
+    c.reached() // no news
+    c.lost()
+    expect(await cut).toBeUndefined()
+    expect(await c.whileUp(forever, 1000)).toBeUndefined() // known to be gone
+    c.reached()
+    const slow = c.whileUp(forever, 1000)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await slow).toBeUndefined()
+    expect(await c.whileUp(Promise.resolve('done'), 1000)).toBe('done')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('a download that was overtaken by a change', () => {
+  it('gets what was confirmed since it was asked for, in that order; one that began later does not', async () => {
+    const d = createDownloads()
+    const finish: ((rows: any[]) => void)[] = []
+    const list = d.watched(() => new Promise((r) => finish.push(r)))
+    const add = (id: string) => (rows: any[]) => [...rows.filter((r) => r.id !== id), { id, by: 'here' }]
+    d.confirmed('tasks', add('too early'))
+    const first = list('tasks')
+    d.confirmed('tasks', add('a'))
+    const second = list('tasks')
+    const other = list('notes')
+    d.confirmed('tasks', (rows) => rows.map((r) => ({ ...r, last: true })))
+    finish.forEach((f) => f([{ id: 'x' }]))
+    expect(await first).toEqual([{ id: 'x', last: true }, { id: 'a', by: 'here', last: true }])
+    expect(await second).toEqual([{ id: 'x', last: true }])
+    expect(await other).toEqual([{ id: 'x' }])
+  })
+  it('one that failed leaves nothing for the next', async () => {
+    const d = createDownloads()
+    const answers = [Promise.reject(new Error('offline')), Promise.resolve([{ id: 'x' }])]
+    const list = d.watched(() => answers.shift()!)
+    const failed = list('tasks')
+    d.confirmed('tasks', () => [])
+    await expect(failed).rejects.toThrow('offline')
+    expect(await list('tasks')).toEqual([{ id: 'x' }])
+  })
+})

@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { describeEntry, fieldLabel, showValue, timeAgo } from '@lifetrack/core/offlineDescribe'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
+import { peek } from '@/hooks/store'
 import { cn } from '@/lib/utils'
 import { discard, resolve, retry, syncNow, useQueue, useSyncStatus } from '@/sync'
 
@@ -104,8 +105,10 @@ function Conflict({ entry }) {
   )
 }
 
+const nameOf = (table, id) => peek(table).find((r) => r.id === id)?.name
+
 function Entry({ entry }) {
-  const d = describeEntry(entry)
+  const d = describeEntry(entry, nameOf)
   const tone = entry.status === 'conflict' ? 'text-warning' : entry.status === 'failed' ? 'text-danger' : 'text-muted-foreground'
   const label =
     entry.status === 'conflict'

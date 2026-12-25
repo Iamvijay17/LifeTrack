@@ -86,7 +86,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
   const unreachable = new Set<string>() // tables whose copy stays because the server could not be asked
   const written = new Map<string, { rows: Row[]; at: number }>() // the rows each file holds and the time in it, to skip writing the same ones again
   const pending = new Map<string, Row[]>()
-  const writes = new Map<string, number>() // changes made in the app to a table whose first download had not finished
+  const changedHere = new Set<string>() // tables changed in the app before their first download had finished
   const listeners = new Set<() => void>()
   let timer: ReturnType<typeof setTimeout> | undefined
   let cipher: Promise<Cipher | null> | null = null
@@ -158,7 +158,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
       tables.forEach((t, i) => {
         const copy = copies[i]
         if (!copy || answered.has(t) || !mayUse(t)) return // the server was faster
-        if (writes.get(t)) return // changed in the app since: the copy does not have that change
+        if (changedHere.has(t)) return // changed in the app since: the copy does not have that change
         shown.set(t, copy)
         if (!pending.has(t)) written.set(t, { rows: copy.rows, at: copy.savedAt })
         any = true
@@ -169,7 +169,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
 
   function forgetShown() {
     epoch++
-    wanted.clear(); answered.clear(); unreachable.clear(); written.clear(); writes.clear()
+    wanted.clear(); answered.clear(); unreachable.clear(); written.clear(); changedHere.clear()
     if (shown.size) { shown.clear(); emit() }
   }
   const dropPending = () => { clearTimeout(timer); timer = undefined; pending.clear() }
@@ -265,7 +265,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
       if (!answered.has(table)) {
         answered.add(table)
         wanted.delete(table)
-        writes.delete(table)
+        changedHere.delete(table)
         const was = unreachable.delete(table)
         if (shown.delete(table) || was) emit()
       }
@@ -293,31 +293,21 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
     /** The cache let go of a table nobody was looking at: the next screen may start from the copy again. */
     released(table: string) { answered.delete(table) },
 
-    /** The app changed a table whose first download has not finished: the copy on screen follows, and that download is repeated (see firstLoad). */
+    /** The app changed a table whose first download has not finished: the copy on screen follows, and one that is still being read is not shown. */
     changed(table: string, change: (rows: Row[]) => Row[]) {
-      writes.set(table, (writes.get(table) ?? 0) + 1)
+      changedHere.add(table)
       const copy = shown.get(table)
       if (!copy) return
       shown.set(table, { ...copy, rows: change(copy.rows) })
       emit()
     },
-    writes: (table: string) => writes.get(table) ?? 0,
   }
 }
 export type SavedCopy = ReturnType<typeof createSavedCopy>
 
-const MAX_ATTEMPTS = 3
-/**
- * Wraps the table download. A row changed in the app while a table's first download is under way may be missing from what that download brings, so it is
- * asked for again. Rows equal to the copy on screen are returned as that same array: the screens then have nothing to work out a second time.
- */
+/** Wraps the table download. Rows equal to the copy on screen are returned as that same array: the screens then have nothing to work out a second time. */
 export const createFirstLoad = (list: (table: string) => Promise<Row[]>, saved: SavedCopy) => async (table: string): Promise<Row[]> => {
-  let rows: Row[] = []
-  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const before = saved.writes(table)
-    rows = await list(table)
-    if (saved.writes(table) === before) break
-  }
+  const rows = await list(table)
   const copy = saved.get(table)
   return copy && sameRows(copy.rows, rows) ? copy.rows : rows
 }

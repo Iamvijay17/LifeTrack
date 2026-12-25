@@ -11,7 +11,9 @@ Feature status for each area is in [FEATURES.md](FEATURES.md).
 4. Open **Settings → Preferences** first: choose your **timezone** (all "today" calculations use it on every device), currency (INR, USD, EUR), the first day of the week, and optional daily goals (study minutes, water, steps, sleep, monthly budget).
 5. The **Dashboard** shows a getting-started checklist (plan a task, create a habit, set a goal, log an expense, log sleep or water) that ticks itself off and then disappears.
 
-LifeTrack needs an internet connection. Offline you see a banner and changes cannot be saved; nothing is silently dropped.
+**Without a connection** you can go on with what is on the screen. Your changes are kept, encrypted, on the device and saved to your account when the connection is back and LifeTrack is open.
+On the web that goes for nearly everything. On the phone it goes for tasks, habit ticks, transactions, notes, the journal, food, the day log, sleep and body measurements; water, workouts, calendar events and the rest need a connection and say so.
+How many changes are waiting is shown at the top (web) or at the bottom (phone); tap it to see them. If you changed the same thing on another device meanwhile, LifeTrack asks which version to keep.
 
 ## 2. Finding your way
 

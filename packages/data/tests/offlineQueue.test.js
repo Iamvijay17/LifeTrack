@@ -116,6 +116,21 @@ describe('a disk that does not work', () => {
     expect(await kept).toBe(true)
     expect(queue.all()).toHaveLength(1)
   })
+  it('one that could not be written while the person left is not called saved, and does not go to whoever is here now', async () => {
+    let fail
+    disk.write = () => new Promise((_, reject) => (fail = reject))
+    for (const next of [null, B]) {
+      await queue.open(A)
+      fail = undefined
+      const kept = queue.keep(insert('t1'))
+      await vi.waitFor(() => expect(fail).toBeTruthy())
+      if (next) void queue.open(next)
+      else queue.close()
+      fail(new Error('full'))
+      expect(await kept).toBe(false)
+      expect(queue.all()).toEqual([])
+    }
+  })
   it('enqueue() keeps it in memory: reading the disk again does not lose it', async () => {
     disk.failing = true
     await queue.enqueue(insert('t1'))

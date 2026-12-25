@@ -8,6 +8,11 @@ import { refusedByServer } from './savedCopy'
 export const errorToShow = (q: { data: unknown; error: unknown }): Error | null =>
   q.error && (q.data === undefined || refusedByServer(q.error)) ? (q.error as Error) : null
 
+/** The tables that could not be loaded or refreshed for lack of an answer, and are not being asked for right now. */
+export const failedTables = (qc: QueryClient) =>
+  qc.getQueryCache().findAll({ queryKey: ['table'], predicate: ({ state }) => !!state.error && !refusedByServer(state.error) && state.fetchStatus !== 'fetching' })
+    .map((q) => q.queryKey)
+
 /**
  * When the oldest rows were loaded that could not be refreshed since, null when everything in use is up to date. Only tables a screen is using count: the
  * others are not asked for again until their screen opens, so one that failed before its screen was closed would never be over.

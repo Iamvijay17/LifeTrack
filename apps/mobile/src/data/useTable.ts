@@ -7,10 +7,11 @@ import { FreshOnly } from './freshOnly'
 import { errorToShow } from './lostConnection'
 import { tableKey, type Row } from './queryStore'
 import { savedCopy } from './savedCopyDevice'
+import { sync } from './syncDevice'
 
 /**
  * Live rows of a table (RLS limits them to the signed-in user). Until the server has answered these are the rows saved on this phone, if there are any:
- * `unconfirmed` is then true. Show them; do not let anything act on them by itself (see FreshOnly).
+ * `unconfirmed` is then true. Show them; do not let anything act on them by itself (see FreshOnly). Changes that wait for a connection are in the rows.
  */
 export function useTable<T extends Row = Row>(table: string) {
   const q = useQuery({ queryKey: tableKey(table), queryFn: () => listTable(table) as Promise<T[]> })
@@ -19,8 +20,10 @@ export function useTable<T extends Row = Row>(table: string) {
   const missing = !freshOnly && q.data === undefined
   useEffect(() => { if (missing) savedCopy.want(table) }, [missing, table])
   const copy = q.data === undefined ? saved : undefined
+  useSyncExternalStore(sync.subscribeRows, () => sync.waitingFor(table))
   useDisplayVersion()
-  const rows = redated((q.data ?? copy?.rows ?? EMPTY) as T[])
+  const known = q.data ?? copy?.rows
+  const rows = redated((known ? sync.overlay(table, known) : EMPTY) as T[])
   useListMotion(q.data === undefined && !copy ? undefined : rows.length)
   return { rows, loading: q.isLoading && !copy, error: copy ? null : errorToShow(q), refetch: q.refetch, fetching: q.isFetching, unconfirmed: !!copy }
 }

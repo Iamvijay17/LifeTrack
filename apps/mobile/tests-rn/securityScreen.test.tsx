@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { SecurityContext, type SecurityValue } from '../src/features/security/SecurityProvider'
 import Security from '../app/(app)/module/security'
+import { sync } from '../src/data/syncDevice'
 
 const mockSignIn = jest.fn()
 const mockSignOut = jest.fn(async () => {})
@@ -321,6 +322,10 @@ describe('Security & Privacy: where you are signed in', () => {
     answer('Sign out everywhere')
     await press('Sign out everywhere')
     await waitFor(() => expect(value.api.sessions.signOutEverywhere).toHaveBeenCalledTimes(1))
+    expect((Alert.alert as jest.Mock).mock.calls.at(-1)![1]).toBe('Every device, including this one, will have to sign in again.')
+    jest.spyOn(sync, 'count').mockResolvedValue(1)
+    await press('Sign out everywhere')
+    await waitFor(() => expect((Alert.alert as jest.Mock).mock.calls.at(-1)![1]).toMatch(/sign in again\. 1 change is not saved yet\. It stays on this phone/))
   })
   it('has nobody else to sign out when this is the only session', async () => {
     const value = sec()

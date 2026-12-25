@@ -7,7 +7,7 @@ import { useKeyboardOpen } from './keyboard'
 import { FadeIn, useReducedMotion } from './motion'
 
 /** Bottom sheet for forms. The backdrop fades while the sheet springs up. Keyboard-aware, scrollable, safe-area padded; Android back closes it. */
-export function Sheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; footer?: ReactNode }) {
+export function Sheet({ visible, title, onClose, closeLabel = 'Cancel', children, footer }: { visible: boolean; title: string; onClose: () => void; closeLabel?: string; children: ReactNode; footer?: ReactNode }) {
   const { colors, radius } = useTheme()
   const insets = useSafeAreaInsets()
   const rise = useRef(new Animated.Value(260)).current
@@ -25,7 +25,7 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.border }}>
             <Text accessibilityRole="header" numberOfLines={2} style={{ flex: 1, color: colors.foreground, fontSize: 18, fontWeight: '600' }}>{title}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} hitSlop={12} style={{ minWidth: 44, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' }}>
-              <Text style={{ color: colors.mutedForeground, fontSize: 16 }}>Cancel</Text>
+              <Text style={{ color: colors.mutedForeground, fontSize: 16 }}>{closeLabel}</Text>
             </Pressable>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} contentContainerStyle={{ padding: 16, gap: 14 }}>{children}</ScrollView>

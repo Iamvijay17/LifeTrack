@@ -73,8 +73,33 @@ describe('query store (createApi contract)', () => {
   it('invalidates trigger-written tables', async () => {
     const { store, qc } = setup()
     const spy = vi.spyOn(qc, 'invalidateQueries')
-    await store.insert('job_applications', { company: 'X' })
-    expect(spy).toHaveBeenCalledWith({ queryKey: tableKey('application_history') })
+    const row: any = await store.insert('job_applications', { company: 'X' })
+    expect(spy.mock.calls).toEqual([[{ queryKey: tableKey('application_history') }]])
+    await store.update('job_applications', row.id, { company: 'Y' })
+    await store.upsert('job_applications', { company: 'Z' })
+    store.confirmed('job_applications', { rows: [row], removedIds: [] })
+    expect(spy.mock.calls).toEqual(Array(4).fill([{ queryKey: tableKey('application_history') }]))
+  })
+  it('an answer that was overtaken by a newer version of the row does not put the old one back; an equally old one counts', async () => {
+    const { store, db, tables } = setup()
+    tables.tasks[0].updated_at = '2026-12-24T10:00:00Z'
+    await store.load('tasks')
+    const at = (updated_at: string, title: string) => (db.update as any).mockResolvedValueOnce({ id: 'a', title, updated_at })
+    store.patch('tasks', [{ id: 'a', title: 'from the web', updated_at: '2026-12-24T10:00:05Z' }])
+    at('2026-12-24T10:00:04Z', 'late answer')
+    await store.update('tasks', 'a', { title: 'late answer' })
+    expect(store.peek('tasks')).toMatchObject([{ title: 'from the web' }])
+    at('2026-12-24T10:00:05Z', 'same moment')
+    await store.update('tasks', 'a', { title: 'same moment' })
+    expect(store.peek('tasks')).toMatchObject([{ title: 'same moment' }])
+  })
+  it('a new row keeps the id it was given', async () => {
+    const { db, qc } = setup()
+    const later = { holds: () => true, isDown: () => false, whileUp: async () => undefined, overlay: (_t: string, rows: any[]) => rows, save: async (_c: unknown, send: any) => send({}) }
+    const store = createQueryStore(db, qc, undefined, later as any)
+    expect(await store.insert('tasks', { id: 'mine', title: 'x' })).toMatchObject({ id: 'mine' })
+    await store.insert('tasks', { title: 'y' })
+    expect((db.insert as any).mock.calls.map(([, rows]: any) => rows[0].id)).toEqual(['mine', expect.stringMatching(/^[0-9a-f-]{36}$/)])
   })
   it('drives the shared createApi (one running study timer rule + task creation)', async () => {
     const { store, db } = setup()

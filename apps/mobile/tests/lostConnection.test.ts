@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
-import { errorToShow, staleSince } from '../src/data/lostConnection'
+import { errorToShow, failedTables, staleSince } from '../src/data/lostConnection'
 
 const offline = new Error('Network request failed')
 const refused = Object.assign(new Error('No permission'), { code: '42501' })
@@ -43,5 +43,15 @@ describe('staleSince', () => {
     await table('notes', 5, refused)
     await table('search', 5, offline, { key: 'other' })
     expect(staleSince(qc)).toBeNull()
+  })
+  it('what is asked for again when the server answers: every table that got no answer, shown or not, but not one that was refused or is on its way', async () => {
+    await table('tasks', 5, offline, { used: false })
+    await table('habits', 0, offline)
+    await table('notes', 5, refused)
+    await table('goals', 5, null)
+    await table('search', 5, offline, { key: 'other' })
+    await table('budgets', 5, offline)
+    void qc.fetchQuery({ queryKey: ['table', 'budgets'], queryFn: () => new Promise(() => {}), staleTime: 0 }).catch(() => {}) // cancelled at the end
+    expect(failedTables(qc)).toEqual([['table', 'tasks'], ['table', 'habits']])
   })
 })

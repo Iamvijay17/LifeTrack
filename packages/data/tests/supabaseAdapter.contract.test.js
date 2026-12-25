@@ -86,6 +86,28 @@ describe('supabaseAdapter specifics', () => {
     await createSupabaseAdapter(spy).list('application_history')
     expect(order).toEqual(['changed_at', 'id'])
   })
+  it('a request that was given up on is cut off: every kind passes the signal on, in the place supabase-js wants it', async () => {
+    const [row] = await adapter.insert('tasks', [{ title: 'a', due_date: '2026-11-02' }])
+    const seen = []
+    // supabase-js has abortSignal() on the query, not on what single() returns.
+    const strict = { ...client, from: (t) => { const q = client.from(t); const orig = q.abortSignal.bind(q); q.abortSignal = (s) => { if (q.one) throw new TypeError('abortSignal is not a function'); seen.push(s); return orig(s) }; return q } }
+    const over = createSupabaseAdapter(strict)
+    const { signal } = new AbortController()
+    await over.get('tasks', row.id, { signal })
+    await over.find('tasks', { title: 'a' }, { signal })
+    await over.insert('tasks', [{ title: 'b', due_date: '2026-11-02' }], { signal })
+    await over.upsert('tasks', [{ id: row.id, title: 'c', due_date: '2026-11-02' }], { signal })
+    const now = await over.update('tasks', row.id, { title: 'd' }, { signal })
+    const last = await over.update('tasks', row.id, { title: 'e' }, { ifUpdatedAt: now.updated_at, signal })
+    await over.remove('tasks', row.id, { ifUpdatedAt: last.updated_at, signal })
+    await over.remove('tasks', 'gone', { signal }) // and the look whether it is really gone
+    await over.removeMany('tasks', ['gone'], { signal })
+    expect(seen).toHaveLength(11)
+    expect(new Set(seen)).toEqual(new Set([signal]))
+    const given = AbortSignal.abort()
+    await expect(over.insert('tasks', [{ title: 'late', due_date: '2026-11-02' }], { signal: given })).rejects.toMatchObject({ message: expect.stringMatching(/abort/i) })
+    expect((await adapter.list('tasks')).map((t) => t.title)).toEqual(['b'])
+  })
   it('a rejected write surfaces a friendly AppError (code kept, no internals leaked)', async () => {
     await adapter.insert('habit_logs', [{ habit_id: 'h', log_date: '2026-11-02' }])
     const e = await adapter.insert('habit_logs', [{ habit_id: 'h', log_date: '2026-11-02' }]).catch((x) => x)

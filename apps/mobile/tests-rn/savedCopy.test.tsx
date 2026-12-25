@@ -34,7 +34,7 @@ jest.mock('../src/data/savedCopyDevice', () => {
 jest.mock('../src/lib/supabase', () => ({
   db: {
     list: async (t: string) => { await mockServer.hold; if (mockServer.error) throw mockServer.error; return mockServer.rows[t] ?? [] },
-    rpc: async () => null, remove: async () => {}, removeMany: async () => {},
+    rpc: async () => null, remove: async (t: string, id: string) => { mockWrites.push(['remove', t, id]) }, removeMany: async () => {},
     insert: async (t: string, rows: any[]) => { mockWrites.push(['insert', t]); return rows.map((r, i) => ({ id: `n${i}`, ...r })) },
     update: async (t: string, id: string, patch: any) => { mockWrites.push(['update', t]); return { id, ...patch } },
     upsert: async (t: string, rows: any[]) => { mockWrites.push(['upsert', t, rows[0]]); return rows.map((r) => ({ id: 's', ...r })) },
@@ -53,7 +53,7 @@ jest.mock('react-native-safe-area-context', () => require('react-native-safe-are
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
 jest.mock('../src/features/security/deviceKey', () => ({ createDeviceKeys: () => ({ support: async () => null, localState: async () => ({ enrolled: false, broken: false, keyId: null }) }) }))
 
-import { queryClient, store } from '../src/data/client'
+import { api, queryClient, store } from '../src/data/client'
 import { FreshOnly } from '../src/data/freshOnly'
 import { savedCopy } from '../src/data/savedCopyDevice'
 import { useTable } from '../src/data/useTable'
@@ -179,6 +179,15 @@ describe('opening the app', () => {
     await act(async () => release())
     await waitFor(() => expect(text('tasks')).toBe('New title'))
   })
+})
+
+it('what the person taps on goes by the rows they see, also when those are the copy: a tick is taken back', async () => {
+  save('u1', 'habit_logs', [{ id: 'l1', title: 'ticked', habit_id: 'h1', log_date: '2026-12-24', status: 'done', updated_at: '1' }]); holdServer()
+  await open(<Tasks table="habit_logs" />)
+  await waitFor(() => expect(text('tasks')).toBe('ticked (saved)'))
+  await act(async () => { await api.setHabitStatus('h1', '2026-12-24', null) })
+  expect(mockWrites).toEqual([['remove', 'habit_logs', 'l1']])
+  expect(text('tasks')).toBe(' (saved)')
 })
 
 describe('privacy', () => {

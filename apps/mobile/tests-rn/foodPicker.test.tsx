@@ -62,7 +62,7 @@ describe('FoodPicker (mobile): the expanded Indian food list', () => {
     await fireEvent.changeText(screen.getByLabelText('Amount in grams'), '175')
     expect(screen.getByText(/^310/)).toBeTruthy() // half of the 350 g plate
     await fireEvent.press(screen.getByText('Add to Lunch'))
-    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith('food_logs', [expect.objectContaining({ name: 'Chicken biryani', serving_label: '175 g', quantity: 1, kcal: 310, meal_type: 'lunch' })]))
+    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith('food_logs', [expect.objectContaining({ name: 'Chicken biryani', serving_label: '175 g', quantity: 1, kcal: 310, meal_type: 'lunch' })], expect.anything()))
   })
 })
 
@@ -83,6 +83,6 @@ describe('FoodForm (mobile): duplicates and other names', () => {
     await fireEvent.changeText(screen.getByLabelText('Other names (optional)'), 'அம்மா சாம்பார், home sambar')
     await fireEvent.changeText(screen.getByLabelText('Where are these numbers from? (optional)'), 'my recipe')
     await fireEvent.press(screen.getByText('Save food'))
-    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith('foods', [expect.objectContaining({ name: 'Amma sambar', aliases: ['அம்மா சாம்பார்', 'home sambar'], source: 'my recipe', kcal: 70 })]))
+    await waitFor(() => expect(mocks.insert).toHaveBeenCalledWith('foods', [expect.objectContaining({ name: 'Amma sambar', aliases: ['அம்மா சாம்பார்', 'home sambar'], source: 'my recipe', kcal: 70 })], expect.anything()))
   })
 })

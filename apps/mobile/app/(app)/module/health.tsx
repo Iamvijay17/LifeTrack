@@ -103,8 +103,8 @@ export default function Health() {
   })
   const [del] = useAction(async (id: string) => {
     await store.remove('health_logs', id)
-    // The drinks outlive the log, so the day keeps their water.
-    if (drinksMl) await api.addWater(day, drinksMl)
+    // The drinks outlive the log, so the day keeps their water. Not added up by the server, so that it can wait for a connection as the deletion can.
+    if (drinksMl) await api.saveHealth(day, { water_ml: drinksMl })
   })
   const h: any = useMemo(() => healthSummary(logs, today), [logs, today])
   const cardio = addedCardioSteps(h.todayLog, data.workouts, today)

@@ -14,10 +14,13 @@ const SET_NULL = {
   habits: [['challenges', 'habit_id']],
   automation_workflows: [['automation_executions', 'workflow_id']],
   recurring_rules: [['transactions', 'recurring_rule_id']],
-  goals: [['calendar_events', 'goal_id']],
-  learning_topics: [['calendar_events', 'topic_id']],
+  tasks: [['notes', 'task_id'], ['focus_sessions', 'task_id']],
+  goals: [['calendar_events', 'goal_id'], ['notes', 'goal_id'], ['study_sessions', 'goal_id']],
+  learning_topics: [['calendar_events', 'topic_id'], ['goals', 'topic_id'], ['study_sessions', 'topic_id'], ['focus_sessions', 'topic_id']],
   job_applications: [['calendar_events', 'application_id']],
-  routines: [['calendar_events', 'routine_id']],
+  routines: [['calendar_events', 'routine_id'], ['workouts', 'routine_id']],
+  exercises: [['exercise_logs', 'exercise_id']],
+  foods: [['food_logs', 'food_id']],
 }
 // ON DELETE RESTRICT: [child table, column] that block deleting a parent row. Time entries may not lose their custom category.
 const RESTRICT = { time_categories: [['time_entries', 'custom_category_id']] }
@@ -82,7 +85,8 @@ export function createMemorySupabase({ currentUser = getUserId, links = false } 
     range(from, to) { this.from = from; this.to = to; return this }
     single() { this.one = true; return this }
     maybeSingle() { this.one = 'maybe'; return this }
-    then(resolve, reject) { return Promise.resolve().then(() => this.run()).then(resolve, reject) }
+    abortSignal(signal) { this.signal = signal; return this }
+    then(resolve, reject) { return Promise.resolve().then(() => (this.signal?.aborted ? { data: null, error: err('', 'AbortError: Aborted'), status: 0 } : this.run())).then(resolve, reject) }
 
     run() {
       const uid = currentUser()

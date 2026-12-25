@@ -52,6 +52,8 @@ export function createTestServer(user, { links = false } = {}) {
     locked: /** @type {(table: string) => boolean} */ (() => false),
     /** Names of requests whose answer gets lost, once each: the server does them, the device sees a dropped connection. */
     lose: /** @type {string[]} */ ([]),
+    /** Names of requests that never get an answer, not even a failure, once each: the server does them, the connection just goes quiet. */
+    silent: /** @type {string[]} */ ([]),
     /** Errors for the next writes. */
     refuse: /** @type {Error[]} */ ([]),
     log: /** @type {any[][]} */ ([]),
@@ -70,6 +72,11 @@ export function createTestServer(user, { links = false } = {}) {
         }
         if (isWrite && server.refuse.length) throw server.refuse.shift()
         const out = await target[name](...args)
+        const quiet = server.silent.indexOf(name)
+        if (quiet >= 0) {
+          server.silent.splice(quiet, 1)
+          return new Promise(() => {})
+        }
         const lost = server.lose.indexOf(name)
         if (lost < 0) return out
         server.lose.splice(lost, 1)

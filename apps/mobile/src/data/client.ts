@@ -2,9 +2,13 @@ import { AppState } from 'react-native'
 import { QueryClient, focusManager, isCancelledError } from '@tanstack/react-query'
 import { createApi } from '@lifetrack/data'
 import { createQueryStore, type DbAdapter, type Row } from './queryStore'
+import { connection } from './connection'
+import { createDownloads } from './downloads'
+import { failedTables } from './lostConnection'
 import { createTableLister, shouldRetry } from './missingTables'
 import { createFirstLoad } from './savedCopy'
 import { savedCopy } from './savedCopyDevice'
+import { sync } from './syncDevice'
 import { db } from '../lib/supabase'
 
 // A screen shows cached rows at once and re-pulls them in the background only if they are older than staleTime. Each re-pull is a whole-table download, so on
@@ -12,10 +16,13 @@ import { db } from '../lib/supabase'
 export const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: shouldRetry, staleTime: 120_000, refetchOnReconnect: true } },
 })
+// A table stays as long as the app runs: a page that was opened once can be opened again, and added to, when the connection has gone.
+queryClient.setQueryDefaults(['table'], { gcTime: Infinity })
 
 // React Native has no window focus: map "app foregrounded" to TanStack's focus so stale data refreshes on return.
 AppState.addEventListener('change', (s) => {
   focusManager.setFocused(s === 'active')
+  sync.setActive(s !== 'background')
   if (s === 'background') void savedCopy.flush() // the system may end the app while it is in the background
 })
 
@@ -31,9 +38,13 @@ queryClient.getQueryCache().subscribe((e) => {
 })
 
 const lister = createTableLister<Row>((t) => (db as unknown as DbAdapter).list(t))
+const downloads = createDownloads()
 /** Every table read goes through here (hooks and store alike): a table the database does not have is asked for once, not on every screen visit. */
-export const listTable = Object.assign(createFirstLoad(lister, savedCopy), { missing: lister.missing })
-export const store = createQueryStore({ ...(db as unknown as DbAdapter), list: listTable }, queryClient, savedCopy)
+export const listTable = Object.assign(createFirstLoad(downloads.watched(lister), savedCopy), { missing: lister.missing })
+export const store = createQueryStore({ ...(db as unknown as DbAdapter), list: listTable }, queryClient, savedCopy, sync, downloads)
+sync.onConfirmed(store.confirmed)
+// The server answers again: what the screens could not load is asked for, without a tap.
+connection.subscribe(() => { if (!connection.isDown()) for (const queryKey of failedTables(queryClient)) void queryClient.invalidateQueries({ queryKey }) })
 /**
  * Shared multi-row operations (identical code runs on web). They look up the rows the person is acting on, so they see what the screen shows; those that run
  * by themselves (bills, reminders) load their table first, which waits for the server.
