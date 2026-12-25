@@ -8,6 +8,7 @@ const mockNavigate = jest.fn()
 const mockUpdate = jest.fn(async (..._args: unknown[]) => {})
 const mockRaise = jest.fn(async (..._args: unknown[]) => {})
 let mockLast: unknown = null
+let mockInbox: unknown = { rows: [], loading: false, error: null }
 let mockSettings: unknown = { settings: { notification_prefs: {}, timezone: 'Asia/Kolkata' }, row: null }
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, navigate: mockNavigate }) }))
@@ -24,12 +25,13 @@ jest.mock('../src/data/client', () => ({
   store: { update: (...a: unknown[]) => mockUpdate(...a), load: async () => [], peek: () => [] },
   queryClient: { getQueryState: () => undefined }, // nothing loaded, so there is nothing to take down either
 }))
-jest.mock('../src/data/useTable', () => ({ useTable: () => ({ rows: [] }) }))
+jest.mock('../src/data/useTable', () => ({ useTable: () => mockInbox }))
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => mockSettings }))
 jest.mock('../src/features/notifications/index', () => ({ ensureChannels: jest.fn(async () => {}), pushService: { refresh: jest.fn(async () => {}) }, snoozeAlerts: { start: jest.fn(async () => {}), sync: jest.fn(async () => {}), resync: jest.fn(async () => {}) } }))
 jest.mock('../src/providers/AuthProvider', () => ({ useAuth: () => ({ session: null }) }))
 jest.mock('../src/features/notifications/timerNotifier', () => ({ presentationFor: () => ({}) }))
 
+import * as Notifications from 'expo-notifications'
 import { NotificationsBootstrap } from '../src/features/notifications/Bootstrap'
 
 const tap = (id: string, link = '/finance') => ({
@@ -74,6 +76,25 @@ describe('NotificationsBootstrap and the app lock', () => {
     await render(<NotificationsBootstrap />) // the unlock mounts the app
     jest.advanceTimersByTime(10)
     expect(mockPush).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the number on the app icon', () => {
+  it('stays as it is until the inbox has been loaded, also when it cannot be', async () => {
+    mockLast = null
+    const badge = Notifications.setBadgeCountAsync as jest.Mock
+    badge.mockClear()
+    mockInbox = { rows: [], loading: true, error: null }
+    const app = await render(<NotificationsBootstrap />)
+    mockInbox = { rows: [], loading: false, error: new Error("Can't reach the server.") }
+    await app.rerender(<NotificationsBootstrap />)
+    expect(badge).not.toHaveBeenCalled()
+    mockInbox = { rows: [{ id: 'n1', read_at: null }], loading: false, error: null }
+    await app.rerender(<NotificationsBootstrap />)
+    expect(badge.mock.calls).toEqual([[1]])
+    mockInbox = { rows: [], loading: false, error: null }
+    await app.rerender(<NotificationsBootstrap />)
+    expect(badge.mock.calls).toEqual([[1], [0]])
   })
 })
 

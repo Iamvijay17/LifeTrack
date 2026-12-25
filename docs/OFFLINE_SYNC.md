@@ -226,7 +226,9 @@ be ticked or added there waits like any other change. Everybody else gets "Can't
 - **How soon:** at once when there is no connection, and after 5 seconds when the answer is slow.
 - **The server is asked again** when any request gets an answer, when the app comes back to the screen, on "Try now" or a tap on the line at the bottom, and by itself after
   5, 10, 20 and then every 30 seconds. Its answer counts at once: a lock closes the app and empties the memory, and a session that was ended elsewhere signs out.
-- **Nothing is sent before that answer.** If it is a lock, the changes go out after unlocking.
+- **No waiting change is sent before that answer.** If it is a lock, they go out after unlocking.
+- **Nothing acts on what is missing.** The jobs that run by themselves (reminders, recurring transactions, banners, the number on the app icon) start when the server's rows
+  are there. Answers to quick-log reminders that could not be saved are added when the connection is back.
 - **Switching the lock on from this phone** removes the entry before the request is sent. If the answer to it gets lost, the app no longer opens without a connection.
 - **What this gives up:** a lock switched on from another device, or this phone signed out from there, is not noticed while the phone has no connection
   ([APP_SECURITY.md](APP_SECURITY.md) §9.1).
