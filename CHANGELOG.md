@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: blank tabs, cut-off numbers in charts)
+- Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
+- The last value in a line chart ran out of the picture ("168mir"). It is shown in full.
+
 ### Fixed (phone: a server that says nothing)
 - When the server took requests and never answered, the phone could stop loading and saving until you started the app again, also after the server was back. Now a request without an answer ends after a minute, and the app goes on.
 

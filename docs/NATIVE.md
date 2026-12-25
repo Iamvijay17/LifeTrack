@@ -109,7 +109,7 @@ migrations and access rules) and sample data. The native part was built from 2.9
 | Goals, Routines | Goal with milestones; adding, switching on and deleting a routine | A routine that runs (the server or the web does that) |
 | Settings | Name, time zone, water goal, theme | Export, deleting the account |
 | Saving without a connection (2.9.55, 25 December) | With the server stopped, with a server that never answers, and in airplane mode: tasks, a habit, a transaction, a note, the journal, a day log, sleep and food show at once and are counted; a body measurement in airplane mode only. One unreadable file per change, a second edit replaces its file, none left after sending. Everything goes out once and in order within half a minute, also after a force-stop | Choosing between two devices' values, a change the server refuses, signing out and a second account, lost answers for a bill, a savings goal and a job, gesture navigation, dark and light, large text, what still needs a connection |
-| Opening without a connection (2.9.57 with PR 138, 25 December) | Home opens with the last data when there is no lock, also with a sign-in that ran out a moment ago; it stays closed with an app lock, with only a module locked, and when the server has never answered here. A lock switched on elsewhere closes it at the first answer, and nothing is sent before the PIN. First start with and without a connection (app data wiped) | A sign-in that ran out long ago or was ended by the server |
+| Opening without a connection (as in 2.9.58, 25 December) | Home opens with the last data when there is no lock, also with a sign-in that ran out a moment ago; it stays closed with an app lock, with only a module locked, and when the server has never answered here. A lock switched on elsewhere closes it at the first answer, and nothing is sent before the PIN. First start with and without a connection (app data wiped) | A sign-in that ran out long ago or was ended by the server |
 
 **Still needs a real phone:** push, fingerprint and face, Health Connect (not part of Android 12), Android 13 and later, gesture navigation, makers that stop apps in the background,
 speed, and the signed release build. Nothing has been run on an iPhone.
@@ -122,9 +122,9 @@ speed, and the signed release build. Nothing has been run on an iPhone.
   Most likely OkHttp's `retryOnConnectionFailure`, which React Native leaves on (from its code; not proven by switching it off). A row that brings its own id is refused the
   second time (409); on 2.9.55 a new task then said "That record already exists", and *Add task* again made a second one. Since 2.9.56 that refusal counts as saved: not tried here.
   Idea: request bodies that are sent only once (native).
-- **Requests without a time limit (seen on 2.9.55).** Android lets five requests at a time go to one server. If five get no answer, nothing else is sent, *Try now* does not help, and only
+- **Requests without a time limit (seen on 2.9.55, fixed in 2.9.58).** Android lets five requests at a time go to one server. If five get no answer, nothing else is sent, *Try now* does not help, and only
   switching the network off and on or starting the app again does. To see it: a server that accepts and never answers, pull Home to refresh, then let it answer only new requests.
-  With the limit of 60 s on `night/dec25-5` the app went on by itself 59 s after the five were sent. A slow first download of more than 60 s was not tried.
+  With the limit of 60 s that 2.9.58 has, the app went on by itself 59 s after the five were sent. A slow first download of more than 60 s was not tried.
 - **Small things:** opened without a connection, Home says "Could not load" for a moment before the saved data shows; the journal says "Saved" while the entry only waits on the
   phone; signing in without a connection says "Nothing was saved yet".
 - To repeat it: `expo prebuild -p android`, `gradlew assembleDebug -PreactNativeArchitectures=x86_64`, and an `EXPO_PUBLIC_SUPABASE_URL` that points at a local server.
