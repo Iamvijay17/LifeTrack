@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 import { fmtDateTime, fmtDay, dateStrInTz, paiseToLpa, uid } from '@lifetrack/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
@@ -30,6 +30,7 @@ function Section({ title, action, children }: { title: string; action?: React.Re
 export function ApplicationDetail({ app, history, events, tz, today, onClose, onEdit, onSchedule, onEditInterview }: { app: any | null; history: any[]; events: any[]; tz: string; today: string; onClose: () => void; onEdit: (a: any) => void; onSchedule: (appId: string) => void; onEditInterview: (e: any) => void }) {
   const { colors } = useTheme()
   const [draft, setDraft] = useState({ id: '', text: '' }) // the prep item being typed, and the application it is for
+  const failed = useRef({ id: '', text: '' }) // an item that could not be saved. It may have arrived all the same, so the same text keeps its id.
   const [move, moving] = useAction((s: string) => api.setApplicationStatus(app, s, today))
   const [del] = useAction(async () => { await store.remove('job_applications', app.id); onClose() })
   // The list is saved whole, so each change is made on the list as the account has it by then: what another device added or ticked stays. `what` names the
@@ -42,9 +43,10 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
   const addItem = async () => {
     const text = newItem.trim()
     if (!text) return
-    const item = { id: uid(), text, done: false }
+    const item = { id: failed.current.text === text ? failed.current.id : uid(), text, done: false }
     // The text stays until it is saved. By then the next one may be there.
-    if (await savePrep(`add ${text}`, (l) => [...l, item])) setDraft((d) => (d.id === app.id && d.text.trim() === text ? { id: '', text: '' } : d))
+    if (await savePrep(`add ${text}`, (l) => (l.some((i) => i.id === item.id) ? l : [...l, item]))) setDraft((d) => (d.id === app.id && d.text.trim() === text ? { id: '', text: '' } : d))
+    else failed.current = item
   }
   const addTemplate = () => {
     const items = (DEFAULT_PREP as string[]).map((text) => ({ id: uid(), text, done: false }))
