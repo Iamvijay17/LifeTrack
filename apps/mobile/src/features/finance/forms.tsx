@@ -4,7 +4,7 @@ import { CATEGORIES_BY_TYPE, PAYMENT_METHODS, TX_TYPES } from '@lifetrack/core/f
 import { FREQUENCIES } from '@lifetrack/core/recurring'
 import { CURRENCIES, parseMoney } from '@lifetrack/utils'
 import { blankRecurringRule, blankSavingsGoal, blankTransaction, parseAmountOrThrow, recurringRuleFormSchema, recurringRuleToForm, recurringRuleToPayload, savingsGoalFormSchema, savingsGoalToForm, savingsGoalToPayload, transactionFormSchema, transactionToForm, transactionToPayload } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
+import { api } from '../../data/client'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
@@ -42,11 +42,11 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
   const { values, errors, set, reset, validate, edit } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
   // Not again when the day changes while it is open: that would clear what has been typed.
   useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useSheetSave(visible, onClose, async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = transactionToPayload(v)
-    if (txn) await api.saveEdit('transactions', edit(transactionToPayload), row); else await store.insert('transactions', row)
+    if (txn) await api.saveEdit('transactions', edit(transactionToPayload), row); else await api.addRow('transactions', newId, row)
     return true
   })
   const type = values.type as TxType
@@ -69,12 +69,12 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   const blank = () => blankRecurringRule(category ?? first('expense'), today)
   const { values, errors, set, reset, validate, edit } = useZodForm(recurringRuleFormSchema, blank())
   useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useSheetSave(visible, onClose, async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const from = rule ? edit(recurringRuleToPayload) : null
     const row = recurringRuleToPayload(v, from?.row)
-    if (from) await api.saveEdit('recurring_rules', from, row); else await store.insert('recurring_rules', row)
+    if (from) await api.saveEdit('recurring_rules', from, row); else await api.addRow('recurring_rules', newId, row)
     return true
   })
   const type = values.type as TxType
@@ -102,11 +102,11 @@ export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; 
     opened.current = goal ? savingsGoalToForm(goal) : null
     reset(opened.current ?? blankSavingsGoal(), goal)
   }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useSheetSave(visible, onClose, async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = savingsGoalToPayload(v, opened.current)
-    if (goal) await api.saveEdit('savings_goals', edit((x) => savingsGoalToPayload(x)), row); else await store.insert('savings_goals', row)
+    if (goal) await api.saveEdit('savings_goals', edit((x) => savingsGoalToPayload(x)), row); else await api.addRow('savings_goals', newId, row)
     return true
   })
   return (

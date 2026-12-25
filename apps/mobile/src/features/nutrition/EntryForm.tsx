@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { MEALS } from '@lifetrack/core/nutrition'
 import { foodLogFormSchema, foodLogFormToPayload, foodLogFormTotals, type FoodLogForm } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
+import { api } from '../../data/client'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
@@ -14,12 +14,12 @@ import { Button, Field, Txt } from '../../ui'
 export function EntryForm({ visible, entry, values: start, title, categories, onClose }: { visible: boolean; entry: any | null; values: FoodLogForm; title: string; categories: string[]; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(foodLogFormSchema, start)
   useEffect(() => { if (visible) reset(start, entry) }, [visible, entry?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps
-  const [save, pending] = useSheetSave(visible, onClose, async () => {
+  const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
     const row = foodLogFormToPayload(v)
     if (entry) await api.saveEdit('food_logs', edit(foodLogFormToPayload), row)
-    else await store.insert('food_logs', row)
+    else await api.addRow('food_logs', newId, row)
     return true
   })
   const totals = foodLogFormTotals(values)

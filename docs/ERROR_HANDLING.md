@@ -58,6 +58,7 @@ Some failures are signals, not problems, and are swallowed deliberately:
 | Posting a recurring transaction, or marking a bill as paid | `23505` on the occurrence index | Another device posted it | Ignored |
 | Posting a recurring transaction | `23503` | Rule was deleted a moment ago | Skip the rule |
 | Starting a study timer | `23505` on the one-running-timer index | A timer is already running (maybe on another device) | Refetch and show "A study timer is already running…" |
+| Adding a record from a phone form again, because the answer to the first save got lost (`api.addRow`) | `23505` on the primary key | The first save had arrived | Update that row with what the form holds now. The id is made when the form opens (`useSheetSave`) |
 | Saving a copy of a built-in food | `23505` on `(user_id, base_key)` | Another device saved a copy first | Refetch and update that one |
 | Saving a new workout's sets fails | any | Avoid half-saved workouts | The new workout row is deleted again, the error is shown |
 | Cache write racing a fetch | — | A fetch started before a local write may hold an old snapshot | The store discards it and refetches (max 3 attempts) |

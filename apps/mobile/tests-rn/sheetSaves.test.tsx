@@ -1,6 +1,8 @@
-// A form in a sheet that is closed while its save is still on its way, and opened again for the next record: when that save ends, the sheet stays open with
-// what has been typed by then. Every form of Finance, Food & Nutrition, Job Switch and Sleep & Health, with the real store. (The kit is savesKit.tsx.)
+// Every form of Finance, Food & Nutrition, Job Switch and Sleep & Health, with the real store. (The kit is savesKit.tsx.)
+//  · Closed while its save is still on its way, and opened again for the next record: when that save ends, the sheet stays open with what has been typed by then.
+//  · A new record saved again, because the answer to the first save got lost: it is there once.
 import { useState } from 'react'
+import { Alert } from 'react-native'
 import { screen, waitFor } from '@testing-library/react-native'
 
 jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableServer'))
@@ -8,6 +10,7 @@ jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jes
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 import { foodLogDraftToForm } from '@lifetrack/schemas'
+import { loseAnswer, server } from '@lifetrack/data/testing/tableServer'
 import { TODAY, endClean, open, press, slow, tap, type, value } from './savesKit'
 import { api } from '../src/data/client'
 import { AmountSheet, RecurringRuleForm, SavingsGoalForm, TransactionForm } from '../src/features/finance/forms'
@@ -77,5 +80,53 @@ describe.each(FORMS)('%s', (_what, view, save, fields, [first, next] = ['Open', 
     await go()
     await saved()
     expect(value(field)).toBe('77')
+  })
+})
+
+/** The forms that add a record: its table, and what the first field is stored as once '260' is typed. */
+const ADDS: [string, string, string, unknown][] = [
+  ['a transaction', 'transactions', 'amount_paise', 26000],
+  ['a bill', 'recurring_rules', 'amount_paise', 26000],
+  ['a savings goal', 'savings_goals', 'name', '260'],
+  ['a food entry', 'food_logs', 'name', '260'],
+  ['a food of your own', 'foods', 'name', '260'],
+  ['an application', 'job_applications', 'company', '260'],
+  ['an interview', 'interview_events', 'round_name', '260'],
+]
+describe('a new record whose answer got lost, saved again', () => {
+  let alert: jest.SpyInstance
+  beforeEach(() => { alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {}) })
+  afterEach(() => alert.mockRestore())
+  const toldItFailed = () => waitFor(() => expect(alert).toHaveBeenCalledWith('Could not save', expect.stringMatching(/reach the server/)))
+  it.each(ADDS)('%s is there once, as it was saved last', async (what, table, column, stored) => {
+    const [, view, save, fields, , tables = {}] = FORMS.find(([name]) => name === what)!
+    await open(tables, null, view)
+    await tap('Open')
+    for (const [label, text] of fields) await type(label, text)
+    loseAnswer()
+    await tap(save)
+    await toldItFailed()
+    expect(server.rows[table]).toHaveLength(1) // it did arrive
+    await type(fields[0]![0], '260')
+    await tap(save)
+    await waitFor(() => expect(value(fields[0]![0])).toBeUndefined())
+    expect(server.rows[table]!.map((r) => r[column])).toEqual([stored])
+    await tap('Open')
+    for (const [label, text] of fields) await type(label, text)
+    await tap(save)
+    await waitFor(() => expect(server.rows[table]).toHaveLength(2)) // the next one is another record
+  })
+  it('a nap is there once, as it was saved last', async () => {
+    await open({}, null, () => <SleepTab logs={[]} today={TODAY} goalMinutes={480} />)
+    await tap('Add sleep')
+    for (const [time, hour] of [['Fell asleep: not set', '13'], ['Woke up: not set', '14']] as const) { await tap(time); await tap(hour); await tap('Done') }
+    loseAnswer()
+    await tap('Save')
+    await toldItFailed()
+    expect(server.rows.sleep_sessions).toHaveLength(1) // it did arrive
+    await type('Notes', 'On the train')
+    await tap('Save')
+    await waitFor(() => expect(value('Notes')).toBeUndefined())
+    expect(server.rows.sleep_sessions!.map((s) => [s.start_time, s.notes])).toEqual([['13:00', 'On the train']])
   })
 })
