@@ -21,14 +21,14 @@
     "@lifetrack/data": "workspace:*",
     "@lifetrack/schemas": "workspace:*",
     "@lifetrack/utils": "workspace:*",
-    "@modelcontextprotocol/server": "^2.5.0",
-    "@supabase/postgrest-js": "^2.118.0",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@supabase/postgrest-js": "^2.121.0",
     "jose": "^6.3.1",
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.3",
-    "@modelcontextprotocol/client": "^2.5.0",
+    "@electric-sql/pglite": "^0.6.4",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",
