@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, configure, screen, waitFor } from '@testing-library/react'
+import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react'
 import { AppError } from '@/services/errors'
 import { auth } from '@/services/auth'
 import { security } from '@/services/security'
@@ -123,4 +123,36 @@ it('signing out forgets the answer', async () => {
   await waitFor(() => expect(localStorage.getItem(KEY)).toBe(uid))
   await act(() => auth.signOut())
   expect(localStorage.getItem(KEY)).toBeNull()
+})
+
+describe('locked without a connection', () => {
+  const locked = () => screen.findByRole('dialog', { name: 'LifeTrack is locked' })
+  /** A lock that is open, then "Lock now" from the profile menu while the request does not arrive. The server goes on calling the app open. */
+  async function lockUnheard() {
+    await security.setPin('2486')
+    const view = renderApp('/')
+    await app()
+    const lost = vi.spyOn(security, 'lock').mockRejectedValue(noNetwork())
+    fireEvent.click(screen.getByRole('button', { name: /^Profile menu/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Lock now' }))
+    await locked()
+    await waitFor(() => expect(localStorage.getItem('lifetrack:lock-owed')).toBe(uid))
+    return { ...view, lost }
+  }
+  it('stays locked when the connection is back, and the server is told', async () => {
+    const { lost } = await lockUnheard()
+    lost.mockRestore()
+    act(() => connection(true))
+    await waitFor(() => expect(localStorage.getItem('lifetrack:lock-owed')).toBeNull())
+    expect((await security.getState()).locked).toBe(true)
+    expect(await locked()).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+  })
+  it('loading the page again does not open it either', async () => {
+    const { unmount, lost } = await lockUnheard()
+    unmount()
+    lost.mockRestore()
+    renderApp('/')
+    expect(await locked()).toBeInTheDocument()
+  })
 })

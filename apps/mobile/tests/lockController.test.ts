@@ -787,3 +787,48 @@ describe('without a connection', () => {
     })
   })
 })
+
+describe('locked while the server cannot be reached', () => {
+  /** "Lock now", and the request does not arrive: the server goes on calling the app open. */
+  async function lockUnheard() {
+    const m = await ready()
+    m.api.lock.mockImplementation(async () => { if (m.server.lockFails) throw new TypeError('fetch failed'); m.server.state.locked = true })
+    m.server.lockFails = true
+    m.connection.lost()
+    await m.c.lockNow()
+    expect(m.c.getSnapshot().locked).toBe(true)
+    return m
+  }
+  it('stays locked when the connection is back, and the server is told', async () => {
+    const m = await lockUnheard()
+    m.server.lockFails = false
+    m.connection.reached()
+    await settle()
+    expect(m.server.state.locked).toBe(true)
+    expect(m.c.getSnapshot()).toMatchObject({ status: 'ready', locked: true })
+  })
+  it('coming back to the app does not open it while the server still has not heard', async () => {
+    const m = await lockUnheard()
+    m.c.appWentBackground()
+    m.c.appCameBack()
+    await settle()
+    expect(m.c.getSnapshot().locked).toBe(true)
+  })
+  it('the server is told by itself after a while, without news of the connection', async () => {
+    const m = await lockUnheard()
+    m.server.lockFails = false
+    await vi.advanceTimersByTimeAsync(ASK_AGAIN_MS[0])
+    expect(m.server.state.locked).toBe(true)
+    expect(m.c.getSnapshot().locked).toBe(true)
+  })
+  it('the right PIN opens it, and it is not locked again afterwards', async () => {
+    const m = await lockUnheard()
+    m.server.lockFails = false
+    const before = m.api.lock.mock.calls.length
+    expect((await m.c.unlockWithPin('1234')).ok).toBe(true)
+    await m.c.finishUnlock()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(m.c.getSnapshot().locked).toBe(false)
+    expect(m.api.lock).toHaveBeenCalledTimes(before)
+  })
+})

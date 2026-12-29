@@ -10,7 +10,7 @@ import { explainPasskeyError, getPasskey, passkeySupport } from '@/lib/webauthn'
 import { auth } from '@/services/auth'
 import { toAppError } from '@/services/errors'
 import { security } from '@/services/security'
-import { lastAnswer } from './lastAnswer'
+import { lastAnswer, lockOwed } from './lastAnswer'
 
 // This provider DISPLAYS the lock; it does not decide it. `locked` is whatever the server last said (the database, in production), and the
 // sensitive tables refuse locked sessions regardless of anything here. What lives here is the behaviour around it: locking when the user goes
@@ -97,6 +97,15 @@ export function SecurityProvider({ children }) {
         lastAnswer.note(userId, noLock && nr > before.current)
       }
       try {
+        if (lockOwed.has(userId)) {
+          try {
+            await security.lock()
+          } catch (e) {
+            if (nobodyAnswered(e)) throw e
+          }
+          if (current.current !== userId) return stateRef.current
+          lockOwed.clear()
+        }
         let s = await security.getState()
         if (s.locked && first) s = await security.unlockAfterLogin().catch(() => s)
         if (current.current !== userId) return stateRef.current // meant for somebody else
@@ -236,7 +245,7 @@ export function SecurityProvider({ children }) {
   const closedKey = closed.join(',')
   const sessionUnlocked = status === 'ready' && !!state && state.sessionUnlocked !== false
 
-  /** Locks now. The screen changes first; the server call follows. If it fails, the server's own inactivity window still closes the data. */
+  /** Locks now. The screen changes first; the server call follows. */
   const lockNow = useCallback(async () => {
     const now = stateRef.current
     if (!now?.appLockEnabled) return
@@ -246,12 +255,24 @@ export function SecurityProvider({ children }) {
     announce('lock')
     try {
       await security.lock()
-    } catch {
-      /* the server's inactivity window covers a lost request */
+      lockOwed.clear()
+    } catch (e) {
+      // It is told as soon as it can be reached. Until then this browser stays locked, whatever the server says: it would still call the app open.
+      if (nobodyAnswered(e)) lockOwed.set(userId)
     } finally {
       locking.current = false
     }
-  }, [apply, announce])
+  }, [apply, announce, userId])
+  useEffect(() => {
+    if (!userId) return
+    const tell = () => lockOwed.has(userId) && !offline() && void refresh()
+    const t = setInterval(tell, 30_000)
+    window.addEventListener('online', tell)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('online', tell)
+    }
+  }, [userId, refresh])
 
   // Locked means gone: nothing sensitive stays in memory behind the lock screen.
   useEffect(() => {
@@ -304,6 +325,7 @@ export function SecurityProvider({ children }) {
   /** Call after a successful unlock, once the success animation has played. */
   const finishUnlock = useCallback(async () => {
     locking.current = false
+    lockOwed.clear() // the server has opened it for a PIN or a fingerprint
     const s = await refresh()
     announce('unlock')
     return s

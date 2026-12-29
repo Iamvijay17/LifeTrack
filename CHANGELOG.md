@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web and phone: the lock opened again by itself)
+- Locked without a connection, by "Lock now" or by leaving, LifeTrack could open again without a PIN as soon as the connection was back. Now it stays locked until you unlock it.
+
 ### Added (web: LifeTrack opens without a connection)
 - **With no connection, LifeTrack now opens and loads again in the browser**, with the data it had last. What you add or tick is saved when the connection is back.
 - **Only without an app lock.** With an app lock, or with single modules locked, it still needs a connection to open, because only your account knows whether it is unlocked.

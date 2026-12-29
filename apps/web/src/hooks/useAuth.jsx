@@ -3,7 +3,7 @@ import { auth } from '@/services/auth'
 import { setUserId } from '@/services/session'
 import { resetStore, startSync, stopSync } from './store'
 import * as offline from '@/sync'
-import { lastAnswer } from '@/features/security/lastAnswer'
+import { lastAnswer, lockOwed } from '@/features/security/lastAnswer'
 
 const Ctx = createContext(null)
 /** How long the sign-in library may take before the sign-in kept in this browser is used. */
@@ -69,6 +69,7 @@ export function AuthProvider({ children }) {
       if (event === 'SIGNED_OUT' && lastUser.current) {
         forgetOnSignOut(lastUser.current)
         lastAnswer.forget()
+        lockOwed.clear()
         void offline.forgetCache() // the saved copy of the person's data does not outlive their session (unsent changes are kept, encrypted, for their next sign-in)
       }
       lastUser.current = id
