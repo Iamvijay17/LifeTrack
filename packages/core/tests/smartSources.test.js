@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DAY_MS, EMPTY_STATE, normalizeBanner, selectBanners, setSkipped } from '../src/banners'
 import { announcementBanner, announcementBanners, audienceMatches, signalBanners } from '../src/bannerSources'
 import { SETUP_SECTIONS, completionOf, formFields, planSave, setupBanners, skipKey, validateSection } from '../src/setupCompletion'
@@ -17,6 +17,10 @@ const FULL = {
 }
 const FULL_BUT_BUDGET = { ...FULL, settings: { ...FULL.settings, monthly_budget_paise: 0 } }
 const EMPTYSNAP = { displayName: '', settings: { monthly_budget_paise: 0, habit_prefs: {} }, goals: [], healthLogs: [{ log_date: TODAY, weight_kg: null }] }
+
+// Dismissals that ended a while ago are thrown away by today's date: without this, the tests fail once NOW is two weeks old.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: NOW }) })
+afterEach(() => { vi.useRealTimers() })
 
 describe('missing information: detection', () => {
   it('a complete account has nothing missing and no banner', () => {
