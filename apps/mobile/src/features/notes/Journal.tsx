@@ -4,18 +4,21 @@ import { JOURNAL_MOODS, journalCanSave, journalDirty, journalDraft } from '@life
 import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useDraft } from '../../hooks/useDraft'
+import { useKeepDay } from '../../hooks/useFormDay'
 import { useTable } from '../../data/useTable'
 import { useTheme } from '../../providers/ThemeProvider'
 import { confirm } from '../../ui/confirm'
 import { Chip, DataGate, EmptyState } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 
-export function Journal({ date }: { date: string }) {
+/** `keepDay`: from useFormDay, so that midnight does not take the text away. */
+export function Journal({ date, keepDay }: { date: string; keepDay?: (unsaved: boolean) => void }) {
   const { colors } = useTheme()
   const { rows, loading, error, refetch } = useTable<any>('journal_entries')
   const entry = rows.find((r) => r.entry_date === date)
   const [form, setForm] = useDraft(date, `${entry?.id}|${entry?.updated_at}`, journalDraft(entry))
   const dirty = journalDirty(form, entry)
+  useKeepDay(keepDay, dirty)
   const [save, pending] = useAction(() => api.saveJournal(date, journalDraft(entry), form))
   const [clear] = useAction(async () => { if (entry) await store.remove('journal_entries', entry.id) })
   const past = [...rows].sort((a, b) => b.entry_date.localeCompare(a.entry_date)).filter((r) => r.entry_date !== date).slice(0, 8)

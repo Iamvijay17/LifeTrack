@@ -25,6 +25,11 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - It is also kept when Android closes the app while it is being saved, when the server is busy, and when you were signed out from elsewhere.
 - Answers that wait are only ever added to the account of the person who gave them.
 
+### Fixed (web and phone: typing past midnight)
+- **What you were typing at midnight disappeared.** The journal, the daily health log and the mood check-in emptied themselves when the day changed, also when you came back to the app after midnight. Now your text stays, on the day you wrote it for; the page moves on to the new day once you have saved.
+- On the web, the same happened in an open dialog: a task, a workout from Quick add, a challenge.
+- A budget typed as the month ended was lost on the web, and saved for the next month on the phone. Now it is saved for the month shown in the dialog.
+
 ### Fixed (phone: blank tabs, cut-off numbers in charts)
 - Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
 - The last value in a line chart ran out of the picture ("168mir"). It is shown in full.

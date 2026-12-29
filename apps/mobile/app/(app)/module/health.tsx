@@ -7,6 +7,7 @@ import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
+import { sameValue } from '@lifetrack/core/formChanges'
 import { deleteLogNote, keepTouched, validateMainSleep } from '@lifetrack/core/healthWellness'
 import { healthFormSchema, healthFormToPayload, healthToForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
@@ -15,6 +16,7 @@ import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useAuth } from '../../../src/providers/AuthProvider'
 import { useToday } from '../../../src/hooks/useToday'
+import { useFormDay } from '../../../src/hooks/useFormDay'
 import { useAction } from '../../../src/hooks/useAction'
 import { useZodForm } from '../../../src/hooks/useZodForm'
 import { useTheme } from '../../../src/providers/ThemeProvider'
@@ -66,8 +68,7 @@ export default function Health() {
   const { settings } = useSettings()
   const { session } = useAuth()
   const { data, loading, refreshing, error, refetch } = useTables('health_logs', 'workouts')
-  const [date, setDate] = useState<string | null>(null)
-  const day = date ?? today
+  const [day, setDate, keepDay] = useFormDay(today)
   const [water, setWater] = useState(false)
   const [tab, setTab] = useState<string>('overview')
   const asked = useLocalSearchParams<{ tab?: string }>()?.tab // where the weekly recap notification leads
@@ -91,6 +92,8 @@ export default function Health() {
     baseline.current = next
     shownDay.current = day
   }, [day, log?.id, log?.updated_at, drinksMl]) // eslint-disable-line react-hooks/exhaustive-deps
+  // After every render: a save makes the form clean by moving the baseline, which is not state.
+  useEffect(() => { keepDay(!sameValue(values, baseline.current)) })
   const liveSleep = sleepMinutes(values.bedtime, values.wake_time)
 
   const [save, saving] = useAction(async () => {

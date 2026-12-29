@@ -23,6 +23,7 @@ import { useShowMore } from '@/hooks/useShowMore'
 import { ShowMore } from '@/components/shared/ShowMore'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
+import { useFormDay } from '@/hooks/useFormDay'
 import { useAction } from '@/hooks/useAction'
 import { Item, Leaving } from '@/components/motion/primitives'
 
@@ -34,7 +35,7 @@ export default function NotesPage() {
   const confirm = useConfirm()
   const [params, setParams] = useSearchParams()
   const [tab, setTab] = useState('notes')
-  const [date, setDate] = useState(null)
+  const [day, setDate, keepDay] = useFormDay(today)
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const [tag, setTag] = useState('')
@@ -91,7 +92,6 @@ export default function NotesPage() {
       { label: `Actions for ${n.title || 'note'}` },
     ),
   })
-  const day = date ?? today
   // From a bar on the dashboard to the notes behind it.
   const showNotes = (f) => {
     setQ('')
@@ -130,7 +130,7 @@ export default function NotesPage() {
         {tab === 'journal' && <DateNav date={day} onChange={setDate} today={today} />}
       </div>
       {tab === 'journal' ? (
-        <Journal date={day} />
+        <Journal date={day} keepDay={keepDay} />
       ) : tab === 'dashboard' ? (
         <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
           <DashboardLoader>

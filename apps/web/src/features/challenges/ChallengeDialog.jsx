@@ -65,7 +65,9 @@ export function ChallengeDialog({ open, onOpenChange, challenge, prefill, templa
       const f = challengeFromTemplate(prefill, today)
       setV({ ...blank(today), ...f, target: String(f.target), milestones: milestonesText(f.milestones), habit_id: '' })
     } else setV(blank(today))
-  }, [open, challenge, prefill, today])
+    // not `today`: midnight must not empty a dialog that is open
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, challenge, prefill])
 
   const set = (patch) => setV((x) => ({ ...x, ...patch }))
   const values = useMemo(
