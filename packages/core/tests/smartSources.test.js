@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DAY_MS, EMPTY_STATE, normalizeBanner, selectBanners, setSkipped } from '../src/banners'
 import { announcementBanner, announcementBanners, audienceMatches, signalBanners } from '../src/bannerSources'
 import { SETUP_SECTIONS, completionOf, formFields, planSave, setupBanners, skipKey, validateSection } from '../src/setupCompletion'
@@ -8,6 +8,7 @@ import { createBannerStore, sameState } from '../src/bannerStore'
 import { dismissBanner, isDismissed, normalizeBannerState, resetDismissals } from '../src/banners'
 
 const NOW = Date.parse('2026-12-15T10:00:00Z')
+afterEach(() => { vi.useRealTimers() })
 const TODAY = '2026-12-15'
 const FULL = {
   displayName: 'Priya',
@@ -108,6 +109,7 @@ describe('missing information: banners', () => {
     expect(setupBanners(c, { onboardingStatus: 'later', accountAgeMs: 2 * DAY_MS })).toHaveLength(1)
   })
   it('selectBanners shows it; a dismissal hides a section banner for three days and the checklist banner for a week', () => {
+    vi.setSystemTime(NOW) // a dismissal that ended long ago by the real clock is cleaned up
     const one = setupBanners(completionOf(FULL_BUT_BUDGET, EMPTY_STATE))[0]
     const shown = selectBanners([one], { nowMs: NOW }).visible
     expect(shown).toHaveLength(1)
