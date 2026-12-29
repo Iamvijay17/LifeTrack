@@ -45,6 +45,7 @@ function set(t, patch) {
 // snapshot, so if the version moved while it was in flight the result is discarded and the fetch is repeated.
 const versions = new Map() // table -> number
 const dirty = new Set() // tables that need one more fetch once the in-flight one finishes
+const takeServers = new Set() // tables where a waiting change was thrown away: the server's rows replace those on screen, also if they look the same
 const ver = (t) => versions.get(t) ?? 0
 const bump = (t) => (versions.set(t, ver(t) + 1), emitChange(t))
 const MAX_ATTEMPTS = 3
@@ -130,7 +131,8 @@ export function load(table, { force = false, copyFirst = false } = {}) {
       // A refresh that brought nothing new keeps the rows (and the snapshot) on screen, so subscribers do not all re-render for nothing.
       const now = get(table)
       const wasCopy = unconfirmed.delete(table) // before set(), so that fresh rows are saved as the new copy
-      if (now.status !== 'ready' || now.error || now.cachedAt || !sameRows(now.rows, rows))
+      const discarded = takeServers.delete(table) // an edit made here leaves id and updated_at as they were, so sameRows cannot see it
+      if (discarded || now.status !== 'ready' || now.error || now.cachedAt || !sameRows(now.rows, rows))
         set(table, { rows, status: 'ready', error: null, cachedAt: null })
       else if (wasCopy) sync.persist(table, now.rows) // keeps a change made in the meantime
       if (wasCopy) freshSubs.forEach((f) => f())
@@ -181,6 +183,7 @@ export function resetStore() {
   emitChange('*')
   inflight.clear()
   dirty.clear()
+  takeServers.clear()
   pending.clear()
   versions.clear()
   unconfirmed.clear()
@@ -709,5 +712,9 @@ sync.bindStore({
     if (removedIds?.length) removeLocal(table, removedIds)
     afterWrite(table)
   },
-  reload: (table) => void refetch(table),
+  // After a change was discarded.
+  reload: (table) => {
+    takeServers.add(table)
+    void refetch(table)
+  },
 })
