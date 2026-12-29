@@ -16,6 +16,10 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - A page you opened before shows its data at once without a connection. Before, that could take 7 to 25 seconds.
 - "Can't check your security settings" goes away by itself when the connection is back.
 
+### Fixed (Android: one tap saved twice)
+- When the connection broke just as something was saved, Android could send it a second time by itself: one tap on "+250 ml" became two drinks. Now it is sent once.
+  If the answer is lost, LifeTrack says so, and trying again looks first whether it was saved.
+
 ### Fixed (phone: blank tabs, cut-off numbers in charts)
 - Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
 - The last value in a line chart ran out of the picture ("168mir"). It is shown in full.

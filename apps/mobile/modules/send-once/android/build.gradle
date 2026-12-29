@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.iamvijay.lifetrack'
+version = '1.0.0'
+
+android {
+  namespace "com.iamvijay.lifetrack.sendonce"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android' // brings OkHttp, in the version the app runs with
+  testImplementation 'junit:junit:4.13.2'
+}
