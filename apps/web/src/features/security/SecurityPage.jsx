@@ -18,6 +18,13 @@ export default function SecurityPage() {
         <StaggerItem>
           <SecurityHero state={sec?.state} />
         </StaggerItem>
+        {sec?.status === 'unchecked' && (
+          <StaggerItem>
+            <p role="status" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+              Your security settings need a connection. They show up here once LifeTrack reaches the server again.
+            </p>
+          </StaggerItem>
+        )}
         {isDevMode && (
           <StaggerItem>
             <p role="note" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">

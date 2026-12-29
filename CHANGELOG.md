@@ -7,6 +7,12 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Added (web: LifeTrack opens without a connection)
+- **With no connection, LifeTrack now opens and loads again in the browser**, with the data it had last. What you add or tick is saved when the connection is back.
+- **Only without an app lock.** With an app lock, or with single modules locked, it still needs a connection to open, because only your account knows whether it is unlocked.
+- A page you opened before shows its data at once without a connection. Before, that could take 7 to 25 seconds.
+- "Can't check your security settings" goes away by itself when the connection is back.
+
 ### Fixed (phone: blank tabs, cut-off numbers in charts)
 - Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
 - The last value in a line chart ran out of the picture ("168mir"). It is shown in full.

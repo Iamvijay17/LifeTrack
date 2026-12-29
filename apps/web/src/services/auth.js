@@ -6,6 +6,7 @@ import { localAdapter } from './localAdapter'
 import { checkSecret, hashSecret, markLogin, wipeSecurity } from './localSecurity'
 import { setUserId } from './session'
 import { logAudit } from './auditLog'
+import { createStoredSession } from './storedSession'
 
 // ------------------------------------------------------------------ Supabase (shared implementation)
 const sb = isSupabaseConfigured
@@ -15,6 +16,10 @@ const sb = isSupabaseConfigured
       { verifierClient: createVerifierClient },
     )
   : null
+
+// What the library keeps in this browser, for opening without a connection. When the connection is back, the sign-in is renewed at once.
+const stored = isSupabaseConfigured ? createStoredSession(supabase.auth) : null
+if (stored) window.addEventListener('online', stored.renewAgain)
 
 // ----------------------------------------------------------------- Local DEV
 const USERS = 'lifetrack-dev:users'
@@ -209,13 +214,17 @@ const unavailableAuth = {
 // sign-out is recorded BEFORE the session ends; a failed log never blocks the action.
 const audited = sb && {
   ...sb,
+  stored: stored.read,
+  renewAgain: stored.renewAgain,
   signIn: async (...a) => {
     const r = await sb.signIn(...a)
     void logAudit('login', 'auth', 'Signed in', { method: 'password' })
     return r
   },
   signOut: async (...a) => {
-    await logAudit('logout', 'auth', 'Signed out')
+    // Without a connection the library would first try for 25 seconds to renew a sign-in that has run out. With nothing left to renew it signs out at once.
+    if (navigator.onLine === false) stored.remove()
+    else await logAudit('logout', 'auth', 'Signed out')
     return sb.signOut(...a)
   },
   changePassword: async (...a) => {

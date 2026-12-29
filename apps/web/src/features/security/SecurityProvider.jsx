@@ -2,17 +2,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { toast } from 'sonner'
 import { isNotInstalled, isSessionEnded } from '@lifetrack/data'
 import { closedModules, tableClosed } from '@lifetrack/core/moduleLocks'
-import { resetStore } from '@/hooks/store'
-import { allowCopies, forgetCache, resume, setClosedTables } from '@/sync'
+import { classifyError } from '@lifetrack/core/offlineSync'
+import { refetchLoaded, resetStore } from '@/hooks/store'
+import { allowCopies, forgetCache, resume, setClosedTables, setNoAnswer } from '@/sync'
 import { useAuth } from '@/hooks/useAuth'
 import { explainPasskeyError, getPasskey, passkeySupport } from '@/lib/webauthn'
 import { auth } from '@/services/auth'
 import { toAppError } from '@/services/errors'
 import { security } from '@/services/security'
+import { lastAnswer } from './lastAnswer'
 
 // This provider DISPLAYS the lock; it does not decide it. `locked` is whatever the server last said (the database, in production), and the
 // sensitive tables refuse locked sessions regardless of anything here. What lives here is the behaviour around it: locking when the user goes
 // quiet or leaves, keeping the server's unlock window alive while they are active, and telling other tabs.
+//
+// Without an answer the app stays closed, with one exception, so that it can be used without a connection: if the server's last word for this account in this
+// browser was that it has no app lock (lastAnswer.js), it opens ('unchecked'), and the server is asked again until it answers. The phone does the same.
 
 const Ctx = createContext(null)
 export const useSecurity = () => useContext(Ctx)
@@ -21,12 +26,20 @@ const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scrol
 const TICK_MS = 5_000
 const CHANNEL = 'lifetrack-security'
 const msFor = (s) => s * 1000
+/** How long the first answer may take before the last one decides whether the app opens. */
+const OPEN_AFTER_MS = 5_000
+/** The pauses between the questions while there is no answer. */
+const ASK_AGAIN_MS = [5_000, 10_000, 20_000, 30_000]
+const offline = () => navigator.onLine === false
+/** No connection, or a server that is out of order. Any other failure is an answer, only not one about the lock, and never opens the app. */
+const nobodyAnswered = (e) => ['network', 'transient'].includes(classifyError(toAppError(e)))
 const isAllOpen = (state) => !!state && !state.locked && !closedModules(state).length
 
 export function SecurityProvider({ children }) {
   const { session, user } = useAuth() ?? {}
   const userId = user?.id ?? null
-  // 'idle' = nobody signed in · 'loading' · 'ready' · 'unsupported' (database without migration 0012: behaves like before the feature) · 'error'
+  // 'idle' = nobody signed in · 'loading' · 'ready' · 'unsupported' (database without migration 0012: behaves like before the feature)
+  // 'unchecked' = no answer yet, open because there was no lock last time · 'error' = no answer yet, closed
   const [status, setStatus] = useState(userId ? 'loading' : 'idle')
   const lastUser = useRef(null)
   const [state, setState] = useState(null)
@@ -40,6 +53,21 @@ export function SecurityProvider({ children }) {
   const lastTouch = useRef(0)
   const hiddenAt = useRef(null)
   const channel = useRef(null)
+  const answered = useRef(false) // has the server said, for this person, whether there is a lock?
+  const asked = useRef(0) // questions are numbered…
+  const before = useRef(0) // …and those up to this one were asked before the lock was switched on from here: "no lock" is then out of date
+  const current = useRef(userId)
+  current.current = userId
+
+  /** No answer (yet): open on the server's last word, if that was "no app lock". */
+  const openUnchecked = useCallback(() => {
+    if (answered.current || !lastAnswer.has(current.current)) return false
+    allowCopies(true)
+    setNoAnswer(true)
+    setError(null)
+    setStatus('unchecked')
+    return true
+  }, [])
 
   const apply = useCallback((s) => {
     // The first answer: the copy kept on this device may be shown now, except when the app is locked and for modules that are closed.
@@ -62,18 +90,33 @@ export function SecurityProvider({ children }) {
   const refresh = useCallback(
     async ({ firstLook = false } = {}) => {
       if (!userId || locking.current) return stateRef.current
+      const nr = ++asked.current
+      const first = firstLook || !answered.current
+      const heard = (noLock) => {
+        answered.current = true
+        lastAnswer.note(userId, noLock && nr > before.current)
+      }
       try {
         let s = await security.getState()
-        if (s.locked && firstLook) s = await security.unlockAfterLogin().catch(() => s)
+        if (s.locked && first) s = await security.unlockAfterLogin().catch(() => s)
+        if (current.current !== userId) return stateRef.current // meant for somebody else
+        heard(!s.appLockEnabled)
         apply(s)
         return s
       } catch (e) {
+        if (current.current !== userId) return stateRef.current
         if (isSessionEnded(e)) {
           // Signed out from another device: the access token still works for a while, the session does not. Go back to the sign-in screen.
+          lastAnswer.forget()
+          if (!stateRef.current) {
+            allowCopies(false)
+            setStatus('loading') // open on an old word only: closed before the rest is tidied up
+          }
           await auth.signOut().catch(() => {})
           return null
         }
         if (isNotInstalled(e)) {
+          heard(true)
           stateRef.current = null
           setClosedTables(() => false) // no locks exist in this database
           allowCopies(true)
@@ -81,15 +124,16 @@ export function SecurityProvider({ children }) {
           setStatus('unsupported')
           return null
         }
-        // A blip while already running keeps what we know (the next heartbeat finds out). Never having heard from the server fails CLOSED.
-        if (!stateRef.current) {
+        // A blip while already running keeps what we know (the next heartbeat finds out). Never having heard from the server fails CLOSED,
+        // unless its last word was that there is no lock.
+        if (!answered.current && !(nobodyAnswered(e) && openUnchecked())) {
           setError(toAppError(e).message)
           setStatus('error')
         }
         return stateRef.current
       }
     },
-    [userId, apply],
+    [userId, apply, openUnchecked],
   )
 
   // Signed out: the next person starts from "nothing may be shown" until the server has answered for them.
@@ -101,6 +145,7 @@ export function SecurityProvider({ children }) {
       allowCopies(false)
       lastUser.current = null
       stateRef.current = null
+      answered.current = false
       setState(null)
       setStatus('idle')
       return
@@ -111,11 +156,63 @@ export function SecurityProvider({ children }) {
       lastUser.current = userId
       allowCopies(false)
       stateRef.current = null
+      answered.current = false
       setState(null)
       setStatus('loading')
     }
     refresh({ firstLook: true })
   }, [userId, session, refresh])
+
+  // The answer can be long in coming, or never come: without a connection the last one decides at once, otherwise after a few seconds.
+  const waiting = !!userId && status === 'loading'
+  useEffect(() => {
+    if (!waiting) return
+    const t = setTimeout(openUnchecked, offline() ? 0 : OPEN_AFTER_MS)
+    return () => clearTimeout(t)
+  }, [waiting, openUnchecked])
+
+  // While there is no answer the server is asked again, later and later, and at once when the connection is back.
+  const unanswered = !!userId && (status === 'unchecked' || status === 'error')
+  const unchecked = !!userId && status === 'unchecked'
+  useEffect(() => {
+    if (!unchecked) return
+    return () => setNoAnswer(false) // answered, closed or signed out
+  }, [unchecked])
+  // What is on the screen came from this device: load it again now that the server answers (with a lock, the screen is empty already).
+  const wasUnchecked = useRef(false)
+  useEffect(() => {
+    if (wasUnchecked.current && (status === 'ready' || status === 'unsupported') && !stateRef.current?.locked) void refetchLoaded()
+    wasUnchecked.current = status === 'unchecked'
+  }, [status])
+  useEffect(() => {
+    if (!unanswered) return
+    let timer
+    let tries = 0
+    const later = () => {
+      timer = setTimeout(
+        () => {
+          if (!offline() && document.visibilityState !== 'hidden') {
+            auth.renewAgain?.() // not every connection that comes back is announced
+            void refresh()
+          }
+          later()
+        },
+        ASK_AGAIN_MS[Math.min(tries++, ASK_AGAIN_MS.length - 1)],
+      )
+    }
+    const now = () => void refresh()
+    later()
+    window.addEventListener('online', now)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('online', now)
+    }
+  }, [unanswered, refresh])
+  /** Call before switching the lock on: from then on nothing here may say "no lock", also when the answer to that request gets lost. */
+  const expectLock = useCallback(() => {
+    before.current = asked.current
+    lastAnswer.forget()
+  }, [])
   useEffect(() => {
     if (userId) passkeySupport().then(setSupport)
   }, [userId])
@@ -279,6 +376,7 @@ export function SecurityProvider({ children }) {
         refresh({ firstLook: true })
       },
       lockNow,
+      expectLock,
       unlockWithPin,
       unlockWithPasskey,
       finishUnlock,
@@ -296,6 +394,7 @@ export function SecurityProvider({ children }) {
       support,
       refresh,
       lockNow,
+      expectLock,
       unlockWithPin,
       unlockWithPasskey,
       finishUnlock,

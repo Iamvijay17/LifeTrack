@@ -92,6 +92,8 @@ export function load(table, { force = false, copyFirst = false } = {}) {
       dirty.delete(table)
       let rows
       try {
+        if (!isDemo() && sync.maybeOffline() && (await sync.skipRequest()))
+          throw new AppError("Can't reach the server. Check your internet connection.", { isNetwork: true })
         rows = await db.list(table)
       } catch (e) {
         if (my !== epoch) return
