@@ -8,7 +8,8 @@ import {
 
 export interface ActionDef { identifier: string; buttonTitle: string; options: { opensAppToForeground: boolean } }
 export interface QuickContent { title: string; body: string; data?: Record<string, unknown>; categoryIdentifier?: string }
-export interface DbResult { data: any; error: { message: string; code?: string } | null }
+export interface DbError { message: string; code?: string; status?: number }
+export interface DbResult { data: any; error: DbError | null }
 
 export interface QuickLogDeps {
   /** Schedule one reminder for a moment in time, under the given id (the same id again replaces it). */
@@ -19,8 +20,8 @@ export interface QuickLogDeps {
   dismiss: (id: string) => Promise<void>
   defineCategory: (id: string, actions: ActionDef[]) => Promise<void>
   storage: { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void>; removeItem(k: string): Promise<void> }
-  /** true when somebody is signed in on this phone (the saved session is read; nothing is prompted) */
-  hasSession: () => Promise<boolean>
+  /** Who is signed in on this phone, also when the sign-in has run out and cannot be renewed for want of a connection. Null when nobody is. */
+  userId: () => Promise<string | null>
   rpc: (fn: string, args: Record<string, unknown>) => Promise<DbResult>
   upsert: (table: string, row: Record<string, unknown>, onConflict: string) => Promise<DbResult>
   /** The drinks of a day: id, log_time and amount_ml. */
@@ -41,8 +42,9 @@ export interface SyncInput {
   waterLogs: any[]
 }
 interface Slot { id: string; atMs: number; type: string }
-interface State { tz: string; goalMl: number; sig: string; slots: Slot[] }
-interface Pending { type: string; value: number; date: string; time: string }
+/** `user`: whose reminders these are. Missing in what an earlier version kept, as in Pending. */
+interface State { user?: string | null; tz: string; goalMl: number; sig: string; slots: Slot[] }
+interface Pending { user?: string | null; type: string; value: number; date: string; time: string; claim?: string }
 export type ResponseResult = 'ignored' | 'duplicate' | 'skipped' | 'logged' | 'queued' | 'failed' | 'signed-out'
 
 const STATE_KEY = 'lifetrack:quick-log'
@@ -54,10 +56,12 @@ export const slotId = (itemId: string, atMs: number) => `ql-${itemId}-${atMs}`
 /** The day a reminder asked about, from the slot time in its id; null for any other id. */
 const slotDate = (id: string, tz: string) => { const m = /^ql-[a-z0-9]+-(\d{10,})$/.exec(id); return m ? dateStrInTz(Number(m[1]), tz) : null }
 
-const missingFunction = (e: { message: string; code?: string }) => e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message)
-/** Failures worth trying again later: no network, or a lock (the app lock or a Nutrition / Health module lock) that opening the app clears. */
-const retryable = (e: { message: string; code?: string }) => /network|fetch|timeout|timed out|offline|failed to connect/i.test(e.message) || e.code === '42501' || /row-level security|permission denied|locked/i.test(e.message)
-const thrown = (e: any) => ({ ok: false as const, error: { message: String(e?.message ?? e), code: e?.code as string | undefined } })
+const missingFunction = (e: DbError) => e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message)
+/** Failures worth trying again later: no network, a server that is busy, a sign-in that has to be renewed, or a lock (the app lock or a Nutrition / Health module lock) that opening the app clears. */
+const retryable = (e: DbError) =>
+  /network|fetch|timeout|timed out|offline|failed to connect/i.test(e.message) || [401, 408, 429, 502, 503, 504].includes(e.status ?? 0) || /^PGRST30[13]$/.test(e.code ?? '')
+  || e.code === '42501' || /row-level security|permission denied|locked/i.test(e.message)
+const thrown = (e: any) => ({ ok: false as const, error: { message: String(e?.message ?? e), code: e?.code, status: e?.status } as DbError })
 
 export function createQuickLogs(d: QuickLogDeps) {
   const now = d.now ?? Date.now
@@ -93,8 +97,9 @@ export function createQuickLogs(d: QuickLogDeps) {
     const items: any[] = quickLogsOf(input.user)
     const plan: { itemId: string; type: string; atMs: number }[] = planAll({ nowMs, tz, user: input.user, items, context: { goalMl, ...input.context } })
     if (!plan.length || !(await d.canNotify())) { await cancelAll(); return 0 }
+    const user = await d.userId()
     const byId = new Map(items.map((i) => [i.id as string, prepare(i, input, nowMs)]))
-    const sig = JSON.stringify([plan.map((p) => [p.itemId, p.atMs]), [...byId].map(([id, p]) => [id, p.content.title, p.category]), goalMl, tz])
+    const sig = JSON.stringify([plan.map((p) => [p.itemId, p.atMs]), [...byId].map(([id, p]) => [id, p.content.title, p.category]), goalMl, tz, user])
     const old = await read<State | null>(STATE_KEY, null)
     if (old?.sig === sig) return plan.length
     const keep = new Set(plan.map((p) => slotId(p.itemId, p.atMs)))
@@ -103,12 +108,12 @@ export function createQuickLogs(d: QuickLogDeps) {
     const defined = new Set<string>()
     for (const p of byId.values()) if (!defined.has(p.category)) { defined.add(p.category); await d.defineCategory(p.category, p.actions) }
     for (const p of plan) await d.schedule(byId.get(p.itemId)!.content, p.atMs, slotId(p.itemId, p.atMs))
-    await write(STATE_KEY, { tz, goalMl, sig, slots: plan.map((p) => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })) } satisfies State)
+    await write(STATE_KEY, { user, tz, goalMl, sig, slots: plan.map((p) => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })) } satisfies State)
     return plan.length
   })
 
   /** Writes one answer. Water goes through `log_water` (falling back to the day's total on a database without it); the rest set a column of the day's health log. */
-  const log = async (type: string, value: number, date: string, time: string): Promise<{ ok: true; totalMl: number | null } | { ok: false; error: { message: string; code?: string } }> => {
+  const log = async (type: string, value: number, date: string, time: string): Promise<{ ok: true; totalMl: number | null } | { ok: false; error: DbError }> => {
     const op: any = logOp(type, value, { date, time })
     if (op.kind === 'upsert') {
       const r = await d.upsert(op.table, op.row, op.onConflict)
@@ -137,20 +142,25 @@ export function createQuickLogs(d: QuickLogDeps) {
   }
   const again = async (p: Pending, taken: Set<string>) => ((await arrived(p, taken)) ? { ok: true as const } : log(p.type, p.value, p.date, p.time))
 
-  /** Answers that could not be logged at the time (no network, a lock) are tried again here. */
+  /** Writes the list of waiting answers, or removes it when nothing waits. */
+  const keep = (list: Pending[]) => (list.length ? write(PENDING_KEY, list) : d.storage.removeItem(PENDING_KEY))
+  const mine = (p: Pending, user: string | null) => !p.user || p.user === user
+
+  /** Answers that could not be logged at the time (no network, a lock) are tried again here. Those of another account wait until that person is back. */
   const flushPending = () => serial(async () => {
     const list = await read<Pending[]>(PENDING_KEY, [])
-    if (!list.length || !(await d.hasSession())) return 0
+    if (!list.length) return 0
     const left: Pending[] = []
     const taken = new Set<string>()
     let done = 0
     for (const p of list) {
+      const user = await d.userId() // each time: somebody else can have signed in meanwhile
+      if (!user || !mine(p, user)) { left.push(p); continue }
       const r = await again(p, taken).catch(thrown)
       if (r.ok) done += 1
       else if (retryable(r.error)) left.push(p)
     }
-    if (left.length) await write(PENDING_KEY, left)
-    else await d.storage.removeItem(PENDING_KEY)
+    await keep(left)
     return done
   })
 
@@ -186,22 +196,24 @@ export function createQuickLogs(d: QuickLogDeps) {
     const date = (type !== 'water' && slotDate(nid, tz)) || dateStrInTz(now(), tz)
     const time = timeStrInTz(now(), tz)
     const link = type === 'water' ? '/nutrition' : '/health'
-    if (!(await d.hasSession())) {
+    const signedIn = await d.userId()
+    const user = signedIn ?? state?.user ?? null // the server can have ended the sign-in: the reminder still tells whose answer this is
+    if (!user) {
       await d.present({ title: 'Sign in to log this', body: 'Open LifeTrack and sign in, then try again.', data: { kind: 'quicklog-logged', link: '/' } }, nid)
       return out('signed-out')
     }
+    // Kept first, and taken away once it is saved: Android can end the app while it still waits for the server.
+    await write(PENDING_KEY, [...(await read<Pending[]>(PENDING_KEY, [])), { user, type, value, date, time, claim }].slice(-MAX_PENDING))
+    const later = async (body: string) => { await d.present({ title: 'Saved for later', body, data: { kind: 'quicklog-logged', link: signedIn ? link : '/' } }, nid); return out('queued') }
+    if (!signedIn) return later('Sign in to LifeTrack again, and it will be added.')
     const r = await log(type, value, date, time).catch(thrown)
+    if (!r.ok && retryable(r.error)) return later('It could not be logged just now. LifeTrack will add it the next time you open it.')
+    await keep((await read<Pending[]>(PENDING_KEY, [])).filter((p) => p.claim !== claim))
     if (r.ok) {
       const goalMl = state?.goalMl ?? 0
       await d.present({ ...loggedText(type, value, { totalMl: r.totalMl, goalMl }), data: { kind: 'quicklog-logged', link } }, nid)
       if (type !== 'water' || (r.totalMl != null && goalReached(goalMl, r.totalMl))) await dropSlots(type, date)
       return out('logged', nid)
-    }
-    if (retryable(r.error)) {
-      const list = await read<Pending[]>(PENDING_KEY, [])
-      await write(PENDING_KEY, [...list, { type, value, date, time }].slice(-MAX_PENDING))
-      await d.present({ title: 'Saved for later', body: 'It could not be logged just now. LifeTrack will add it the next time you open it.', data: { kind: 'quicklog-logged', link } }, nid)
-      return out('queued')
     }
     await d.present({ title: 'Could not log that', body: 'Open LifeTrack and add it there.', data: { kind: 'quicklog-logged', link } }, nid)
     return out('failed')
@@ -220,8 +232,12 @@ export function createQuickLogs(d: QuickLogDeps) {
     flushPending,
     /** Remove every scheduled reminder (sign-out, or everything was switched off). */
     cancelAll: () => serial(cancelAll),
-    /** Sign-out: also forgets the answers still waiting, so they are never logged into the next account. */
-    signOut: () => serial(async () => { await cancelAll(); await d.storage.removeItem(PENDING_KEY) }),
+    /** Sign-out: also forgets this person's answers that still wait. Those of somebody else stay for them. */
+    signOut: () => serial(async () => {
+      const user = (await d.userId()) ?? (await read<State | null>(STATE_KEY, null))?.user ?? null
+      await cancelAll()
+      await keep(user ? (await read<Pending[]>(PENDING_KEY, [])).filter((p) => !mine(p, user)) : [])
+    }),
     /** A test reminder in a few seconds with the item's own question and buttons, so you can see them work. It is not one of the kept slots. */
     async sendTest(item: any, input: SyncInput) {
       const p = prepare(item, input, now())

@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
 import { QUICK_CHANNEL } from '@lifetrack/core/quickLog'
-import { supabase } from '../../lib/supabase'
+import { storedSession, supabase } from '../../lib/supabase'
 import { createQuickLogs } from './quickLogService'
 
 /** Quiet channel for the short "Logged 250 ml" message that replaces a reminder. */
@@ -21,7 +21,7 @@ export function ensureQuickLogChannels() {
 }
 
 const fail = (e: unknown) => ({ data: null, error: { message: String((e as Error)?.message ?? e) } })
-const shape = (r: { data: any; error: { message: string; code?: string } | null }) => ({ data: r.data, error: r.error ? { message: r.error.message, code: r.error.code } : null })
+const shape = (r: { data: any; status?: number; error: { message: string; code?: string } | null }) => ({ data: r.data, error: r.error ? { message: r.error.message, code: r.error.code, status: r.status } : null })
 
 export const quickLogs = createQuickLogs({
   schedule: async (c, atMs, id) => {
@@ -40,7 +40,8 @@ export const quickLogs = createQuickLogs({
   dismiss: (id) => Notifications.dismissNotificationAsync(id),
   defineCategory: async (id, actions) => { await Notifications.setNotificationCategoryAsync(id, actions) },
   storage: AsyncStorage,
-  hasSession: async () => !!supabase && !!(await supabase.auth.getSession()).data.session,
+  // Not the library's word: without a connection it takes 25 seconds to renew a sign-in that has run out, and then says that nobody is signed in.
+  userId: async () => (await storedSession?.read())?.user.id ?? null,
   rpc: async (fn, args) => { if (!supabase) return fail('not configured'); return shape(await supabase.rpc(fn, args)) },
   upsert: async (table, row, onConflict) => { if (!supabase) return fail('not configured'); return shape(await supabase.from(table).upsert(row, { onConflict })) },
   drinks: async (date) => { if (!supabase) return fail('not configured'); return shape(await supabase.from('water_logs').select('id, log_time, amount_ml').eq('log_date', date)) },
