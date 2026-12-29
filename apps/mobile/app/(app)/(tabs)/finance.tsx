@@ -6,13 +6,14 @@ import { fmtDay, formatMoney, monthKey, monthStart, paiseToInput } from '@lifetr
 import { chartPalette, colors as tokens } from '@lifetrack/design-tokens'
 import { isBill } from '@lifetrack/core/bills'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
-import { DEFAULT_PERIOD, activeFilterCount, bucketSeries, bucketUnit, budgetAlert, budgetMonthOf, budgetTone, change, filterTransactions, financeMonth, inPeriod, monthPeriod, resolvePeriod, savingsGoalPercent, savingsShareOfIncome, shiftPeriod, signFor, totals, transactionStats, trendWindow, TYPE_TONE } from '@lifetrack/core/finance'
+import { DEFAULT_PERIOD, activeFilterCount, bucketSeries, bucketUnit, budgetAlert, budgetForMonth, budgetMonthOf, budgetTone, change, filterTransactions, financeMonth, inPeriod, monthPeriod, resolvePeriod, savingsGoalPercent, savingsShareOfIncome, shiftPeriod, signFor, totals, transactionStats, trendWindow, TYPE_TONE } from '@lifetrack/core/finance'
 import { api, store } from '../../../src/data/client'
 import { useTable } from '../../../src/data/useTable'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
+import { useWhileOpen } from '../../../src/hooks/useWhileOpen'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { AmountSheet, RecurringRuleForm, SavingsGoalForm, TransactionForm } from '../../../src/features/finance/forms'
@@ -97,6 +98,10 @@ export default function Finance() {
   const budgetMonth: string | null = budgetMonthOf(resolved)
   const m = budgetMonth ?? monthStart(today)
   const fin: any = useMemo(() => financeMonth({ transactions: all, budgets: data.budgets, defaultBudget: settings.monthly_budget_paise, month: m, today }), [all, data.budgets, settings.monthly_budget_paise, m, today])
+  // The budget sheet stays with the month it was opened for, also when that month ends meanwhile.
+  const sheetMonth = useWhileOpen(budgetOpen, m)
+  const sheetOwn = data.budgets.find((b: any) => b.month === sheetMonth && b.category === '')
+  const sheetBudget = budgetForMonth(data.budgets, sheetMonth, settings.monthly_budget_paise)
   const sum = stats
   const breakdown: any[] = stats.categories
   const categories = useMemo(() => [...new Set<string>([...periodTx.map((t) => t.category), ...filters.categories])].sort((a, b) => a.localeCompare(b)), [periodTx, filters.categories])
@@ -288,7 +293,7 @@ export default function Finance() {
       <SavingsGoalForm visible={goalForm.open} goal={goalForm.goal} onClose={() => setGoalForm({ open: false, goal: null })} />
       <AmountSheet visible={!!funds} title={funds ? `Add to “${funds.name}”` : ''} description={funds ? `${money(funds.saved_paise)} of ${money(funds.target_paise)} saved` : undefined} label="Amount" submitLabel="Add" errorText="Enter an amount greater than 0." onSubmit={(p) => api.addSavingsFunds(funds, p)} onClose={() => setFunds(null)} />
       <FilterSheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} period={period} resolved={resolved} onPeriod={changePeriod} filters={filters} onFilters={changeFilters} onClear={clearFilters} sort={sort} onSort={(v) => { setSort(v); setLimit(PAGE) }} categories={categories} />
-      <AmountSheet visible={budgetOpen} title={`Budget for ${fmtDay(m, 'MMMM yyyy')}`} description="Overrides your default monthly budget for this month only." label="Monthly expense budget" initial={fin.budget ? paiseToInput(fin.budget) : ''} submitLabel="Save budget" allowZero errorText="Enter a valid amount, e.g. 25000" onSubmit={(p, unchanged) => (unchanged && fin.overall ? null : api.setMonthBudget(m, p))} onClose={() => setBudgetOpen(false)} />
+      <AmountSheet visible={budgetOpen} title={`Budget for ${fmtDay(sheetMonth, 'MMMM yyyy')}`} description="Overrides your default monthly budget for this month only." label="Monthly expense budget" initial={sheetBudget ? paiseToInput(sheetBudget) : ''} submitLabel="Save budget" allowZero errorText="Enter a valid amount, e.g. 25000" onSubmit={(p, unchanged) => (unchanged && sheetOwn ? null : api.setMonthBudget(sheetMonth, p))} onClose={() => setBudgetOpen(false)} />
     </SafeAreaView>
   )
 }

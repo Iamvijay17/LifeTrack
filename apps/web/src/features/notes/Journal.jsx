@@ -9,6 +9,7 @@ import { useTable } from '@/hooks/store'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useRecordForm } from '@/hooks/useRecordForm'
+import { useKeepDay } from '@/hooks/useFormDay'
 import { saveJournal } from '@/services/api'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -28,7 +29,8 @@ const schema = z.object({
 })
 const valuesOf = (e) => ({ mood: e?.mood ?? null, content: e?.content ?? '', wins: e?.wins ?? '' })
 
-export function Journal({ date }) {
+/** `keepDay`: from useFormDay, so that midnight does not take the text away. */
+export function Journal({ date, keepDay }) {
   const { rows, loading, error, refetch } = useTable('journal_entries')
   const entry = rows.find((r) => r.entry_date === date)
   const {
@@ -39,6 +41,7 @@ export function Journal({ date }) {
     setValue,
     formState: { isDirty, errors },
   } = useRecordForm({ schema, recordKey: date, version: `${entry?.id}|${entry?.updated_at}`, valuesFor: () => valuesOf(entry) })
+  useKeepDay(keepDay, isDirty)
 
   const mood = watch('mood')
   const [content, wins] = watch(['content', 'wins'])

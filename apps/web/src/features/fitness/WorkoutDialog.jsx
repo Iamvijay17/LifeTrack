@@ -89,7 +89,7 @@ export function WorkoutDialog({ open, onOpenChange, workout, sets = [], routines
   } = useDialogForm({
     open,
     schema,
-    recordKey: `${workout?.id ?? 'new'}|${day}|${routineId ?? ''}`,
+    recordKey: `${workout?.id ?? 'new'}|${routineId ?? ''}`, // not the date: at midnight "today" changes under an open dialog
     valuesFor: () => (workout ? fromWorkout(workout) : startingRoutine ? fromRoutine(startingRoutine) : blank),
   })
   const { fields, append, remove, join, split, listRef } = useExerciseFields({ control, getValues, clearErrors })

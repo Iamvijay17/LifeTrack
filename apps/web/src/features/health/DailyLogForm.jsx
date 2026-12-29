@@ -17,6 +17,7 @@ import { fmtDay, fmtDuration } from '@/lib/dates'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useRecordForm } from '@/hooks/useRecordForm'
+import { useKeepDay } from '@/hooks/useFormDay'
 import { saveHealth } from '@/services/api'
 
 const schema = z
@@ -45,7 +46,7 @@ const schema = z
  * One day's health log. Keeps your unsaved text when the log changes elsewhere (another device, or the water dialog):
  * only fields you have not touched are refreshed.
  */
-export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onDayChange }) {
+export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onDayChange, keepDay }) {
   const stored = () => formWithDrinks(logToForm(log), drinksMl)
   const {
     register,
@@ -60,6 +61,7 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
     version: `${log?.id}|${log?.updated_at}|${drinksMl}`,
     valuesFor: stored,
   })
+  useKeepDay(keepDay, isDirty)
 
   const energy = watch('energy_level')
   const liveSleep = sleepMinutes(watch('bedtime'), watch('wake_time'))

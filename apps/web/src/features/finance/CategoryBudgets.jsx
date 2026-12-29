@@ -8,6 +8,7 @@ import { Progress } from '@/components/ui/misc'
 import { budgetsToCopy, categoryBudgets } from '@/domain/finance'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
+import { useWhileOpen } from '@/hooks/useWhileOpen'
 import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { copyBudgets } from '@/services/api'
@@ -21,6 +22,7 @@ const TONE = { ok: 'success', warning: 'warning', danger: 'danger' }
  */
 export function CategoryBudgets({ budgets, transactions, month, overallPaise, money }) {
   const [dlg, setDlg] = useState({ open: false, budget: null })
+  const dialogMonth = useWhileOpen(dlg.open, month)
   const remove = useConfirmedDelete('budgets', 'Budget removed')
   const [copy, copying] = useAction(copyBudgets, { success: 'Budgets copied' })
   const rows = month ? categoryBudgets(budgets, transactions, month) : []
@@ -117,12 +119,12 @@ export function CategoryBudgets({ budgets, transactions, month, overallPaise, mo
           </>
         )}
       </CardContent>
-      {month && (
+      {dialogMonth && (
         <CategoryBudgetDialog
           open={dlg.open}
           budget={dlg.budget}
-          month={month}
-          taken={rows.map((r) => r.category)}
+          month={dialogMonth}
+          taken={categoryBudgets(budgets, transactions, dialogMonth).map((r) => r.category)}
           transactions={transactions}
           onOpenChange={(o) => setDlg((d) => ({ ...d, open: o }))}
         />

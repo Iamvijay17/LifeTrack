@@ -87,7 +87,7 @@ export function TaskDialog({ open, onOpenChange, task, defaultDate = '' }) {
     open,
     schema,
     record: task,
-    recordKey: `${task?.id ?? 'new'}|${defaultDate}`,
+    recordKey: task?.id, // not the date: at midnight "today" changes under an open dialog
     valuesFor: () => (task ? fromTask(task) : blank),
   })
   const recurrence = watch('recurrence')

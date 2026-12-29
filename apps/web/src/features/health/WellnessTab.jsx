@@ -22,6 +22,7 @@ import { Field, Textarea } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
 import { useRecordForm } from '@/hooks/useRecordForm'
+import { useFormDay, useKeepDay } from '@/hooks/useFormDay'
 import { saveHealth } from '@/services/api'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -34,7 +35,7 @@ const schema = z.object({
   notes: z.string().max(1000),
 })
 
-function CheckIn({ logs, today, day, onDay }) {
+function CheckIn({ logs, today, day, onDay, keepDay }) {
   const log = logs.find((h) => h.log_date === day)
   const {
     register,
@@ -44,6 +45,7 @@ function CheckIn({ logs, today, day, onDay }) {
     setValue,
     formState: { isDirty },
   } = useRecordForm({ schema, recordKey: day, version: `${log?.id}|${log?.updated_at}`, valuesFor: () => wellnessToForm(log) })
+  useKeepDay(keepDay, isDirty)
   const set = (key, value) => setValue(key, value, { shouldDirty: true })
   const tags = watch('mood_tags')
   const [save, saving] = useAction(
@@ -99,7 +101,7 @@ function CheckIn({ logs, today, day, onDay }) {
 
 /** Mood, energy, stress, motivation and wellbeing: a quick check-in, trends, comparisons and a calendar. */
 export function WellnessTab({ logs, today, settings }) {
-  const [day, setDay] = useState(null)
+  const [day, setDay, keepDay] = useFormDay(today)
   const [by, setBy] = useState('week')
   const [measure, setMeasure] = useState('mood')
   const { rows: sessions } = useTable('sleep_sessions')
@@ -110,7 +112,7 @@ export function WellnessTab({ logs, today, settings }) {
   const colour = (i) => (i === 0 ? C.mod : PALETTE[i])
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-      <CheckIn logs={logs} today={today} day={day ?? today} onDay={setDay} />
+      <CheckIn logs={logs} today={today} day={day} onDay={setDay} keepDay={keepDay} />
       <div className="space-y-4 lg:col-span-3">
         <Card>
           <CardHeader>
@@ -207,10 +209,10 @@ export function WellnessTab({ logs, today, settings }) {
               setDay(d)
               window.scrollTo({ top: 0, behavior: 'smooth' })
             }}
-            selected={day ?? today}
+            selected={day}
           />
           <p className="mt-2 text-xs text-muted-foreground">
-            {fmtDay(day ?? today, 'd MMM')}: {calendar.titles.get(day ?? today) ?? 'nothing logged'}
+            {fmtDay(day, 'd MMM')}: {calendar.titles.get(day) ?? 'nothing logged'}
           </p>
         </CardContent>
       </Card>

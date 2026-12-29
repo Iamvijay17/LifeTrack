@@ -8,6 +8,7 @@ import { Segmented } from '@/components/ui/misc'
 import { useTable, useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
+import { useFormDay } from '@/hooks/useFormDay'
 import { averageSleep, healthWeek, recentLogs, weightSeries } from '@/domain/health'
 import { bodyPrefsOf } from '@lifetrack/core/healthTracking'
 import { addedCardioSteps } from '@lifetrack/core/fitness'
@@ -41,8 +42,7 @@ export default function HealthPage() {
   // Not part of the page's gate: the daily log must work on a database without the naps table.
   const { rows: sessions } = useTable('sleep_sessions')
   const { rows: drinks } = useTable('water_logs')
-  const [date, setDate] = useState(null)
-  const day = date ?? today
+  const [day, setDay, keepDay] = useFormDay(today)
   const [waterOpen, setWaterOpen] = useState(false)
   const [params] = useSearchParams()
   // `?tab=insights` is where the weekly recap notification leads, also when this page is already open.
@@ -67,7 +67,7 @@ export default function HealthPage() {
   const energy = useMemo(() => averageEnergy(recent), [recent])
 
   const openDay = (d) => {
-    setDate(d)
+    setDay(d)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -114,7 +114,8 @@ export default function HealthPage() {
                 log={data.health_logs.find((h) => h.log_date === day)}
                 drinksMl={drinksTotal(drinks, day)}
                 sessions={sessions}
-                onDayChange={setDate}
+                onDayChange={setDay}
+                keepDay={keepDay}
               />
               <HealthCharts
                 logs={logs}

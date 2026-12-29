@@ -15,7 +15,7 @@ import { AmountSheet } from './forms'
 export function CategoryBudgets({ budgets, transactions, month, money }: { budgets: any[]; transactions: any[]; month: string | null; money: (p: number) => string }) {
   const { colors } = useTheme()
   const [picking, setPicking] = useState(false)
-  const [editing, setEditing] = useState<{ category: string; allocated?: number } | null>(null)
+  const [editing, setEditing] = useState<{ category: string; month: string; allocated?: number } | null>(null)
   const [menu, setMenu] = useState<any | null>(null)
   const [remove] = useAction((id: string) => store.remove('budgets', id))
   const [copy, copying] = useAction(api.copyBudgets)
@@ -42,15 +42,15 @@ export function CategoryBudgets({ budgets, transactions, month, money }: { budge
       </>)}
       <Sheet visible={picking} title="Choose a category" onClose={() => setPicking(false)}>
         <ChipGroup label="Category" value="" options={free.map((c) => ({ value: c, label: c }))}
-          onChange={(category) => { setPicking(false); afterSheetClose(() => setEditing({ category })) }} />
+          onChange={(category) => { setPicking(false); afterSheetClose(() => setEditing({ category, month: month! })) }} />
       </Sheet>
       <ActionSheet visible={!!menu} title={menu ? `${menu.category} budget` : ''} onClose={() => setMenu(null)} actions={menu ? [
-        { label: 'Edit', onPress: () => setEditing(menu) },
+        { label: 'Edit', onPress: () => setEditing({ ...menu, month: month! }) },
         { label: 'Remove', destructive: true, onPress: async () => { if (await confirm(`Remove the ${menu.category} budget?`, 'Transactions stay as they are.')) remove(menu.id) } },
       ] : []} />
-      <AmountSheet visible={!!editing} title={editing ? `${editing.category} budget` : ''} description={month ? `Applies to ${fmtDay(month, 'MMMM yyyy')} only.` : undefined}
+      <AmountSheet visible={!!editing} title={editing ? `${editing.category} budget` : ''} description={editing ? `Applies to ${fmtDay(editing.month, 'MMMM yyyy')} only.` : undefined}
         label="Monthly budget" initial={editing?.allocated ? paiseToInput(editing.allocated) : ''} submitLabel="Save budget" errorText="Enter an amount greater than 0."
-        onSubmit={(p, unchanged) => (unchanged ? null : api.setMonthBudget(month!, p, editing!.category))} onClose={() => setEditing(null)} />
+        onSubmit={(p, unchanged) => (unchanged ? null : api.setMonthBudget(editing!.month, p, editing!.category))} onClose={() => setEditing(null)} />
     </Card>
   )
 }
