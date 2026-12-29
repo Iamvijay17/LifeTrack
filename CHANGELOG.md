@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (Android: answers to quick-log reminders)
+- An answer given from a reminder ("+250 ml", mood, sleep) without a connection was lost when you had not used LifeTrack for more than an hour. It is kept and added later.
+- It is also kept when Android closes the app while it is being saved, when the server is busy, and when you were signed out from elsewhere.
+- Answers that wait are only ever added to the account of the person who gave them.
+
 ### Fixed (phone: blank tabs, cut-off numbers in charts)
 - Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
 - The last value in a line chart ran out of the picture ("168mir"). It is shown in full.

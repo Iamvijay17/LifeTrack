@@ -13,7 +13,7 @@ const input = (items: object[], over: Partial<SyncInput> = {}, extra: object = {
 const ok = (health: object | null = { water_ml: 1750 }): DbResult => ({ data: { entry: {}, health }, error: null })
 const fine: DbResult = { data: null, error: null }
 
-function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; drinks?: (date: string) => Promise<DbResult>; session?: boolean; notify?: boolean; now?: () => number } = {}) {
+function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; drinks?: (date: string) => Promise<DbResult>; user?: () => string | null; notify?: boolean; now?: () => number } = {}) {
   const m = new Map<string, string>()
   const scheduled = new Map<string, { atMs: number; content: any }>()
   const presented: { id: string; title: string; body: string }[] = []
@@ -30,7 +30,7 @@ function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert
     dismiss: async (id) => { dismissed.push(id) },
     defineCategory: async (id, actions) => { categories.set(id, actions) },
     storage,
-    hasSession: async () => opts.session ?? true,
+    userId: async () => (opts.user ? opts.user() : 'me'),
     rpc: async (fn, args) => { rpcCalls.push({ fn, args }); return (opts.rpc ?? (async () => ok()))(fn, args) },
     upsert: async (table, row, onConflict) => { upserts.push({ table, row, onConflict }); return (opts.upsert ?? (async () => fine))(table, row, onConflict) },
     drinks: opts.drinks ?? (async () => ({ data: [], error: null })),
@@ -194,7 +194,7 @@ describe('a button tap', () => {
     expect(presented[0].title).toBe('Logged 250 ml')
   })
   it('tells the person to sign in when nobody is signed in', async () => {
-    const { svc, rpcCalls, presented } = make({ session: false })
+    const { svc, rpcCalls, presented } = make({ user: () => null })
     expect(await svc.handleResponse(tap('ql:water:250'))).toBe('signed-out')
     expect(rpcCalls).toEqual([])
     expect(presented[0].title).toMatch(/Sign in/)
@@ -328,5 +328,108 @@ describe('regressions', () => {
     rpcCalls.length = 0
     expect(await svc.flushPending()).toBe(0) // the next account
     expect(rpcCalls).toEqual([])
+  })
+})
+
+describe('answers that wait belong to the person who gave them', () => {
+  const lost: DbResult = { data: null, error: { message: 'Network request failed' } }
+  const PENDING = 'lifetrack:quick-log-pending'
+  const waiting = (m: Map<string, string>) => JSON.parse(m.get(PENDING) ?? '[]')
+
+  it('after a sign-in that the server ended, they do not go into the next account, and are added when the person is back', async () => {
+    let user: string | null = 'me'
+    let offline = true
+    const { svc, rpcCalls, m } = make({ user: () => user, rpc: async () => (offline ? lost : ok()) })
+    await svc.handleResponse(tap('ql:water:250'))
+    offline = false
+    rpcCalls.length = 0
+    user = 'other'
+    expect(await svc.flushPending()).toBe(0)
+    expect(rpcCalls).toEqual([])
+    user = 'me'
+    expect(await svc.flushPending()).toBe(1)
+    expect(m.has(PENDING)).toBe(false)
+  })
+  it('another person signing out removes only their own', async () => {
+    let user = 'me'
+    const { svc, m } = make({ user: () => user, rpc: async () => lost })
+    await svc.handleResponse(tap('ql:water:250', 'ql-1'))
+    user = 'other'
+    await svc.handleResponse(tap('ql:water:500', 'ql-2'))
+    await svc.signOut()
+    expect(waiting(m)).toMatchObject([{ user: 'me', value: 250 }])
+  })
+  it('the account changes while they are being sent: the rest waits', async () => {
+    let user = 'me'
+    let offline = true
+    const { svc, rpcCalls, m } = make({ user: () => user, rpc: async () => { if (offline) return lost; user = 'other'; return ok() } })
+    await svc.handleResponse(tap('ql:water:250', 'ql-1'))
+    await svc.handleResponse(tap('ql:water:500', 'ql-2'))
+    offline = false
+    rpcCalls.length = 0
+    expect(await svc.flushPending()).toBe(1)
+    expect(rpcCalls).toHaveLength(1)
+    expect(waiting(m)).toMatchObject([{ user: 'me', value: 500 }])
+  })
+  it('the sign-in was ended, but the reminder is theirs: the answer is kept for them', async () => {
+    let user: string | null = 'me'
+    const { svc, rpcCalls, presented } = make({ user: () => user })
+    await svc.sync(input([water()]))
+    user = null
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('queued')
+    expect(presented.at(-1)!.body).toMatch(/sign in/i)
+    expect(rpcCalls).toEqual([])
+    user = 'other'
+    expect(await svc.flushPending()).toBe(0)
+    user = 'me'
+    expect(await svc.flushPending()).toBe(1)
+    expect(rpcCalls).toHaveLength(1)
+  })
+  it('the same reminders under another account are that account’s', async () => {
+    let user: string | null = 'me'
+    const { svc, m } = make({ user: () => user })
+    await svc.sync(input([water()]))
+    user = 'other'
+    await svc.sync(input([water()]))
+    user = null
+    await svc.handleResponse(tap('ql:water:250'))
+    expect(waiting(m)).toMatchObject([{ user: 'other' }])
+  })
+  it('an answer kept by an earlier version, without a name, is still added', async () => {
+    const { svc, rpcCalls, m } = make()
+    m.set(PENDING, JSON.stringify([{ type: 'water', value: 250, date: '2026-12-09', time: '21:00' }]))
+    expect(await svc.flushPending()).toBe(1)
+    expect(rpcCalls[0].args).toMatchObject({ p_date: '2026-12-09', p_ml: 250 })
+  })
+})
+
+describe('no answer gets lost on the way', () => {
+  const PENDING = 'lifetrack:quick-log-pending'
+  it('it is kept before it is sent: Android can end the app while it waits for the server', async () => {
+    const a = make({ rpc: () => new Promise(() => {}) })
+    void a.svc.handleResponse(tap('ql:water:250'))
+    await vi.waitFor(() => expect(a.rpcCalls).toHaveLength(1))
+    const rpc = vi.fn(async (): Promise<DbResult> => ok())
+    const next = createQuickLogs({ ...a.deps, rpc }) // the app started again
+    expect(await next.flushPending()).toBe(1)
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+  it('one that was saved does not wait any more', async () => {
+    const { svc, m } = make()
+    await svc.handleResponse(tap('ql:water:250'))
+    expect(m.has(PENDING)).toBe(false)
+  })
+  it.each([
+    ['a sign-in that has run out', { message: 'JWT expired', code: 'PGRST303', status: 401 }],
+    ['a server that is busy', { message: 'Bad gateway', status: 502 }],
+    ['too many requests', { message: 'Slow down', status: 429 }],
+  ])('%s: it goes on waiting', async (_name, error) => {
+    let bad = true
+    const { svc, m } = make({ rpc: async () => (bad ? { data: null, error } : ok()) })
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('queued')
+    expect(await svc.flushPending()).toBe(0)
+    expect(m.has(PENDING)).toBe(true)
+    bad = false
+    expect(await svc.flushPending()).toBe(1)
   })
 })
