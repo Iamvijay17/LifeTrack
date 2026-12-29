@@ -32,6 +32,13 @@ describe('app.config.ts', () => {
     const text = module('res/values/strings.xml')
     for (const t of IMPORT_TYPES) expect(text).toContain(`${t.label}:`)
   })
+  it('sends a save to the server only once: the native part is found by Expo and gives both kinds of fetch their client', () => {
+    const module = (f: string) => readFileSync(new URL(`../modules/send-once/${f}`, import.meta.url), 'utf8')
+    expect(JSON.parse(module('expo-module.config.json')).platforms).toEqual(['android'])
+    const src = 'android/src/main/java/com/iamvijay/lifetrack/sendonce'
+    expect(module(`${src}/SendOncePackage.kt`)).toMatch(/setOkHttpClientFactory \{[\s\S]*addInterceptor\(SendOnceInterceptor\)/) // Expo finds it by the end of the file name
+    expect(module(`${src}/SendOnceInterceptor.kt`)).toContain('override fun isOneShot() = true')
+  })
   it('registers the home screen widget under the name the code draws to, and starts from an entry file that loads its background handler', async () => {
     const c: any = await load()
     const [, options] = c.plugins.find((p: any) => Array.isArray(p) && p[0] === 'react-native-android-widget')

@@ -116,12 +116,11 @@ speed, and the signed release build. Nothing has been run on an iPhone.
 
 - **Timers ring late in the background.** A 60 s rest was announced after 104 and 106 s, because Android may delay an alarm that is not exact. The screen itself is on time.
   Exact alarms need the `SCHEDULE_EXACT_ALARM` permission, which people must allow themselves from Android 14 on.
-- **One save can reach the server twice (open, seen on 2.9.55).** When a connection that is being used again breaks after the server has written, but before its answer arrives,
-  the same request goes out a second time by itself, 15 to 515 ms later. The app gets a normal answer, so nothing on the screen says so. To see it: tap *+250* for water, tap it
-  again about a second later, and let the server drop the connection after writing: 3 of 3 times the second drink was there twice. On an unused connection it does not happen.
-  Most likely OkHttp's `retryOnConnectionFailure`, which React Native leaves on (from its code; not proven by switching it off). A row that brings its own id is refused the
-  second time (409); on 2.9.55 a new task then said "That record already exists", and *Add task* again made a second one. Since 2.9.56 that refusal counts as saved: not tried here.
-  Idea: request bodies that are sent only once (native).
+- **One save could reach the server twice (seen on 2.9.55, fixed after 2.9.59).** When a connection that was being used again broke after the server had written, but before its
+  answer arrived, OkHttp (Android's network library, with `retryOnConnectionFailure` on as React Native leaves it) sent the same request a second time by itself, and the app got a
+  normal answer. `modules/send-once` marks every request body as "one shot", so it is not repeated once sending has begun; the app hears that the connection was lost, and
+  `addOnce` or the offline queue looks first whether it arrived. Reading is still repeated. The module needs a **new build**. Its test talks to a real socket and shows
+  both ways: `cd apps/mobile/android && ./gradlew :send-once:testDebugUnitTest` (after `expo prebuild -p android`; CI does not run it).
 - **Requests without a time limit (seen on 2.9.55, fixed in 2.9.58).** Android lets five requests at a time go to one server. If five get no answer, nothing else is sent, *Try now* does not help, and only
   switching the network off and on or starting the app again does. To see it: a server that accepts and never answers, pull Home to refresh, then let it answer only new requests.
   With the limit of 60 s that 2.9.58 has, the app went on by itself 59 s after the five were sent. A slow first download of more than 60 s was not tried.
