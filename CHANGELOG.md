@@ -30,6 +30,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - On the web, the same happened in an open dialog: a task, a workout from Quick add, a challenge.
 - A budget typed as the month ended was lost on the web, and saved for the next month on the phone. Now it is saved for the month shown in the dialog.
 
+### Fixed (web: discarding a change that could not be saved)
+- After **Discard** in the Sync Center, the page went on showing the change you had thrown away until you reloaded it. Now it shows what is saved in your account.
+
 ### Fixed (phone: blank tabs, cut-off numbers in charts)
 - Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
 - The last value in a line chart ran out of the picture ("168mir"). It is shown in full.
