@@ -3,8 +3,11 @@ import { auth } from '@/services/auth'
 import { setUserId } from '@/services/session'
 import { resetStore, startSync, stopSync } from './store'
 import * as offline from '@/sync'
+import { lastAnswer, lockOwed } from '@/features/security/lastAnswer'
 
 const Ctx = createContext(null)
+/** How long the sign-in library may take before the sign-in kept in this browser is used. */
+const STORED_AFTER_MS = 5_000
 
 // Did this page load come from the emailed password-reset link (PKCE `?code=`, or an older `#...type=recovery`)? Read once, before the auth
 // client consumes the URL, because the PASSWORD_RECOVERY event can fire before anyone listens. Only such a visit may set a password without
@@ -33,21 +36,40 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let alive = true
+    let heard = false // from the library, who is signed in
+    const say = (s) => {
+      if (!alive || heard) return
+      lastUser.current = s?.user?.id ?? null
+      setUserId(lastUser.current)
+      setSession(s)
+    }
+    // A sign-in that has run out is renewed before the library says anything. Without a connection that takes 25 seconds, and then it says "nobody": what is
+    // kept in this browser knows better. A sign-in the server no longer accepts is removed there, and told as SIGNED_OUT.
+    const stored = () => (ARRIVED_FROM_RESET_LINK ? null : (auth.stored?.() ?? null))
+    const early = setTimeout(
+      () => {
+        const s = stored()
+        if (s) say(s)
+      },
+      navigator.onLine === false ? 0 : STORED_AFTER_MS,
+    )
     auth
       .getSession()
+      .then((s) => s ?? stored())
+      .catch(stored)
       .then((s) => {
-        if (alive) {
-          lastUser.current = s?.user?.id ?? null
-          setUserId(lastUser.current)
-          setSession(s)
-        }
+        clearTimeout(early)
+        say(s)
       })
-      .catch(() => alive && setSession(null))
     const off = auth.onChange((event, s) => {
+      if (!s && event !== 'SIGNED_OUT') return // "nobody" without a sign-out only means that the sign-in could not be renewed
+      heard = true
       const id = s?.user?.id ?? null
       const changed = id !== lastUser.current
       if (event === 'SIGNED_OUT' && lastUser.current) {
         forgetOnSignOut(lastUser.current)
+        lastAnswer.forget()
+        lockOwed.clear()
         void offline.forgetCache() // the saved copy of the person's data does not outlive their session (unsent changes are kept, encrypted, for their next sign-in)
       }
       lastUser.current = id
@@ -59,6 +81,7 @@ export function AuthProvider({ children }) {
     })
     return () => {
       alive = false
+      clearTimeout(early)
       off()
     }
   }, [])

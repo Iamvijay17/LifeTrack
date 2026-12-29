@@ -140,6 +140,7 @@ export function AppLockCard() {
         currentLength={st.pinLength ?? 4}
         checkCurrent={async (pin) => done(await sec.unlockWithPin(pin))}
         onSubmit={async ({ current, next }) => {
+          if (wizard === 'setup' || wizard === 'reset') sec.expectLock()
           if (wizard === 'setup') return { ok: !!(await security.setPin(next)) }
           if (wizard === 'reset') return { ok: !!(await security.resetAppLock(next)) }
           if (wizard === 'change') return done(await security.changePin(current, next))

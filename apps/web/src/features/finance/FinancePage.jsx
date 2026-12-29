@@ -9,6 +9,7 @@ import { Segmented } from '@/components/ui/misc'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
+import { useWhileOpen } from '@/hooks/useWhileOpen'
 import {
   DEFAULT_PERIOD,
   activeFilterCount,
@@ -95,6 +96,8 @@ export default function FinancePage() {
   const budgetMonth = budgetMonthOf(resolved)
   const month = budgetMonth ?? monthStart(today)
   const budget = resolveBudget(data.budgets, month, settings.monthly_budget_paise)
+  const dialogMonth = useWhileOpen(budgetOpen, month)
+  const dialogBudget = resolveBudget(data.budgets, dialogMonth, settings.monthly_budget_paise)
   const monthSum = useMemo(() => summarize(all, monthKey(month), budget.paise), [all, month, budget.paise])
   const sum = budgetMonth
     ? { ...stats, budget: monthSum.budget, remaining: monthSum.remaining, budgetUsed: monthSum.budgetUsed }
@@ -229,7 +232,13 @@ export default function FinancePage() {
         today={today}
         onOpenChange={(o) => setTxnDialog((d) => ({ ...d, open: o }))}
       />
-      <BudgetDialog open={budgetOpen} onOpenChange={setBudgetOpen} month={month} currentPaise={budget.paise} own={budget.isOverride} />
+      <BudgetDialog
+        open={budgetOpen}
+        onOpenChange={setBudgetOpen}
+        month={dialogMonth}
+        currentPaise={dialogBudget.paise}
+        own={dialogBudget.isOverride}
+      />
     </>
   )
 }

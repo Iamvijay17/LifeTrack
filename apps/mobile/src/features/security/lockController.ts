@@ -69,6 +69,7 @@ export function createLockController(deps: LockDeps) {
   let asked = 0 // questions are numbered…
   let counts = 0 // …and an answer to one older than this is dropped: something newer is known
   let locking = false // while a lock request is in flight, nothing is asked: the answer could be from before it
+  let owed = false // locked here, and the server has not heard of it: until it has, its "open" does not count
   let before = 0 // questions up to this one were asked before the lock was switched on from this phone
   let lastActivity = now()
   let lastTouch = 0
@@ -130,6 +131,16 @@ export function createLockController(deps: LockDeps) {
   async function refresh({ firstLook = false }: { firstLook?: boolean } = {}): Promise<SecurityState | null> {
     if (!userId || locking) return snap.state
     const mine = epoch
+    if (owed) {
+      try {
+        await deps.api.lock()
+      } catch (e) {
+        if (mine !== epoch) return snap.state
+        if (nobodyAnswered(e)) { askAgain(); return snap.state }
+      }
+      if (mine !== epoch) return snap.state
+      owed = false
+    }
     const nr = ++asked
     const first = firstLook || unanswered()
     const outdated = () => mine !== epoch || nr < counts
@@ -215,7 +226,7 @@ export function createLockController(deps: LockDeps) {
     offConnection = undefined
   }
 
-  /** Locks now. The screen changes first; the server call follows. If it fails, the server's own inactivity window still closes the data. */
+  /** Locks now. The screen changes first; the server call follows. */
   async function lockNow() {
     if (!snap.state?.appLockEnabled) return
     locking = true
@@ -223,11 +234,14 @@ export function createLockController(deps: LockDeps) {
     apply({ ...snap.state, locked: true })
     try {
       await deps.api.lock()
-    } catch {
-      /* the server's inactivity window covers a lost request */
+      owed = false
+    } catch (e) {
+      // It is told as soon as it can be reached. Until then this phone stays locked, whatever the server says: it would still call the app open.
+      owed = nobodyAnswered(e)
     } finally {
       locking = false
     }
+    if (owed) askAgain()
   }
 
   return {
@@ -242,6 +256,7 @@ export function createLockController(deps: LockDeps) {
       if (!id) {
         userId = null
         epoch++
+        owed = false
         stopAll()
         snap = IDLE
         listeners.forEach((l) => l())
@@ -254,6 +269,7 @@ export function createLockController(deps: LockDeps) {
       userId = id
       epoch++
       locking = false
+      owed = false
       stopTicker()
       stopAsking()
       set({ status: 'loading', state: null, error: null })
@@ -293,6 +309,7 @@ export function createLockController(deps: LockDeps) {
     /** Call after a successful unlock (PIN or fingerprint), once the success animation has played. */
     async finishUnlock() {
       locking = false
+      owed = false // the server has opened it for a PIN or a fingerprint
       return refresh()
     },
 

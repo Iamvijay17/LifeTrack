@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Text, View } from 'react-native'
+import { sameValue } from '@lifetrack/core/formChanges'
 import { CALENDAR_MEASURES, MOOD_TAGS, WELLNESS_FIELDS, energyConsistency, healthCalendar, keepTouched, moodBySleep, wellnessPayload, wellnessSeries, wellnessToForm } from '@lifetrack/core/healthWellness'
 import { fmtDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
+import { useFormDay } from '../../hooks/useFormDay'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Heatmap } from '../../ui/Heatmap'
 import { LineChart } from '../../ui/charts'
@@ -16,8 +18,7 @@ import { Rating } from './SleepDetails'
 /** Mood, energy, stress, motivation and wellbeing: a quick check-in, trends, comparisons and a calendar. */
 export function WellnessTab({ logs, today, settings }: { logs: any[]; today: string; settings: any }) {
   const { colors } = useTheme()
-  const [date, setDate] = useState<string | null>(null)
-  const day = date ?? today
+  const [day, setDate, keepDay] = useFormDay(today)
   const log = logs.find((h) => h.log_date === day)
   const [form, setForm] = useState<any>(() => wellnessToForm(log))
   const baseline = useRef(form)
@@ -31,6 +32,8 @@ export function WellnessTab({ logs, today, settings }: { logs: any[]; today: str
     shownDay.current = day
     setForm((f: any) => (switched ? next : keepTouched(f, before, next)))
   }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  // After every render: a save makes the form clean by moving the baseline, which is not state.
+  useEffect(() => { keepDay(!sameValue(form, baseline.current)) })
   const [by, setBy] = useState<'week' | 'month'>('week')
   const [measure, setMeasure] = useState('mood')
   const { rows: sessions } = useTable<any>('sleep_sessions')

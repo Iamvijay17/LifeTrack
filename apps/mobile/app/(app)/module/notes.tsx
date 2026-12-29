@@ -7,6 +7,7 @@ import { store } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
+import { useFormDay } from '../../../src/hooks/useFormDay'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useAction } from '../../../src/hooks/useAction'
 import { useTheme } from '../../../src/providers/ThemeProvider'
@@ -25,7 +26,7 @@ export default function Notes() {
   const today = useToday()
   const [tab, setTab] = useState<'notes' | 'journal' | 'dashboard'>('notes')
   const { settings } = useSettings()
-  const [date, setDate] = useState<string | null>(null)
+  const [day, setDate, keepDay] = useFormDay(today)
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const [tag, setTag] = useState('')
@@ -42,7 +43,6 @@ export default function Notes() {
   const list: any[] = useMemo(() => filterNotes(data.notes, { q, category, tag }), [data.notes, q, category, tag])
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('notes', id, p))
   const [del] = useAction((id: string) => store.remove('notes', id))
-  const day = date ?? today
   useOpenRecord({ loading, unconfirmed, error, refetch }, {
     note: { rows: data.notes, open: (n) => { setTab('notes'); setView(n) } },
     journal: (d) => { setTab('journal'); setDate(d ?? null) }, // an entry is written on its day, not in a sheet
@@ -60,7 +60,7 @@ export default function Notes() {
         <Segmented value={tab} onChange={setTab} options={[{ value: 'notes', label: 'Notes' }, { value: 'journal', label: 'Journal' }, { value: 'dashboard', label: 'Dashboard' }]} />
         {tab === 'journal' ? (<>
           <DateNav date={day} today={today} onChange={setDate} />
-          <Journal date={day} />
+          <Journal date={day} keepDay={keepDay} />
         </>) : tab === 'dashboard' ? (
           <DataGate loading={loading} error={error} onRetry={refetch}>
             <NotesDashboard notes={data.notes} today={today} settings={settings} onCategory={(category) => showNotes({ category })} onTag={(tag) => showNotes({ tag })} />

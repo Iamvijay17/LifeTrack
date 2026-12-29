@@ -433,6 +433,34 @@ describe('retry with backoff', () => {
     expect(sync.entries()).toHaveLength(0)
   })
 
+  const refusedEdit = async () => {
+    server.current.other.add('tasks', { title: 'On the server' })
+    await boot()
+    await loaded('tasks')
+    const { id } = store.peek('tasks')[0]
+    setOnline(false)
+    await store.update('tasks', id, { title: 'Refused' })
+    setOnline(true)
+    server.current.failWith = new AppError('no', { code: '23514' })
+    await sync.syncNow()
+    expect(sync.entries()[0].status).toBe('failed')
+    server.current.failWith = null
+  }
+  it('discarding a failed edit shows the row as the server has it, although its id and time are the same', async () => {
+    await refusedEdit()
+    await sync.discard(sync.entries()[0].id)
+    await vi.waitFor(() => expect(store.peek('tasks')[0].title).toBe('On the server'))
+    expect(sync.entries()).toHaveLength(0)
+  })
+  it('discarded without a connection, the server row is shown once there is one', async () => {
+    await refusedEdit()
+    setOnline(false)
+    await sync.discard(sync.entries()[0].id)
+    await store.refetch('tasks')
+    setOnline(true)
+    await store.refetch('tasks')
+    expect(store.peek('tasks')[0].title).toBe('On the server')
+  })
   it('discarding a failed change removes it and the row it showed', async () => {
     await boot()
     await loaded('tasks')

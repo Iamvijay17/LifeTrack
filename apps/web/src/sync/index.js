@@ -24,6 +24,7 @@ const UPDATE_ONLY = new Set(['automation_executions'])
 let uid = null
 let starting = Promise.resolve() // settles once the outbox and the vault are open
 let copiesAllowed = false // may the device's copy be shown before the server has answered?
+let noAnswer = false // the app was opened without an answer from the server (see SecurityProvider)
 let isClosed = () => false // tables of a module that is locked right now: the server answers those with nothing
 let enabled = false
 let engine = null
@@ -116,6 +117,16 @@ const mayQueue = (table, kind) => enabled && !NEVER_QUEUE.has(table) && (kind ==
 export const shouldQueue = (table, error, kind) => mayQueue(table, kind) && (error ? !!error.isNetwork : !online())
 /** Offline right now: skip the request instead of waiting for it to time out. */
 export const knownOffline = () => enabled && !online()
+export const maybeOffline = () => noAnswer || !online()
+/** The same, for a first load, which can come before the device's store is open. The libraries take 7 to 25 seconds to give up on a request. */
+export const skipRequest = async () => {
+  await starting.catch(() => {})
+  return enabled && (noAnswer || !online())
+}
+/** Set while the app is open without having heard from the server: the browser can think it is online on a Wi-Fi that leads nowhere. */
+export const setNoAnswer = (yes) => {
+  noAnswer = yes
+}
 /** An earlier change to the same row is still waiting (or one that makes a row this one mentions): sent now, this one would be undone or refused. */
 export const mustWait = (change) => mayQueue(change.table, change.kind) && outbox.isBehind(change)
 /** Changes to this table are about to be sent. */
@@ -137,7 +148,10 @@ export const rowState = (table, id) => outbox.stateOfRow(table, id)
 
 // ------------------------------------------------------------------ read cache
 export const persist = (table, rows) => enabled && !isClosed(table) && saveSnapshot(uid, table, rows) // "nothing, because it is locked" is not a copy
-export const hydrate = (table) => (enabled ? readSnapshot(uid, table) : Promise.resolve(null))
+export const hydrate = async (table) => {
+  await starting.catch(() => {}) // opened without a connection, a request fails before the device's store is open
+  return enabled ? readSnapshot(uid, table) : null
+}
 /**
  * Opening the app: may the device's copies be shown while the server is asked? Set by SecurityProvider from the server's first answer about locks,
  * so a copy never appears before the lock has been checked. `setClosedTables` keeps out the modules that are locked, whatever this says.

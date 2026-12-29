@@ -7,6 +7,32 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web and phone: the lock opened again by itself)
+- Locked without a connection, by "Lock now" or by leaving, LifeTrack could open again without a PIN as soon as the connection was back. Now it stays locked until you unlock it.
+
+### Added (web: LifeTrack opens without a connection)
+- **With no connection, LifeTrack now opens and loads again in the browser**, with the data it had last. What you add or tick is saved when the connection is back.
+- **Only without an app lock.** With an app lock, or with single modules locked, it still needs a connection to open, because only your account knows whether it is unlocked.
+- A page you opened before shows its data at once without a connection. Before, that could take 7 to 25 seconds.
+- "Can't check your security settings" goes away by itself when the connection is back.
+
+### Fixed (Android: one tap saved twice)
+- When the connection broke just as something was saved, Android could send it a second time by itself: one tap on "+250 ml" became two drinks. Now it is sent once.
+  If the answer is lost, LifeTrack says so, and trying again looks first whether it was saved.
+
+### Fixed (Android: answers to quick-log reminders)
+- An answer given from a reminder ("+250 ml", mood, sleep) without a connection was lost when you had not used LifeTrack for more than an hour. It is kept and added later.
+- It is also kept when Android closes the app while it is being saved, when the server is busy, and when you were signed out from elsewhere.
+- Answers that wait are only ever added to the account of the person who gave them.
+
+### Fixed (web and phone: typing past midnight)
+- **What you were typing at midnight disappeared.** The journal, the daily health log and the mood check-in emptied themselves when the day changed, also when you came back to the app after midnight. Now your text stays, on the day you wrote it for; the page moves on to the new day once you have saved.
+- On the web, the same happened in an open dialog: a task, a workout from Quick add, a challenge.
+- A budget typed as the month ended was lost on the web, and saved for the next month on the phone. Now it is saved for the month shown in the dialog.
+
+### Fixed (web: discarding a change that could not be saved)
+- After **Discard** in the Sync Center, the page went on showing the change you had thrown away until you reloaded it. Now it shows what is saved in your account.
+
 ### Fixed (phone: blank tabs, cut-off numbers in charts)
 - Turning off animations while the app was open left the tabs that were open before blank. They show their pages again.
 - The last value in a line chart ran out of the picture ("168mir"). It is shown in full.
