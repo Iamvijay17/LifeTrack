@@ -119,7 +119,8 @@ speed, and the signed release build. Nothing has been run on an iPhone.
 - **One save could reach the server twice (seen on 2.9.55, fixed after 2.9.59).** When a connection that was being used again broke after the server had written, but before its
   answer arrived, OkHttp (Android's network library, with `retryOnConnectionFailure` on as React Native leaves it) sent the same request a second time by itself, and the app got a
   normal answer. `modules/send-once` marks every request body as "one shot", so it is not repeated once sending has begun; the app hears that the connection was lost, and
-  `addOnce` or the offline queue looks first whether it arrived. Reading is still repeated. The module needs a **new build**. Its test talks to a real socket and shows
+  `addOnce` or the offline queue looks first whether it arrived. Reading is still repeated. Checked on the emulator on 29 December with the app's own `fetch`: 3 of 3 sent twice with the old build, 0 of 3 with
+  the module. The module needs a **new build**. Its test talks to a real socket and shows
   both ways: `cd apps/mobile/android && ./gradlew :send-once:testDebugUnitTest` (after `expo prebuild -p android`; CI does not run it).
 - **Requests without a time limit (seen on 2.9.55, fixed in 2.9.58).** Android lets five requests at a time go to one server. If five get no answer, nothing else is sent, *Try now* does not help, and only
   switching the network off and on or starting the app again does. To see it: a server that accepts and never answers, pull Home to refresh, then let it answer only new requests.
