@@ -91,8 +91,9 @@ it('without a connection a day log can be deleted, and the day keeps the water o
   sync.setAccess(true)
   await show()
   await screen.findByLabelText('Steps', {}, { timeout: 8000 })
-  await change({ water_ml: 900, notes: 'x' })
   await act(async () => { queryClient.setQueryData(tableKey('water_logs'), [{ id: 'w1', log_date: row({}).log_date, amount_ml: 750, log_time: null }]) })
+  await shows('Water (ml)', '750') // the screen knows the drinks before Delete is pressed
+  await change({ water_ml: 900, notes: 'x' })
   await shows('Notes', 'x')
   mockNet.down = true
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }))
