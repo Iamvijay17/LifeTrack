@@ -8,17 +8,23 @@ import { createNotificationActions } from '../src/features/notifications/actions
 
 // A phone: files and a key store that outlive the app's process. `open()` is the app being started on it.
 const { subtle } = webcrypto
+// Reads, writes and (de)cryption under way: `settle` waits for them, because on a busy machine they take longer than any fixed time.
+let busy = 0
+const during = async <V>(work: Promise<V>): Promise<V> => {
+  busy++
+  try { return await work } finally { busy-- }
+}
 const enc = (s: string) => new TextEncoder().encode(s)
 async function cipherOf(raw: Uint8Array): Promise<Cipher> {
-  const key = await subtle.importKey('raw', raw as never, 'AES-GCM', false, ['encrypt', 'decrypt'])
+  const key = await during(subtle.importKey('raw', raw as never, 'AES-GCM', false, ['encrypt', 'decrypt']))
   return {
     async seal(text, boundTo) {
       const iv = webcrypto.getRandomValues(new Uint8Array(12))
-      const ct = new Uint8Array(await subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc(boundTo) }, key, enc(text)))
+      const ct = new Uint8Array(await during(subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc(boundTo) }, key, enc(text))))
       return new Uint8Array([...iv, ...ct])
     },
     async open(bytes, boundTo) {
-      return new TextDecoder().decode(await subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: enc(boundTo) }, key, bytes.slice(12)))
+      return new TextDecoder().decode(await during(subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12), additionalData: enc(boundTo) }, key, bytes.slice(12))))
     },
   }
 }
@@ -53,7 +59,12 @@ const saveOnce = async (p: ReturnType<typeof phone>, table = 'tasks', rows = T, 
   await s.flush()
   return s
 }
-const settle = () => new Promise((r) => setTimeout(r, 25))
+const settle = async () => {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  await wait(25)
+  // Quiet twice in a row: one step (the key) is followed by the next (the file).
+  for (let quiet = 0; quiet < 2;) { quiet = busy ? 0 : quiet + 1; await wait(5) }
+}
 const ask = async (s: Saved, table = 'tasks') => { s.want(table); await settle(); return s.get(table) }
 
 let p: ReturnType<typeof phone>
