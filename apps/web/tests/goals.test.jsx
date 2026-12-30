@@ -333,7 +333,9 @@ describe('GoalStats', () => {
   })
   it('shows the completion share of closed goals', () => {
     render(
-      <GoalStats summary={{ active: 2, overdue: 1, completed: 3, completedShare: 75, avgProgress: 42, milestonesDone: 4, milestonesTotal: 9 }} />,
+      <GoalStats
+        summary={{ active: 2, overdue: 1, completed: 3, completedShare: 75, avgProgress: 42, milestonesDone: 4, milestonesTotal: 9 }}
+      />,
     )
     expect(screen.getByText('75% of closed goals')).toBeInTheDocument()
     expect(screen.getByText('1 overdue')).toBeInTheDocument()
