@@ -123,6 +123,11 @@ The rules behind it:
 - A calendar day is taken apart once and kept (`dates.ts`), and so is a time zone's distance from UTC for a week in which it does not change.
 - `packages/core/tests/yearsOfData.test.js` counts the questions for three months and for three years of data.
 
+### PDF reports (Dec 31 2026)
+
+A report asks for the width of the same few hundred words again and again: every line is measured for wrapping, for its column and once more when it is drawn. `oncePerText` in `services/pdf/engine.js` works each text out once per font and size.
+On this Mac a month's report went from 1.1-1.3 to 0.6-0.8 s and a year's from 5.2-5.6 to 1.4-1.8 s. The files are the same, byte for byte. Not measured on a phone.
+
 ## 3. Rendering and animation
 
 - Only `transform`/`opacity` animate (SVG stroke for rings); hover lift and press are CSS; `AnimatedValue` writes straight to the DOM so counting does not re-render; the dashboard clock re-renders only itself ([DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)).

@@ -1,10 +1,12 @@
 import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { timeStrInTz, todayStr } from '@/lib/dates'
 import { pickOption } from './pickers'
 import { chain } from '@lifetrack/core/automation'
+import App from '@/App'
 import * as store from '@/hooks/store'
 import { retryExecution, runAutomations, saveWorkflow, setWorkflowEnabled } from '@/services/automationApi'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
@@ -223,6 +225,28 @@ describe('the editor (phone layout: steps list)', () => {
     await user.click(await screen.findByRole('button', { name: /Quick create/ }))
     expect(await screen.findByRole('textbox', { name: 'Workflow name' })).not.toHaveValue('First')
     expect(await rows('automation_workflows')).toHaveLength(1)
+  })
+
+  it('shows the saved workflow, not the new one, when Back goes straight from one to the other', async () => {
+    const user = userEvent.setup()
+    let go
+    const Browser = () => ((go = useNavigate()), null)
+    render(
+      <MemoryRouter initialEntries={['/automation/new']}>
+        <App />
+        <Browser />
+      </MemoryRouter>,
+    )
+    const field = () => screen.findByRole('textbox', { name: 'Workflow name' }, { timeout: 40_000 })
+    const name = await field()
+    await user.clear(name)
+    await user.type(name, 'First')
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(screen.queryByText('Unsaved')).toBeNull())
+    act(() => void go('/automation/new'))
+    await waitFor(async () => expect(await field()).not.toHaveValue('First'))
+    act(() => void go(-1))
+    await waitFor(async () => expect(await field()).toHaveValue('First'))
   })
 
   it('shows what is wrong, names the step, and tests a workflow without changing anything', async () => {

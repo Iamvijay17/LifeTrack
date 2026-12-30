@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical, LayoutList, Redo2, Save, Undo2, Workflow } from 'lucide-react'
 import {
@@ -31,6 +31,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useIsDesktop } from '@/hooks/useMediaQuery'
+import { useSamePageAs } from '@/hooks/useSamePageAs'
 import { useTables } from '@/hooks/store'
 import { saveWorkflow } from '@/services/automationApi'
 import { cn } from '@/lib/utils'
@@ -458,12 +459,12 @@ export default function WorkflowEditor() {
   const [params] = useSearchParams()
   const { workflows, loading, error, refetch } = useAutomationData()
   const live = id === 'new' ? null : (workflows.find((w) => w.id === id) ?? null)
-  // Each workflow that is opened gets an editor of its own. A new one keeps it when the first save gives it its id and address (samePageAs, see AppShell): what
+  // Each workflow that is opened gets an editor of its own. A new one keeps it when the first save gives it its id and address (as in AppShell): what
   // was typed while that ran, the open step and the undo steps would be gone otherwise.
-  const { state } = useLocation()
+  const samePageAs = useSamePageAs()
   const address = id === 'new' ? `new?${params.get('template') ?? ''}` : id
   const [editor, setEditor] = useState({ address, n: 0 })
-  if (editor.address !== address) setEditor({ address, n: state?.samePageAs ? editor.n : editor.n + 1 })
+  if (editor.address !== address) setEditor({ address, n: samePageAs ? editor.n : editor.n + 1 })
   const seed = useMemo(() => {
     if (id === 'new') return fromTemplate(params.get('template')) ?? blankWorkflow()
     return live

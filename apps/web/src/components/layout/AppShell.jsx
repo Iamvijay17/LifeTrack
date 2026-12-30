@@ -17,6 +17,7 @@ import { ContextMenuProvider, useContextMenu } from '@/components/context-menu'
 import { QuickAddMenu, QuickFab, QuickActionsProvider } from '@/features/quick/QuickActions'
 import { CommandCenterProvider } from '@/features/command/CommandCenter'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useSamePageAs } from '@/hooks/useSamePageAs'
 import { useThemeSync } from '@/hooks/useTheme'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { DemoChip } from '@/features/demo/Demo'
@@ -106,11 +107,12 @@ function Shell() {
   const phone = useMediaQuery('(max-width: 767px)')
   const collapsed = sidebar.collapsed || compact
   const toggle = () => setAppearance({ sidebar: { collapsed: !collapsed } })
-  const { pathname, state } = useLocation()
-  // Every address is a page of its own, built afresh and shown from its top. Except when a page gives itself a new address (`samePageAs`: a new workflow gets its
+  const { pathname } = useLocation()
+  const samePageAs = useSamePageAs()
+  // Every address is a page of its own, built afresh and shown from its top. Except when a page gives itself a new address (useSamePageAs: a new workflow gets its
   // id with the first save): the person is still on it, and what they are typing, what is open and where they scrolled to stay.
   const [page, setPage] = useState({ pathname, n: 0 })
-  if (page.pathname !== pathname) setPage({ pathname, n: state?.samePageAs === page.pathname ? page.n : page.n + 1 })
+  if (page.pathname !== pathname) setPage({ pathname, n: samePageAs === page.pathname ? page.n : page.n + 1 })
   const outlet = useOutlet()
   const arriving = <PageLoader message={messageForPath(pathname)} />
   const main = useRef(null)
