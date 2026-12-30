@@ -11,6 +11,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - **An update no longer loads the page again under your hands.** After a release, LifeTrack reloaded itself some seconds after you opened it, and a half-written note was gone.
   Now it waits until the tab is out of sight or has not been touched for a minute, and never while a form is open, something is typed in or a change is not saved yet.
 - When a part of the app could not be downloaded, reloading without a connection removed the copy on your device, and LifeTrack did not open any more. The copy stays now.
+- **A change to the look made just before the page was closed or loaded again was undone on the next visit** (accent, text size, spacing, motion, the sidebar). It is kept now, and sent then.
 
 ### Changed (web: pages open faster the first time)
 - **Finance, Sleep & Health, Food & Nutrition, Fitness, Learning and Jobs show their headings and numbers first**, and the charts a moment later. On a slow phone, Finance

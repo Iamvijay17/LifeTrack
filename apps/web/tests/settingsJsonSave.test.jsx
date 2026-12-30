@@ -234,6 +234,37 @@ describe('look and onboarding progress', () => {
     q.unmount()
     await q.sy.stop()
   })
+  it('look: a choice made just before the page is closed is there on the next visit, and reaches the account then', async () => {
+    write({ appearance_prefs: { accent: 'violet' }, onboarding_state: { status: 'done', at: 1 } })
+    const p = await load()
+    await p.settle(50)
+    p.act(() => p.a.setAppearance({ accent: 'rose' }))
+    await p.settle() // this one has been sent
+    const planned = vi.spyOn(globalThis, 'setTimeout')
+    p.act(() => p.a.setAppearance({ density: 'compact' }))
+    for (const r of planned.mock.results) clearTimeout(r.value) // closed within the half second: what the page still had planned goes with it
+    planned.mockRestore()
+    p.unmount()
+    await p.sy.stop()
+    write({ appearance_prefs: { ...net.row.appearance_prefs, font_size: 'large' } }) // and another device changes something else meanwhile
+
+    const q = await load()
+    await q.settle(200)
+    expect(q.now.look).toMatchObject({ accent: 'rose', density: 'compact', font_size: 'large' })
+    await q.settle()
+    expect(net.row.appearance_prefs).toMatchObject({ accent: 'rose', density: 'compact', font_size: 'large' })
+    q.unmount()
+    await q.sy.stop()
+
+    // It has arrived: from now on the account decides again.
+    write({ appearance_prefs: { ...net.row.appearance_prefs, density: 'comfortable' } })
+    const r = await load()
+    await r.settle()
+    expect(r.now.look.density).toBe('comfortable')
+    expect(net.row.appearance_prefs.density).toBe('comfortable')
+    r.unmount()
+    await r.sy.stop()
+  })
   it('onboarding: a tour finished on another device stays finished', async () => {
     write({ appearance_prefs: { accent: 'violet' }, onboarding_state: { status: 'done', at: 1, tours: {} } })
     const p = await load()
