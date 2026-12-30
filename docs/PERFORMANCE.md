@@ -69,8 +69,8 @@ median of 5 visits each, in turns. It needs the full Chromium with a profile on 
 | --- | --- | --- |
 | First visit: the lock question is answered | 2.87 s | 2.70 s |
 | First visit: title | 3.28 s | 3.11 s |
-| The next morning: the lock question is answered | 1.36 s | 1.19 s |
-| The next morning: title | 1.56 s | 1.38 s |
+| The next morning: the lock question is answered | 1.34 s | 1.19 s |
+| The next morning: title | 1.54 s | 1.38 s |
 
 On a usual connection (60 ms, 1.5 MB/s, 2x slowdown; one visit each) the title is there after 0.80-0.84 s. With a banner to show, the layout shift of `/today` went from 0.135 to 0.000 and that of `/finance` from 0.024 to 0.000.
 
