@@ -73,7 +73,7 @@ Text fields accept `{{task.title}}`, `{{habit.name}}`, `{{goal.progress}}`, `{{d
 * `user_settings.automation_prefs jsonb` (`{ paused }`).
 * RLS, `set_updated_at`, realtime, check constraints on status/size/shape. Templates are **code** (`TEMPLATES` in `automation.js`), not rows: opening one creates an editable, switched-off copy only when saved.
 
-## 4. API (in `createApi`, web `services/api.js`)
+## 4. API (in `createApi`, web `services/automationApi.js`)
 `saveWorkflow(existing, values)`, `setWorkflowEnabled(workflow, on)`, `setAutomationsPaused(paused)`, `runAutomations({today, tz, nowMs, weekStartsOn})`, `retryExecution(id, {today})`. Rows go through the generic store (`deleteRow('automation_workflows', id)`).
 
 ## 5. Background execution strategy
