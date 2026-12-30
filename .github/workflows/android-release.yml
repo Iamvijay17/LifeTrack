@@ -3,14 +3,14 @@ name: Android release (private bucket)
 # Builds the signed release APK and uploads it, with latest.json, to the PRIVATE Supabase Storage bucket "app-releases" (migration 0035).
 # The app's More > App updates reads it with the signed-in administrator's session. Nothing is published on GitHub.
 #
-# When: after the "Version bump" workflow finishes on main, so the version built is the one in the tree AFTER that bump. (A plain push trigger would build
-# the number before the bump, and the bump's own commit never starts workflows because it is pushed with GITHUB_TOKEN.) This workflow pushes nothing to git,
-# so it cannot start a loop. It only builds when apps/mobile, packages/** or the lockfile changed since the last upload (scripts/app-release.mjs needs-build);
+# When: after the "CI" workflow PASSES for a push to main, so an app that fails its tests never reaches the phone. By then "Version bump", which takes seconds,
+# has raised the version, and the build is of that commit (scripts/release-tip.sh checks both). When another merge has landed meanwhile, this run stops: the
+# newer merge's own CI starts the next one. This workflow pushes nothing to git, so it cannot start a loop. It only builds when apps/mobile, packages/** or the lockfile changed since the last upload (scripts/app-release.mjs needs-build);
 # a merge that only touches the web app, docs or tests finishes in about a minute.
 # Never on pull_request: forks and branches get no secrets. The secrets live in the GitHub Environment "android-release" (see docs/DEPLOYMENT.md).
 on:
   workflow_run:
-    workflows: ['Version bump']
+    workflows: ['CI']
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -31,7 +31,7 @@ concurrency:
 jobs:
   release:
     name: Build, sign and upload
-    # workflow_run: only a successful bump that was started by a push to main (not by anything else). workflow_dispatch: only from main.
+    # workflow_run: only a CI run that passed and was started by a push to main (not by a pull request). workflow_dispatch: only from main.
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
@@ -60,11 +60,19 @@ jobs:
           ref: main            # the tip, which includes the version bump commit
           fetch-depth: 0       # needs-build compares with the last built commit
           persist-credentials: false
+      - name: Is main still what CI tested?
+        id: tip
+        env:
+          TESTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          bash scripts/release-tip.sh "$TESTED" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - name: Did the app change since the last upload?
         id: need
+        if: steps.tip.outputs.ok == 'true'
         env:
           SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
