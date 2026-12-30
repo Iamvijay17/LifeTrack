@@ -247,7 +247,7 @@ describe('Career & Learning', () => {
 
     rightClick(await card('Finish DSA course'))
     await user.click(await item('View progress'))
-    expect(await screen.findByText(/of 10h/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText(/of 10h/)).toHaveLength(2)) // on the card, and in the message
 
     rightClick(await card('Finish DSA course'))
     await user.click(await item('Add study session'))
