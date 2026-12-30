@@ -21,10 +21,10 @@ export const WAITS: ReadonlySet<string> = new Set([
 export type { Change, Opts, Waiting }
 /** The requests the sending needs, each of which can be cut off. */
 export interface SyncDb {
-  get(table: string, id: string, opts?: Opts): Promise<any>
-  find(table: string, match: object, opts?: Opts): Promise<any[]>
-  insert(table: string, rows: object[], opts?: Opts & { as?: string }): Promise<any[]>
-  update(table: string, id: string, patch: object, opts?: Opts & { ifUpdatedAt?: string }): Promise<any>
+  get(table: string, id: string, opts?: Opts): Promise<Row | null>
+  find(table: string, match: object, opts?: Opts): Promise<Row[]>
+  insert(table: string, rows: object[], opts?: Opts & { as?: string }): Promise<Row[]>
+  update(table: string, id: string, patch: object, opts?: Opts & { ifUpdatedAt?: string }): Promise<Row | null>
   remove(table: string, id: string, opts?: Opts & { ifUpdatedAt?: string }): Promise<void>
 }
 export interface SyncDeps {

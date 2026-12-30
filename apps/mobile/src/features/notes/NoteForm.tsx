@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Switch, View, Text } from 'react-native'
 import { NOTE_CATEGORIES } from '@lifetrack/core/notes'
 import { blankNote, noteFormSchema, noteToForm, noteToPayload } from '@lifetrack/schemas'
-import { api, store } from '../../data/client'
+import { api } from '../../data/client'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -10,12 +10,13 @@ import { Markdown } from '../../ui/Markdown'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, Segmented, SelectField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
-export function NoteForm({ visible, note, goals, tasks, categories, onClose }: { visible: boolean; note: any | null; goals: any[]; tasks: any[]; categories: string[]; onClose: () => void }) {
+export function NoteForm({ visible, note, goals, tasks, categories, onClose }: { visible: boolean; note: RowOf<'notes'> | null; goals: RowOf<'goals'>[]; tasks: RowOf<'tasks'>[]; categories: string[]; onClose: () => void }) {
   const { colors } = useTheme()
   const { values, errors, set, reset, validate, edit } = useZodForm(noteFormSchema, blankNote())
   const [mode, setMode] = useState<'write' | 'preview'>('write')
-  useEffect(() => { if (visible) { setMode('write'); reset(note ? noteToForm(note) : blankNote(), note) } }, [visible, note?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setMode('write'); reset(note ? noteToForm(note) : blankNote(), note) } }, [visible, note?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return

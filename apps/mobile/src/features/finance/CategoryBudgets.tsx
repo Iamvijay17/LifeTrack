@@ -10,17 +10,18 @@ import { confirm } from '../../ui/confirm'
 import { ChipGroup, EmptyState, ProgressBar } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
 import { AmountSheet } from './forms'
+import type { RowOf } from '../../data/rows'
 
 /** The month's budget per category: every expense of the month counts, whatever the screen is filtered to. */
-export function CategoryBudgets({ budgets, transactions, month, money }: { budgets: any[]; transactions: any[]; month: string | null; money: (p: number) => string }) {
+export function CategoryBudgets({ budgets, transactions, month, money }: { budgets: RowOf<'budgets'>[]; transactions: RowOf<'transactions'>[]; month: string | null; money: (p: number) => string }) {
   const { colors } = useTheme()
   const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState<{ category: string; month: string; allocated?: number } | null>(null)
-  const [menu, setMenu] = useState<any | null>(null)
+  const [menu, setMenu] = useState<(typeof rows)[number] | null>(null)
   const [remove] = useAction((id: string) => store.remove('budgets', id))
   const [copy, copying] = useAction(api.copyBudgets)
-  const rows: any[] = month ? categoryBudgets(budgets, transactions, month) : []
-  const missing: any[] = month ? budgetsToCopy(budgets, month) : []
+  const rows = month ? categoryBudgets(budgets, transactions, month) : []
+  const missing = month ? budgetsToCopy(budgets, month) : []
   // Built-in categories plus any already used for an expense, minus those that have a budget.
   const free = [...new Set<string>([...(CATEGORIES_BY_TYPE.expense as string[]), ...transactions.filter((t) => t.type === 'expense').map((t) => t.category)])]
     .filter((c) => !rows.some((r) => r.category === c))

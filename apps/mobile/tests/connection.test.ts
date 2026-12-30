@@ -7,21 +7,23 @@ import { createDownloads } from '../src/data/downloads'
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
+const answer = (status: number) => new Response(null, { status })
+
 describe('is the server there', () => {
   it('any answer says yes, no answer says no, and only a change is told', async () => {
     const c = createConnection()
     const news: boolean[] = []
     const off = c.subscribe(() => news.push(c.isDown()))
-    const answers = [Promise.resolve('200'), Promise.reject(new TypeError('fetch failed')), Promise.reject(new TypeError('fetch failed')), Promise.resolve('502')]
+    const answers = [Promise.resolve(answer(200)), Promise.reject(new TypeError('fetch failed')), Promise.reject(new TypeError('fetch failed')), Promise.resolve(answer(502))]
     const send = vi.fn(() => answers.shift()!)
     const fetch = c.watched(send)
     expect(c.isDown()).toBe(false)
-    expect(await fetch('u', { method: 'GET' })).toBe('200')
+    expect(await fetch('u', { method: 'GET' })).toMatchObject({ status: 200 })
     expect(send).toHaveBeenCalledWith('u', { method: 'GET', signal: expect.any(AbortSignal) })
     await expect(fetch('u')).rejects.toThrow('fetch failed')
     await expect(fetch('u')).rejects.toThrow('fetch failed')
     expect(c.isDown()).toBe(true)
-    expect(await fetch('u')).toBe('502') // a gateway with a problem is still an answer
+    expect(await fetch('u')).toMatchObject({ status: 502 }) // a gateway with a problem is still an answer
     expect(news).toEqual([true, false])
     off()
     c.lost()
@@ -39,9 +41,9 @@ describe('is the server there', () => {
     const c = createConnection()
     // The phone's network: a request ends with an answer or when it is cut off, and until then it is one of the five that Android allows.
     let busy = 0
-    const silent = (_: unknown, init: { signal: AbortSignal }) => new Promise((_ok, no) => {
+    const silent = (_: unknown, init?: RequestInit) => new Promise<Response>((_ok, no) => {
       busy++
-      init.signal.addEventListener('abort', () => { busy--; no(new Error('Aborted')) })
+      init!.signal!.addEventListener('abort', () => { busy--; no(new Error('Aborted')) })
     })
     const all = Promise.allSettled(Array.from({ length: 5 }, () => c.watched(silent)('u')))
     await vi.advanceTimersByTimeAsync(NO_ANSWER_MS - 1)
@@ -54,7 +56,7 @@ describe('is the server there', () => {
   it('a request can still be cut off by its caller while it is on its way, and nothing is left behind', async () => {
     const c = createConnection()
     const caller = new AbortController()
-    const fetch = c.watched((_: unknown, init: { signal: AbortSignal }) => new Promise((_ok, no) => { init.signal.addEventListener('abort', () => no(new Error('Aborted'))) }))
+    const fetch = c.watched((_: unknown, init?: RequestInit) => new Promise<Response>((_ok, no) => { init!.signal!.addEventListener('abort', () => no(new Error('Aborted'))) }))
     const cut = expect(fetch('u', { signal: caller.signal })).rejects.toThrow('Aborted')
     caller.abort()
     await cut

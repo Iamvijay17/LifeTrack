@@ -15,7 +15,10 @@ export const LINK_TYPES = [
 
 const RULE_BLANK = { r_freq: 'weekly', r_interval: 1, r_weekdays: [], r_monthly: 'date', ends: 'never', ends_on: '', ends_after: 10 }
 
-/** Defaults for a brand new item. `at` carries what was clicked or dragged out: { date, startMin, endMin, allDay }. */
+/**
+ * Defaults for a brand new item. `at` carries what was clicked or dragged out: { date, startMin, endMin, allDay }.
+ * @param {{ kind?: string, at?: { date?: string, startMin?: number | null, endMin?: number | null, allDay?: boolean, title?: string, noDate?: boolean, category?: string }, prefs: any, today: string }} opts
+ */
 export function blankValues({ kind = 'event', at = {}, prefs, today }) {
   const date = at.date ?? today
   const dur = prefs.default_duration ?? DEFAULT_DURATION

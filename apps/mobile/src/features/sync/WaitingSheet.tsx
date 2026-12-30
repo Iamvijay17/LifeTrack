@@ -17,7 +17,8 @@ type Side = 'mine' | 'theirs'
 
 /** How many changes are not saved to the account yet, and whether they are on their way. */
 export const useSyncStatus = () => useSyncExternalStore(sync.subscribe, sync.getStatus)
-const nameOf = (table: string, id: string) => store.shown(table).find((r) => r.id === id)?.name as string | undefined
+/** What describeEntry asks for: only a habit tick needs a name from another table. */
+const nameOf = (table: string, id: string) => (table === 'habits' ? store.shown(table).find((r) => r.id === id)?.name : undefined)
 
 /** The changes that are not saved to the account yet, and what the person can do about each. `note`: how old the rest of what they see is. */
 export function WaitingSheet({ visible, onClose, note }: { visible: boolean; onClose: () => void; note?: string | null }) {

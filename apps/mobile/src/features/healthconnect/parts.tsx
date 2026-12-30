@@ -7,6 +7,7 @@ import { Badge } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
 import { healthConnect } from './index'
 import type { Status } from './service'
+import type { RowOf } from '../../data/rows'
 
 /** The connection as it is now: read on mount, when the app returns to the front (permissions may have changed in Health Connect) and after each sync. */
 export function useHealthConnectStatus(userId: string | null) {
@@ -26,7 +27,7 @@ export function useHealthConnectStatus(userId: string | null) {
 }
 
 /** "Steps and sleep from Health Connect" under a day's values; nothing when none are imported. */
-export function ImportedNote({ log }: { log: any }) {
+export function ImportedNote({ log }: { log: RowOf<'health_logs'> | null | undefined }) {
   const note = importedNote(log)
   return note ? <View style={{ flexDirection: 'row', marginTop: 4 }}><Badge tone="primary">{note}</Badge></View> : null
 }

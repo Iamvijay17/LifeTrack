@@ -7,6 +7,8 @@ import { createOverlayCoordinator } from '@lifetrack/core/overlays'
 import { listTable, store } from '../../data/client'
 import { useAuth } from '../../providers/AuthProvider'
 import { useSettings } from '../../hooks/useSettings'
+import type { RowOf } from '../../data/rows'
+import type { Banner, BannerCandidate, BannerState } from './types'
 
 // What this person did about banners (dismissed, seen, skipped, preferences) in one small store. Rules and merging live in @lifetrack/core, shared with
 // the web app; this file only supplies the storage: this phone (AsyncStorage, keyed by account) and the account's own copy (user_settings.banner_state),
@@ -21,9 +23,9 @@ const bannerStore = createBannerStore({
   saveLocal: (state: unknown) => { if (uid) AsyncStorage.setItem(KEY(uid), JSON.stringify(state)).catch(() => {}) },
   readRemote: async () => {
     needColumn()
-    return ((await listTable('user_settings')) as any[])[0]?.banner_state
+    return ((await listTable('user_settings')) as RowOf<'user_settings'>[])[0]?.banner_state
   },
-  saveRemote: async (state: unknown) => {
+  saveRemote: async (state: BannerState) => {
     needColumn()
     await store.upsert('user_settings', { banner_state: state }, { onConflict: 'user_id' })
   },
@@ -72,7 +74,7 @@ export function useBannerSync() {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') retry() })
     return () => { alive = false; clearTimeout(timer); clearInterval(again); sub.remove(); setStarted(null); stopBannerStore() }
   }, [id])
-  const remote = (settings as any).banner_state
+  const remote = settings.banner_state
   useEffect(() => {
     remoteOk = !!row && 'banner_state' in row
     if (!id || started !== id || loading) return // the store drops what arrives before it has started
@@ -87,20 +89,20 @@ const subscribe = (f: () => void) => bannerStore.subscribe(f)
 export const useBannerState = () => useSyncExternalStore(subscribe, bannerStore.get) as ReturnType<typeof bannerStore.get>
 
 export const bannerActions = {
-  dismiss: (banner: any) => bannerStore.update((s: any, now: number) => dismissBanner(s, banner, now)),
-  impressions: (keys: string[]) => bannerStore.update((s: any, now: number) => keys.reduce((acc, k) => recordImpression(acc, k, now), s)),
-  skip: (fieldKeys: string[], on = true) => bannerStore.update((s: any, now: number) => setSkipped(s, fieldKeys, on, now)),
-  tip: (id: string) => bannerStore.update((s: any, now: number) => markTip(s, id, now)),
-  releaseSeen: (version: string) => bannerStore.update((s: any, now: number) => markWhatsNewSeen(s, version, now)),
-  prefs: (change: Record<string, boolean>) => bannerStore.update((s: any, now: number) => setBannerPrefs(s, change, now)),
-  showAgain: () => bannerStore.update((s: any, now: number) => resetDismissals(s, now)),
+  dismiss: (banner: Banner) => bannerStore.update((s: BannerState, now: number) => dismissBanner(s, banner, now)),
+  impressions: (keys: string[]) => bannerStore.update((s: BannerState, now: number) => keys.reduce((acc, k) => recordImpression(acc, k, now), s)),
+  skip: (fieldKeys: string[], on = true) => bannerStore.update((s: BannerState, now: number) => setSkipped(s, fieldKeys, on, now)),
+  tip: (id: string) => bannerStore.update((s: BannerState, now: number) => markTip(s, id, now)),
+  releaseSeen: (version: string) => bannerStore.update((s: BannerState, now: number) => markWhatsNewSeen(s, version, now)),
+  prefs: (change: Record<string, boolean>) => bannerStore.update((s: BannerState, now: number) => setBannerPrefs(s, change, now)),
+  showAgain: () => bannerStore.update((s: BannerState, now: number) => resetDismissals(s, now)),
 }
 
 // ---------------------------------------------------------------------------------------------------------------- one-off local banners
-let locals: any[] = []
+let locals: BannerCandidate[] = []
 const localSubs = new Set<() => void>()
 const emitLocal = () => localSubs.forEach((f) => f())
-export function pushLocalBanner(banner: any, { ttlMs = 60_000, now = Date.now() } = {}) {
+export function pushLocalBanner(banner: BannerCandidate, { ttlMs = 60_000, now = Date.now() } = {}) {
   locals = [...locals.filter((b) => b.key !== banner.key), { ...banner, source: 'local', ends_at: new Date(now + ttlMs).toISOString() }]
   emitLocal()
 }
@@ -108,7 +110,7 @@ export const useLocalBanners = () => useSyncExternalStore((f) => { localSubs.add
 export const clearLocalBanners = () => { locals = []; emitLocal() }
 
 // -------------------------------------------------------------------------------------------------------------------- the computed selection
-export interface Feed { visible: any[]; hidden: any[] }
+export interface Feed { visible: Banner[]; hidden: { key: string; reason: string }[] }
 let feed: Feed = { visible: [], hidden: [] }
 const feedSubs = new Set<() => void>()
 export const publishFeed = (next: Feed) => {

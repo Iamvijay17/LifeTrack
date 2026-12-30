@@ -43,6 +43,7 @@ export interface AppUpdateProviderProps {
 
 const realNative = (): UpdateNative => {
   // Loaded on first use: the native modules do not exist on web or in the test runner.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- see above
   const n = require('./native') as typeof import('./native')
   return { download: n.downloadApk, install: n.openInstaller }
 }

@@ -8,22 +8,21 @@ import { useTheme } from '../../providers/ThemeProvider'
 import { useAccent } from '../../ui/accent'
 import { GroupedBarChart, LineChart } from '../../ui/charts'
 import { Button, Card, Txt } from '../../ui'
+import type { BreakdownRow, Metric, MetricGroup, ThenNow } from '../../lib/coreTypes'
 
-/** A metric as `buildThenNow` returns it (the engine is plain JavaScript shared with the web app). */
-export type Metric = any
 export type Money = (paise: number) => string
 
 export const rangeText = (from: string, to: string) => (from === to ? fmtDay(from, 'EEE d MMM yyyy') : `${fmtDay(from, 'd MMM yyyy')} – ${fmtDay(to, 'd MMM yyyy')}`)
 
 /** The two periods in words: exact dates and a note when the current one is still running. */
-export function describePeriods(result: any) {
+export function describePeriods(result: ThenNow) {
   const { current, previous } = result.ranges
   return {
-    names: result.names as [string, string],
+    names: result.names,
     cur: result.future ? `${rangeText(current.from, current.to)} (not started)` : rangeText(current.from, current.upto),
     prev: previous.days ? rangeText(previous.from, previous.upto) : 'No earlier period',
-    curDays: current.days as number,
-    prevDays: previous.days as number,
+    curDays: current.days,
+    prevDays: previous.days,
     note: result.future
       ? 'This period has not started yet, so nothing is compared.'
       : result.partial
@@ -32,17 +31,18 @@ export function describePeriods(result: any) {
   }
 }
 
+type ChangeOf = Pick<Metric, 'kind' | 'cur' | 'prev' | 'diff' | 'verdict' | 'fromZero'> & { key?: string }
 type Tone = 'good' | 'bad' | 'muted'
 /** "↑ +12% · Better": an arrow and a word as well as a colour, so the verdict never rests on colour alone. */
-export function Change({ m, money }: { m: Metric; money: Money }) {
+export function Change({ m, money }: { m: ChangeOf; money: Money }) {
   const { colors } = useTheme()
   const c = changeText(m, money)
   const tone = c.tone as Tone
   const color = tone === 'good' ? colors.success : tone === 'bad' ? colors.danger : colors.mutedForeground
-  const arrow = m.verdict === 'unavailable' || m.verdict === 'same' ? '–' : m.diff > 0 ? '↑' : '↓'
+  const arrow = m.verdict === 'unavailable' || m.verdict === 'same' ? '–' : (m.diff ?? 0) > 0 ? '↑' : '↓'
   return (
     <Text testID={`change-${m.key ?? 'row'}`} style={{ color, backgroundColor: withAlpha(color, 0.13), fontSize: 12, fontWeight: '600', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' }}>
-      {arrow} {c.text}{m.verdict === 'unavailable' ? '' : ` · ${VERDICT_WORD[m.verdict as keyof typeof VERDICT_WORD]}`}
+      {arrow} {c.text}{m.verdict === 'unavailable' ? '' : ` · ${VERDICT_WORD[m.verdict]}`}
     </Text>
   )
 }
@@ -58,7 +58,7 @@ export function MetricRow({ m, money, names, history, open, onToggle }: { m: Met
   const unavailable = m.verdict === 'unavailable'
   const label = unavailable
     ? `${m.label}: not available. ${m.reason}`
-    : `${m.label}: ${names[0]} ${fmt(m.cur)}, ${names[1]} ${fmt(m.prev)}, ${changeText(m, money).text}, ${VERDICT_WORD[m.verdict as keyof typeof VERDICT_WORD]}`
+    : `${m.label}: ${names[0]} ${fmt(m.cur)}, ${names[1]} ${fmt(m.prev)}, ${changeText(m, money).text}, ${VERDICT_WORD[m.verdict]}`
   const points = history.filter((h) => h.v != null).map((h) => ({ label: h.label, value: chartValue(m.kind, h.v as number) }))
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
@@ -78,7 +78,7 @@ export function MetricRow({ m, money, names, history, open, onToggle }: { m: Met
       </Pressable>
       {open && !unavailable ? (
         <View style={{ gap: 10, paddingBottom: 12 }}>
-          <GroupedBarChart height={150} data={[{ label: m.label, values: [chartValue(m.kind, m.prev), chartValue(m.kind, m.cur)] }]} series={[{ name: names[1], color: colors.mutedForeground }, { name: names[0], color: accent.from }]} summary={`${m.label}: ${names[1]} ${fmt(m.prev)}, ${names[0]} ${fmt(m.cur)}.`} />
+          <GroupedBarChart height={150} data={[{ label: m.label, values: [chartValue(m.kind, m.prev ?? 0), chartValue(m.kind, m.cur ?? 0)] }]} series={[{ name: names[1], color: colors.mutedForeground }, { name: names[0], color: accent.from }]} summary={`${m.label}: ${names[1]} ${fmt(m.prev)}, ${names[0]} ${fmt(m.cur)}.`} />
           {points.length > 1 ? (
             <>
               <Txt variant="small" muted>Last 6 months{chartUnit(m.kind) ? ` (${chartUnit(m.kind)})` : ''}. Months with no record are left out.</Txt>
@@ -100,7 +100,7 @@ const BREAKDOWN: Record<string, { key: string; title: string; kind: string }> = 
 }
 export const breakdownKey = (group: string) => BREAKDOWN[group]?.key
 
-function Breakdown({ group, rows, money, names }: { group: string; rows: any[]; money: Money; names: [string, string] }) {
+function Breakdown({ group, rows, money, names }: { group: string; rows: BreakdownRow[]; money: Money; names: [string, string] }) {
   const { colors } = useTheme()
   const def = BREAKDOWN[group]
   const [all, setAll] = useState(false)
@@ -123,9 +123,9 @@ function Breakdown({ group, rows, money, names }: { group: string; rows: any[]; 
 }
 
 /** One module: its trend headline, its metrics, its category list and a way into the module. */
-export function GroupCard({ group, money, names, history, breakdown, openKey, onToggle, onOpen }: { group: any; money: Money; names: [string, string]; history: any[]; breakdown?: any[]; openKey: string | null; onToggle: (key: string) => void; onOpen?: () => void }) {
+export function GroupCard({ group, money, names, history, breakdown, openKey, onToggle, onOpen }: { group: MetricGroup; money: Money; names: [string, string]; history: ThenNow['history']; breakdown?: BreakdownRow[]; openKey: string | null; onToggle: (key: string) => void; onOpen?: () => void }) {
   const { colors } = useTheme()
-  const trend = group.trend as keyof typeof TREND_WORD
+  const trend = group.trend
   const tone = trend === 'improving' ? colors.success : trend === 'declining' ? colors.danger : colors.mutedForeground
   return (
     <Card>
@@ -135,7 +135,7 @@ export function GroupCard({ group, money, names, history, breakdown, openKey, on
           {TREND_WORD[trend]}{trend === 'unavailable' ? '' : ` · ${group.better} better, ${group.worse} worse`}
         </Text>
       </View>
-      {group.metrics.map((m: Metric) => (
+      {group.metrics.map((m) => (
         <MetricRow key={m.key} m={m} money={money} names={names} open={openKey === m.key} onToggle={() => onToggle(m.key)}
           history={history.map((h) => ({ label: fmtDay(`${h.month}-01`, 'MMM'), v: h.values[m.key] ?? null }))} />
       ))}

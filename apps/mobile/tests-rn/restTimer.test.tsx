@@ -32,7 +32,7 @@ const Fitness = require('../app/(app)/module/fitness').default
 const metrics = { frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }
 const routine = { id: 'r1', name: 'Push day', exercises: [{ name: 'Bench Press', sets: 2, reps: 8, weight_kg: 60 }] }
 const wrap = (ui: any) => render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><QueryClientProvider client={queryClient}>{ui}</QueryClientProvider></ThemeProvider></SafeAreaProvider>)
-const form = (props: any = {}) => wrap(<WorkoutForm visible workout={null} sets={[]} routines={[routine]} library={[]} today="2026-11-02" date="2026-11-02" routineId="r1" onClose={jest.fn()} {...props} />)
+const form = (props: any = {}) => wrap(<WorkoutForm visible workout={null} sets={[]} routines={[routine]} library={[]} date="2026-11-02" routineId="r1" onClose={jest.fn()} {...props} />)
 /** The clock stands still (a slow machine must not eat into a rest) and moves only when a test says so. */
 let clock = 1_793_600_000_000
 let time: jest.SpyInstance

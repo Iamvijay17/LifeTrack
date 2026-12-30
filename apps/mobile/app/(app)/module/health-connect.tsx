@@ -6,7 +6,7 @@ import { FIRST_IMPORT_DAYS, IMPORT_TYPES, importSummary } from '@lifetrack/core/
 import { fmtDateTime, fmtDay } from '@lifetrack/utils'
 import { healthConnect } from '../../../src/features/healthconnect'
 import { useHealthConnectStatus } from '../../../src/features/healthconnect/parts'
-import { healthConnectMessage, type SyncResult } from '../../../src/features/healthconnect/service'
+import { healthConnectMessage, type ImportType, type SyncResult } from '../../../src/features/healthconnect/service'
 import { useHealthAccount } from '../../../src/features/healthconnect/useHealthAccount'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
@@ -71,10 +71,10 @@ export default function HealthConnectScreen() {
           <Txt muted>{!status.connected ? `LifeTrack can read your steps, sleep and weight and add them to Sleep & Health. You choose which. It starts with the last ${FIRST_IMPORT_DAYS} days.`
             : !status.granted.length ? 'Health Connect no longer lets LifeTrack read your data, so nothing is imported. Your health log is unchanged.'
             : status.last ? `Last sync ${fmtDateTime(status.last.at, account?.tz)}: ${importSummary(status.last.counts)}.` : 'Not synced yet.'}</Txt>
-          {IMPORT_TYPES.map((t: any) => (
+          {IMPORT_TYPES.map((t) => (
             <View key={t.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 }}>
               <View style={{ flex: 1 }}><Txt>{t.label}</Txt><Txt variant="small" muted>{t.detail}</Txt></View>
-              {status.connected ? <Badge tone={status.granted.includes(t.key) ? 'success' : 'neutral'}>{status.granted.includes(t.key) ? 'Allowed' : 'Not allowed'}</Badge> : null}
+              {status.connected ? <Badge tone={status.granted.includes(t.key as ImportType) ? 'success' : 'neutral'}>{status.granted.includes(t.key as ImportType) ? 'Allowed' : 'Not allowed'}</Badge> : null}
             </View>
           ))}
           <View style={{ gap: 8, marginTop: 8 }}>

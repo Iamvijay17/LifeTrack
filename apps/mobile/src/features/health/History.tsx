@@ -7,19 +7,20 @@ import { SLEEP_QUALITY_LABELS, fmtDay, sleepQualityLabel } from '@lifetrack/util
 import { useTheme } from '../../providers/ThemeProvider'
 import { DateField, SelectField } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 const NONE = { date: '', quality: '', goal: '', has: '' }
 
 /** Every daily log, newest first, with filters and pages; choosing one opens it in the daily log. */
-export function History({ logs, today, goalMinutes, onSelect }: { logs: any[]; today: string; goalMinutes: number; onSelect: (date: string) => void }) {
+export function History({ logs, today, goalMinutes, onSelect }: { logs: RowOf<'health_logs'>[]; today: string; goalMinutes: number; onSelect: (date: string) => void }) {
   const { colors } = useTheme()
   const [filters, setFilters] = useState(NONE)
   const [page, setPage] = useState(0)
   const [show, setShow] = useState(false)
   const set = (key: keyof typeof NONE, value: string) => { setFilters((f) => ({ ...f, [key]: value })); setPage(0) }
   const { date, ...rest } = filters
-  const found: any[] = filterHistory(logs, { ...rest, from: date, to: date }, { goalMinutes })
-  const shown: any = paginate(found, page)
+  const found = filterHistory(logs, { ...rest, from: date, to: date }, { goalMinutes })
+  const shown: { rows: RowOf<'health_logs'>[]; page: number; pages: number; total: number } = paginate(found, page)
   const active = Object.values(filters).filter(Boolean).length
   return (
     <Card>
@@ -43,7 +44,7 @@ export function History({ logs, today, goalMinutes, onSelect }: { logs: any[]; t
               {filters.date ? <Button title={`Log ${fmtDay(filters.date, 'd MMM yyyy')}`} variant="ghost" onPress={() => onSelect(filters.date)} /> : null}
             </View>
           ) : null}
-          {shown.rows.map((x: any) => (
+          {shown.rows.map((x) => (
             <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Open ${fmtDay(x.log_date, 'd MMMM')}`} onPress={() => onSelect(x.log_date)} style={{ paddingVertical: 10, minHeight: 44 }}>
               <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(x.log_date, x.log_date.slice(0, 4) === today.slice(0, 4) ? 'EEE, d MMM' : 'EEE, d MMM yyyy')}</Text>
               <Txt variant="small" muted>{[x.sleep_quality ? `${sleepQualityLabel(x.sleep_quality)} sleep` : '', historyLine(x), importedNote(x)].filter(Boolean).join('  ·  ')}</Txt>

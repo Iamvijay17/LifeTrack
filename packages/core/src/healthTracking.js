@@ -139,6 +139,11 @@ const HAS = {
 /**
  * Newest first. filters: { from, to (yyyy-MM-dd, either optional), quality (1-5 or ''), goal ('met' | 'missed' | ''), has (HISTORY_METRIC_FILTERS) }.
  * A night with no sleep logged neither met nor missed the goal.
+ * @template T
+ * @param {T[]} logs
+ * @param {{ from?: string, to?: string, quality?: string | number, goal?: string, has?: string }} [filters]
+ * @param {{ goalMinutes?: number }} [opts]
+ * @returns {T[]}
  */
 export function filterHistory(logs, filters = {}, { goalMinutes } = {}) {
   const { from, to, quality, goal, has } = filters

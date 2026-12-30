@@ -7,7 +7,6 @@ import { Accent } from '../src/ui/accent'
 import ThenNow from '../app/(app)/module/then-now'
 
 // The Then vs Now screen, rendered through the same data path as the app. The clock is fixed: the screen compares calendar periods with "today".
-const TODAY = '2026-11-18' // Wednesday
 let mockTables: Record<string, any[]> = {}
 const mockPush = jest.fn()
 

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import { createApi } from '@lifetrack/data'
-import { createQueryStore, tableKey, type DbAdapter } from '../src/data/queryStore'
+import { createQueryStore, tableKey, type DbAdapter , type Row } from '../src/data/queryStore'
 
 const setup = () => {
   const qc = new QueryClient()
@@ -31,7 +31,7 @@ describe('query store (createApi contract)', () => {
     await store.load('health_logs'); await store.load('exercise_logs') // only loaded tables are patched (see the next test)
     ;(db.rpc as any).mockResolvedValueOnce({ id: 'w1', log_date: '2026-11-02', water_ml: 750 })
     const row = await store.rpc('add_water', { p_date: '2026-11-02', p_ml: 250 })
-    store.patch('health_logs', [row])
+    store.patch('health_logs', [row as Row])
     expect(store.peek('health_logs')).toEqual([{ id: 'w1', log_date: '2026-11-02', water_ml: 750 }])
     store.patch('health_logs', [{ id: 'w1', log_date: '2026-11-02', water_ml: 1000 }])
     expect(store.peek('health_logs')).toHaveLength(1)

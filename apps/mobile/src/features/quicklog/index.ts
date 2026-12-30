@@ -21,7 +21,7 @@ export function ensureQuickLogChannels() {
 }
 
 const fail = (e: unknown) => ({ data: null, error: { message: String((e as Error)?.message ?? e) } })
-const shape = (r: { data: any; status?: number; error: { message: string; code?: string } | null }) => ({ data: r.data, error: r.error ? { message: r.error.message, code: r.error.code, status: r.status } : null })
+const shape = <T,>(r: { data: T; status?: number; error: { message: string; code?: string } | null }) => ({ data: r.data, error: r.error ? { message: r.error.message, code: r.error.code, status: r.status } : null })
 
 export const quickLogs = createQuickLogs({
   schedule: async (c, atMs, id) => {

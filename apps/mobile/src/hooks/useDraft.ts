@@ -15,6 +15,6 @@ export function useDraft<T extends object>(recordKey: string, version: string, s
     before.current = stored
     shown.current = recordKey
     setDraft((d) => (switched ? stored : (keepTouched(d, was, stored) as T)))
-  }, [recordKey, version]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [recordKey, version]) // eslint-disable-line react-hooks/exhaustive-deps -- `stored` is new on every render; the version says when it changed
   return [draft, setDraft] as const
 }

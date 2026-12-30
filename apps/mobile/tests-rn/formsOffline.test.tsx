@@ -29,6 +29,7 @@ import { Journal } from '../src/features/notes/Journal'
 import { NoteForm } from '../src/features/notes/NoteForm'
 import { TaskForm } from '../src/features/planner/TaskForm'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
+import { rowOf } from '../tests/rows'
 
 const { todayStr } = require('@lifetrack/utils')
 const TODAY: string = todayStr('Asia/Kolkata')
@@ -138,7 +139,7 @@ it('a habit is ticked', async () => {
 })
 it('the check-in, a nap and body measurements', async () => {
   await gone('health_logs', 'sleep_sessions', 'body_measurements')
-  const Check = () => <WellnessTab logs={useTable<any>('health_logs').rows} today={TODAY} settings={{ week_starts_on: 1 }} />
+  const Check = () => <WellnessTab logs={useTable('health_logs').rows} today={TODAY} settings={rowOf('user_settings', { week_starts_on: 1 })} />
   await show(<Check />)
   await type('Notes', 'Rested')
   await press('Save check-in')

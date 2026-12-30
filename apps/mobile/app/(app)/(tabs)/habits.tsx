@@ -18,14 +18,16 @@ import { Badge, Chip, DataGate, DateNav, EmptyState, ProgressBar, StatTile, pull
 import { AnimatedNumber, CheckCircle, Hero, ProgressRing, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
+import type { RowOf } from '../../../src/data/rows'
+import type { HabitStat } from '../../../src/lib/coreTypes'
 
-function HabitRow({ s, date, onMenu }: { s: any; date: string; onMenu: (s: any) => void }) {
+function HabitRow({ s, date, onMenu }: { s: HabitStat; date: string; onMenu: (s: HabitStat) => void }) {
   const { colors } = useTheme()
   const { habit } = s
-  const log = s.logs.find((l: any) => l.log_date === date)
+  const log = s.logs.find((l) => l.log_date === date)
   const done = log?.status === 'done'
   const off = log && !done
-  const [setStatus, pending] = useAction((st: string | null) => api.setHabitStatus(habit.id, date, st))
+  const [setStatus, pending] = useAction((st: RowOf<'habit_logs'>['status'] | null) => api.setHabitStatus(habit.id, date, st))
   const last = useRef(0)
   const tap = () => { const n = Date.now(); if (n - last.current < 600) return; last.current = n; setStatus(done ? null : 'done') } // ignore accidental double taps
   return (
@@ -60,17 +62,17 @@ export default function Habits() {
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('habits', 'habit_logs')
-  const [form, setForm] = useState<{ open: boolean; habit: any | null }>({ open: false, habit: null })
-  const [menu, setMenu] = useState<any | null>(null)
+  const [form, setForm] = useState<{ open: boolean; habit: RowOf<'habits'> | null }>({ open: false, habit: null })
+  const [menu, setMenu] = useState<HabitStat | null>(null)
   const [focus, setFocus] = useState('all')
   const [showArchived, setShowArchived] = useState(false)
-  const [setStatus] = useAction((id: string, st: string | null) => api.setHabitStatus(id, day, st))
+  const [setStatus] = useAction((id: string, st: RowOf<'habit_logs'>['status'] | null) => api.setHabitStatus(id, day, st))
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('habits', id, p))
   const [del] = useAction((id: string) => store.remove('habits', id))
 
-  const stats: any[] = useMemo(() => habitStats(data.habits, data.habit_logs, today, w), [data.habits, data.habit_logs, today, w])
+  const stats = useMemo((): HabitStat[] => habitStats(data.habits, data.habit_logs, today, w), [data.habits, data.habit_logs, today, w])
   const summary = useMemo(() => habitSummary(stats, day), [stats, day])
-  const active: any[] = summary.active
+  const active: HabitStat[] = summary.active
   useOpenRecord({ loading, unconfirmed, error, refetch }, { habit: { rows: data.habits, open: (h) => { setDate(null); if (h.archived_at) setShowArchived(true); setMenu(stats.find((s) => s.habit.id === h.id) ?? null) } } })
   const visible = stats.filter((s) => showArchived || !s.habit.archived_at)
   const { levels } = useMemo(() => habitHeatmap(active, focus, today), [active, focus, today])
@@ -82,7 +84,7 @@ export default function Habits() {
   useEffect(() => {
     if (wasRemaining.current != null && wasRemaining.current > 0 && remaining === 0) confetti.fire()
     wasRemaining.current = remaining
-  }, [remaining]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [remaining]) // eslint-disable-line react-hooks/exhaustive-deps -- as it happens: only a change of the numbers
 
   // A streak reaching a milestone gets its own moment.
   const lastStreaks = useRef<Map<string, number> | null>(null)
@@ -94,9 +96,9 @@ export default function Habits() {
     })
     if (hit) confetti.fire(`🔥 ${hit.current}${hit.unit} streak`)
     lastStreaks.current = new Map(stats.map((s) => [s.habit.id, s.current]))
-  }, [stats, loading, unconfirmed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stats, loading, unconfirmed]) // eslint-disable-line react-hooks/exhaustive-deps -- as it happens: only a change of the numbers
 
-  const m = menu, h = m?.habit, mlog = m?.logs.find((l: any) => l.log_date === day)
+  const m = menu, h = m?.habit, mlog = m?.logs.find((l) => l.log_date === day)
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
@@ -154,7 +156,7 @@ export default function Habits() {
           </>)}
         </DataGate>
       </ScrollView>
-      <ActionSheet visible={!!m} title={h?.name ?? ''} onClose={() => setMenu(null)} actions={m ? [
+      <ActionSheet visible={!!m} title={h?.name ?? ''} onClose={() => setMenu(null)} actions={h ? [
         { label: 'Skip this day', hidden: !!h.archived_at, onPress: () => setStatus(h.id, 'skipped') },
         { label: 'Rest day', hidden: !!h.archived_at, onPress: () => setStatus(h.id, 'rest') },
         { label: 'Clear check-in', hidden: !mlog, onPress: () => setStatus(h.id, null) },

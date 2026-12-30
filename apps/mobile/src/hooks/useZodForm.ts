@@ -1,9 +1,13 @@
 import { useCallback, useState } from 'react'
 import type { z } from 'zod'
 import { formBaseline } from '@lifetrack/core/formChanges'
+import type { FormEdit } from '../data/apiTypes'
 
-/** Minimal form state for a Zod schema: string-friendly values, per-field errors, validate() → parsed output or null. */
-export function useZodForm<S extends z.ZodTypeAny>(schema: S, initial: z.input<S>) {
+/**
+ * Minimal form state for a Zod schema: string-friendly values, per-field errors, validate() → parsed output or null. `R` is the row being edited, for forms
+ * whose saved columns depend on it.
+ */
+export function useZodForm<S extends z.ZodType<object, object>, R extends { id: string } = { id: string }>(schema: S, initial: z.input<S>) {
   const [values, setValues] = useState<z.input<S>>(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const set = useCallback(<K extends keyof z.input<S>>(key: K, value: z.input<S>[K]) => {
@@ -11,11 +15,11 @@ export function useZodForm<S extends z.ZodTypeAny>(schema: S, initial: z.input<S
     setErrors((e) => { if (!(key as string in e)) return e; const { [key as string]: _drop, ...rest } = e; return rest })
   }, [])
   // What the form was filled from: an edit is compared with this, never with the row as the list has it now.
-  const [filled, setFilled] = useState<{ row: any; values: z.input<S> }>({ row: null, values: initial })
+  const [filled, setFilled] = useState<{ row: R | null; values: z.input<S> }>({ row: null, values: initial })
   /** Fill the form. `row` = the row being edited (leave it out for a new one). */
-  const reset = useCallback((next: z.input<S>, row: any = null) => { setValues(next); setErrors({}); setFilled({ row, values: next }) }, [])
+  const reset = useCallback((next: z.input<S>, row: R | null = null) => { setValues(next); setErrors({}); setFilled({ row, values: next }) }, [])
   /** For `api.saveEdit(table, edit(toRow), toRow(v))`, which sends only what was changed. `toRow(values, row)` builds the stored columns from validated values. */
-  const edit = useCallback((toRow: (v: any, row: any) => object = (v) => v) => ({ row: filled.row, before: formBaseline(filled.row, () => toRow(schema.parse(filled.values), filled.row)) }), [schema, filled])
+  const edit = useCallback((toRow: (v: z.output<S>, row: R | null) => object = (v) => v): FormEdit<R> => ({ row: filled.row, before: formBaseline(filled.row ?? {}, () => toRow(schema.parse(filled.values), filled.row)) }), [schema, filled])
   // `over`: validate these values instead of the current ones (e.g. without fields the form hides), still reporting errors by field.
   const validate = useCallback((over?: z.input<S>): z.output<S> | null => {
     const r = schema.safeParse(over ?? values)

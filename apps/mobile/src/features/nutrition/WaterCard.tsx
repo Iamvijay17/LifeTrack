@@ -9,16 +9,19 @@ import { confirm } from '../../ui/confirm'
 import { ProgressBar } from '../../ui/controls'
 import { AnimatedNumber } from '../../ui/motion'
 import { Button, Card, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
+import type { WaterDay } from '../../lib/coreTypes'
 
 /** The day's water: +250 / +500 / custom, undo the last drink, and the drinks logged. `day` comes from waterDay(). */
-export function WaterCard({ day, goal, date, nowTime, isToday }: { day: any; goal: number; date: string; nowTime: () => string; isToday: boolean }) {
+export function WaterCard({ day, goal, date, nowTime, isToday }: { day: WaterDay; goal: number; date: string; nowTime: () => string; isToday: boolean }) {
   const { colors } = useTheme()
   const [custom, setCustom] = useState('')
   const typed = useRef('')
   typed.current = custom
   const [show, setShow] = useState(false)
   const [add, adding] = useAction((ml: number) => api.logWater(date, ml, isToday ? nowTime() : null))
-  const [remove, removing] = useAction((entry: any) => api.removeWaterLog(entry))
+  const [remove, removing] = useAction((entry: RowOf<'water_logs'>) => api.removeWaterLog(entry))
+  const { last } = day
   const n = Math.floor(Number(custom))
   const busy = adding || removing
   const addCustom = async () => { if (await add(n) !== undefined && typed.current === custom) { setCustom(''); setShow(false) } } // the next amount may be typed by now
@@ -38,8 +41,8 @@ export function WaterCard({ day, goal, date, nowTime, isToday }: { day: any; goa
           <Button title="Add" disabled={busy || !isValidWaterAmount(n)} onPress={addCustom} />
         </View>
       ) : null}
-      {day.last ? <Button title={`Undo last (${day.last.amount_ml} ml)`} variant="ghost" disabled={busy} onPress={() => remove(day.last)} /> : null}
-      {[...day.entries].reverse().slice(0, 5).map((w: any) => (
+      {last ? <Button title={`Undo last (${last.amount_ml} ml)`} variant="ghost" disabled={busy} onPress={() => remove(last)} /> : null}
+      {[...day.entries].reverse().slice(0, 5).map((w) => (
         <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
           <Text style={{ color: colors.mutedForeground }}>{fmtTimeOfDay(w.log_time) || '—'}</Text>
           <Text style={{ color: colors.foreground }}>{w.amount_ml} ml</Text>

@@ -66,6 +66,7 @@ import { useTables } from '../src/hooks/useTables'
 import { TaskForm } from '../src/features/planner/TaskForm'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { AuthProvider } from '../src/providers/AuthProvider'
+import type { TableName } from '../src/data/rows'
 
 const UNLOCKED = { appLockEnabled: false, locked: false, lockScope: 'app', lockedModules: [], sessionUnlocked: true, autoLockSeconds: 300 }
 const user = (id: string) => ({ user: { id, email: 'a@b.c' } })
@@ -79,11 +80,11 @@ let release: () => void = () => {}
 const holdServer = () => { mockServer.hold = new Promise((r) => { release = () => { mockServer.hold = null; r() } }) }
 const settle = (ms = 40) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 
-function Tasks({ table = 'tasks', name = 'tasks' }: { table?: string; name?: string }) {
-  const one = useTable<any>(table)
+function Tasks({ table = 'tasks', name = 'tasks' }: { table?: TableName; name?: string }) {
+  const one = useTable(table)
   const many = useTables(table)
-  const say = (rows: any[], q: { loading: boolean; error: Error | null; unconfirmed: boolean }) =>
-    q.loading ? 'loading' : q.error ? `error ${q.error.message}` : `${rows.map((r) => r.title).join()}${q.unconfirmed ? ' (saved)' : ''}`
+  const say = (rows: object[], q: { loading: boolean; error: Error | null; unconfirmed: boolean }) =>
+    q.loading ? 'loading' : q.error ? `error ${q.error.message}` : `${rows.map((r) => (r as { title?: string }).title).join()}${q.unconfirmed ? ' (saved)' : ''}`
   return <><Text testID={name}>{say(one.rows, one)}</Text><Text testID={`${name}-many`}>{say(many.data[table]!, many)}</Text></>
 }
 /** The same rule as the Gate in app/_layout.tsx. */

@@ -1,5 +1,6 @@
 import { IMPORT_TYPES, importFrom, planImport, rememberImported } from '@lifetrack/core/healthImport'
 import { addDays, eachDay, todayStr, zonedToMs } from '@lifetrack/utils'
+import type { RowOf } from '../../data/rows'
 
 // Reads steps, sleep and weight from Health Connect into the account. Read-only: nothing is ever written to Health Connect. What may be written into
 // LifeTrack is decided in @lifetrack/core/healthImport (and again by the database); this file does the reading, the timing and the connection state.
@@ -7,7 +8,11 @@ import { addDays, eachDay, todayStr, zonedToMs } from '@lifetrack/utils'
 export type ImportType = 'steps' | 'sleep' | 'weight'
 type RecordType = 'Steps' | 'SleepSession' | 'Weight'
 export type Availability = 'available' | 'install' | 'unsupported'
-type Page = { records: any[]; pageToken?: string }
+/** What Health Connect gives back, as far as it is used here. `metadata` and the rest are checked where they are read: other apps write these records. */
+export interface SleepRecord { metadata?: { id?: string; dataOrigin?: string }; startTime: string; endTime: string; stages?: unknown[] }
+export interface WeightRecord { time: string; weight?: { inKilograms: number } }
+export interface Records { SleepSession: SleepRecord; Weight: WeightRecord }
+export interface Page<R> { records: R[]; pageToken?: string }
 
 /** The part of the native library this feature uses (see native.ts). */
 export interface HealthConnectNative {
@@ -18,7 +23,7 @@ export interface HealthConnectNative {
   request(recordTypes: RecordType[]): Promise<void>
   revoke(): Promise<void>
   steps(startMs: number, endMs: number): Promise<number>
-  read(recordType: 'SleepSession' | 'Weight', startMs: number, endMs: number, pageToken?: string): Promise<Page>
+  read<T extends keyof Records>(recordType: T, startMs: number, endMs: number, pageToken?: string): Promise<Page<Records[T]>>
   openSettings(): void
   openStore(): Promise<void>
 }
@@ -41,7 +46,7 @@ export type SyncResult =
 export interface Deps {
   native: HealthConnectNative
   storage: { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> }
-  store: { refetch(t: string): Promise<void>; peek(t: string): any[] }
+  store: { refetch(t: string): Promise<void>; peek(t: 'health_logs'): RowOf<'health_logs'>[]; peek(t: 'sleep_sessions'): RowOf<'sleep_sessions'>[] }
   importHealth(days: object[], sessions: { save: object[]; remove: string[] }): Promise<unknown>
   now?: () => number
 }
@@ -83,8 +88,8 @@ export function createHealthConnect({ native, storage, store, importHealth, now 
     return TYPES.filter((t) => granted.includes(t.recordType)).map((t) => t.key)
   }
 
-  async function readAll(recordType: 'SleepSession' | 'Weight', startMs: number, endMs: number) {
-    const out: any[] = []
+  async function readAll<T extends keyof Records>(recordType: T, startMs: number, endMs: number) {
+    const out: Records[T][] = []
     let token: string | undefined
     do {
       const page = await native.read(recordType, startMs, endMs, token)
@@ -125,7 +130,7 @@ export function createHealthConnect({ native, storage, store, importHealth, now 
     const nowMs = now()
     const today = todayStr(tz, new Date(nowMs))
     const from = Object.fromEntries(TYPES.map(({ key }) => [key, importFrom(today, saved.syncedOn[key] ?? null)])) as Record<ImportType, string>
-    const read: Partial<Record<ImportType, any[]>> = {}
+    const read: Partial<Record<ImportType, object[]>> = {}
     for (const key of types) {
       // Taken back between the check and the read: the other types still go on.
       try { read[key] = await reader[key](from[key], today, tz, nowMs) } catch (e) { if ((e as { code?: string })?.code !== 'PERMISSION_ERROR') throw e }

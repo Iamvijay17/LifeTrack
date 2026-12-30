@@ -11,6 +11,8 @@ const CLOSED_APPLICATION = ['selected', 'offer', 'rejected', 'withdrawn']
  * collapse into one row, so a backlog can't push out the interview tomorrow. `kind`: overdue | event | task | interview | followup | goal | milestone | reminder | recurring.
  * A calendar event shows from today until it ends, and a repeating one only its next occurrence.
  * A recurring rule shows only its next charge (with `amount_paise` and `txnType`), so a daily rule can't fill the list.
+ * @param {{ tasks?: any[], interviews?: any[], applications?: any[], goals?: any[], milestones?: any[], reminders?: any[], recurring?: any[], events?: any[], exceptions?: any[] }} d
+ * @param {{ today: string, tz: string, nowMs?: number, days?: number, limit?: number }} opts
  */
 export function upcomingItems({ tasks = [], interviews = [], applications = [], goals = [], milestones = [], reminders = [], recurring = [], events = [], exceptions = [] }, { today, tz, nowMs = Date.now(), days = 7, limit = 8 }) {
   const until = addDays(today, days)

@@ -5,14 +5,14 @@ import { useAction } from '../../hooks/useAction'
 import { Chip, EmptyState, Segmented } from '../../ui/controls'
 import { confirm } from '../../ui/confirm'
 import { Button, Field, Txt } from '../../ui'
-import type { NotificationActions } from './actions'
+import type { Notice, NotificationActions } from './actions'
 import { NotificationCard } from './NotificationCard'
 
-interface ViewProps { rows: any[]; now: number; tz: string; when: (ms: number, nowMs?: number) => string; actions: NotificationActions; onOpen: (n: any) => void; onSnooze: (n: any) => void }
+interface ViewProps { rows: Notice[]; now: number; tz: string; when: (ms: number, nowMs?: number) => string; actions: NotificationActions; onOpen: (n: Notice) => void; onSnooze: (n: Notice) => void }
 const PAGE = 30
 
-function CategoryChips({ rows, filter, now, kind, onChange }: { rows: any[]; filter: object; now: number; kind: string; onChange: (k: string) => void }) {
-  const counts = categoryCounts(rows, filter, now) as Record<string, number>
+function CategoryChips({ rows, filter, now, kind, onChange }: { rows: Notice[]; filter: object; now: number; kind: string; onChange: (k: string) => void }) {
+  const counts = categoryCounts(rows, filter, now)
   const shown = CATEGORIES.filter((c) => counts[c.value] || c.value === kind)
   if (shown.length < 2 && kind === 'all') return null
   return (
@@ -24,11 +24,11 @@ function CategoryChips({ rows, filter, now, kind, onChange }: { rows: any[]; fil
 }
 
 /** Cards under Today / Yesterday / …, a page at a time (a phone draws every card it is given). */
-function Cards({ items, grouped, ...view }: { items: any[]; grouped: boolean } & Omit<ViewProps, 'rows'>) {
+function Cards({ items, grouped, ...view }: { items: Notice[]; grouped: boolean } & Omit<ViewProps, 'rows'>) {
   const [limit, setLimit] = useState(PAGE)
-  const [remove] = useAction(async (n: any) => { if (await confirm('Delete this notification?', `${n.title}\n\nIt is removed for good.`)) await view.actions.remove([n]) })
+  const [remove] = useAction(async (n: Notice) => { if (await confirm('Delete this notification?', `${n.title}\n\nIt is removed for good.`)) await view.actions.remove([n]) })
   const page = items.slice(0, limit)
-  const groups: { key: string; label: string; items: any[] }[] = grouped ? groupByDay(page, { tz: view.tz, nowMs: view.now }) : [{ key: 'all', label: '', items: page }]
+  const groups: { key: string; label: string; items: Notice[] }[] = grouped ? groupByDay(page, { tz: view.tz, nowMs: view.now }) : [{ key: 'all', label: '', items: page }]
   return (<>
     {groups.map((g) => (
       <View key={g.key} style={{ gap: 10 }}>
@@ -47,13 +47,13 @@ export function InboxTab({ onCreateReminder, ...view }: ViewProps & { onCreateRe
   const [show, setShow] = useState<Show>('inbox')
   const [kind, setKind] = useState('all')
   const [readAll, readingAll] = useAction(() => actions.readAll())
-  const [dismissRead, dismissing] = useAction((list: any[]) => actions.dismissAll(list))
+  const [dismissRead, dismissing] = useAction((list: Notice[]) => actions.dismissAll(list))
   const unread = countUnread(rows, now)
   const read = filterNotifications(rows, { status: 'read' }, now)
   const snoozed = filterNotifications(rows, { status: 'snoozed' }, now)
   const matching = filterNotifications(rows, { status: show, kind }, now)
   // Snoozed: the one that comes back first is on top.
-  const items = show === 'snoozed' ? [...matching].sort((a, b) => Date.parse(a.snoozed_until) - Date.parse(b.snoozed_until)) : sortNotifications(matching, 'newest', now)
+  const items = show === 'snoozed' ? [...matching].sort((a, b) => Date.parse(a.snoozed_until!) - Date.parse(b.snoozed_until!)) : sortNotifications(matching, 'newest', now)
   return (<>
     <Segmented value={show} onChange={(v) => { setShow(v); setKind('all') }} options={[{ value: 'inbox', label: 'All' }, { value: 'unread', label: unread ? `Unread (${unread})` : 'Unread' }, { value: 'snoozed', label: snoozed.length ? `Snoozed (${snoozed.length})` : 'Snoozed' }]} />
     {show !== 'snoozed' ? (
@@ -77,7 +77,7 @@ export function HistoryTab(view: ViewProps) {
   const { rows, now, actions } = view
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState('all')
-  const [remove, removing] = useAction(async (list: any[]) => {
+  const [remove, removing] = useAction(async (list: Notice[]) => {
     if (await confirm(`Delete ${list.length} dismissed notification${list.length === 1 ? '' : 's'}?`, 'They are removed for good. Anything still in your inbox is kept.')) await actions.remove(list)
   })
   if (!rows.length) return <EmptyState icon="time-outline" title="No history yet" description="Every notification you receive is kept here, so you can look back at what you were told and when." />

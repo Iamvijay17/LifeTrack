@@ -15,7 +15,7 @@ export function Sheet({ visible, title, onClose, closeLabel = 'Cancel', children
   const typing = useKeyboardOpen()
   useEffect(() => {
     if (visible) { rise.setValue(still ? 0 : 260); Animated.spring(rise, { toValue: 0, stiffness: 300, damping: 30, mass: 0.9, useNativeDriver: true }).start() }
-  }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps -- it rises once per opening
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose} statusBarTranslucent>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
@@ -45,7 +45,6 @@ export const afterSheetClose = (fn: () => void) => { setTimeout(fn, Platform.OS 
 export interface MenuAction { label: string; onPress: () => void; destructive?: boolean; hidden?: boolean }
 /** Context menu rendered as a sheet of actions (works identically on iOS and Android). */
 export function ActionSheet({ visible, title, actions, onClose }: { visible: boolean; title: string; actions: MenuAction[]; onClose: () => void }) {
-  const { colors } = useTheme()
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
       {actions.filter((a) => !a.hidden).map((a, i) => (

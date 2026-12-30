@@ -6,12 +6,14 @@ import { BarChart } from '../../ui/charts'
 import { StatTile } from '../../ui/controls'
 import { Card, Txt } from '../../ui'
 import { BarList, RangePicker, inWords } from './parts'
+import type { RowOf } from '../../data/rows'
+import type { Settings } from '../../hooks/useSettings'
 
 const pct = (v: number | null) => (v == null ? '—' : `${v}%`)
 const tasksText = (n: number) => `${n} task${n === 1 ? '' : 's'}`
 
 /** How the plan is going: what got finished, how reliably, and what the next week holds. `onOpenDay` opens a day in the day plan. */
-export function PlannerDashboard({ tasks, today, settings, onOpenDay }: { tasks: any[]; today: string; settings: any; onOpenDay: (d: string) => void }) {
+export function PlannerDashboard({ tasks, today, settings, onOpenDay }: { tasks: RowOf<'tasks'>[]; today: string; settings: Settings; onOpenDay: (d: string) => void }) {
   const [days, setDays] = useState(30)
   const d = useMemo(() => plannerDashboard(tasks, { today, tz: settings.timezone, weekStartsOn: settings.week_starts_on, days }), [tasks, today, settings.timezone, settings.week_starts_on, days])
   return (

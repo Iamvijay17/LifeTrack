@@ -109,7 +109,7 @@ describe('the food picker', () => {
 })
 
 it('water: an amount typed while the last one is being saved stays', async () => {
-  const day = { entries: [], total: 0, other: 0, last: null }
+  const day = { entries: [], total: 0, other: 0, logged: 0, last: null }
   await open({}, null, () => <WaterCard day={day} goal={3000} date={TODAY} nowTime={() => '09:00'} isToday />)
   await fireEvent.press(screen.getByText('Custom'))
   await type('Custom amount (ml)', '300')

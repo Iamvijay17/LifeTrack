@@ -4,7 +4,9 @@ import { createApi } from '@lifetrack/data'
 import { createQueryStore, type DbAdapter, type Row } from './queryStore'
 import { whileReachable } from './ask'
 import { connection } from './connection'
+import type { Api } from './apiTypes'
 import { createDownloads } from './downloads'
+import type { TableStore } from './rows'
 import { failedTables } from './lostConnection'
 import { createTableLister, shouldRetry } from './missingTables'
 import { createFirstLoad } from './savedCopy'
@@ -43,12 +45,13 @@ const downloads = createDownloads()
 const firstLoad = createFirstLoad(downloads.watched(lister), savedCopy)
 /** Every table read goes through here (hooks and store alike): a table the database does not have is asked for once, not on every screen visit. */
 export const listTable = Object.assign((table: string) => whileReachable(connection, firstLoad(table)), { missing: lister.missing })
-export const store = createQueryStore({ ...(db as unknown as DbAdapter), list: listTable }, queryClient, savedCopy, sync, downloads)
-sync.onConfirmed(store.confirmed)
+const rows = createQueryStore({ ...(db as unknown as DbAdapter), list: listTable }, queryClient, savedCopy, sync, downloads)
+sync.onConfirmed(rows.confirmed)
+export const store = rows as TableStore
 // The server answers again: what the screens could not load is asked for, without a tap.
 connection.subscribe(() => { if (!connection.isDown()) for (const queryKey of failedTables(queryClient)) void queryClient.invalidateQueries({ queryKey }) })
 /**
  * Shared multi-row operations (identical code runs on web). They look up the rows the person is acting on, so they see what the screen shows; those that run
  * by themselves (bills, reminders) load their table first, which waits for the server.
  */
-export const api = createApi({ ...store, peek: store.shown })
+export const api: Api = createApi({ ...rows, peek: rows.shown })

@@ -86,4 +86,5 @@ export function ruleSchedule(rule) {
 }
 /** Running rules first, soonest first, then paused, then ended. */
 const STATUS_ORDER = { active: 0, paused: 1, ended: 2 }
+/** @template T @param {T[]} rules @returns {T[]} */
 export const sortRules = (rules) => [...rules].sort((a, b) => STATUS_ORDER[ruleStatus(a)] - STATUS_ORDER[ruleStatus(b)] || a.next_date.localeCompare(b.next_date))

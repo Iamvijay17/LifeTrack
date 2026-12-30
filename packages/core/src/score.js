@@ -41,6 +41,7 @@ const taskItem = (label, tasks) =>
   tasks.length ? { label, fraction: tasks.filter((t) => t.status === 'done').length / tasks.length, detail: `${tasks.filter((t) => t.status === 'done').length} / ${tasks.length}` } : null
 const frac = (done, target) => (target > 0 ? Math.max(0, Math.min(1, done / target)) : 0)
 
+/** @param {{ date?: string, tasks?: any[], habits?: any[], habitLogs?: any[], sessions?: any[], workouts?: any[], health?: any, applications?: any[], interviews?: any[], settings?: any, tz?: string }} [day] */
 export function dailyScore({
   date,
   tasks = [],

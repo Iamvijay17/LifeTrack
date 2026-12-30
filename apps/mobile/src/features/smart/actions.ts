@@ -3,11 +3,12 @@ import { Linking } from 'react-native'
 import { useRouter } from 'expo-router'
 import { sectionOf, skipKey } from '@lifetrack/core/setupCompletion'
 import { api, store } from '../../data/client'
-import { saveSettings } from '../../hooks/useSettings'
+import { saveSettings, type Settings } from '../../hooks/useSettings'
 import { authService } from '../../lib/supabase'
 import { webLinkToRoute } from '../../lib/deepLinks'
 import { showSmartToast } from './SmartToast'
 import { bannerActions, openSmartModal } from './state'
+import type { Banner, BannerAction, SetupOp } from './types'
 
 /** The field keys the "don't ask again" button covers for a section. */
 export const sectionSkipKeys = (section: string) => (sectionOf(section)?.fields ?? []).map((f: { key: string }) => skipKey(section, f.key))
@@ -21,7 +22,7 @@ const SPENT_AFTER_USE = new Set(['promo', 'offer', 'feature'])
  */
 export function useBannerActions() {
   const router = useRouter()
-  return useCallback((action: any, banner?: any) => {
+  return useCallback((action: BannerAction | null | undefined, banner?: Banner) => {
     if (!action) return
     switch (action.type) {
       case 'route': router.push(webLinkToRoute(action.to) as never); break
@@ -46,7 +47,7 @@ export function useBannerActions() {
  * Runs the writes `planSave` made, one at a time and in order; a failure stops the rest and is thrown so the form can say what went wrong and keep what
  * was typed. `settings` are the ones the writes were planned on, `newId` is for the record they add (see api.addRow). Goes through the same store as every other screen, so the screens, the completion percentage and the banners update at once.
  */
-export async function applySetupOps(ops: any[], settings: Record<string, unknown>, newId: string) {
+export async function applySetupOps(ops: SetupOp[], settings: Settings, newId: string) {
   for (const op of ops) {
     if (op.auth === 'display_name') {
       await authService!.updateDisplayName(op.value)

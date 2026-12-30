@@ -247,7 +247,11 @@ export function planImport({ today, tz, from, read, logs = [], sessions = [], se
   return { days: [...days.values()], sessions: { save, remove }, kept, counts }
 }
 
-/** What this phone has imported so far, from the account's rows after a sync; only days a later sync can still reach are remembered. */
+/**
+ * What this phone has imported so far, from the account's rows after a sync; only days a later sync can still reach are remembered.
+ * @param {any} seen what was remembered before
+ * @param {{ logs: any[], sessions: any[], today: string }} rows
+ */
 export function rememberImported(seen = {}, { logs, sessions, today }) {
   const oldest = addDays(today, 1 - FIRST_IMPORT_DAYS)
   const recent = (date) => diffDays(date, oldest) >= 0

@@ -1,19 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
 import { zonedToMs } from '@lifetrack/utils'
 import { defaultQuickLog } from '@lifetrack/core/quickLog'
-import { createQuickLogs, slotId, type DbResult, type QuickLogDeps, type SyncInput } from '../src/features/quicklog/quickLogService'
+import { createQuickLogs, slotId, type DbResult, type DrinkRow, type QuickLogDeps, type SyncInput, type WaterAnswer } from '../src/features/quicklog/quickLogService'
+import type { QuickItem } from '../src/features/quicklog/types'
 
 const tz = 'Asia/Kolkata'
 const NOW = zonedToMs('2026-12-10', '10:10', tz)
 const water = (over: object = {}) => ({ ...defaultQuickLog('water', 'wtr001'), on: true, schedule: { mode: 'every', every: 60, from: '09:00', to: '21:00', times: ['12:00'] }, ...over })
 const mood = (over: object = {}) => ({ ...defaultQuickLog('mood', 'mood01'), on: true, ...over })
-const sleep = (over: object = {}) => ({ ...defaultQuickLog('sleep', 'slp001'), on: true, ...over })
+const sleep = (over: object = {}) => ({ ...defaultQuickLog('sleep', 'slp001'), on: true, ...over }) as QuickItem
 const user = (items: object[], extra: object = {}) => ({ timezone: tz, water_goal_ml: 3000, habit_prefs: { quick_logs: items }, ...extra })
 const input = (items: object[], over: Partial<SyncInput> = {}, extra: object = {}): SyncInput => ({ user: user(items, extra), context: { waterMl: 0, healthLog: null }, waterLogs: [], ...over })
-const ok = (health: object | null = { water_ml: 1750 }): DbResult => ({ data: { entry: {}, health }, error: null })
-const fine: DbResult = { data: null, error: null }
+const ok = (health: WaterAnswer['health'] = { water_ml: 1750 }): DbResult<WaterAnswer> => ({ data: { entry: {}, health }, error: null })
+const fine: DbResult<never> = { data: null, error: null }
 
-function make(opts: { rpc?: (fn: string, args: any) => Promise<DbResult>; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; drinks?: (date: string) => Promise<DbResult>; user?: () => string | null; notify?: boolean; now?: () => number } = {}) {
+function make(opts: { rpc?: QuickLogDeps['rpc']; upsert?: (t: string, r: any, c: string) => Promise<DbResult>; drinks?: QuickLogDeps['drinks']; user?: () => string | null; notify?: boolean; now?: () => number } = {}) {
   const m = new Map<string, string>()
   const scheduled = new Map<string, { atMs: number; content: any }>()
   const presented: { id: string; title: string; body: string }[] = []
@@ -111,7 +112,7 @@ describe('scheduling', () => {
   it('an answer already in today removes today’s reminders', async () => {
     const { svc, scheduled } = make()
     await svc.sync(input([water(), mood()]))
-    await svc.sync(input([water(), mood()], { context: { waterMl: 3000, healthLog: { mood: 4 } } }))
+    await svc.sync(input([water(), mood()], { context: { waterMl: 3000, healthLog: { mood: 4, sleep_minutes: null } } }))
     expect([...scheduled.values()].filter((s) => s.atMs < startOf('2026-12-11'))).toHaveLength(0)
     expect(scheduled.size).toBeGreaterThan(0) // tomorrow stays
   })
@@ -184,7 +185,7 @@ describe('a button tap', () => {
   it('a second copy of the service sharing the saved state also sees a duplicate', async () => {
     const a = make()
     await a.svc.handleResponse(tap('ql:water:250'))
-    const rpc = vi.fn(async (): Promise<DbResult> => ok())
+    const rpc = vi.fn(async () => ok())
     const b = createQuickLogs({ ...a.deps, rpc })
     expect(await b.handleResponse(tap('ql:water:250'))).toBe('duplicate')
     expect(rpc).not.toHaveBeenCalled()
@@ -198,7 +199,7 @@ describe('a button tap', () => {
     expect(scheduled.size).toBeGreaterThan(0)
   })
   it('water on a database without the nutrition migration falls back to the day total', async () => {
-    const rpc = vi.fn(async (fn: string): Promise<DbResult> => (fn === 'log_water' ? { data: null, error: { message: 'Could not find the function public.log_water', code: 'PGRST202' } } : { data: { water_ml: 750 }, error: null }))
+    const rpc = vi.fn(async (fn: string): Promise<DbResult<WaterAnswer>> => (fn === 'log_water' ? { data: null, error: { message: 'Could not find the function public.log_water', code: 'PGRST202' } } : { data: { water_ml: 750 }, error: null }))
     const { svc, rpcCalls, presented } = make({ rpc })
     expect(await svc.handleResponse(tap('ql:water:250'))).toBe('logged')
     expect(rpcCalls.map((c) => c.fn)).toEqual(['log_water', 'add_water'])
@@ -212,7 +213,7 @@ describe('a button tap', () => {
   })
   it('offline: keeps the answer and adds it later, once, with the day it was given', async () => {
     let offline = true
-    const rpc = async (): Promise<DbResult> => (offline ? { data: null, error: { message: 'Network request failed' } } : ok())
+    const rpc = async (): Promise<DbResult<WaterAnswer>> => (offline ? { data: null, error: { message: 'Network request failed' } } : ok())
     const { svc, presented, rpcCalls, m } = make({ rpc })
     expect(await svc.handleResponse(tap('ql:water:250'))).toBe('queued')
     expect(presented[0].title).toBe('Saved for later')
@@ -225,15 +226,15 @@ describe('a button tap', () => {
     expect(rpcCalls.at(-1)!.args).toMatchObject({ p_date: '2026-12-10', p_ml: 250 })
   })
   describe('the drink arrived, only the server’s word got lost', () => {
-    const lost: DbResult = { data: null, error: { message: 'Network request failed' } }
+    const lost: DbResult<never> = { data: null, error: { message: 'Network request failed' } }
     /** A server that keeps the drinks it is sent. `silent`: it does, and nobody hears of it. */
     const server = () => {
       const rows: { id: string; log_time: string; amount_ml: number }[] = []
-      const s = { rows, silent: true, away: false, rpc: async (_fn: string, a: any): Promise<DbResult> => {
+      const s = { rows, silent: true, away: false, rpc: async (_fn: string, a: any): Promise<DbResult<WaterAnswer>> => {
         if (s.away) return lost
         rows.push({ id: `d${rows.length + 1}`, log_time: `${a.p_time}:00`, amount_ml: a.p_ml })
         return s.silent ? lost : ok()
-      }, drinks: async (): Promise<DbResult> => (s.away ? lost : { data: rows, error: null }) }
+      }, drinks: async (): Promise<DbResult<DrinkRow[]>> => (s.away ? lost : { data: rows, error: null }) }
       return s
     }
     it('it is not added a second time, and the answer no longer waits', async () => {
@@ -283,7 +284,7 @@ describe('a button tap', () => {
     })
   })
   it('a lock (app lock or module lock) also keeps the answer for later, for any type', async () => {
-    const lock: DbResult = { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } }
+    const lock: DbResult<never> = { data: null, error: { message: 'new row violates row-level security policy', code: '42501' } }
     expect(await make({ rpc: async () => lock }).svc.handleResponse(tap('ql:water:250'))).toBe('queued')
     expect(await make({ upsert: async () => lock }).svc.handleResponse(tap('ql:mood:4'))).toBe('queued')
   })
@@ -326,7 +327,7 @@ describe('regressions', () => {
   })
   it('signing out forgets queued answers; switching reminders off keeps them', async () => {
     let offline = true
-    const rpc = async (): Promise<DbResult> => (offline ? { data: null, error: { message: 'Network request failed' } } : ok())
+    const rpc = async (): Promise<DbResult<WaterAnswer>> => (offline ? { data: null, error: { message: 'Network request failed' } } : ok())
     const { svc, rpcCalls, m, scheduled } = make({ rpc })
     await svc.sync(input([water()]))
     await svc.handleResponse(tap('ql:water:500'))
@@ -343,7 +344,7 @@ describe('regressions', () => {
 })
 
 describe('answers that wait belong to the person who gave them', () => {
-  const lost: DbResult = { data: null, error: { message: 'Network request failed' } }
+  const lost: DbResult<never> = { data: null, error: { message: 'Network request failed' } }
   const PENDING = 'lifetrack:quick-log-pending'
   const waiting = (m: Map<string, string>) => JSON.parse(m.get(PENDING) ?? '[]')
 
@@ -420,7 +421,7 @@ describe('no answer gets lost on the way', () => {
     const a = make({ rpc: () => new Promise(() => {}) })
     void a.svc.handleResponse(tap('ql:water:250'))
     await vi.waitFor(() => expect(a.rpcCalls).toHaveLength(1))
-    const rpc = vi.fn(async (): Promise<DbResult> => ok())
+    const rpc = vi.fn(async () => ok())
     const next = createQuickLogs({ ...a.deps, rpc }) // the app started again
     expect(await next.flushPending()).toBe(1)
     expect(rpc).toHaveBeenCalledTimes(1)
