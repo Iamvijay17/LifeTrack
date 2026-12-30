@@ -214,6 +214,8 @@ export function createQueue({ disk, shared = false, tell = () => {}, now = Date.
     },
     /** The list, oldest first: a new array on every change (for useSyncExternalStore). */
     all: () => ops,
+    /** How many of them are not on the disk yet (or could not be written): closing the app now would lose those. */
+    unwritten: () => ops.filter((o) => unsaved.has(o.id)).length,
     owner: () => owner,
     /** False while the disk could not be read: "nothing is waiting" is not known then. */
     isRead: () => read,
