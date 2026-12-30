@@ -1,1 +1,1 @@
-export * from '@lifetrack/core/web/consistency'
+export * from '@lifetrack/core/consistency'

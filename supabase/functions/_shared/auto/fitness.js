@@ -4,7 +4,7 @@ import { addDays, eachDay, fmtDay, startOfWeek, weekday } from '@lifetrack/utils
 import { isImported } from './healthImport.js'
 import { setCountText, setsByWorkout, volume } from './workoutSets.js'
 
-export { exercisesFromSets, routineToExercises, setsByWorkout, summarizeSets, volume, workoutRows } from './workoutSets.js'
+export { exercisesFromSets, routineToExercises, setCountText, setsByWorkout, summarizeSets, volume, workoutRows } from './workoutSets.js'
 
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 export const STEPS_PER_KM = 1300
@@ -29,15 +29,46 @@ export const addedCardioSteps = (health, workouts, date) => (isImported(health, 
 /** Steps for a day: what was logged in Health plus the estimate from cardio workouts (typed steps only, see addedCardioSteps). */
 export const stepsForDay = (health, workouts, date) => (health?.steps ?? 0) + addedCardioSteps(health, workouts, date)
 
-/** What the plan says about a date: null (flexible), 'Rest', a routine name, or 'Routine removed'. */
+/** The plan for a date's weekday: a routine id, 'rest', or undefined (flexible). */
+export const planValue = (plan, date) => plan?.[String(weekday(date))]
+export const isTrainingDay = (plan, date) => {
+  const p = planValue(plan, date)
+  return !!p && p !== 'rest'
+}
+/** What the plan says about a date: null (flexible), 'Rest', a routine name, or 'Routine removed' (the plan points at a deleted routine). */
 export function planFor(date, plan, routines) {
-  const p = (plan ?? {})[String(weekday(date))]
+  const p = planValue(plan, date)
   return p === 'rest' ? 'Rest' : p ? routines.find((r) => r.id === p)?.name ?? 'Routine removed' : null
 }
 export const dayStatus = (date, workouts) => {
   if (workouts.some((x) => x.workout_date === date && x.status === 'completed')) return 'done'
   const off = workouts.find((x) => x.workout_date === date && x.status !== 'completed')
   return off ? off.status : null
+}
+
+/** This week's headline numbers: workouts, planned-vs-hit days, minutes, cardio minutes and volume. */
+export function weekStats({ completed, weekStart, plan, logsByWorkout }) {
+  const weekEnd = addDays(weekStart, 6)
+  const inWeek = completed.filter((x) => x.workout_date >= weekStart && x.workout_date <= weekEnd)
+  const planned = eachDay(weekStart, weekEnd).filter((d) => isTrainingDay(plan, d))
+  return {
+    count: inWeek.length,
+    planned: planned.length,
+    hit: planned.filter((d) => completed.some((x) => x.workout_date === d)).length,
+    minutes: inWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0),
+    cardio: inWeek.reduce((a, x) => a + (x.cardio_minutes ?? 0), 0),
+    vol: volumeOf(inWeek, logsByWorkout),
+  }
+}
+const volumeOf = (workouts, logsByWorkout) => workouts.reduce((a, x) => a + volume(logsByWorkout.get(x.id) ?? []), 0)
+
+/** Workouts and volume per week for the last `weeks` weeks, the last one being the current week. */
+export function weeklySeries(completed, logsByWorkout, weekStart, weeks = 8) {
+  return Array.from({ length: weeks }, (_, i) => {
+    const ws = addDays(weekStart, -(weeks - 1 - i) * 7), we = addDays(ws, 6)
+    const ins = completed.filter((x) => x.workout_date >= ws && x.workout_date <= we)
+    return { label: fmtDay(ws, 'd MMM'), workouts: ins.length, volume: Math.round(volumeOf(ins, logsByWorkout)) }
+  })
 }
 
 /**
@@ -48,20 +79,10 @@ export function fitnessWeek({ workouts, logs, plan = {}, today, weekStartsOn = 1
   const byWorkout = setsByWorkout(logs)
   const completed = workouts.filter((x) => x.status === 'completed')
   const weekStart = startOfWeek(today, weekStartsOn)
-  const weekEnd = addDays(weekStart, 6)
-  const weekDays = eachDay(weekStart, weekEnd)
-  const inWeek = completed.filter((x) => x.workout_date >= weekStart && x.workout_date <= weekEnd)
-  const plannedDays = weekDays.filter((d) => { const p = plan[String(weekday(d))]; return p && p !== 'rest' })
-  const hit = plannedDays.filter((d) => completed.some((x) => x.workout_date === d)).length
-  const vol = (list) => list.reduce((a, x) => a + volume(byWorkout.get(x.id) ?? []), 0)
-  const weeks = Array.from({ length: 8 }, (_, i) => {
-    const ws = addDays(weekStart, -(7 - i) * 7), we = addDays(ws, 6)
-    const ins = completed.filter((x) => x.workout_date >= ws && x.workout_date <= we)
-    return { label: fmtDay(ws, 'd MMM'), workouts: ins.length, volume: Math.round(vol(ins)) }
-  })
   return {
-    weekStart, weekDays, byWorkout, completed, weeks,
-    stats: { count: inWeek.length, planned: plannedDays.length, hit, minutes: inWeek.reduce((a, x) => a + (x.duration_minutes ?? 0), 0), cardio: inWeek.reduce((a, x) => a + (x.cardio_minutes ?? 0), 0), vol: vol(inWeek) },
+    weekStart, weekDays: eachDay(weekStart, addDays(weekStart, 6)), byWorkout, completed,
+    weeks: weeklySeries(completed, byWorkout, weekStart),
+    stats: weekStats({ completed, weekStart, plan, logsByWorkout: byWorkout }),
   }
 }
 
@@ -86,4 +107,32 @@ export const sortedHistory = (workouts) => [...workouts].sort((a, b) => (b.worko
 export function exerciseGroups(exercises) {
   const lib = [...exercises].sort((a, b) => a.name.localeCompare(b.name))
   return { lib, groups: [...new Set(lib.map((e) => e.muscle_group || 'Other'))].map((g) => ({ group: g, items: lib.filter((e) => (e.muscle_group || 'Other') === g) })) }
+}
+
+/** The dashboard's one-word gym status for today: Done / Rest day / Skipped / Planned / Not planned. */
+export function gymStatus(todays, planned) {
+  if (todays.some((x) => x.status === 'completed')) return 'Done'
+  if (todays.some((x) => x.status === 'rest') || planned === 'rest') return 'Rest day'
+  if (todays.some((x) => x.status === 'skipped')) return 'Skipped'
+  return planned ? 'Planned' : 'Not planned'
+}
+
+// ---- measurement form
+const MEASURE_FIELDS = ['chest_cm', 'waist_cm', 'hips_cm', 'arm_cm', 'thigh_cm', 'body_fat_pct']
+
+/**
+ * Body-metrics form -> what to store. Tape measurements go to body_measurements (one row per day); body weight goes to the
+ * daily health log. `empty` is true when nothing at all was entered.
+ * The row is upserted on (user, day), so it carries only the fields that were filled in: logging the waist later the same day keeps the
+ * chest and hips from earlier (a blank field means "not measured now", not "erase").
+ */
+export function splitMeasurements(v) {
+  const measurements = Object.fromEntries(MEASURE_FIELDS.filter((k) => v[k] !== '' && v[k] != null).map((k) => [k, Number(v[k])]))
+  const hasTape = Object.keys(measurements).length > 0
+  const weight = v.weight_kg === '' ? null : Number(v.weight_kg)
+  return {
+    tape: hasTape ? { measured_on: v.measured_on, ...measurements, ...(v.notes ? { notes: v.notes } : {}) } : null,
+    weight,
+    empty: !hasTape && weight == null, // notes alone are not a measurement
+  }
 }

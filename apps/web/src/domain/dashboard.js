@@ -1,1 +1,1 @@
-export * from '@lifetrack/core/web/dashboard'
+export * from '@lifetrack/core/dashboard'

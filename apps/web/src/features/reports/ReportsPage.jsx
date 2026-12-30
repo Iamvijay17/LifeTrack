@@ -4,11 +4,12 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
 import { DateRangePicker } from '@/components/shared/DateRangePicker'
 import { Button } from '@/components/ui/button'
-import { useTables } from '@/hooks/store'
+import { useTable, useTables } from '@/hooks/store'
 import { useDateRange } from '@/hooks/useDateRange'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { buildReport } from '@/domain/report'
+import { withPauses } from '@/domain/streaks'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import { useHealthLogs } from '@/features/health/useHealthLogs'
@@ -53,14 +54,16 @@ export default function ReportsPage() {
   const { closed } = useModuleLocks()
   const { data: loaded, loading, error, refetch } = useTables(...TABLES)
   const healthLogs = useHealthLogs(loaded.health_logs)
+  const { rows: habitPauses } = useTable('habit_pauses') // paused days are neither planned nor missed
   // A locked module's tables are treated as empty, so nothing from it reaches the page or an export.
   const closedKey = closed.join()
   const data = useMemo(
     () => ({
       ...Object.fromEntries(Object.entries(loaded).map(([t, rows]) => [t, tableClosed(closed, t) ? [] : rows])),
       health_logs: healthLogs,
+      habits: tableClosed(closed, 'habits') ? [] : withPauses(loaded.habits, habitPauses),
     }),
-    [loaded, healthLogs, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
+    [loaded, healthLogs, habitPauses, closedKey], // eslint-disable-line react-hooks/exhaustive-deps -- `closed` changes exactly when its key does
   )
   const [pdfOpen, setPdfOpen] = useState(false)
   const available = Object.keys(MODULE_TABLES).filter((id) => !tableClosed(closed, MODULE_TABLES[id][0]))

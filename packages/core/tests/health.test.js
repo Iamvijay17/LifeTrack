@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { healthSummary, healthWeek, historyLine, isValidCustomWater, signedKg } from '../src/health'
+import { averageSleep, formToLog, healthSummary, healthWeek, historyLine, isValidCustomWater, logToForm, signedKg } from '../src/health'
 import { sleepMinutes } from '../src/sleep'
-import { averageSleep, formToLog, healthWeek as webWeek, logToForm } from '../src/web/health'
 
 const L = (d, o = {}) => ({ id: d, log_date: d, sleep_minutes: null, water_ml: 0, steps: 0, energy_level: null, weight_kg: null, ...o })
 describe('health', () => {
@@ -40,7 +39,7 @@ describe('regressions', () => {
   it('the average of 7h 20m is 7h 20m, not the chart value 7.3h', () => {
     const logs = [L('2026-11-02', { sleep_minutes: 440 })]
     expect(healthSummary(logs, '2026-11-02').avgSleepMinutes).toBe(440)
-    expect(averageSleep(webWeek(logs, '2026-11-02')).minutes).toBe(440)
+    expect(averageSleep(healthWeek(logs, '2026-11-02')).minutes).toBe(440)
   })
   it('saving the web daily log keeps a sleep logged from a notification', () => {
     const quick = L('2026-11-02', { sleep_minutes: 450 })

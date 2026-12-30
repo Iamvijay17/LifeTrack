@@ -19,7 +19,7 @@ export const COPY_VERSION = 1
 /** What Home reads. tests-rn/startupLoad.test.tsx fails when Home starts reading a table that is missing here (it would then never open from the copy). */
 export const HOME_TABLES: ReadonlySet<string> = new Set([
   'user_settings', 'tasks', 'study_sessions', 'workouts', 'health_logs', 'water_logs', 'transactions', 'job_applications', 'application_history', 'interview_events',
-  'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics', 'recurring_rules', 'food_logs', 'nutrition_settings',
+  'goals', 'milestones', 'habits', 'habit_logs', 'habit_pauses', 'budgets', 'reminders', 'routines', 'learning_topics', 'recurring_rules', 'food_logs', 'nutrition_settings',
   'calendar_events', 'calendar_event_exceptions',
 ])
 

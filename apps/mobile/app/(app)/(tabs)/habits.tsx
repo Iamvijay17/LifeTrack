@@ -20,6 +20,7 @@ import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 import type { RowOf } from '../../../src/data/rows'
 import type { HabitStat } from '../../../src/lib/coreTypes'
+import { useHabitRows } from '../../../src/features/habits/useHabitRows'
 
 function HabitRow({ s, date, onMenu }: { s: HabitStat; date: string; onMenu: (s: HabitStat) => void }) {
   const { colors } = useTheme()
@@ -62,6 +63,7 @@ export default function Habits() {
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('habits', 'habit_logs')
+  const habits = useHabitRows(data.habits)
   const [form, setForm] = useState<{ open: boolean; habit: RowOf<'habits'> | null }>({ open: false, habit: null })
   const [menu, setMenu] = useState<HabitStat | null>(null)
   const [focus, setFocus] = useState('all')
@@ -70,7 +72,7 @@ export default function Habits() {
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('habits', id, p))
   const [del] = useAction((id: string) => store.remove('habits', id))
 
-  const stats = useMemo((): HabitStat[] => habitStats(data.habits, data.habit_logs, today, w), [data.habits, data.habit_logs, today, w])
+  const stats = useMemo((): HabitStat[] => habitStats(habits, data.habit_logs, today, w), [habits, data.habit_logs, today, w])
   const summary = useMemo(() => habitSummary(stats, day), [stats, day])
   const active: HabitStat[] = summary.active
   useOpenRecord({ loading, unconfirmed, error, refetch }, { habit: { rows: data.habits, open: (h) => { setDate(null); if (h.archived_at) setShowArchived(true); setMenu(stats.find((s) => s.habit.id === h.id) ?? null) } } })

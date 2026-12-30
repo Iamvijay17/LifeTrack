@@ -25,7 +25,7 @@ import {
   taskSummary,
   upcomingInterviewCount,
 } from '../src/snapshots'
-import { recentActivity } from '../src/web/dashboard'
+import { recentActivity } from '../src/dashboard'
 
 const TODAY = '2026-11-10' // a Tuesday
 const task = (o) => ({ id: Math.random().toString(36), title: 't', category: 'Personal', status: 'pending', due_date: TODAY, priority: 'medium', created_at: '2026-11-01T00:00:00Z', ...o })

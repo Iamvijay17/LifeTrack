@@ -47,6 +47,23 @@ test.describe('dashboard builder on small screens', () => {
     await expect.poll(async () => (await order())[0]).toBe(first) // glides back
   })
 
+  test('on a phone: every card is as tall as its content, with nothing cut off and no empty space under it', async ({ page }) => {
+    await start(page)
+    await expect(grid(page).locator('[data-widget="quick"]').getByText('Job application')).toBeAttached()
+    const sizes = () =>
+      grid(page)
+        .locator('[data-widget] .overflow-y-auto.overscroll-contain')
+        .evaluateAll((els) =>
+          els.map((e) => ({
+            card: e.closest('[data-widget]').dataset.widget,
+            cut: e.scrollHeight - e.clientHeight > 1,
+            empty: Math.round(e.clientHeight - (e.firstElementChild?.getBoundingClientRect().height ?? 0)) > 1,
+          })),
+        )
+    expect((await sizes()).length).toBeGreaterThan(5)
+    await expect.poll(async () => (await sizes()).filter((x) => x.cut || x.empty)).toEqual([])
+  })
+
   test('on a phone: the workspace tabs scroll on their own and the library and templates fit the screen', async ({ page }) => {
     await start(page)
     await page.getByRole('button', { name: 'Edit dashboard' }).click()

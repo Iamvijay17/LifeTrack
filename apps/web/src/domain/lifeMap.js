@@ -1,1 +1,1 @@
-export * from '@lifetrack/core/web/lifeMap'
+export * from '@lifetrack/core/lifeMap'
