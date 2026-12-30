@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { compareText, fmtDay, weekday } from '@lifetrack/utils'
+import { compareText, fmtDay, fmtDuration, weekday } from '@lifetrack/utils'
 import { bestEstimates, estimateText, MAX_ESTIMATE_REPS, personalRecords, recordText } from '@lifetrack/core/records'
 import { DAY_NAMES, dayStatus, exerciseGroups, fitnessWeek, measurementLine, offDayWorkout, planFor, sortedHistory, summarizeSets, todayHeadline, weightHistory, workoutMeta } from '@lifetrack/core/fitness'
 import { store } from '../../../src/data/client'
@@ -86,7 +86,7 @@ export default function Fitness() {
             </View>
           </Hero>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <StatTile label="Training time" value={`${stats.minutes} min`} sub={stats.cardio ? `${stats.cardio} min cardio` : 'this week'} />
+            <StatTile label="Training time" value={fmtDuration(stats.minutes)} sub={stats.cardio ? `${fmtDuration(stats.cardio)} cardio` : 'this week'} />
             <StatTile label="Volume" value={`${Math.round(stats.vol).toLocaleString('en-IN')} kg`} sub="reps × weight, this week" />
             <StatTile label="Body weight" value={wh.latest ? `${wh.latest.weight_kg} kg` : '—'} sub={wh.latest ? `as of ${fmtDay(wh.latest.log_date, 'd MMM')}` : 'not logged yet'} />
           </View>
@@ -123,7 +123,7 @@ export default function Fitness() {
                       {st ? <Badge tone={st === 'done' ? 'success' : 'neutral'}>{st === 'done' ? 'Done' : st === 'rest' ? 'Rest' : 'Skipped'}</Badge> : null}
                     </View>
                     <SelectField label={`Plan for ${DAY_NAMES[Number(dow)]}`} value={plan[dow] ?? ''} onChange={(v) => { if (!planning) setPlan(dow, v) }}
-                      options={[{ value: '', label: 'Flexible / unplanned' }, { value: 'rest', label: 'Rest day' }, ...routines.map((r) => ({ value: r.id, label: r.name }))]} />
+                      options={[{ value: '', label: 'Flexible' }, { value: 'rest', label: 'Rest day' }, ...routines.map((r) => ({ value: r.id, label: r.name }))]} />
                   </View>
                 )
               })}

@@ -45,7 +45,7 @@ test.describe('fitness', () => {
     await dlg.getByRole('button', { name: 'Log workout' }).click()
     await expect(page.getByText('Workout logged').first()).toBeVisible()
     await page.getByRole('tab', { name: 'History' }).click()
-    await expect(page.getByText(/50 min · 3 sets · 1,?800 kg/)).toBeVisible() // default routine: 3 sets × 10 reps × 60 kg
+    await expect(page.getByText(/50m · 3 sets · 1,?800 kg/)).toBeVisible() // default routine: 3 sets × 10 reps × 60 kg
   })
 
   test('today: mark rest, undo, plan a day', async ({ page }) => {

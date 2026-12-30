@@ -25,7 +25,7 @@ export function LearningCard({ snap, className }) {
             <FactGrid>
               <Fact label="Total learning" value={fmtDuration(snap.totalMinutes)} sub="all time" />
               <Fact label="This week" value={fmtDuration(snap.weekMinutes)} />
-              <Fact label="Goals in progress" value={snap.courses.length} />
+              <Fact label="Active goals" value={snap.courses.length} />
             </FactGrid>
             <div>
               <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">

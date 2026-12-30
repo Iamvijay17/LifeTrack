@@ -18,7 +18,10 @@ export function TodayStats({ h, settings, money, activeApplications, trends = {}
   const steps = h.health?.steps ?? 0
   const slept = h.health?.sleep_minutes
   return (
-    <section aria-label="Today at a glance" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+    <section
+      aria-label="Today at a glance"
+      className="grid grid-cols-2 gap-3 [@container(min-width:32rem)]:grid-cols-3 [@container(min-width:42rem)]:grid-cols-4"
+    >
       <StatCard
         icon={BookOpen}
         module="learning"

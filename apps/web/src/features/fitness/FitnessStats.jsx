@@ -3,7 +3,7 @@ import { StatCard } from '@/components/shared/StatCard'
 import { AnimatedValue } from '@/components/motion/primitives'
 import { LockedStat } from '@/features/security/ModuleUnlock'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
-import { fmtDay, weekday } from '@/lib/dates'
+import { fmtDay, fmtDuration, weekday } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 const LOOK = {
@@ -84,8 +84,8 @@ export function FitnessStats({ stats, latestWeight, week }) {
       <StatCard
         icon={Timer}
         label="Training time"
-        value={`${stats.minutes} min`}
-        sub={stats.cardio ? `${stats.cardio} min cardio` : 'this week'}
+        value={fmtDuration(stats.minutes)}
+        sub={stats.cardio ? `${fmtDuration(stats.cardio)} cardio` : 'this week'}
       />
       <StatCard icon={Trophy} label="Volume" value={`${Math.round(stats.vol).toLocaleString('en-IN')} kg`} sub="reps × weight, this week" />
       {isLocked('health') ? (

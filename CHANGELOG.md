@@ -10,7 +10,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Changed (web and phone: one clock, one way to write amounts)
 - **Times look the same everywhere.** Half of LifeTrack wrote "7:00 PM" and the other half "19:00": some pages, the time pickers, the phone's home screen widget, bedtimes and
   notifications did not follow your setting. Now all of them do. It is 12-hour unless you choose the 24-hour clock, and the calendar's own setting is the same one.
-- Amounts have separators everywhere ("2,400 of 3,000 ml"), and sleep, study and focus are always hours and minutes ("7h 30m", before also "7.5 h").
+- Amounts have separators everywhere ("2,400 of 3,000 ml"), and sleep, study, focus and training are always hours and minutes ("7h 30m", before also "7.5 h" or "150 min").
 - One of something is written as one: "1 problem", no longer "1 problems".
 - **A habit streak says what it counts and whose it is**: "3 weeks · Run". Before it was a bare number over "days / weeks", and 11 days counted for more than 3 weeks.
 - Dates inside sentences are written like the others ("5 Nov 2026", no longer "2026-11-05").
@@ -18,7 +18,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Fixed (web: small faults, found by looking at every page on a phone and a laptop)
 - **Text of the page showed through the header when you scrolled on a laptop.** The header is meant to be frosted glass, but the blur was lost when LifeTrack was built, in Chrome.
 - **Dashboard cards on a laptop were cut off at the bottom** (Job switch, Sleep & health): their figures stand three beside each other again and everything fits. Recent
-  activity scrolls inside its card and fades out where the list goes on.
+  activity scrolls inside its card and fades out where the list goes on. In a narrow window and on a tablet, every card lays itself out by its own width and fits too.
 - **Calendar on a phone**: the day is no longer cut off ("Thursday, 31 D…"), and the button for a new event is beside the views instead of on a line of its own.
 - **Insights on a phone**: the comparison table fits the screen instead of having to be pushed sideways, and titles are no longer squeezed by the buttons beside them.
 - Charts leave out the dates that do not fit evenly (Mon, Wed, Fri), not wherever there was room. Mood and energy charts show every step from 1 to 5, and Insights writes

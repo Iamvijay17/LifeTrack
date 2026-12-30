@@ -1,4 +1,4 @@
-import { weekday, dateStrInTz, fmtMl, formatNumber } from '@lifetrack/utils'
+import { weekday, dateStrInTz, fmtDuration, fmtMl, formatNumber } from '@lifetrack/utils'
 import { isScheduled } from './streaks'
 import { addedCardioSteps, stepsForDay } from './fitness'
 import { countedMinutes, isStudying } from './learning'
@@ -52,7 +52,7 @@ export function dailyProgress({
   const target = settings.daily_study_target_minutes ?? 0
   const mins = countedMinutes(sessions.filter((s) => s.session_date === date))
   if (target > 0 && isStudying(sessions, date, mins)) {
-    items.push({ key: 'study', label: 'Study', done: Math.min(1, mins / target), total: 1, detail: `${Math.round(mins)}/${target} min` })
+    items.push({ key: 'study', label: 'Study', done: Math.min(1, mins / target), total: 1, detail: `${fmtDuration(mins)} of ${fmtDuration(target)}` })
   }
 
   const dayWorkouts = workouts.filter((w) => w.workout_date === date)

@@ -57,14 +57,21 @@ export function ScoreCard({ daily, week, month, className }) {
         <CardTitle>Life Score</CardTitle>
         <button
           onClick={() => setOpen(true)}
+          aria-label="How is this calculated?"
+          title="How is this calculated?"
           className="-my-2 -mr-2 flex items-center gap-1 rounded-md p-2 text-xs text-muted-foreground transition-colors hover:text-mod-text"
         >
           <Info className="h-3.5 w-3.5" aria-hidden />
-          How is this calculated?
+          <span className="[@container(max-width:18rem)]:hidden">How is this calculated?</span>
         </button>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col justify-center gap-4">
-        <Segmented value={period} onChange={setPeriod} options={PERIODS} className="self-center" />
+        <Segmented
+          value={period}
+          onChange={setPeriod}
+          options={PERIODS}
+          className="self-center [@container(max-width:18rem)]:[&>button]:px-2"
+        />
         <div className="flex flex-col items-center gap-1.5">
           <ProgressRing
             value={s}

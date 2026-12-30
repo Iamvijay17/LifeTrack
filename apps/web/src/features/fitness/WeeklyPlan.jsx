@@ -40,7 +40,7 @@ export function WeeklyPlan({ weekDays, today, plan, routines, workouts, complete
                   value={plan[dow] ?? ''}
                   onChange={(e) => onPlan(dow, e.target.value)}
                 >
-                  <option value="">Flexible / unplanned</option>
+                  <option value="">Flexible</option>
                   <option value="rest">Rest day</option>
                   {routines.map((r) => (
                     <option key={r.id} value={r.id}>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { MonthCalendar } from '@/components/shared/MonthCalendar'
 import { Card, CardContent } from '@/components/ui/card'
-import { monthStart, fmtDay } from '@/lib/dates'
+import { fmtDay, fmtDuration, monthStart } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 const STATUS_TEXT = { completed: 'Workout', rest: 'Rest day', skipped: 'Skipped' }
@@ -49,7 +49,7 @@ export function WorkoutCalendar({ workouts, today, weekStartsOn }) {
               {selected.map((w) => (
                 <li key={w.id}>
                   {w.name}
-                  {w.duration_minutes ? <span className="text-muted-foreground"> · {w.duration_minutes} min</span> : null}
+                  {w.duration_minutes ? <span className="text-muted-foreground"> · {fmtDuration(w.duration_minutes)}</span> : null}
                 </li>
               ))}
             </ul>

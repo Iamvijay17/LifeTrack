@@ -63,8 +63,8 @@ export function dailyScore({
   const minutes = countedMinutes(sessions.filter((s) => s.session_date === date))
   // The default target is 120 minutes, so it only applies once the user actually studies: a non-learner is not scored zero every day.
   if (target > 0 && isStudying(sessions, date, minutes))
-    cats.learning.push({ label: 'Study time', fraction: frac(minutes, target), detail: `${Math.round(minutes)} / ${target} min` })
-  else if (minutes > 0) cats.learning.push({ label: 'Study time', fraction: 1, detail: `${Math.round(minutes)} min (no target set)` })
+    cats.learning.push({ label: 'Study time', fraction: frac(minutes, target), detail: `${fmtDuration(minutes)} / ${fmtDuration(target)}` })
+  else if (minutes > 0) cats.learning.push({ label: 'Study time', fraction: 1, detail: `${fmtDuration(minutes)} (no target set)` })
   const learnTasks = tasksOf('Learning')
   if (learnTasks.length)
     cats.learning.push({
