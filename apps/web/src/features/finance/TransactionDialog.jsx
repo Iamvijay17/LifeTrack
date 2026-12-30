@@ -8,9 +8,8 @@ import { moneyField, requiredDay } from '@/lib/validation'
 import { parseMoney, paiseToInput, CURRENCIES } from '@/lib/money'
 import { useEntityForm } from '@/hooks/useEntityForm'
 import { useSettings } from '@/hooks/useSettings'
-import { CategoryField, categoryOptions } from './CategoryField'
-
-export { categoryOptions }
+import { CategoryField } from './CategoryField'
+import { categoryOptions } from './categories'
 
 const schema = z.object({
   type: z.enum(['expense', 'income', 'savings']),

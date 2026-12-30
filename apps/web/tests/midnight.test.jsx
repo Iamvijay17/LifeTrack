@@ -79,6 +79,7 @@ describe('a day page', () => {
   it('the mood check-in', async () => {
     await open({}, null, () => <HealthPage />)
     await userEvent.click(await screen.findByRole('tab', { name: /mood/i }))
+    await screen.findByRole('button', { name: 'Calm' })
     await click('Calm')
     await itIs(TOMORROW)
     expect(screen.getByRole('button', { name: 'Calm' })).toHaveAttribute('aria-pressed', 'true')

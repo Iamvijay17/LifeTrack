@@ -10,13 +10,17 @@ import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { setGoalStatus } from '@/services/api'
 import { celebrate } from '@/lib/celebrate'
+import { lazyFile } from '@/lib/lazyFile'
 import { cn } from '@/lib/utils'
-import { Milestones } from './Milestones'
+
+const milestonesFile = lazyFile(() => import('./Milestones')) // its form brings the validation library
+const Milestones = milestonesFile.part('Milestones')
 
 /** One goal: status badges, progress, dates and an expandable milestone list. `row` is a goalRows() entry. */
 export function GoalCard({ row, today, onEdit, cardProps }) {
   const { goal: g, progress: p, milestones } = row
   const [expanded, setExpanded] = useState(false)
+  useEffect(() => milestonesFile.prefetch(), [])
   const [setStatus] = useAction(setGoalStatus)
   const removeGoal = useConfirmedDelete('goals', 'Goal deleted')
   const over = isOverdue(g, today)

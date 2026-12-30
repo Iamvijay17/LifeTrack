@@ -9,7 +9,7 @@ import { fmtDay } from '@/lib/dates'
 import { paiseToInput, parseMoney } from '@/lib/money'
 import { moneyField } from '@/lib/validation'
 import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
-import { categoryOptions } from './CategoryField'
+import { categoryOptions } from './categories'
 
 const schema = z.object({ category: z.string().min(1, 'Choose a category'), amount: moneyField('Enter an amount greater than 0') })
 

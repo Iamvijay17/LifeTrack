@@ -28,8 +28,9 @@ First-run setup for new accounts, one-time guided tours per module, and a place 
 | Steps, validation, answers → settings | `apps/web/src/lib/onboarding.js` |
 | Store + account sync | `apps/web/src/hooks/useOnboarding.js` |
 | The setup dialog | `apps/web/src/features/onboarding/OnboardingFlow.jsx` |
-| Tour definitions, target lookup, placement | `apps/web/src/lib/tours.js` |
-| Tour runner and one-time offers | `apps/web/src/features/tour/TourProvider.jsx` |
+| Which tours there are and where they run | `apps/web/src/lib/tourRoutes.js` |
+| Their steps, target lookup, placement | `apps/web/src/lib/tours.js` |
+| Tour runner and one-time offers (arrives with `AfterFirstPaint`); `start.js` starts one from anywhere | `apps/web/src/features/tour/Tours.jsx` |
 | Settings card | `apps/web/src/features/settings/SetupCard.jsx` |
 | Tests | `tests/onboardingLogic.test.js`, `tests/onboardingFlow.test.jsx`, `supabase/tests/pglite/onboarding.test.ts` |
 

@@ -1,12 +1,14 @@
-import { Suspense, createContext, lazy, useCallback, useContext, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { BookOpen, Briefcase, Check, CheckSquare, Droplets, Dumbbell, Plus, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Magnetic, m, spring } from '@/components/motion/primitives'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
+import { lazyFile } from '@/lib/lazyFile'
 
 // The forms behind the buttons are loaded the first time one is opened (see QuickDialogs).
-const QuickDialogs = lazy(() => import('./QuickDialogs'))
+const forms = lazyFile(() => import('./QuickDialogs'))
+const QuickDialogs = forms.part('default')
 
 export const QUICK = [
   { kind: 'task', label: 'Add task', icon: CheckSquare, module: 'planner' },
@@ -42,7 +44,7 @@ export function QuickActionsProvider({ children }) {
       open: request,
       menu: () => {
         setMenu(true)
-        import('./QuickDialogs') // start fetching the forms while the menu is on screen, so the chosen one opens at once
+        forms.prefetch() // while the menu is on screen, so that the chosen one opens at once
       },
     }),
     [request],
@@ -70,11 +72,7 @@ export function QuickActionsProvider({ children }) {
           ))}
         </div>
       </Dialog>
-      {kind && (
-        <Suspense fallback={null}>
-          <QuickDialogs kind={kind} onClose={close} />
-        </Suspense>
-      )}
+      {kind && <QuickDialogs kind={kind} onClose={close} />}
     </Ctx.Provider>
   )
 }

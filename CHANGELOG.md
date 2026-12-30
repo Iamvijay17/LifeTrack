@@ -7,6 +7,22 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web: a new version threw away what you were typing)
+- **An update no longer loads the page again under your hands.** After a release, LifeTrack reloaded itself some seconds after you opened it, and a half-written note was gone.
+  Now it waits until the tab is out of sight or has not been touched for a minute, and never while a form is open, something is typed in or a change is not saved yet.
+- When a part of the app could not be downloaded, reloading without a connection removed the copy on your device, and LifeTrack did not open any more. The copy stays now.
+- **A change to the look made just before the page was closed or loaded again was undone on the next visit** (accent, text size, spacing, motion, the sidebar). It is kept now, and sent then.
+
+### Changed (web: pages open faster the first time)
+- **Finance, Sleep & Health, Food & Nutrition, Fitness, Learning and Jobs show their headings and numbers first**, and the charts a moment later. On a slow phone, Finance
+  is there after 2.9 seconds instead of 4.7. This is about the first visit after an update; later visits were fast already.
+
+### Fixed (web: amounts and headers)
+- "Budget left" in Finance stays on one line on a laptop, and expenses are no longer cut off on narrower screens.
+- Goal cards no longer reach past the edge of the page on a phone.
+- On a phone, Fitness, Notes, Goals, Learning, Jobs, Time Audit and Challenges keep their buttons beside the title, like the daily pages. "Saved" in the header is a tick
+  there, because the word lay over the search button.
+
 ### Fixed (web on a phone: Dashboard cards)
 - On a phone each Dashboard card is now as tall as its content. Short cards had empty space under them, and longer ones (key numbers, quick actions) were cut off and
   had to be scrolled inside. Wide screens and edit mode are as before.

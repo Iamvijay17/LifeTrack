@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Briefcase, CalendarPlus, Plus } from 'lucide-react'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate, EmptyState } from '@/components/shared/states'
+import { DataGate, EmptyState, PageSkeleton } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
@@ -18,17 +18,20 @@ import {
   upcomingInterviews,
 } from '@/domain/jobs'
 import { startOfWeek } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { applicationBulkItems, applicationItems, jobsColumnItems, jobsPageItems } from './contextMenu'
-import { ApplicationDialog } from './ApplicationDialog'
 import { ApplicationDetail } from './ApplicationDetail'
 import { Board } from './Board'
 import { InterviewCalendar } from './InterviewCalendar'
-import { InterviewDialog } from './InterviewDialog'
-import { JobInsights } from './JobInsights'
 import { JobsStats } from './JobsStats'
 import { JobsTable } from './JobsTable'
 import { JobsToolbar } from './JobsToolbar'
 import { Reminders } from './Reminders'
+
+// The forms bring the validation library and the insights the chart library: the page waits for neither.
+const ApplicationDialog = lazyFile(() => import('./ApplicationDialog')).dialog('ApplicationDialog')
+const InterviewDialog = lazyFile(() => import('./InterviewDialog')).dialog('InterviewDialog')
+const JobInsights = lazyFile(() => import('./JobInsights')).part('JobInsights', <PageSkeleton variant="chart" cards={0} />)
 
 const ALL_TIME = ['0000-01-01', '9999-12-31']
 
@@ -94,6 +97,7 @@ export default function JobsPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Job Switch"
         description="Every application, interview and status change in one place."
         actions={

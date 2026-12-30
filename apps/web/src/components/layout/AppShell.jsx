@@ -9,7 +9,6 @@ import { useAfterFirstPaint } from './useAfterFirstPaint'
 import { Sidebar } from './Sidebar'
 import { MobileNav } from './MobileNav'
 import { Banners, SaveStatus, LiveDot, SyncPill } from './StatusIndicators'
-import { SyncCenter } from '@/components/sync/SyncCenter'
 import { Logo } from './Logo'
 import { GlobalSearch } from './GlobalSearch'
 import { NotificationBell } from './NotificationBell'
@@ -23,7 +22,6 @@ import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { DemoChip } from '@/features/demo/Demo'
 import { exitDemo } from '@/services/demo'
 import { useOnboardingSync } from '@/hooks/useOnboarding'
-import { TourProvider } from '@/features/tour/TourProvider'
 import { setAppearance, useAppearance, useAppearanceSync } from '@/hooks/useAppearance'
 import { moduleForPath, navItemForPath } from '@/lib/modules'
 import { arrived } from '@/lib/arrived'
@@ -136,65 +134,57 @@ function Shell() {
   return (
     <QuickActionsProvider>
       <CommandCenterProvider>
-        <TourProvider>
-          <a
-            href="#main"
-            className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-primary-solid focus:px-3 focus:py-1.5 focus:text-white"
-          >
-            Skip to content
-          </a>
-          <ChartGradients />
-          <AnimatePresence initial={false}>
-            <m.div
-              key={module}
-              aria-hidden
-              data-module={module}
-              className="lt-ambient"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.8 }}
-            />
-          </AnimatePresence>
-          {!phone && <Sidebar collapsed={collapsed} locked={compact} onToggle={toggle} />}
-          {/* Right-clicking the page's empty space opens the menu the page registered (usePageContextMenu); the header keeps the browser's own. */}
-          <div
-            className={cn('min-h-dvh transition-[padding] duration-200 ease-out', collapsed ? 'md:pl-[68px]' : 'md:pl-60')}
-            {...menu.pageProps({ label: 'Page actions' })}
-          >
-            <Banners />
-            <Header />
-            {GlobalBanner && <GlobalBanner className={COLUMN} />}
-            <main
-              id="main"
-              ref={main}
-              tabIndex={-1}
-              className={cn(COLUMN, 'pb-28 pt-4 outline-none focus-visible:ring-0 md:pb-10 md:pt-5')}
-            >
-              {/* A page leaves quickly and the next one rises in. Nothing here waits on data: each page shows its own skeleton. */}
-              <AnimatePresence mode="wait" initial={false}>
-                <m.div
-                  key={pathname}
-                  data-reveal
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, transition: { duration: 0.09, ease: ease.in } }}
-                  transition={{ duration: 0.26, ease: ease.out }}
-                >
-                  <ErrorBoundary variant="section" resetKey={pathname}>
-                    <PageFallback.Provider value={arriving}>
-                      <Suspense fallback={arriving}>{outlet}</Suspense>
-                    </PageFallback.Provider>
-                  </ErrorBoundary>
-                </m.div>
-              </AnimatePresence>
-            </main>
-          </div>
-          <MobileNav />
-          <SyncCenter />
-          <QuickFab />
-          {Later && <Later />}
-        </TourProvider>
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-primary-solid focus:px-3 focus:py-1.5 focus:text-white"
+        >
+          Skip to content
+        </a>
+        <ChartGradients />
+        <AnimatePresence initial={false}>
+          <m.div
+            key={module}
+            aria-hidden
+            data-module={module}
+            className="lt-ambient"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.8 }}
+          />
+        </AnimatePresence>
+        {!phone && <Sidebar collapsed={collapsed} locked={compact} onToggle={toggle} />}
+        {/* Right-clicking the page's empty space opens the menu the page registered (usePageContextMenu); the header keeps the browser's own. */}
+        <div
+          className={cn('min-h-dvh transition-[padding] duration-200 ease-out', collapsed ? 'md:pl-[68px]' : 'md:pl-60')}
+          {...menu.pageProps({ label: 'Page actions' })}
+        >
+          <Banners />
+          <Header />
+          {GlobalBanner && <GlobalBanner className={COLUMN} />}
+          <main id="main" ref={main} tabIndex={-1} className={cn(COLUMN, 'pb-28 pt-4 outline-none focus-visible:ring-0 md:pb-10 md:pt-5')}>
+            {/* A page leaves quickly and the next one rises in. Nothing here waits on data: each page shows its own skeleton. */}
+            <AnimatePresence mode="wait" initial={false}>
+              <m.div
+                key={pathname}
+                data-reveal
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.09, ease: ease.in } }}
+                transition={{ duration: 0.26, ease: ease.out }}
+              >
+                <ErrorBoundary variant="section" resetKey={pathname}>
+                  <PageFallback.Provider value={arriving}>
+                    <Suspense fallback={arriving}>{outlet}</Suspense>
+                  </PageFallback.Provider>
+                </ErrorBoundary>
+              </m.div>
+            </AnimatePresence>
+          </main>
+        </div>
+        <MobileNav />
+        <QuickFab />
+        {Later && <Later />}
       </CommandCenterProvider>
     </QuickActionsProvider>
   )

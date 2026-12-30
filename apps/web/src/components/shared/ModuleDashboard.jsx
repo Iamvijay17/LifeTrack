@@ -1,12 +1,7 @@
-import { Suspense } from 'react'
 import { DASHBOARD_RANGES } from '@lifetrack/core/moduleDashboards'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/misc'
-import { PageSkeleton } from '@/components/shared/states'
 import { cn } from '@/lib/utils'
-
-/** Holds a module's dashboard while its charts load; the rest of the page never waits for them. */
-export const DashboardLoader = ({ children }) => <Suspense fallback={<PageSkeleton variant="chart" />}>{children}</Suspense>
 
 /** The period a dashboard covers. `days` is a number. */
 export function RangeRow({ days, onDays, children }) {

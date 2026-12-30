@@ -33,6 +33,7 @@ const setup = (path = '/') =>
 const box = () => screen.findByRole('combobox', { name: 'Search everything' })
 const openPalette = async () => {
   await userEvent.keyboard('{Control>}k{/Control}')
+  await screen.findByRole('listbox') // the list is a file of its own (commandPaletteEarly.test.jsx covers the moment before it is here)
   return box()
 }
 const where = () => screen.getByTestId('where').textContent

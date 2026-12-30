@@ -1,24 +1,25 @@
-import { lazy, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Plus, Target } from 'lucide-react'
 import { useContextMenu, usePageContextMenu } from '@/components/context-menu'
 import { usePrompt } from '@/components/shared/Prompt'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate, EmptyState } from '@/components/shared/states'
+import { DataGate, EmptyState, PageSkeleton } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
-import { DashboardLoader } from '@/components/shared/ModuleDashboard'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { goalRows, goalSummary, PERIODS, visibleGoals } from '@/domain/goals'
 import { GoalCard } from './GoalCard'
 import { goalItems } from './contextMenu'
-import { GoalDialog } from './GoalDialog'
 import { GoalStats } from './GoalStats'
 import { Item, Leaving } from '@/components/motion/primitives'
+import { lazyFile } from '@/lib/lazyFile'
 
-const GoalsDashboard = lazy(() => import('./GoalsDashboard'))
+// The form brings the validation library and the dashboard the chart library: the list of goals waits for neither.
+const GoalDialog = lazyFile(() => import('./GoalDialog')).dialog('GoalDialog')
+const GoalsDashboard = lazyFile(() => import('./GoalsDashboard')).part('default', <PageSkeleton variant="chart" />)
 
 const TABS = [
   { value: 'active', label: 'Active' },
@@ -55,6 +56,7 @@ export default function GoalsPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Goals & Milestones"
         description="Daily to yearly goals, broken into milestones."
         actions={
@@ -81,15 +83,13 @@ export default function GoalsPage() {
             )}
           </div>
           {tab === 'dashboard' ? (
-            <DashboardLoader>
-              <GoalsDashboard
-                goals={data.goals}
-                milestones={data.milestones}
-                sessions={data.study_sessions}
-                today={today}
-                settings={settings}
-              />
-            </DashboardLoader>
+            <GoalsDashboard
+              goals={data.goals}
+              milestones={data.milestones}
+              sessions={data.study_sessions}
+              today={today}
+              settings={settings}
+            />
           ) : shown.length === 0 ? (
             <EmptyState
               icon={Target}
@@ -105,7 +105,7 @@ export default function GoalsPage() {
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <Leaving>
                 {shown.map((row) => (
-                  <Item key={row.goal.id} className="grid">
+                  <Item key={row.goal.id} className="grid grid-cols-1">
                     <GoalCard row={row} today={today} cardProps={cardProps(row)} onEdit={(goal) => setDlg({ open: true, goal })} />
                   </Item>
                 ))}

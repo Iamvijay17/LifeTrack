@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { FileSpreadsheet, Tags } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FirstUseHint } from '@/components/shared/FirstUseHint'
-import { DataGate } from '@/components/shared/states'
+import { DataGate, PageSkeleton } from '@/components/shared/states'
+import { drawings } from '@/components/shared/simpleCharts'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
 import { useTables } from '@/hooks/store'
@@ -17,15 +18,18 @@ import { BUILTIN_CATEGORIES, categoryIndex, daySummary, entryKey, runningEntry }
 import { download } from '@/services/csv'
 import { startTimer, stopTimer } from '@/services/api'
 import { logAudit } from '@/services/auditLog'
+import { lazyFile } from '@/lib/lazyFile'
 import { CategoriesDialog } from './CategoriesDialog'
 import { CompareView } from './CompareView'
 import { DayView } from './DayView'
-import { EntryDialog } from './EntryDialog'
-import { RangeView } from './RangeView'
 import { TimerCard } from './TimerCard'
 import { columnsOf } from './format'
 import { logCsv, logFilename, summaryCsv, summaryFilename, timeToPdf } from './exports'
 import { useNow } from './useNow'
+
+// The form brings the validation library and the longer periods the chart library: the day waits for neither.
+const EntryDialog = lazyFile(() => import('./EntryDialog')).dialog('EntryDialog')
+const RangeView = lazyFile(() => import('./RangeView')).part('RangeView', <PageSkeleton variant="chart" />)
 
 const TABS = [
   { value: 'day', label: 'Day' },
@@ -36,6 +40,7 @@ const TABS = [
 const NONE = []
 
 export default function TimeAuditPage() {
+  useEffect(() => drawings.prefetch(), []) // while the records are read
   const today = useToday()
   const { settings } = useSettings()
   const tz = settings.timezone
@@ -99,6 +104,7 @@ export default function TimeAuditPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Time Audit"
         description="Where your 24 hours go. Logged time, and the time that was not logged, kept apart."
         actions={

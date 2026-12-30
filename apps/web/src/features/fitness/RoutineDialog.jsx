@@ -10,7 +10,8 @@ import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { saveEdit } from '@/services/api'
 import * as store from '@/hooks/store'
-import { SupersetBlocks, SupersetMenu } from './Superset'
+import { SupersetBlocks } from './Superset'
+import { SupersetMenu } from './SupersetMenu'
 import { useExerciseFields } from './useExerciseFields'
 
 const schema = z.object({

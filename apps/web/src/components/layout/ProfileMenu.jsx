@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { startTour } from '@/features/tour/TourProvider'
-import { tourForRoute } from '@/lib/tours'
+import { startTour } from '@/features/tour/start'
+import { tourForRoute } from '@/lib/tourRoutes'
 import { Compass, Download, LifeBuoy, Lock, LogOut, Moon, Settings, ShieldCheck, Sun, User } from 'lucide-react'
 import { Menu } from '@/components/ui/menu'
 import { useAuth } from '@/hooks/useAuth'

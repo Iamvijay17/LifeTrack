@@ -2,9 +2,9 @@ import { Check, Compass, RotateCcw, Sparkles } from 'lucide-react'
 import { SettingsSection } from '@/components/shared/SettingsSection'
 import { Button } from '@/components/ui/button'
 import { restartTour, resumeOnboarding, useOnboarding } from '@/hooks/useOnboarding'
-import { TOURS } from '@/lib/tours'
+import { TOUR_ROUTES } from '@/lib/tourRoutes'
 import { canResume } from '@/lib/onboarding'
-import { startTour } from '@/features/tour/TourProvider'
+import { startTour } from '@/features/tour/start'
 
 const RESULT = { done: 'Completed', skipped: 'Skipped' }
 
@@ -26,7 +26,7 @@ export function SetupCard() {
         </Button>
       </div>
       <ul className="divide-y divide-border rounded-lg border border-border" aria-label="Guided tours">
-        {TOURS.map((t) => (
+        {TOUR_ROUTES.map((t) => (
           <li key={t.key} className="flex items-center justify-between gap-3 px-3 py-2">
             <div className="min-w-0">
               <p className="text-[13px] font-medium">{t.label}</p>

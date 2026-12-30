@@ -1,12 +1,12 @@
 import { Bar, BarChart, Line, LineChart, ComposedChart, Area, AreaChart, ReferenceLine } from 'recharts'
 import { Briefcase, Dumbbell, GraduationCap, Repeat, UtensilsCrossed, Wallet } from 'lucide-react'
-import { Chart, C, PALETTE, grid, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
+import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { AnimatedValue, Reveal } from '@/components/motion/primitives'
 import { CALORIE_TOLERANCE, loggedDaysText } from '@lifetrack/core/nutritionReport'
 import { fmtDuration } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 import { formatValue } from './format'
-import { BarList, Metric, ModuleEmpty, Panel, legend } from './parts'
+import { BarList, Metric, ModuleEmpty, Panel } from './parts'
 
 const rowOf = (report, key) => report.comparison.find((r) => r.key === key)
 const M = ({ report, k, label, money, module, sub, value }) => {

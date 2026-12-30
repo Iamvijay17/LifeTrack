@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from 'lucide-react'
-import { Legend } from 'recharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/shared/states'
 import { LockedCard } from '@/features/security/ModuleUnlock'
@@ -8,18 +7,6 @@ import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { formatChange } from './format'
 import { AnimatedValue } from '@/components/motion/primitives'
-
-/** One consistent legend for every multi-series chart. */
-export const legend = () => (
-  <Legend
-    verticalAlign="top"
-    align="right"
-    height={28}
-    iconType="circle"
-    iconSize={8}
-    wrapperStyle={{ fontSize: 12, color: 'var(--c-axis)' }}
-  />
-)
 
 const TONE = {
   better: 'text-success bg-success/10',

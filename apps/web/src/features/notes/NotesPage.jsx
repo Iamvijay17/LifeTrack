@@ -1,22 +1,19 @@
-import { lazy, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { NotebookPen, Plus, Search } from 'lucide-react'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
 import { usePrompt } from '@/components/shared/Prompt'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate, EmptyState } from '@/components/shared/states'
+import { DataGate, EmptyState, PageSkeleton } from '@/components/shared/states'
 import { DateNav } from '@/components/shared/DateNav'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
 import { useConfirm } from '@/components/shared/Confirm'
-import { Journal } from '@/features/notes/Journal'
-import { NoteDialog } from '@/features/notes/NoteDialog'
 import { noteBulkItems, noteItems, notesPageItems } from '@/features/notes/contextMenu'
 import { NoteCard } from '@/features/notes/NoteCard'
 import { NoteViewer } from '@/features/notes/NoteViewer'
 import { filterNotes, noteCategories, noteTags } from '@/domain/notes'
-import { DashboardLoader } from '@/components/shared/ModuleDashboard'
 import { useTables } from '@/hooks/store'
 import * as store from '@/hooks/store'
 import { useShowMore } from '@/hooks/useShowMore'
@@ -26,8 +23,12 @@ import { useToday } from '@/hooks/useToday'
 import { useFormDay } from '@/hooks/useFormDay'
 import { useAction } from '@/hooks/useAction'
 import { Item, Leaving } from '@/components/motion/primitives'
+import { lazyFile } from '@/lib/lazyFile'
 
-const NotesDashboard = lazy(() => import('@/features/notes/NotesDashboard'))
+// The forms bring the validation library and the dashboard the chart library: the notes wait for neither.
+const NoteDialog = lazyFile(() => import('./NoteDialog')).dialog('NoteDialog')
+const Journal = lazyFile(() => import('./Journal')).part('Journal', <PageSkeleton variant="list" />)
+const NotesDashboard = lazyFile(() => import('./NotesDashboard')).part('default', <PageSkeleton variant="chart" />)
 
 export default function NotesPage() {
   const today = useToday()
@@ -106,6 +107,7 @@ export default function NotesPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Notes & Journal"
         description="Private to your account. Write in Markdown."
         actions={
@@ -133,15 +135,13 @@ export default function NotesPage() {
         <Journal date={day} keepDay={keepDay} />
       ) : tab === 'dashboard' ? (
         <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
-          <DashboardLoader>
-            <NotesDashboard
-              notes={data.notes}
-              today={today}
-              settings={settings}
-              onCategory={(c) => showNotes({ category: c })}
-              onTag={(t) => showNotes({ tag: t })}
-            />
-          </DashboardLoader>
+          <NotesDashboard
+            notes={data.notes}
+            today={today}
+            settings={settings}
+            onCategory={(c) => showNotes({ category: c })}
+            onTag={(t) => showNotes({ tag: t })}
+          />
         </DataGate>
       ) : (
         <DataGate loading={loading} error={error} onRetry={refetch} cards={0} skeleton="list">

@@ -1,7 +1,7 @@
 // The keyboard shortcut registry: what exists, how it is shown on each platform, which chord keys a person has remapped, and which shortcuts
 // overlap. Pure functions; the listeners live in features/command/useShortcuts.js and hooks/useUndoShortcuts.js, and the per-device choices
 // in hooks/useShortcutPrefs.js.
-import { CREATE_KEYS, GO_KEYS } from '@/features/command/model'
+import { CREATE_KEYS, GO_KEYS } from '@/features/command/keys'
 
 export const isMacPlatform = () => /mac|iphone|ipad/i.test(globalThis.navigator?.platform ?? '')
 

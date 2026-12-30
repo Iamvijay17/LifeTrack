@@ -1,3 +1,5 @@
+import { SyncCenter } from '@/components/sync/SyncCenter'
+import '@/features/command/PaletteResults' // comes along, so that it is here before the first Ctrl+K (see CommandCenter.jsx)
 import { useReminderRunner } from '@/features/notifications/useReminderRunner'
 import { useNotificationDelivery } from '@/features/notifications/useNotificationDelivery'
 import { useSmartNotifications } from '@/features/notifications/useSmartNotifications'
@@ -8,6 +10,7 @@ import { useAutomationRunner } from '@/features/automation/useAutomation'
 import { useCompanionShortcut } from '@/features/companion/useCompanionShortcut'
 import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow'
 import { SmartUiHost } from '@/features/smart/SmartUiHost'
+import { Tours } from '@/features/tour/Tours'
 import { useSeedDefaults } from '@/hooks/useSeedDefaults'
 
 /**
@@ -28,7 +31,8 @@ function Runners() {
 /**
  * The part of the signed-in shell that can wait: it starts a moment after the page is on screen, in a file of its own (see useAfterFirstPaint). On a slow
  * phone the page would otherwise wait for all the rules behind reminders, automations and notifications. The drawer is here and not at the bell: a tap on
- * the bell before this has arrived is remembered (drawerState), and the drawer opens as soon as it is here.
+ * the bell before this has arrived is remembered (drawerState), and the drawer opens as soon as it is here. The same goes for the sync window
+ * (syncCenterState) and the guided tours (tour/start).
  */
 export function AfterFirstPaint() {
   useSeedDefaults()
@@ -36,7 +40,9 @@ export function AfterFirstPaint() {
     <>
       <Runners />
       <NotificationDrawer />
+      <SyncCenter />
       <OnboardingFlow />
+      <Tours />
       <SmartUiHost />
     </>
   )

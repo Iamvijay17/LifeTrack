@@ -1,16 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { updateOnboarding, useOnboarding } from '@/hooks/useOnboarding'
-import { findTarget, placePopover, tourByKey, tourForRoute } from '@/lib/tours'
-
-const Ctx = createContext({ start: () => {}, active: null })
-export const useTour = () => useContext(Ctx)
-
-// A module-level handle so places without the context (a toast action, a settings card) can start a tour too.
-let starter = null
-export const startTour = (key) => starter?.(key)
+import { tourForRoute } from '@/lib/tourRoutes'
+import { findTarget, placePopover, tourByKey } from '@/lib/tours'
+import { onStartTour } from './start'
 
 const POPOVER = { w: 340, h: 200 }
 
@@ -112,7 +107,7 @@ function TourLayer({ tour, index, onNext, onBack, onSkip }) {
 }
 
 /** Runs the guided tours and offers each module's tour once, the first time it is opened. Mount inside the router and the signed-in shell. */
-export function TourProvider({ children }) {
+export function Tours() {
   const [run, setRun] = useState(null) // { key, index }
   const nav = useNavigate()
   const { pathname } = useLocation()
@@ -129,8 +124,7 @@ export function TourProvider({ children }) {
     },
     [nav],
   )
-  starter = start
-  useEffect(() => () => void (starter = null), [])
+  useEffect(() => onStartTour(start), [start])
 
   const runRef = useRef(null)
   runRef.current = run
@@ -167,20 +161,15 @@ export function TourProvider({ children }) {
   }, [pathname, run, start, state.status])
 
   const active = run ? tourByKey(run.key) : null
-  const value = useMemo(() => ({ start, active: run?.key ?? null }), [start, run])
+  if (!active) return null
   return (
-    <Ctx.Provider value={value}>
-      {children}
-      {active && (
-        <TourLayer
-          key={run.key}
-          tour={active}
-          index={run.index}
-          onNext={() => (run.index >= active.steps.length - 1 ? end('done') : setRun({ ...run, index: run.index + 1 }))}
-          onBack={() => setRun({ ...run, index: Math.max(0, run.index - 1) })}
-          onSkip={() => end('skipped')}
-        />
-      )}
-    </Ctx.Provider>
+    <TourLayer
+      key={run.key}
+      tour={active}
+      index={run.index}
+      onNext={() => (run.index >= active.steps.length - 1 ? end('done') : setRun({ ...run, index: run.index + 1 }))}
+      onBack={() => setRun({ ...run, index: Math.max(0, run.index - 1) })}
+      onSkip={() => end('skipped')}
+    />
   )
 }

@@ -1,5 +1,5 @@
 import { getUserId } from '@/services/session'
-import { pushRecent, sanitizeRecents } from '@/features/command/model'
+import { pushRecent, sanitizeRecents } from '@/features/command/recents'
 
 // What the person searched for and opened lately: a per-device, per-account convenience in localStorage (never synced, never required).
 // Recently opened records share the Command Center's list, so both places show the same "recent" items.

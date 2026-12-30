@@ -31,7 +31,7 @@ The queue and the engine are in `packages/data` since December 2026 (they were t
 | `snapshots.js` | Encrypted read cache, per user and table |
 | `outbox.js` | This browser's queue: encrypted in IndexedDB, shared between tabs (BroadcastChannel) |
 | `index.js` | Front door used by the store and the UI (`useSyncStatus`, `useQueue`, actions); starts the engine and says when to send |
-| `components/sync/SyncCenter.jsx` | Sync Center dialog |
+| `components/sync/SyncCenter.jsx` | Sync Center dialog (arrives with `AfterFirstPaint`); `syncCenterState.js` opens it from anywhere |
 | `components/layout/StatusIndicators.jsx` | `SyncPill`, updated offline banner |
 | `public/sw-sync.js` | Service-worker Background Sync hook (wakes open windows only) |
 
@@ -40,7 +40,7 @@ Changed: `hooks/store.js` (queue instead of roll back on connection loss, overla
 ## How each requirement is met
 
 1. **PWA / installability** – existed; unchanged and verified (manifest, icons, shortcuts, `beforeinstallprompt` button).
-2. **Service worker caching** – precache of the whole shell (163 entries: every route chunk, CSS, fonts, icons) with `navigateFallback`; exercise photos cache-first on first view; exercise catalog stale-while-revalidate; **Supabase API is `NetworkOnly`**; outdated caches cleaned up; auto-update retained.
+2. **Service worker caching** – precache of the whole shell (163 entries: every route chunk, CSS, fonts, icons) with `navigateFallback`; exercise photos cache-first on first view; exercise catalog stale-while-revalidate; **Supabase API is `NetworkOnly`**; outdated caches cleaned up; auto-update retained. An open tab changes to a new version when it is out of sight or has not been touched for a minute, and never while a dialog is open, something is typed in or a change is not on the device yet (`lib/newVersion.js`). A reload after a missing file keeps the cached app when the server does not answer (`lib/chunkReload.js`).
 3. **Offline access to loaded pages** – shell from the precache, data from the encrypted per-table snapshot (`load()` falls back to it on a connection failure and lays waiting changes over it). Verified with the server stopped (see testing).
 4. **Local storage of changes** – IndexedDB outbox, encrypted, survives reload/restart, shared across tabs.
 5. **Reliable queue** – strict order per row; a failing or conflicting change blocks only later changes to the same row; one request for a burst of edits to one row (coalescing); a row created and deleted offline never reaches the server; deletes of rows already gone count as done.

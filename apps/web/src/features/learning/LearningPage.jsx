@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BookOpen, CalendarClock, Code2, Plus, Target } from 'lucide-react'
 import { useContextMenu, usePageContextMenu } from '@/components/context-menu'
 import { usePrompt } from '@/components/shared/Prompt'
@@ -25,15 +25,19 @@ import {
 } from '@/domain/learning'
 import { isStudyGoal } from '@lifetrack/core/learning'
 import { addDays, eachDay, fmtDay, fmtDuration, startOfWeek } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { AnimatedValue, ProgressRing } from '@/components/motion/primitives'
 import { SparkBars } from '@/components/shared/chartParts'
+import { drawings } from '@/components/shared/simpleCharts'
 import { OverviewTab } from './OverviewTab'
 import { GoalsTab } from './GoalsTab'
 import { TopicsTab } from './TopicsTab'
 import { SessionsTab } from './SessionsTab'
-import { SessionDialog } from './SessionDialog'
-import { StudyGoalDialog } from './StudyGoalDialog'
-import { TopicDialog } from './TopicDialog'
+
+// The forms bring the validation library, which the page does not wait for.
+const SessionDialog = lazyFile(() => import('./SessionDialog')).dialog('SessionDialog')
+const StudyGoalDialog = lazyFile(() => import('./StudyGoalDialog')).dialog('StudyGoalDialog')
+const TopicDialog = lazyFile(() => import('./TopicDialog')).dialog('TopicDialog')
 
 const TABS = [
   { value: 'overview', label: 'Overview' },
@@ -44,6 +48,7 @@ const TABS = [
 const closed = { open: false }
 
 export default function LearningPage() {
+  useEffect(() => drawings.prefetch(), []) // while the records are read
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, error, refetch } = useTables('study_sessions', 'goals', 'learning_topics')
@@ -96,6 +101,7 @@ export default function LearningPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Career & Learning"
         description="Track real study time, goals and DSA practice."
         actions={

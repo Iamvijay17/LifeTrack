@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate } from '@/components/shared/states'
+import { DataGate, PageSkeleton } from '@/components/shared/states'
 import { DateRangePicker } from '@/components/shared/DateRangePicker'
 import { useTable, useTables } from '@/hooks/store'
 import { useDateRange } from '@/hooks/useDateRange'
@@ -9,13 +9,12 @@ import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { buildAnalytics } from '@/domain/analytics'
 import { fmtDay } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { formatMoney } from '@/lib/money'
-import { FinanceSection } from './FinanceSection'
-import { FitnessSection } from './FitnessSection'
-import { HabitsSection } from './HabitsSection'
-import { HealthSection } from './HealthSection'
-import { JobsSection } from './JobsSection'
-import { LearningSection } from './LearningSection'
+
+// They bring the chart library, which the title and the choice of dates do not wait for.
+const sections = lazyFile(() => import('./AnalyticsSections'))
+const AnalyticsSections = sections.part('AnalyticsSections', <PageSkeleton variant="chart" />)
 
 const TABLES = [
   'study_sessions',
@@ -32,6 +31,7 @@ const TABLES = [
 ]
 
 export default function AnalyticsPage() {
+  useEffect(() => sections.prefetch(), []) // while the records are read
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, error, refetch } = useTables(...TABLES)
@@ -61,14 +61,7 @@ export default function AnalyticsPage() {
         </span>
       </div>
       <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
-        <div className="space-y-8">
-          <LearningSection learning={a.learning} />
-          <JobsSection jobs={a.jobs} />
-          <FitnessSection fitness={a.fitness} />
-          <HealthSection health={a.health} />
-          <FinanceSection finance={a.finance} money={money} />
-          <HabitsSection habits={a.habits} />
-        </div>
+        <AnalyticsSections a={a} money={money} />
       </DataGate>
     </>
   )

@@ -1,7 +1,9 @@
 # Command Center (web)
 
 The global palette: **Ctrl+K** (Windows/Linux), **⌘K** (macOS), `/`, or the search button in the header. Code lives in `apps/web/src/features/command/`
-(`model.js` pure logic, `CommandCenter.jsx` provider and UI, `useRecents.js` recents and action usage, `useShortcuts.js` global keys).
+(`CommandCenter.jsx` provider and the window with its field, `PaletteResults.jsx` what it lists, `model.js` the search and capture logic, `keys.js` and
+`useShortcuts.js` the global keys, `recents.js` and `useRecents.js` recents and action usage). The list and the search are a file of their own, which arrives
+a moment after the page: the window opens at once, and what is typed before that, Enter included, is kept.
 
 ## What it does
 - **Search** pages, tasks, notes, goals, job applications, habits, transactions, reminders, events, food log, workouts and learning topics; matches are highlighted, accent- and case-blind, every word must match.
@@ -20,4 +22,4 @@ Per device and account in localStorage only: `lifetrack:recents:<userId>` and `l
 Mobile app palette; creating a calendar event from typed text (the event form opens instead); searching the exercise catalog or foods database.
 
 ## Tests
-`tests/commandModel.test.js`, `tests/commandPalette.test.jsx` (run with blank `VITE_SUPABASE_*`).
+`tests/commandModel.test.js`, `tests/commandPalette.test.jsx`, `tests/commandPaletteEarly.test.jsx` (run with blank `VITE_SUPABASE_*`).

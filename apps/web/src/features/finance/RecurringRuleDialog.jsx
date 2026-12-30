@@ -8,7 +8,8 @@ import { CATEGORIES_BY_TYPE, PAYMENT_METHODS } from '@/domain/finance'
 import { CURRENCIES } from '@/lib/money'
 import { useEntityForm } from '@/hooks/useEntityForm'
 import { useSettings } from '@/hooks/useSettings'
-import { CategoryField, categoryOptions } from './CategoryField'
+import { CategoryField } from './CategoryField'
+import { categoryOptions } from './categories'
 
 const TYPES = [
   { value: 'expense', label: 'Expense' },

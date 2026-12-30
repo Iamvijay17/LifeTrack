@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Droplets } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate } from '@/components/shared/states'
+import { DataGate, PageSkeleton } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
-import { Segmented } from '@/components/ui/misc'
+import { Card } from '@/components/ui/card'
+import { Segmented, Skeleton } from '@/components/ui/misc'
 import { useTable, useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
@@ -14,17 +15,36 @@ import { bodyPrefsOf } from '@lifetrack/core/healthTracking'
 import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { drinksTotal, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
+import { lazyFile } from '@/lib/lazyFile'
 import { BodyCard } from './BodyCard'
-import { DailyLogForm, LOG_ID } from './DailyLogForm'
-import { HealthCharts } from './HealthCharts'
 import { HealthHistory } from './HealthHistory'
 import { HealthStats } from './HealthStats'
 import { InsightsTab } from './InsightsTab'
 import { WaterDialog } from './WaterDialog'
 import { RemindersTab } from './RemindersTab'
-import { SleepTab } from './SleepTab'
-import { WaterTab } from './WaterTab'
-import { WellnessTab } from './WellnessTab'
+
+/** Where the history scrolls to when a day is opened. */
+const LOG_ID = 'health-daily-log'
+
+// The daily log brings the validation library and the charts the chart library: the title and today's figures wait for neither.
+const logForm = lazyFile(() => import('./DailyLogForm'))
+const DailyLogForm = logForm.part('DailyLogForm', ({ id }) => (
+  <Card id={id} aria-hidden className="lt-delayed min-h-[40rem] scroll-mt-20 space-y-4 p-5 lg:col-span-2">
+    {['h-5 w-24', 'h-10', 'h-10', 'h-10', 'h-24'].map((size, i) => (
+      <Skeleton key={i} className={size} />
+    ))}
+  </Card>
+))
+const charts = lazyFile(() => import('./HealthCharts'))
+const HealthCharts = charts.part(
+  'HealthCharts',
+  <div className="lg:col-span-3">
+    <PageSkeleton variant="chart" cards={0} />
+  </div>,
+)
+const SleepTab = lazyFile(() => import('./SleepTab')).part('SleepTab', <PageSkeleton variant="chart" />)
+const WaterTab = lazyFile(() => import('./WaterTab')).part('WaterTab', <PageSkeleton variant="chart" />)
+const WellnessTab = lazyFile(() => import('./WellnessTab')).part('WellnessTab', <PageSkeleton variant="chart" />)
 
 const TABS = [
   { value: 'overview', label: 'Overview' },
@@ -36,6 +56,10 @@ const TABS = [
 ]
 
 export default function HealthPage() {
+  useEffect(() => {
+    logForm.prefetch() // while the records are read
+    charts.prefetch()
+  }, [])
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, error, refetch } = useTables('health_logs', 'workouts')
@@ -111,6 +135,7 @@ export default function HealthPage() {
             />
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
               <DailyLogForm
+                id={LOG_ID}
                 day={day}
                 today={today}
                 log={data.health_logs.find((h) => h.log_date === day)}

@@ -1,5 +1,4 @@
-import { Bar, BarChart } from 'recharts'
-import { Chart, tooltip, xAxis, yAxis, seriesSummary, G } from '@/components/shared/charts'
+import { BarsChart } from '@/components/shared/simpleCharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { TodayCard } from './TodayCard'
 import { WeeklyPlan } from './WeeklyPlan'
@@ -39,19 +38,17 @@ export function WeekTab({
             <CardTitle>Workouts per week</CardTitle>
           </CardHeader>
           <CardContent>
-            <Chart
-              summary={seriesSummary('Workouts per week', weeks, 'workouts')}
+            <BarsChart
+              rows={weeks}
+              dataKey="workouts"
+              name="Workouts"
+              about="Workouts per week"
+              lines={false}
+              whole
               height={150}
               empty={weeks.every((x) => !x.workouts)}
               emptyText="Log a workout to see consistency."
-            >
-              <BarChart data={weeks}>
-                {xAxis({ dataKey: 'label' })}
-                {yAxis({ allowDecimals: false })}
-                {tooltip()}
-                <Bar dataKey="workouts" name="Workouts" fill={G.mod} radius={[6, 6, 2, 2]} />
-              </BarChart>
-            </Chart>
+            />
           </CardContent>
         </Card>
       </div>

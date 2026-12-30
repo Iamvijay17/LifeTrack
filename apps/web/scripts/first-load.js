@@ -3,17 +3,22 @@ import { resolve } from 'node:path'
 // What makes the first screen arrive sooner on a slow phone. Used by vite.config.js; the reasons and the numbers are in docs/PERFORMANCE.md.
 
 /**
- * Importing one of the shared packages only defines functions. Told so, the bundler can leave the parts the entry does not use (automation, insights,
- * challenges...) out of it: `@lifetrack/data` re-exports everything, and without this all of it was in the first download.
+ * Importing one of these only defines functions. Told so, the bundler can leave out what nobody uses.
+ * The shared packages: `@lifetrack/data` re-exports everything, and without this all of it (automation, insights, challenges...) was in the first download.
+ * The in-browser database: production uses it for demo mode only, and without this it was in the frame of every page.
  */
-export const pureSharedPackages = [{ test: /[\\/]packages[\\/](core|data|utils|constants|schemas)[\\/]src[\\/]/, sideEffects: false }]
+export const onlyDefinitions = [
+  { test: /[\\/]packages[\\/](core|data|utils|constants|schemas)[\\/]src[\\/]/, sideEffects: false },
+  { test: /[\\/]src[\\/]services[\\/]local(Adapter|Core)\.js$/, sideEffects: false },
+]
 
 const SHELL = 'src/components/layout/AppShell.jsx'
 const MOTION = 'src/components/motion/features.js'
 
-// These re-export far more than any one importer uses: following them would put the whole library into the frame.
-const RE_EXPORTS =
-  /[\\/]node_modules[\\/](?:lucide-react|motion|framer-motion|motion-dom)[\\/]|[\\/]packages[\\/]data[\\/]src[\\/]index\.js$/
+// Not followed when looking for what the frame needs. The first ones re-export far more than any one importer uses: the whole library would land in the frame.
+// The in-browser database is part of the entry in a build that uses it; in the others only demo mode does, and its engine belongs into that file.
+const NOT_FOLLOWED =
+  /[\\/]node_modules[\\/](?:lucide-react|motion|framer-motion|motion-dom)[\\/]|[\\/]packages[\\/]data[\\/]src[\\/]index\.js$|[\\/]services[\\/]localAdapter\.js$/
 const ICON = /[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/
 
 /** Every module that has to be there before `source` can run (its imports, theirs, and so on), without what is loaded on demand. */
@@ -25,7 +30,7 @@ function neededBy(source, ctx) {
     const id = todo.pop()
     if (seen.has(id)) continue
     seen.add(id)
-    if (!RE_EXPORTS.test(id)) todo.push(...(ctx.getModuleInfo(id)?.importedIds ?? []))
+    if (!NOT_FOLLOWED.test(id)) todo.push(...(ctx.getModuleInfo(id)?.importedIds ?? []))
   }
   return seen
 }
@@ -44,7 +49,7 @@ export function codeSplitting() {
       {
         name: (id, ctx) => {
           frame ??= neededBy(SHELL, ctx)
-          return frame.has(id) && !RE_EXPORTS.test(id) ? 'frame' : null
+          return frame.has(id) && !NOT_FOLLOWED.test(id) ? 'frame' : null
         },
         includeDependenciesRecursively: false,
       },

@@ -297,7 +297,7 @@ describe('Week, Month and Compare', () => {
   it('draws the week with a day that has no entries left out, not shown as zero', async () => {
     seed()
     page('/time?tab=week')
-    expect(screen.getByText('2 of 2 days logged')).toBeInTheDocument()
+    expect(await screen.findByText('2 of 2 days logged')).toBeInTheDocument()
     expect(screen.getAllByTestId('chart').length).toBeGreaterThan(0)
   })
   it('compares today with yesterday and marks a side with nothing as not available', async () => {

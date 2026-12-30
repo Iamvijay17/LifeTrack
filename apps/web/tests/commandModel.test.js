@@ -1,22 +1,17 @@
 import { describe, expect, it } from 'vitest'
+import { CREATE_KEYS, CREATE_TARGETS, GO_KEYS, isTypingTarget } from '@/features/command/keys'
 import {
-  CREATE_KEYS,
-  CREATE_TARGETS,
-  GO_KEYS,
-  RECENTS_MAX,
   captureRow,
   contextActions,
   filterCommands,
   highlightParts,
-  isTypingTarget,
+  jumpSection,
   parseCapture,
   parseWhen,
-  pushRecent,
-  sanitizeRecents,
   scoreMatch,
   searchData,
 } from '@/features/command/model'
-import { searchAll } from '@/components/layout/GlobalSearch'
+import { RECENTS_MAX, bumpUsage, frequentIds, pushRecent, recentIds, sanitizeRecents, sanitizeUsage } from '@/features/command/recents'
 import { NAV } from '@/lib/nav'
 
 const TODAY = '2026-11-16' // a Monday
@@ -89,9 +84,9 @@ describe('searchData', () => {
     expect(groups.find((g) => g.key === 'note')).toBeDefined()
     expect(searchData('finance', {}, { closed: ['finance'] })).toEqual([])
   })
-  it('is empty for a blank query, and searchAll still works', () => {
+  it('is empty for a blank query, and finds pages without any data', () => {
     expect(searchData('   ', data)).toEqual([])
-    expect(searchAll('focus', {})[0].items[0].to).toBe('/focus')
+    expect(searchData('focus', {})[0].items[0].to).toBe('/focus')
   })
 })
 
@@ -214,8 +209,7 @@ describe('isTypingTarget', () => {
 })
 
 describe('usage and section jumping', () => {
-  it('counts runs, ranks frequent and recent actions', async () => {
-    const { bumpUsage, frequentIds, recentIds, sanitizeUsage } = await import('@/features/command/model')
+  it('counts runs, ranks frequent and recent actions', () => {
     let u = {}
     u = bumpUsage(u, 'a', 1)
     u = bumpUsage(u, 'b', 2)
@@ -228,8 +222,7 @@ describe('usage and section jumping', () => {
     expect(sanitizeUsage({ a: { n: 2, at: 1 }, b: 'x', c: { n: 0, at: 1 } })).toEqual({ a: { n: 2, at: 1 } })
     expect(sanitizeUsage([1])).toEqual({})
   })
-  it('jumps between groups with Tab and Shift Tab, wrapping', async () => {
-    const { jumpSection } = await import('@/features/command/model')
+  it('jumps between groups with Tab and Shift Tab, wrapping', () => {
     const sizes = [2, 0, 3, 1] // starts at 0, 2, 5
     expect(jumpSection(sizes, 0, 1)).toBe(2)
     expect(jumpSection(sizes, 3, 1)).toBe(5)

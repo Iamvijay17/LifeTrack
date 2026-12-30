@@ -106,8 +106,8 @@ flowchart TD
 | Forms | React Hook Form + Zod through `useDialogForm` / `useEntityForm` / `useRecordForm`; validators in `lib/validation.js` | `src/hooks/*`, `src/lib/validation.js` |
 | Backend selection | Decided at **build time** (`__BACKEND__`): `supabase`, `local` (dev/E2E only) or `none` (a production build without credentials shows `ConfigError`). The unused backend is tree-shaken | `apps/web/scripts/resolve-backend.js`, `src/lib/backend.js`, `src/services/db.js` |
 | Styling | Tailwind with CSS-variable tokens, `[data-module]` accent system, Inter variable font | `tailwind.config.js`, `src/index.css` |
-| Charts / motion | Recharts in a lazy chunk; Motion with `LazyMotion` | `components/shared/charts.jsx`, `components/motion/*` |
-| PWA | `vite-plugin-pwa`, autoUpdate, shell-only precache, runtime cache for exercise photos and catalog | `vite.config.js` |
+| Charts / motion | Recharts in a lazy chunk that no page waits for (`lazyFile`, see [PERFORMANCE.md](PERFORMANCE.md)); Motion with `LazyMotion` | `lib/lazyFile.jsx`, `components/shared/charts.jsx`, `components/motion/*` |
+| PWA | `vite-plugin-pwa`, autoUpdate (an open tab changes over at a quiet moment), shell-only precache, runtime cache for exercise photos and catalog | `vite.config.js`, `src/lib/newVersion.js` |
 | Background jobs while open | `useReminderRunner` and `useRecurringRunner` tick every 60 s | `features/notifications/`, `features/finance/` |
 
 `src/domain/*.js` re-export the shared rules (`packages/core/src/*.js`), so pages import from one local path. A few add the name the web pages use for a shared

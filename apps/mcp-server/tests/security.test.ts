@@ -152,7 +152,7 @@ describe('permissions', () => {
     for (const name of ['get_dashboard_summary', 'get_weekly_overview', 'get_weekly_comparison']) {
       const out = await h.call(client, name)
       expect(out.error, out.text).toBe(false)
-      expect(out.text, name).not.toMatch(/999|study_minutes|"study"|Study time/)
+      expect(out.text.replaceAll(goal.id, ''), name).not.toMatch(/999|study_minutes|"study"|Study time/) // a random id can hold 999 too
       expect(out.data.not_included).toContain('finance')
     }
     // Goal progress is still right, although study time itself is not shared.
