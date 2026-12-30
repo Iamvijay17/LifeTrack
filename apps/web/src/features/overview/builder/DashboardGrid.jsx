@@ -10,6 +10,12 @@ import { cn } from '@/lib/utils'
 /** The breakpoint for a container this wide. */
 export const breakpointFor = (width) => BREAKPOINTS.find((bp) => width >= GRID.breakpoints[bp]) ?? 'sm'
 
+/** The height in pixels of a widget that is `h` grid rows tall. */
+const cellsPx = (h) => h * GRID.rowHeight + (h - 1) * GRID.margin
+
+/** On a phone a card may grow this tall (px) before it scrolls inside: enough for every card's normal content. */
+const FIT_MAX = 640
+
 /** The width of an element, kept up to date. Measured on the grid's own box, so a sidebar or a split window is already accounted for. */
 function useWidth() {
   const ref = useRef(null)
@@ -54,17 +60,20 @@ class WidgetBoundary extends Component {
 /**
  * One widget's box. Outside edit mode it is just the widget. In edit mode the widget is dimmed and inert (so a stray click does nothing),
  * with a handle to drag by and a menu, and on a phone, arrows to move it up and down.
+ * `fit` (px, the height of its grid cell): be as tall as the content needs instead of filling that cell.
  */
-const Frame = memo(function Frame({ widget, name, editing, single, menu, onMove, canUp, canDown, children, sizeText }) {
+const Frame = memo(function Frame({ widget, name, editing, single, menu, onMove, canUp, canDown, children, sizeText, fit }) {
   return (
-    <div className={cn('lt-widget group relative h-full', editing && 'lt-widget-edit')} data-editing={editing || undefined}>
+    <div className={cn('lt-widget group relative', !fit && 'h-full', editing && 'lt-widget-edit')} data-editing={editing || undefined}>
       {widget.title && (
         <p className="lt-widget-title truncate px-1 pb-1 text-xs font-semibold tracking-tight text-foreground/90">{widget.title}</p>
       )}
-      <div className={cn('h-full min-h-0', widget.title && 'h-[calc(100%-1.5rem)]')}>
+      <div className={cn(!fit && 'h-full min-h-0', !fit && widget.title && 'h-[calc(100%-1.5rem)]')}>
         <div
+          style={fit ? { maxHeight: Math.max(fit, FIT_MAX) } : undefined}
           className={cn(
-            'h-full min-h-0 overflow-y-auto overscroll-contain rounded-xl [&>*]:min-h-full',
+            'overflow-y-auto overscroll-contain',
+            !fit && 'h-full min-h-0 rounded-xl [&>*]:min-h-full',
             editing && 'pointer-events-none select-none opacity-60',
           )}
         >
@@ -175,6 +184,42 @@ export function DashboardGrid({ workspace, items, editing, menuFor, bindFor, onL
     [workspace.layouts.sm, shown],
   )
 
+  // A phone reads one card per line, so nothing has to line up with a neighbour: each card is as tall as its content, and the empty space that
+  // the saved (desktop) height left under short cards is gone, and longer ones are not cut off. Only a very long card scrolls inside.
+  const fitted = single && !editing
+  const card = ({ widget, node }, fit) => {
+    const def = widgetDef(widget.type)
+    const name = widget.title || def?.label || widget.type
+    const lg = workspace.layouts.lg.find((it) => it.i === widget.id)
+    const at = order.indexOf(widget.id)
+    return (
+      <div
+        key={widget.id}
+        data-widget={widget.type}
+        data-widget-id={widget.id}
+        data-size={sizeKeyOf(workspace, widget.id) ?? 'custom'}
+        className="min-w-0"
+        style={fit && !ready ? { height: fit } : undefined}
+        {...bindFor?.(widget)}
+      >
+        <Frame
+          widget={widget}
+          name={name}
+          editing={editing}
+          single={single}
+          menu={menuFor(widget)}
+          onMove={(by) => onMove(widget.id, by)}
+          canUp={at > 0}
+          canDown={at >= 0 && at < order.length - 1}
+          sizeText={lg ? `${lg.w}×${lg.h}` : null}
+          fit={fit}
+        >
+          {ready ? node : null}
+        </Frame>
+      </div>
+    )
+  }
+
   return (
     // react-resizable turns the edge handles 45 degrees, so their (invisible) boxes reach past the grid's right edge and widened the page on a tablet.
     // The clip sits a little outside the grid, which keeps the handles' visible parts, and stays within the page margin.
@@ -186,57 +231,36 @@ export function DashboardGrid({ workspace, items, editing, menuFor, bindFor, onL
         data-bp={bp}
         className={cn('lt-grid', editing && 'lt-grid-editing', active && 'lt-grid-active')}
       >
-        <Responsive
-          width={width}
-          layouts={layouts}
-          breakpoints={GRID.breakpoints}
-          cols={GRID.cols}
-          rowHeight={GRID.rowHeight}
-          margin={[GRID.margin, GRID.margin]}
-          containerPadding={[0, 0]}
-          isDraggable={editing && !single}
-          isResizable={editing && !single}
-          draggableHandle=".lt-drag"
-          resizeHandles={['se', 'e', 's']}
-          compactType="vertical"
-          useCSSTransforms
-          onLayoutChange={handleChange}
-          onDragStart={() => setActive(true)}
-          onDragStop={() => setActive(false)}
-          onResizeStart={() => setActive(true)}
-          onResizeStop={() => setActive(false)}
-        >
-          {items.map(({ widget, node }) => {
-            const def = widgetDef(widget.type)
-            const name = widget.title || def?.label || widget.type
-            const lg = workspace.layouts.lg.find((it) => it.i === widget.id)
-            const at = order.indexOf(widget.id)
-            return (
-              <div
-                key={widget.id}
-                data-widget={widget.type}
-                data-widget-id={widget.id}
-                data-size={sizeKeyOf(workspace, widget.id) ?? 'custom'}
-                className="min-w-0"
-                {...bindFor?.(widget)}
-              >
-                <Frame
-                  widget={widget}
-                  name={name}
-                  editing={editing}
-                  single={single}
-                  menu={menuFor(widget)}
-                  onMove={(by) => onMove(widget.id, by)}
-                  canUp={at > 0}
-                  canDown={at >= 0 && at < order.length - 1}
-                  sizeText={lg ? `${lg.w}×${lg.h}` : null}
-                >
-                  {ready ? node : null}
-                </Frame>
-              </div>
-            )
-          })}
-        </Responsive>
+        {fitted ? (
+          <div className="flex flex-col" style={{ gap: GRID.margin }}>
+            {[...items]
+              .sort((a, b) => order.indexOf(a.widget.id) - order.indexOf(b.widget.id))
+              .map((x) => card(x, cellsPx(workspace.layouts.sm?.find((it) => it.i === x.widget.id)?.h ?? 5)))}
+          </div>
+        ) : (
+          <Responsive
+            width={width}
+            layouts={layouts}
+            breakpoints={GRID.breakpoints}
+            cols={GRID.cols}
+            rowHeight={GRID.rowHeight}
+            margin={[GRID.margin, GRID.margin]}
+            containerPadding={[0, 0]}
+            isDraggable={editing && !single}
+            isResizable={editing && !single}
+            draggableHandle=".lt-drag"
+            resizeHandles={['se', 'e', 's']}
+            compactType="vertical"
+            useCSSTransforms
+            onLayoutChange={handleChange}
+            onDragStart={() => setActive(true)}
+            onDragStop={() => setActive(false)}
+            onResizeStart={() => setActive(true)}
+            onResizeStop={() => setActive(false)}
+          >
+            {items.map((x) => card(x))}
+          </Responsive>
+        )}
       </div>
     </div>
   )
