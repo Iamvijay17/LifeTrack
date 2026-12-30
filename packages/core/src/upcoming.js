@@ -1,5 +1,5 @@
 // What is coming up across modules, for the dashboard: one list instead of checking each screen.
-import { addDays, dateStrInTz, minutesToTime, timeStrInTz } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, minutesToTime, timeStrInTz } from '@lifetrack/utils'
 import { expandEvent } from './calendarRecurrence'
 import { ruleStatus, ruleTitle } from './recurring'
 
@@ -59,7 +59,7 @@ export function upcomingItems({ tasks = [], interviews = [], applications = [], 
     if (ruleStatus(r) === 'active' && r.next_date >= today && inWindow(r.next_date)) items.push({ id: r.id, kind: 'recurring', refId: r.id, title: ruleTitle(r), date: r.next_date, amount_paise: r.amount_paise, txnType: r.type })
 
   const rank = (x) => (x.overdue ? 0 : 1)
-  const all = items.sort((a, b) => rank(a) - rank(b) || a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''))
+  const all = items.sort((a, b) => rank(a) - rank(b) || compareText(a.date, b.date) || compareText(a.time ?? '', b.time ?? ''))
   return { items: all.slice(0, limit), more: Math.max(0, all.length - limit) }
 }
 

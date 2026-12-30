@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, weekday } from '@lifetrack/utils'
+import { compareText, fmtDay, weekday } from '@lifetrack/utils'
 import { bestEstimates, estimateText, MAX_ESTIMATE_REPS, personalRecords, recordText } from '@lifetrack/core/records'
 import { DAY_NAMES, dayStatus, exerciseGroups, fitnessWeek, measurementLine, offDayWorkout, planFor, sortedHistory, summarizeSets, todayHeadline, weightHistory, workoutMeta } from '@lifetrack/core/fitness'
 import { store } from '../../../src/data/client'
@@ -212,7 +212,7 @@ export default function Fitness() {
             </Card>
             <Card>
               <Txt variant="heading">Measurements</Txt>
-              {data.body_measurements.length === 0 ? <Txt muted>No measurements yet.</Txt> : [...data.body_measurements].sort((a, b) => b.measured_on.localeCompare(a.measured_on)).map((x) => (
+              {data.body_measurements.length === 0 ? <Txt muted>No measurements yet.</Txt> : [...data.body_measurements].sort((a, b) => compareText(b.measured_on, a.measured_on)).map((x) => (
                 <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Options for ${fmtDay(x.measured_on, 'd MMMM yyyy')}`} onPress={() => setMenu({ kind: 'measurement', item: x })} style={{ paddingVertical: 8, minHeight: 44 }}>
                   <Text style={{ color: colors.foreground, fontWeight: '600' }}>{fmtDay(x.measured_on, 'd MMM yyyy')}</Text>
                   <Txt variant="small" muted>{measurementLine(x) || '—'}</Txt>

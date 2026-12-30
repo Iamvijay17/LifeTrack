@@ -1,5 +1,5 @@
 // Fitness logic shared by web and mobile.
-import { addDays, eachDay, fmtDay, startOfWeek, weekday } from '@lifetrack/utils'
+import { addDays, compareNames, compareText, eachDay, fmtDay, formatNumber, startOfWeek, weekday } from '@lifetrack/utils'
 import { isImported } from './healthImport'
 import { setCountText, setsByWorkout, volume } from './workoutSets'
 
@@ -95,16 +95,16 @@ export function todayHeadline(todayWorkouts, planToday) {
 export const offDayWorkout = (status, date) => ({ workout_date: date, status, name: status === 'rest' ? 'Rest day' : 'Skipped', kind: 'other' })
 
 export function weightHistory(healthLogs, last = 40) {
-  const weights = healthLogs.filter((h) => h.weight_kg != null).sort((a, b) => a.log_date.localeCompare(b.log_date))
+  const weights = healthLogs.filter((h) => h.weight_kg != null).sort((a, b) => compareText(a.log_date, b.log_date))
   return { weights, latest: weights.at(-1) ?? null, series: weights.slice(-last).map((h) => ({ label: fmtDay(h.log_date, 'd MMM'), kg: Number(h.weight_kg) })) }
 }
 export function workoutMeta(x, sets) {
-  return `${fmtDay(x.workout_date)}${x.duration_minutes ? ` · ${x.duration_minutes} min` : ''}${sets.length ? ` · ${setCountText(sets)} · ${Math.round(volume(sets)).toLocaleString('en-IN')} kg` : ''}${x.cardio_minutes ? ` · cardio ${x.cardio_minutes} min${x.cardio_distance_km ? ` / ${x.cardio_distance_km} km` : ''}` : ''}`
+  return `${fmtDay(x.workout_date)}${x.duration_minutes ? ` · ${x.duration_minutes} min` : ''}${sets.length ? ` · ${setCountText(sets)} · ${formatNumber(Math.round(volume(sets)))} kg` : ''}${x.cardio_minutes ? ` · cardio ${x.cardio_minutes} min${x.cardio_distance_km ? ` / ${x.cardio_distance_km} km` : ''}` : ''}`
 }
 export const measurementLine = (m) => [['Chest', m.chest_cm], ['Waist', m.waist_cm], ['Hips', m.hips_cm], ['Arm', m.arm_cm], ['Thigh', m.thigh_cm], ['BF%', m.body_fat_pct]].filter(([, v]) => v != null).map(([k, v]) => `${k} ${v}`).join(' · ')
-export const sortedHistory = (workouts) => [...workouts].sort((a, b) => (b.workout_date + b.created_at).localeCompare(a.workout_date + a.created_at))
+export const sortedHistory = (workouts) => [...workouts].sort((a, b) => compareText(b.workout_date + b.created_at, a.workout_date + a.created_at))
 export function exerciseGroups(exercises) {
-  const lib = [...exercises].sort((a, b) => a.name.localeCompare(b.name))
+  const lib = [...exercises].sort((a, b) => compareNames(a.name, b.name))
   return { lib, groups: [...new Set(lib.map((e) => e.muscle_group || 'Other'))].map((g) => ({ group: g, items: lib.filter((e) => (e.muscle_group || 'Other') === g) })) }
 }
 

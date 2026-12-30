@@ -8,7 +8,7 @@
 //   reminder   an active row of `reminders`; movable (changes remind_date / remind_time)
 //   deadline   goal / milestone / follow-up / bill / revision dates: shown for context and open their module, never edited here
 // All dates are 'yyyy-MM-dd' and all minutes are minutes since local midnight in the user's timezone `tz`.
-import { addDays, diffDays, localDayMinutes, minutesToTime, timeToMinutes, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareNames, compareText, diffDays, localDayMinutes, minutesToTime, timeToMinutes, zonedToMs } from '@lifetrack/utils'
 import { calendarMarkers } from './challenges.js'
 import { expandEvent } from './calendarRecurrence.js'
 import { byPriority, isInactive, isOpen } from './tasks.js'
@@ -259,7 +259,7 @@ export function overdueItems(d, { tz, today, nowMs = Date.now() }) {
 export const unscheduledTasks = (tasks) => (tasks ?? []).filter((t) => isOpen(t) && !t.due_date).sort(byPriority)
 
 export function byStart(a, b) {
-  return a.date.localeCompare(b.date) || Number(isLaneItem(b)) - Number(isLaneItem(a)) || a.startMin - b.startMin || a.endMin - b.endMin || a.title.localeCompare(b.title)
+  return compareText(a.date, b.date) || Number(isLaneItem(b)) - Number(isLaneItem(a)) || a.startMin - b.startMin || a.endMin - b.endMin || compareNames(a.title, b.title)
 }
 
 // ------------------------------------------------------------------ filtering
@@ -490,10 +490,10 @@ export function agendaSections(items, { today, days = 30, overdue = [], tasks = 
   return {
     overdue,
     today: todays,
-    upcoming: [...upcoming.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, list]) => ({ date, items: list })),
+    upcoming: [...upcoming.entries()].sort(([a], [b]) => compareText(a, b)).map(([date, list]) => ({ date, items: list })),
     pending: unscheduledTasks(tasks),
     recurring,
-    completed: items.filter((i) => i.done && i.date >= since && i.date <= today).sort((a, b) => b.date.localeCompare(a.date) || b.startMin - a.startMin),
+    completed: items.filter((i) => i.done && i.date >= since && i.date <= today).sort((a, b) => compareText(b.date, a.date) || b.startMin - a.startMin),
   }
 }
 

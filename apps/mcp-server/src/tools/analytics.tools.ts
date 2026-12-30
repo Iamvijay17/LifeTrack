@@ -1,7 +1,7 @@
 // Time Audit, trends and comparisons. Days are the person's own calendar days, in their time zone.
 import { z } from 'zod'
 import { rangeSummary } from '@lifetrack/core/timeAudit'
-import { dailyScore } from '@lifetrack/core/score'
+import { scoresByDay } from '@lifetrack/core/score'
 import { countedMinutes } from '@lifetrack/core/learning'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { addDays, diffDays, eachDay, zonedToMs } from '@lifetrack/utils'
@@ -73,16 +73,16 @@ export const analyticsTools = [
       ])
       const health = sees(ctx, 'health') ? healthLogsWithDrinks(rawHealth, await ctx.data.rows('water_logs')) : rawHealth
       const audit = await timeData(ctx, from, to)
-      const scored = ['goals', 'habits', 'career', 'health'].every((m) => sees(ctx, m))
+      const scoreFor = ['goals', 'habits', 'career', 'health'].every((m) => sees(ctx, m))
+        ? scoresByDay({ tasks, habits, habitLogs, sessions, workouts, healthLogs: health, applications, interviews, settings: ctx.settings, tz: ctx.tz })
+        : null
       return {
         from, to,
         days: eachDay(from, to).map((date) => {
           const audited = audit.rows.find((r: any) => r.date === date)
           return {
             date,
-            score: scored
-              ? dailyScore({ date, tasks, habits, habitLogs, sessions, workouts, health: health.find((h: any) => h.log_date === date) ?? null, applications, interviews, settings: ctx.settings, tz: ctx.tz } as any).score
-              : null,
+            score: scoreFor?.(date).score ?? null,
             tasks_done: sees(ctx, 'goals') ? tasks.filter((t) => t.status === 'done' && t.due_date === date).length : null,
             habits_done: sees(ctx, 'habits') ? habitLogs.filter((l) => l.status === 'done' && l.log_date === date).length : null,
             study_minutes: sees(ctx, 'career') ? round(countedMinutes(sessions.filter((s) => s.session_date === date)), 0) : null,

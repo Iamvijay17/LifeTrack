@@ -12,7 +12,7 @@ import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useToday } from '../../hooks/useToday'
-import { habitStats } from '@lifetrack/core/habits'
+import { habitsToday } from '@lifetrack/core/habits'
 import { useTheme } from '../../providers/ThemeProvider'
 import { ApplicationForm } from '../jobs/forms'
 import { WorkoutForm } from '../fitness/forms'
@@ -23,7 +23,7 @@ import { TaskForm } from '../planner/TaskForm'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { SelectField } from '../../ui/controls'
 import { Button, Txt } from '../../ui'
-import type { HabitStat } from '../../lib/coreTypes'
+import type { HabitToday } from '../../lib/coreTypes'
 import { useHabitRows } from '../habits/useHabitRows'
 
 export type QuickKind = (typeof QUICK_KINDS)[number]['kind']
@@ -53,7 +53,7 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
   const { data, loading, error } = useTables('habits', 'habit_logs')
   const habits = useHabitRows(data.habits)
   const [toggle, pending] = useAction((id: string, done: boolean) => api.setHabitStatus(id, today, done ? null : 'done'))
-  const list = (habitStats(habits, data.habit_logs, today, settings.week_starts_on) as HabitStat[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
+  const list = (habitsToday(habits, data.habit_logs, today, settings.week_starts_on) as HabitToday[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
   return (
     <Sheet visible title="Complete habits" onClose={onClose}>
       <Txt muted>Tap to check in for today.</Txt>

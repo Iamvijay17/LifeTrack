@@ -7,7 +7,7 @@ import { afterFire } from '@lifetrack/core/reminders'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
-import { useHabits } from '@/features/habits/useHabits'
+import { useHabitRows } from '@/features/habits/useHabits'
 import { TodayCard } from '@/features/overview/TodayCard'
 import { useQuick } from '@/features/quick/QuickActions'
 import { LockedModulesNotice } from '@/features/security/ModuleUnlock'
@@ -40,7 +40,7 @@ export default function TodayPage() {
   const { rows: events } = useTable('calendar_events')
   const { rows: exceptions } = useTable('calendar_event_exceptions')
   const { rows: recurringRules } = useTable('recurring_rules')
-  const { habits, logs: habitLogs, loading: habitsLoading, error: habitsError } = useHabits(today, weekStartsOn)
+  const { habits, logs: habitLogs, loading: habitsLoading, error: habitsError } = useHabitRows()
 
   // A locked module's rows never reach the list.
   const open = (table, rows) => (tableClosed(closed, table) ? [] : rows)

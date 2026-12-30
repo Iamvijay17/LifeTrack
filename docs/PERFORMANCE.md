@@ -11,6 +11,9 @@ Numbers here come from existing audits and from measuring the committed `apps/we
 | No page waits for the chart library, the form library or the dashboard grid: it shows its text and numbers and fetches them on demand. `lazyFile(load)` gives `part(name, placeholder)` for what is on the page and `dialog(name)` for what opens later (fetched as soon as the page is up). Only `/settings`, which is nothing but forms, imports them. A unit test follows the imports of every page | `lib/lazyFile.jsx`, `tests/pageWeight.test.js` |
 | Three shared files (entry, frame, icons) instead of about eighty small ones; the shared packages are marked free of side effects, so the entry holds only what it uses | `scripts/first-load.js`, `vite.config.js` |
 | Signed in, the browser asks for the frame and the opened page's files together with the entry, not one after the other. A new page needs a line in `PAGE_FILES` (a unit test compares it with the routes) | `scripts/first-load.js`, `public/theme-init.js` |
+| The connection to the database is opened from the page's head, while the app's files are still on their way (`preconnect`, production builds only) | `scripts/first-load.js` |
+| The operations on the calendar, recovery, challenges, time audit and life map are files of their own, so a page brings only its own | `services/<area>Api.js`, `packages/data/src` |
+| A banner comes with the next page or tab, not above the page in use | `slotOpen` in `packages/core/src/banners.js` |
 | Reminders, automations, the notification drawer, the sync window, the tours, the palette's list, setup and banners load once the page is on screen. A failed download is tried again: the files are fetched first and imported when all are here, because Chrome never repeats a failed `import()` | `components/layout/AfterFirstPaint.jsx`, `useAfterFirstPaint.js`, `lib/arrived.js` |
 | On a first visit the service worker starts its downloads 4 s after the page has loaded; an installed one is untouched | `src/main.jsx`, `lib/whenSettled.js` |
 | Motion engine in its own chunk (`LazyMotion`, `m.*`) | `components/motion/primitives.jsx` |
@@ -54,8 +57,27 @@ The same lab, 2.9.69 against the build after it, median of 3 visits, in turns:
 The heading of Finance, Sleep & Health and Food & Nutrition no longer waits for the charts, which fill their place a moment later. What a page downloads in all is the same, except for `/nutrition` (745 → 641 KB): the point is the order.
 What a page needs on top of the shared files before it can show itself (gzip): Finance 217 → 54 KB, Health 215 → 65, Nutrition 236 → 72, Fitness 206 → 53, Jobs 192 → 47, Learning 187 → 44, Reports 144 → 43, Analytics 118 → 15, Notes 90 → 9.
 
-The target of 2.5 s is met in this lab, just. **The production build is about 41 KB heavier**, because it has the Supabase client instead of the local backend, and it waits for the server's answer about the app lock: at this speed that is some 0.2 s more, which is not measured.
-In production the entry is 241 KB (248 before) and the frame 33 KB (51 before). Going much lower needs a first screen drawn by the server.
+The target of 2.5 s is met in this lab, just. Going much lower needs a first screen drawn by the server. These are local-mode builds: the production build is about 41 KB heavier (the Supabase client instead of the local backend) and waits for the server's answer about the app lock. The next part
+measures that one.
+
+### The production build: an earlier connection, smaller pages, a page that stays still (Dec 31 2026)
+
+Another lab: the **production build**, signed in with a made-up account, HTTPS and HTTP/2 to the files and to a stand-in for the server, where finding, connecting and asking each take their round trips. Slow phone: 150 ms round trip, 200,000 bytes/s, 4x CPU slowdown. 2.9.70 against the build after it,
+median of 5 visits each, in turns. It needs the full Chromium with a profile on disk: a private window, which is what Playwright opens by default, never connects early.
+
+| `/today` on a slow phone | before | now |
+| --- | --- | --- |
+| First visit: the lock question is answered | 2.87 s | 2.70 s |
+| First visit: title | 3.28 s | 3.11 s |
+| The next morning: the lock question is answered | 1.34 s | 1.19 s |
+| The next morning: title | 1.54 s | 1.38 s |
+
+On a usual connection (60 ms, 1.5 MB/s, 2x slowdown; one visit each) the title is there after 0.80-0.84 s. With a banner to show, the layout shift of `/today` went from 0.135 to 0.000 and that of `/finance` from 0.024 to 0.000.
+
+What a page downloads of its own (gzip KB): `/` 107 → 83, `/today` 46 → 21, `/planner` 48 → 37, `/calendar` 59 → 44, `/finance` 59 → 29, `/health` 69 → 39, `/nutrition` 76 → 46, `/fitness` 58 → 27, `/habits` 53 → 25, `/goals` 43 → 15, `/learning` 49 → 19, `/jobs` 51 → 21, `/time` 84 → 55,
+`/notifications` 61 → 31. Shared by all: entry 241, frame 42 and the motion engine 32. A unit test holds what a page may weigh (`tests/pageWeight.test.js`).
+
+What is left on a slow phone: the main thread is blocked for about 0.5 s on a first visit.
 
 Traps:
 
@@ -75,6 +97,31 @@ Measure again (give an old and a new build together, on a quiet machine): `node 
 - **Write path.** One request per write; multi-row operations are single RPCs. Burst refetches are debounced (250 ms).
 - **Lists.** Long web lists render a page at a time with "Show more" (`useShowMore`, default step 50; Notes and Job applications use 40). The mobile Planner uses a `SectionList`/`FlatList`; I found no windowing code in the web Planner, and the later UX audit (finding P3 in [UX_AUDIT.md](UX_AUDIT.md)) confirms that the Phase 8A statement that the planner is virtualised is wrong. Finance, Fitness history and Health history are paged/capped per the audit.
 - **Search.** Food search runs over ≈ 300 foods in memory with per-food cached indexes (`WeakMap`) and a bounded edit distance; global search scans the loaded tables on the device.
+
+### Working things out from years of data (Dec 31 2026)
+
+Home, the widget, the Dashboard, Analytics and the reports read the whole history every time something is ticked. How long that takes, for a made-up person who logs everything (two years: 3,650 tasks, 5,864 check-ins, 2,190 transactions, 2,920 foods), in Node without its compiler (`--jitless`),
+which is nearer to the phone's engine than a browser is. **Not measured on a phone.**
+
+| Median, two years of data | before | now |
+| --- | --- | --- |
+| Everything on the phone's Home, after each change | 112 ms | 21 ms |
+| Habit streaks and percentages | 36 ms | 8 ms |
+| Habit heatmap | 31 ms | 1 ms |
+| Life Score of 30 days | 83 ms | 3 ms |
+| The Today list | 50 ms | 4 ms |
+| Report of a year | 697 ms | 41 ms |
+| Analytics of a year | 44 ms | 18 ms |
+
+The answers are the same: 23,520 of them, for 160 made-up people in 8 time zones, were compared between the old and the new code. How often one calculation of Home asks the platform's own library, `Intl` and `localeCompare`: 70,637 times before, 4 now (about 100 the first time). On Android each of these leaves JavaScript, and Hermes builds a new comparer in Java for every single
+`localeCompare`.
+
+The rules behind it:
+
+- `compareText` for dates, times, timestamps and ids, `compareNames` for names, never `localeCompare` (a test and the phone's lint rule hold it). `formatNumber` and `clockInTz` instead of `toLocaleString` and a new formatter.
+- `groupBy` once, then look a day up; no `rows.filter(date)` inside a loop over days. `scoresByDay(rows)` for more than one day's Life Score, `habitsToday` where nobody needs the streaks (`useHabitRows` on the web).
+- A calendar day is taken apart once and kept (`dates.ts`), and so is a time zone's distance from UTC for a week in which it does not change.
+- `packages/core/tests/yearsOfData.test.js` counts the questions for three months and for three years of data.
 
 ## 3. Rendering and animation
 

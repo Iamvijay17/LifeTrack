@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { sleepEdit } from '@lifetrack/core/formChanges'
 import { DEBT_NOTE, SESSION_KINDS, sessionLabel, sleepDebt, validateSession } from '@lifetrack/core/healthWellness'
-import { fmtDay, fmtDuration, fmtTimeOfDay, sleepMinutes } from '@lifetrack/utils'
+import { compareText, fmtDay, fmtDuration, fmtTimeOfDay, sleepMinutes } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
@@ -54,7 +54,7 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: RowOf<'health_log
       </Card>
       <Card>
         <Txt variant="heading">Naps and other sleep</Txt>
-        {sessions.length === 0 ? <Txt muted>No naps logged.</Txt> : [...sessions].sort((a, b) => `${b.log_date}${b.start_time}`.localeCompare(`${a.log_date}${a.start_time}`)).slice(0, 30).map((s) => (
+        {sessions.length === 0 ? <Txt muted>No naps logged.</Txt> : [...sessions].sort((a, b) => compareText(`${b.log_date}${b.start_time}`, `${a.log_date}${a.start_time}`)).slice(0, 30).map((s) => (
           <View key={s.id} style={{ paddingVertical: 8, gap: 6 }}>
             <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(s.log_date, 'EEE, d MMM')} · {sessionLabel(s.kind)}</Text>
             <Txt variant="small" muted>{fmtTimeOfDay(s.start_time)}–{fmtTimeOfDay(s.end_time)} · {fmtDuration(s.duration_minutes)}{isImportedSession(s) ? ' · Health Connect' : ''}{s.notes ? ` · ${s.notes}` : ''}</Txt>

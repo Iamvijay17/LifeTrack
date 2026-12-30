@@ -48,7 +48,7 @@ vi.mock('@/hooks/store', () => ({
   }),
   useTable: (t) => ({ rows: t === 'recurring_rules' ? [bill] : [] }),
 }))
-vi.mock('@/features/habits/useHabits', () => ({ useHabits: () => ({ habits: [], logs: [], loading: false, error: null }) }))
+vi.mock('@/features/habits/useHabits', () => ({ useHabitRows: () => ({ habits: [], logs: [], loading: false, error: null }) }))
 vi.mock('@/hooks/useSettings', () => ({
   useSettings: () => ({ settings: { timezone: 'Asia/Kolkata', week_starts_on: 1, currency: 'INR', workout_plan: {} } }),
 }))

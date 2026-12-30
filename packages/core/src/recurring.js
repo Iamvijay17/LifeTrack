@@ -1,5 +1,5 @@
 // Recurring transactions: when a rule falls due and what posting it changes. No I/O; api.postDueRecurring does the writing.
-import { addDays, addMonths, fmtDay, monthEnd } from '@lifetrack/utils'
+import { addDays, addMonths, compareText, fmtDay, monthEnd } from '@lifetrack/utils'
 
 export const FREQUENCIES = [
   { value: 'daily', label: 'Daily' },
@@ -86,4 +86,4 @@ export function ruleSchedule(rule) {
 /** Running rules first, soonest first, then paused, then ended. */
 const STATUS_ORDER = { active: 0, paused: 1, ended: 2 }
 /** @template T @param {T[]} rules @returns {T[]} */
-export const sortRules = (rules) => [...rules].sort((a, b) => STATUS_ORDER[ruleStatus(a)] - STATUS_ORDER[ruleStatus(b)] || a.next_date.localeCompare(b.next_date))
+export const sortRules = (rules) => [...rules].sort((a, b) => STATUS_ORDER[ruleStatus(a)] - STATUS_ORDER[ruleStatus(b)] || compareText(a.next_date, b.next_date))

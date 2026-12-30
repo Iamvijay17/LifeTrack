@@ -12,7 +12,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { setHabitStatus, setTaskStatus } from '@/services/api'
 import { activeDates, dailyProgress } from '@/domain/progress'
-import { dailyScore } from '@/domain/score'
+import { scoresByDay } from '@/domain/score'
 import { activeDayStreak } from '@/domain/streaks'
 import { dashboardGoals, greetingFor, recentActivity, todayHeadlines } from '@/domain/dashboard'
 import { dayStatus } from '@/domain/nutrition'
@@ -210,29 +210,10 @@ function Overview() {
   )
   // Every score on the page (today, the 7 and 30 day Life Scores, the trend charts) is rolled up from the same per-day results, each worked
   // out once per change of data and then kept, so switching a period or range never recomputes a day.
-  const scoreFor = useMemo(() => {
-    const cache = new Map()
-    return (date) => {
-      if (!cache.has(date))
-        cache.set(
-          date,
-          dailyScore({
-            date,
-            tasks,
-            habits,
-            habitLogs,
-            sessions,
-            workouts,
-            health: healthLogs.find((h) => h.log_date === date) ?? null,
-            applications,
-            interviews,
-            settings,
-            tz,
-          }),
-        )
-      return cache.get(date)
-    }
-  }, [tasks, habits, habitLogs, sessions, workouts, healthLogs, applications, interviews, settings, tz])
+  const scoreFor = useMemo(
+    () => scoresByDay({ tasks, habits, habitLogs, sessions, workouts, healthLogs, applications, interviews, settings, tz }),
+    [tasks, habits, habitLogs, sessions, workouts, healthLogs, applications, interviews, settings, tz],
+  )
   const score = useMemo(() => scoreFor(today), [scoreFor, today])
   const weekLife = useMemo(() => lifeScore(scoreFor, today, 7), [scoreFor, today])
   const hasWidget = (type) => active.widgets.some((w) => w.type === type && !w.hidden)
@@ -375,10 +356,7 @@ function Overview() {
     [workouts, healthLogs, settings, today, weekStartsOn, nutrition],
   )
   const sleep = useMemo(() => sleepSnapshot({ healthLogs, settings, today }), [healthLogs, settings, today])
-  const habitsSnap = useMemo(
-    () => habitsSnapshot({ habits, habitLogs, today, weekStartsOn, agenda }),
-    [habits, habitLogs, today, weekStartsOn, agenda],
-  )
+  const habitsSnap = useMemo(() => habitsSnapshot({ stats: habitStats, agenda }), [habitStats, agenda])
   const kpis = useMemo(() => {
     const overdueRow = upcoming.items.some((i) => i.kind === 'overdue') ? 1 : 0 // the list folds every overdue task into one row
     return {

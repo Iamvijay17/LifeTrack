@@ -1,5 +1,7 @@
 // Notes & journal logic shared by web and mobile. Markdown is parsed to plain data here; each platform renders it
 // with its own UI components (never raw HTML), so note content can't inject markup.
+import { compareText } from '@lifetrack/utils'
+
 export { parseTags } from '@lifetrack/utils'
 
 export const NOTE_CATEGORIES = ['General', 'Learning', 'Career', 'Ideas', 'Health', 'Finance', 'Personal']
@@ -75,7 +77,7 @@ export function filterNotes(notes, { q = '', category = '', tag = '' } = {}) {
   const s = q.trim().toLowerCase()
   return notes
     .filter((n) => (!category || n.category === category) && (!tag || (n.tags ?? []).includes(tag)) && (!s || `${n.title} ${n.body} ${(n.tags ?? []).join(' ')}`.toLowerCase().includes(s)))
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated_at.localeCompare(a.updated_at))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || compareText(b.updated_at, a.updated_at))
 }
 /** Plain-text preview of a Markdown body for list cards. */
 export const notePreview = (body) => body.replace(/[#*`>\-\[\]]/g, '').trim()

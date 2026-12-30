@@ -2,7 +2,7 @@
 // Events are `calendar_events` rows; tasks, interviews and reminders keep living in their own tables and are only rescheduled from the calendar.
 // Editing a repeating event comes in three scopes: 'this' (one occurrence: an override row in calendar_event_exceptions), 'following' (the series is cut
 // at that occurrence and a new one continues from it) and 'all'. Multi-row scopes undo what they did if a later step fails, like saveWorkout.
-import { uid, localDayMinutes, diffDays } from '@lifetrack/utils'
+import { compareText, diffDays, localDayMinutes, uid } from '@lifetrack/utils'
 import { carryOccurrence, exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftRule, shiftSeries } from '@lifetrack/core/calendarRecurrence'
 import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
 import { AppError } from './errors'
@@ -35,7 +35,7 @@ export function createCalendarApi(store, { addRow, raiseNotification }) {
   async function carryExceptions(exceptions, before, after, cut) {
     const moves = exceptions
       .map((x) => ({ x, to: carryOccurrence(before, after, cut, x.occurrence_date) }))
-      .sort((a, b) => a.x.occurrence_date.localeCompare(b.x.occurrence_date))
+      .sort((a, b) => compareText(a.x.occurrence_date, b.x.occurrence_date))
     const gone = moves.filter((m) => !m.to).map((m) => m.x.id)
     if (gone.length) await store.removeMany('calendar_event_exceptions', gone)
     // The database allows one edit per occurrence, so a day has to be free before the next edit takes it.

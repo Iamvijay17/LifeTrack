@@ -3,7 +3,7 @@ import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStar
 import { habitStats } from './habits'
 import { activeDates, dailyProgress } from './progress'
 import { addedCardioSteps, gymStatus, planValue, stepsForDay } from './fitness'
-import { averageScore, dailyScore } from './score'
+import { averageScore, scoresByDay } from './score'
 import { goalList, goalRows, visibleGoals } from './goals'
 import { appliedInWeek } from './jobs'
 import { budgetForMonth, summarize } from './finance'
@@ -146,41 +146,39 @@ export function recentActivity(
   { tasks, sessions, workouts, transactions, history, applications, habitLogs, habits, healthLogs = [], currency },
   limit = 8,
 ) {
-  const items = []
-  for (const t of tasks)
-    if (t.status === 'done' && t.completed_at) items.push({ at: t.completed_at, kind: 'task', text: `Completed “${t.title}”` })
+  // Everything ever done passes by here and only the newest few are shown, so only those are kept on the way, and only those are put into words.
+  const newest = []
+  const pass = (at, kind, text) => {
+    let place = newest.length
+    while (place > 0 && newest[place - 1].at < at) place-- // of two at the same moment, the one that came first stays ahead
+    if (place >= limit) return
+    newest.splice(place, 0, { at, kind, text })
+    if (newest.length > limit) newest.pop()
+  }
+  const appOf = new Map(applications.map((x) => [x.id, x]))
+  const habitOf = new Map(habits.map((x) => [x.id, x]))
+  for (const t of tasks) if (t.status === 'done' && t.completed_at) pass(t.completed_at, 'task', () => `Completed “${t.title}”`)
   for (const s of sessions)
     if (s.status === 'completed' && s.ended_at)
-      items.push({
-        at: s.ended_at,
-        kind: 'study',
-        text: `Studied ${fmtDuration(s.duration_seconds / 60)}${s.problems_solved ? ` · ${s.problems_solved} problems` : ''}`,
-      })
-  for (const x of workouts) if (x.status === 'completed') items.push({ at: x.created_at, kind: 'workout', text: `Workout: ${x.name}` })
+      pass(s.ended_at, 'study', () => `Studied ${fmtDuration(s.duration_seconds / 60)}${s.problems_solved ? ` · ${s.problems_solved} problems` : ''}`)
+  for (const x of workouts) if (x.status === 'completed') pass(x.created_at, 'workout', () => `Workout: ${x.name}`)
   for (const t of transactions)
-    items.push({
-      at: t.created_at,
-      kind: 'money',
-      text: `${t.type === 'income' ? 'Income' : t.type === 'savings' ? 'Saved' : 'Spent'} ${formatMoney(t.amount_paise, currency)} · ${t.category}`,
-    })
+    pass(
+      t.created_at,
+      'money',
+      () => `${t.type === 'income' ? 'Income' : t.type === 'savings' ? 'Saved' : 'Spent'} ${formatMoney(t.amount_paise, currency)} · ${t.category}`,
+    )
   for (const h of history) {
-    const app = applications.find((x) => x.id === h.application_id)
-    if (app)
-      items.push({
-        at: h.changed_at,
-        kind: 'job',
-        text: `${app.company}: ${h.from_status ? `${h.from_status} → ` : 'added as '}${h.to_status}`,
-      })
+    const app = appOf.get(h.application_id)
+    if (app) pass(h.changed_at, 'job', () => `${app.company}: ${h.from_status ? `${h.from_status} → ` : 'added as '}${h.to_status}`)
   }
-  for (const l of habitLogs)
-    if (l.status === 'done') {
-      const habit = habits.find((x) => x.id === l.habit_id)
-      if (habit) items.push({ at: l.updated_at ?? l.created_at, kind: 'habit', text: `Checked in: ${habit.name}` })
-    }
+  for (const l of habitLogs) {
+    const habit = l.status === 'done' && habitOf.get(l.habit_id)
+    if (habit) pass(l.updated_at ?? l.created_at, 'habit', () => `Checked in: ${habit.name}`)
+  }
   // Only nights that were actually recorded: a day with just water or steps is not a sleep entry.
-  for (const h of healthLogs)
-    if (h.sleep_minutes != null && h.created_at) items.push({ at: h.created_at, kind: 'sleep', text: `Logged sleep · ${fmtDuration(h.sleep_minutes)}` })
-  return items.sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit)
+  for (const h of healthLogs) if (h.sleep_minutes != null && h.created_at) pass(h.created_at, 'sleep', () => `Logged sleep · ${fmtDuration(h.sleep_minutes)}`)
+  return newest.map(({ at, kind, text }) => ({ at, kind, text: text() }))
 }
 
 /**
@@ -193,7 +191,7 @@ export function dashboardData(d, { settings, today, tz = settings.timezone, nowM
   const events = eventsNear(d.events, d.exceptions, today, addDays(today, 7)) // the week Upcoming looks ahead
   const healthOn = (date) => d.healthLogs.find((h) => h.log_date === date) ?? null
   const progressFor = (date) => dailyProgress({ date, tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, sessions: d.studySessions, workouts: d.workouts, health: healthOn(date) ?? undefined, settings })
-  const scoreFor = (date) => dailyScore({ date, tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, sessions: d.studySessions, workouts: d.workouts, health: healthOn(date), applications: d.applications, interviews: d.interviews, settings, tz })
+  const scoreFor = scoresByDay({ tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, sessions: d.studySessions, workouts: d.workouts, healthLogs: d.healthLogs, applications: d.applications, interviews: d.interviews, settings, tz })
 
   const weekStart = startOfWeek(today, w)
   const weekScores = weekScoreSeries(scoreFor, weekStart, today)

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, formatMoney, monthStart, paiseToInput } from '@lifetrack/utils'
+import { compareNames, fmtDay, formatMoney, monthStart, paiseToInput } from '@lifetrack/utils'
 import { chartPalette } from '@lifetrack/design-tokens'
 import { isBill } from '@lifetrack/core/bills'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
@@ -106,7 +106,7 @@ export default function Finance() {
   const sheetBudget = budgetForMonth(data.budgets, sheetMonth, settings.monthly_budget_paise)
   const sum = stats
   const breakdown = stats.categories
-  const categories = useMemo(() => [...new Set<string>([...periodTx.map((t) => t.category), ...filters.categories])].sort((a, b) => a.localeCompare(b)), [periodTx, filters.categories])
+  const categories = useMemo(() => [...new Set<string>([...periodTx.map((t) => t.category), ...filters.categories])].sort(compareNames), [periodTx, filters.categories])
   const showDate = resolved.from.slice(0, 4) !== resolved.to.slice(0, 4) ? 'EEE, d MMM yyyy' : 'EEE, d MMM'
   const noun = stats.basis === 'expense' ? 'spending' : stats.basis
   // At most 16 bars fit a phone: neighbouring days are added together, never skipped.

@@ -1,5 +1,6 @@
 // Pure logic for the Free Exercise DB catalog (apps/web/public/exercises/catalog.json): search, filters, matching a
 // user's own exercise to a catalog entry, and turning a catalog entry into a library row. No React, no network.
+import { compareNames } from '@lifetrack/utils'
 
 /** The eight browse categories, in display order. Derived from each exercise's primary muscle (Cardio: dataset category). */
 export const CATALOG_CATEGORIES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Abs', 'Cardio']
@@ -92,14 +93,14 @@ export function searchCatalog(exercises, { query = '', category, equipment, leve
     }
     scored.push([score, e])
   }
-  return scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name)).map(([, e]) => e)
+  return scored.sort((a, b) => b[0] - a[0] || compareNames(a[1].name, b[1].name)).map(([, e]) => e)
 }
 
 /** Distinct values of a field, most common first: facetValues(list, 'equipment') -> [['Barbell', 170], ...]. */
 export function facetValues(exercises, field) {
   const n = new Map()
   for (const e of exercises) n.set(e[field], (n.get(e[field]) ?? 0) + 1)
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || compareNames(a[0], b[0]))
 }
 
 /** How many exercises each category holds under the other filters (so chips show what a click would give). */

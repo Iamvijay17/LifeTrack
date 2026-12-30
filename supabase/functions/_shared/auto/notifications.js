@@ -8,7 +8,7 @@
 //   snoozed    hidden until `snoozed_until`, then it is in the inbox again (as unread).
 //   dismissed  out of the inbox; it stays in the History until it is deleted.
 //   unread     in the inbox and `read_at` is empty. A hidden notification never counts toward the badge.
-import { addDays, localDayMinutes, minutesToTime, timeToMinutes, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, localDayMinutes, minutesToTime, timeToMinutes, weekday, zonedToMs } from '@lifetrack/utils'
 
 // ---------------------------------------------------------------- priorities
 export const PRIORITIES = [
@@ -220,7 +220,7 @@ export function filterNotifications(list, f = {}, nowMs = Date.now()) {
  * @returns {T[]}
  */
 export function sortNotifications(list, sort = 'newest', nowMs = Date.now()) {
-  const newest = (a, b) => arrivedMs(b, nowMs) - arrivedMs(a, nowMs) || String(b.id).localeCompare(String(a.id))
+  const newest = (a, b) => arrivedMs(b, nowMs) - arrivedMs(a, nowMs) || compareText(String(b.id), String(a.id))
   return [...list].sort(sort === 'priority' ? (a, b) => priorityRank(b.priority) - priorityRank(a.priority) || newest(a, b) : newest)
 }
 /**

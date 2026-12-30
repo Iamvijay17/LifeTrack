@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Alert, ScrollView, Text, Vibration, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
-import { fmtDay, fmtDuration, fmtTimeOfDay, plural, timeStrInTz } from '@lifetrack/utils'
+import { compareText, fmtDay, fmtDuration, fmtTimeOfDay, plural, timeStrInTz } from '@lifetrack/utils'
 import { completedCount, dailyFocus, fmtClock, focusMinutes, nextBreak, PRESETS, weekRange } from '@lifetrack/core/focus'
 import { FOCUS_MODE_LABEL, focusMinutesFor, focusRecord, focusSessionName, isValidFocusMinutes, parseFocusTarget } from '@lifetrack/core/focusTimer'
 import { api, store } from '../../../src/data/client'
@@ -140,7 +140,7 @@ export default function Focus() {
           <Card><Txt variant="heading">Weekly focus (minutes)</Txt><BarChart data={week} summary={`Focus minutes this week: ${week.map((d) => `${d.label} ${d.value}`).join(', ')}`} /></Card>
           <Card>
             <Txt variant="heading">Today&apos;s sessions</Txt>
-            {todays.length === 0 ? <EmptyState title="No focus sessions yet today" description="Start a 25-minute block — short, distraction-free work adds up." /> : [...todays].sort((a, b) => b.started_at.localeCompare(a.started_at)).map((s) => {
+            {todays.length === 0 ? <EmptyState title="No focus sessions yet today" description="Start a 25-minute block — short, distraction-free work adds up." /> : [...todays].sort((a, b) => compareText(b.started_at, a.started_at)).map((s) => {
               const name = focusSessionName(s, data.tasks, data.learning_topics)
               return (
                 <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>

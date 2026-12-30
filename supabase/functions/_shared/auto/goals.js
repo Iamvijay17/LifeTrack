@@ -1,4 +1,5 @@
 // GENERATED from packages/core/src/goals.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
+import { compareText } from '@lifetrack/utils'
 import { goalMinutes } from './learning.js'
 
 export const GOAL_CATEGORIES = ['Learning', 'Career', 'Fitness', 'Health', 'Finance', 'Personal']
@@ -31,7 +32,7 @@ export const periodLabel = (p) => PERIODS.find((x) => x.value === p)?.label ?? p
 export const goalSourceLabel = (p) =>
   p.source === 'milestones' ? `${p.done}/${p.total} milestones` : p.source === 'study' ? 'Study time' : p.source === 'completed' ? 'Completed' : 'Manual progress'
 /** @type {<T>(ms: T[]) => T[]} */
-export const sortMilestones = (ms) => [...ms].sort((/** @type {any} */ a, /** @type {any} */ b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
+export const sortMilestones = (ms) => [...ms].sort((/** @type {any} */ a, /** @type {any} */ b) => a.position - b.position || compareText(a.created_at, b.created_at))
 /** Position for a new milestone: after the highest existing one (so deletions never cause duplicate positions). */
 export const nextMilestonePosition = (ms) => ms.reduce((max, m) => Math.max(max, m.position ?? 0), -1) + 1
 /** @template T @param {string} goalId @param {T[]} milestones @returns {T[]} */
@@ -58,7 +59,7 @@ export const goalRows = (goals, milestones, sessions) =>
 export function visibleGoals(rows, { tab = 'active', period = '' } = {}) {
   return rows
     .filter(({ goal }) => (tab === 'active' ? goal.status === 'active' : goal.status !== 'active') && (!period || goal.period === period))
-    .sort((a, b) => (a.goal.due_date ?? '9999').localeCompare(b.goal.due_date ?? '9999'))
+    .sort((a, b) => compareText(a.goal.due_date ?? '9999', b.goal.due_date ?? '9999'))
 }
 
 /**

@@ -5,7 +5,7 @@
 //     `0` means "recorded, and the real answer is zero". They are never mixed up.
 //   * The future is never counted, and a half-finished period is compared with the same number of days of the
 //     previous one, so a month in progress is not "down" against a finished month.
-import { addDays, addMonths, dateStrInTz, diffDays, eachDay, fmtDay, monthEnd, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
+import { addDays, addMonths, compareText, dateStrInTz, diffDays, eachDay, fmtDay, groupBy, monthEnd, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
 import { goalPercent } from './goals.js'
 import { funnel } from './jobs.js'
 import { categoryBreakdown } from './finance.js'
@@ -185,18 +185,6 @@ const seconds = (s) => s.duration_seconds ?? 0
 const workoutMinutes = (w) => w.duration_minutes ?? w.cardio_minutes ?? 0
 const bucketUnit = (days) => (days <= 31 ? 'day' : days <= 120 ? 'week' : 'month')
 
-function groupBy(rows, keyOf) {
-  const m = new Map()
-  for (const r of rows) {
-    const k = keyOf(r)
-    if (k == null) continue
-    const list = m.get(k)
-    if (list) list.push(r)
-    else m.set(k, [r])
-  }
-  return m
-}
-
 /**
  * Every metric for one range, from cleaned data. The range is cut at today. A module whose first record is after the
  * (cut) range ends has `available: false` and all its metrics are null: that period predates the data.
@@ -332,7 +320,7 @@ export function periodMetrics(d, range, ctx, { series = true } = {}) {
     volumeByName.set(e.exercise_name, (volumeByName.get(e.exercise_name) ?? 0) + (e.reps ?? 0) * Number(e.weight_kg ?? 0))
   const weights = health
     .filter((h) => h.weight_kg != null)
-    .sort((a, b) => a.log_date.localeCompare(b.log_date))
+    .sort((a, b) => compareText(a.log_date, b.log_date))
     .map((h) => ({ date: h.log_date, kg: Number(h.weight_kg) }))
   const kinds = new Map()
   for (const w of doneWorkouts) kinds.set(w.kind ?? 'other', (kinds.get(w.kind ?? 'other') ?? 0) + 1)

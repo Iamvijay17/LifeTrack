@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
+import { habitsToday } from '@lifetrack/core/habits'
 import { Dialog } from '@/components/ui/dialog'
-import { useHabits } from '@/features/habits/useHabits'
+import { useHabitRows } from '@/features/habits/useHabits'
 import { useToday } from '@/hooks/useToday'
 import { useSettings } from '@/hooks/useSettings'
 import { useAction } from '@/hooks/useAction'
@@ -12,9 +13,9 @@ import { Strike } from '@/components/shared/Strike'
 export function HabitQuick({ onClose }) {
   const today = useToday()
   const { settings } = useSettings()
-  const { stats, loading } = useHabits(today, settings.week_starts_on)
+  const { habits, logs, loading } = useHabitRows()
   const [toggle, pending] = useAction((id, done) => setHabitStatus(id, today, done ? null : 'done'))
-  const list = stats.filter((s) => !s.habit.archived_at && (s.due || s.today))
+  const list = habitsToday(habits, logs, today, settings.week_starts_on).filter((s) => !s.habit.archived_at && (s.due || s.today))
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title="Complete habits" description="Tap to check in for today.">
       {loading ? (

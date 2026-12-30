@@ -9,7 +9,7 @@
 //   * TRACKED time is what was logged. UNTRACKED time is the rest of the day so far. It is never called wasted, never counted as
 //     "non-productive", and never guessed: it is shown on its own, and a day with nothing logged says "nothing logged", not "0 productive".
 //   * A comparison needs data on BOTH sides. A period with no entries at all is "not available", not zero.
-import { addDays, dateStrInTz, eachDay, zonedToMs } from '@lifetrack/utils'
+import { addDays, clockInTz, dateStrInTz, eachDay, zonedToMs } from '@lifetrack/utils'
 
 const MIN = 60_000
 export const MAX_ENTRY_MINUTES = 24 * 60
@@ -108,11 +108,7 @@ export function timesFromForm(original, form, tz) {
 
 /** Splits an entry back into the local date and times a form shows. */
 export function localParts(e, tz) {
-  const part = (ms) => {
-    const f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
-    return f
-  }
-  return { date: dateStrInTz(startMs(e), tz), startTime: part(startMs(e)), endTime: e.end_at ? part(Date.parse(e.end_at)) : '', endDate: e.end_at ? dateStrInTz(Date.parse(e.end_at), tz) : '' }
+  return { date: dateStrInTz(startMs(e), tz), startTime: clockInTz(startMs(e), tz), endTime: e.end_at ? clockInTz(e.end_at, tz) : '', endDate: e.end_at ? dateStrInTz(Date.parse(e.end_at), tz) : '' }
 }
 
 // ----------------------------------------------------------------------------------------------------------------- days
@@ -199,8 +195,7 @@ export function fitToFreeTime(entries, cand, nowMs) {
 /** A readable sentence about a clash, for the form: "That overlaps Work (09:00 to 11:30)." */
 export function overlapMessage(overlaps, index, tz, nowMs) {
   if (!overlaps.length) return ''
-  const t = (ms) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
-  const one = (o) => `${categoryOf(index, entryKey(o)).label} (${t(startMs(o))} to ${o.end_at ? t(Date.parse(o.end_at)) : 'now'})`
+  const one = (o) => `${categoryOf(index, entryKey(o)).label} (${clockInTz(startMs(o), tz)} to ${o.end_at ? clockInTz(o.end_at, tz) : 'now'})`
   return overlaps.length === 1 ? `That time is already logged as ${one(overlaps[0])}.` : `That time is already logged: ${overlaps.slice(0, 3).map(one).join(', ')}${overlaps.length > 3 ? ` and ${overlaps.length - 3} more` : ''}.`
 }
 

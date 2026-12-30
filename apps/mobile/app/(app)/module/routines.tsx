@@ -3,7 +3,7 @@ import { ScrollView, Switch, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { isScheduleTrigger, triggerNode, triggerSummary, validateWorkflow, fromTemplate, TEMPLATES } from '@lifetrack/core/automation'
 import { nextSlot } from '@lifetrack/core/automationEngine'
-import { fmtDateTime } from '@lifetrack/utils'
+import { compareText, fmtDateTime } from '@lifetrack/utils'
 import { relTime } from '@lifetrack/core/dashboard'
 import { api, store } from '../../../src/data/client'
 import { useTables } from '../../../src/hooks/useTables'
@@ -43,8 +43,8 @@ export default function Routines() {
     setTab('routines')
   })
 
-  const workflows = useMemo(() => [...data.automation_workflows].sort((a, b) => b.updated_at.localeCompare(a.updated_at)), [data.automation_workflows])
-  const runs = useMemo(() => [...data.automation_executions].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 40), [data.automation_executions])
+  const workflows = useMemo(() => [...data.automation_workflows].sort((a, b) => compareText(b.updated_at, a.updated_at)), [data.automation_workflows])
+  const runs = useMemo(() => [...data.automation_executions].sort((a, b) => compareText(b.created_at, a.created_at)).slice(0, 40), [data.automation_executions])
   const lastRun = useMemo(() => { const m = new Map<string, RowOf<'automation_executions'>>(); for (const e of runs) if (e.workflow_id && !m.has(e.workflow_id)) m.set(e.workflow_id, e); return m }, [runs])
   const lastServer = data.automation_executions.find((e) => e.source === 'server')
   const paused = !!settings.automation_prefs?.paused

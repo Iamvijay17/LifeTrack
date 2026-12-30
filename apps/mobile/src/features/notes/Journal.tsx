@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native'
-import { fmtDay } from '@lifetrack/utils'
+import { compareText, fmtDay } from '@lifetrack/utils'
 import { JOURNAL_MOODS, journalCanSave, journalDirty, journalDraft } from '@lifetrack/core/notes'
 import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
@@ -21,7 +21,7 @@ export function Journal({ date, keepDay }: { date: string; keepDay?: (unsaved: b
   useKeepDay(keepDay, dirty)
   const [save, pending] = useAction(() => api.saveJournal(date, journalDraft(entry), form))
   const [clear] = useAction(async () => { if (entry) await store.remove('journal_entries', entry.id) })
-  const past = [...rows].sort((a, b) => b.entry_date.localeCompare(a.entry_date)).filter((r) => r.entry_date !== date).slice(0, 8)
+  const past = [...rows].sort((a, b) => compareText(b.entry_date, a.entry_date)).filter((r) => r.entry_date !== date).slice(0, 8)
   return (
     // Nothing to write in before the entry is there: text typed into a form that only looks empty would replace it.
     <DataGate loading={loading} error={error} onRetry={refetch}>

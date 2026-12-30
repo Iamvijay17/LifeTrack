@@ -1,6 +1,6 @@
 // Pure Sleep & Health tracking logic shared by web and mobile: chart ranges, history filtering, sleep quality comparisons, body weight, BMI and
 // water undo. No React, no Supabase. A day that was not logged is always a gap (null), never a zero.
-import { addDays, diffDays, eachDay, fmtDay, isValidDay, monthStart, startOfWeek } from '@lifetrack/utils'
+import { addDays, compareText, diffDays, eachDay, fmtDay, isValidDay, monthStart, startOfWeek } from '@lifetrack/utils'
 import { stepsForDay } from './fitness'
 
 const round = (n, dp = 1) => (n == null ? null : Math.round(n * 10 ** dp) / 10 ** dp)
@@ -156,7 +156,7 @@ export function filterHistory(logs, filters = {}, { goalMinutes } = {}) {
         (!goal || (h.sleep_minutes != null && (goal === 'met' ? h.sleep_minutes >= goalMinutes : h.sleep_minutes < goalMinutes))) &&
         (!has || HAS[has]?.(h)),
     )
-    .sort((a, b) => b.log_date.localeCompare(a.log_date))
+    .sort((a, b) => compareText(b.log_date, a.log_date))
 }
 
 /** One page of a list; `page` is clamped, so a filter that shrinks the list never leaves an empty page. */
@@ -222,7 +222,7 @@ export function bmiOf(weightKg, heightCm) {
 export const BMI_NOTE =
   'BMI is a rough screening measure from height and weight. It does not measure body fat, and its ranges are general adult ones that do not fit everyone.'
 
-const weighed = (logs) => logs.filter((h) => h.weight_kg != null).sort((a, b) => a.log_date.localeCompare(b.log_date))
+const weighed = (logs) => logs.filter((h) => h.weight_kg != null).sort((a, b) => compareText(a.log_date, b.log_date))
 
 /** Average weight per week or month (only periods with a weigh-in), oldest first. */
 export function weightAverages(logs, { by = 'week', weekStartsOn = 1 } = {}) {

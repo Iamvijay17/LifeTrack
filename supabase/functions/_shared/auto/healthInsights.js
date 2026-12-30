@@ -3,7 +3,7 @@
 // own days, and the opt-in weekly recap reminder. Pure: no React, no Supabase.
 // A value that was not logged is "not available" (null), never zero. Comparisons say what happened together; they never claim a cause and they
 // never give medical advice.
-import { addDays, dateStrInTz, eachDay, fmtDuration, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, eachDay, fmtDuration, formatNumber, weekday, zonedToMs } from '@lifetrack/utils'
 import { stepsForDay } from './fitness.js'
 import { circularTimeStats, sleepGoalOf } from './sleep.js'
 
@@ -106,7 +106,7 @@ export function formatRecapValue(kind, value, days) {
   if (kind === 'rating') return `${value} / 5`
   if (kind === 'ml') return `${value} ml`
   if (kind === 'kg') return `${value} kg`
-  return value.toLocaleString('en-IN')
+  return formatNumber(value)
 }
 
 /** "45m more than before", "0.3 lower than before", or null when the two periods cannot be compared. */
@@ -117,7 +117,7 @@ export function formatRecapChange(row) {
   const size = Math.abs(diff)
   if (kind === 'clock') return `${fmtDuration(size)} ${diff > 0 ? 'later' : 'earlier'} than before`
   if (kind === 'minutes') return `${fmtDuration(size)} ${diff > 0 ? 'more' : 'less'} than before`
-  const amount = kind === 'ml' ? `${size} ml` : kind === 'kg' ? `${size} kg` : kind === 'steps' ? size.toLocaleString('en-IN') : String(size)
+  const amount = kind === 'ml' ? `${size} ml` : kind === 'kg' ? `${size} kg` : kind === 'steps' ? formatNumber(size) : String(size)
   return `${amount} ${diff > 0 ? 'higher' : 'lower'} than before`
 }
 
@@ -320,7 +320,7 @@ export function healthComparisons({ logs, workouts = [] }, { today, days = 90, s
       })
     }
   }
-  found.sort((x, y) => y.strength - x.strength || Math.min(y.a.days, y.b.days) - Math.min(x.a.days, x.b.days) || x.id.localeCompare(y.id))
+  found.sort((x, y) => y.strength - x.strength || Math.min(y.a.days, y.b.days) - Math.min(x.a.days, x.b.days) || compareText(x.id, y.id))
   return {
     items: found.slice(0, MAX_COMPARISONS),
     checked,

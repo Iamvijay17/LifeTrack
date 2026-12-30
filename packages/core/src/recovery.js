@@ -8,7 +8,7 @@
 //   task_reschedules the history: how often a task has slipped, what was rejected, what was already moved (duplicate guard)
 // Dates are 'yyyy-MM-dd' and times are minutes since local midnight in the user's zone `tz`; "now" and "today" are always read in that zone, so the
 // day boundary is the user's midnight, not the server's. Slots are wall-clock times: one that does not exist on a clock-change day is never offered.
-import { addDays, diffDays, eachDay, isValidDay, localDayMinutes, minutesToTime, timeToMinutes, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, diffDays, eachDay, isValidDay, localDayMinutes, minutesToTime, timeToMinutes, zonedToMs } from '@lifetrack/utils'
 import { buildCalendarItems, isLaneItem, segmentOn } from './calendar'
 import { isScheduled } from './streaks'
 import { isOpen } from './tasks'
@@ -262,7 +262,7 @@ export function planRecovery(d, { today, tz, nowMs = Date.now(), prefs = {} }) {
   const candidates = slippedAll
     .filter((t) => !hidden.has(`${t.id}:${t.due_date}:${hhmm(t.start_time) ?? '-'}`))
     .map((t) => ({ t, s: importanceScore(t, { today, slips: slips.get(t.id) ?? 0 }) }))
-    .sort((a, b) => b.s.score - a.s.score || a.t.due_date.localeCompare(b.t.due_date) || String(a.t.created_at).localeCompare(String(b.t.created_at)))
+    .sort((a, b) => b.s.score - a.s.score || compareText(a.t.due_date, b.t.due_date) || compareText(String(a.t.created_at), String(b.t.created_at)))
   for (const { t, s } of candidates) suggestions.push(finish(t, 'recover', s, durationOf(t, cfg)))
 
   // 2. rebalance: a day over capacity gives up its least important flexible tasks, to later days that have room
@@ -273,7 +273,7 @@ export function planRecovery(d, { today, tz, nowMs = Date.now(), prefs = {} }) {
     const pool = f.tasks
       .filter((t) => movable(t) && !hidden.has(`${t.id}:${t.due_date}:-`))
       .map((t) => ({ t, s: importanceScore(t, { today, slips: slips.get(t.id) ?? 0 }) }))
-      .sort((a, b) => a.s.score - b.s.score || String(b.t.created_at).localeCompare(String(a.t.created_at)))
+      .sort((a, b) => a.s.score - b.s.score || compareText(String(b.t.created_at), String(a.t.created_at)))
     for (const { t, s } of pool) {
       if (dayLoad(m, day.date) <= cfg.capacityMinutes) break
       const dur = durationOf(t, cfg)
