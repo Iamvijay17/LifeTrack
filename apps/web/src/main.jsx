@@ -8,6 +8,7 @@ import './index.css'
 import '@/lib/install'
 import { installErrorReporting } from '@/lib/errorReporting'
 import { installChunkReload } from '@/lib/chunkReload'
+import { loadNewVersion } from '@/lib/newVersion'
 import { whenSettled } from '@/lib/whenSettled'
 
 installErrorReporting()
@@ -15,8 +16,9 @@ installChunkReload()
 
 // The service worker copies the whole app to the device (some 3 MB). On the very first visit that would share a slow connection with the page the person is
 // waiting for, so it starts once the page has settled. With a worker already there, the files come from its copy: look for a new version at once.
-if (navigator.serviceWorker && !navigator.serviceWorker.controller) whenSettled(() => registerSW({ immediate: true }))
-else registerSW({ immediate: true })
+const startWorker = () => registerSW({ immediate: true, onNeedReload: loadNewVersion })
+if (navigator.serviceWorker && !navigator.serviceWorker.controller) whenSettled(startWorker)
+else startWorker()
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

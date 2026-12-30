@@ -1,3 +1,6 @@
+import { newVersionReady } from './newVersion'
+import { page } from './pageReload'
+
 // A deploy replaces the page files, so a tab that was open before it asks for files that no longer exist ("Failed to fetch dynamically imported
 // module"). The fix is to load the new version, once. The saved time stops a page that is genuinely broken from reloading in a loop.
 
@@ -21,22 +24,38 @@ export function claimReload(now = Date.now(), storage = typeof sessionStorage ==
   return true
 }
 
-/** Forget the old service worker and its cached files, then load the page again from the network. */
+/** Does our server answer right now? The query keeps the service worker from answering with its own copy. */
+const serverAnswers = () =>
+  fetch(`/index.html?${Date.now()}`, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5_000) }).then(
+    (r) => r.ok,
+    () => false,
+  )
+
+/**
+ * Forget the old service worker and its cached files, then load the page again from the network. Without a connection those files are kept, because they are
+ * all the app can be opened from.
+ */
 export async function reloadFresh() {
   try {
-    const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? []
-    await Promise.all(regs.map((r) => r.unregister()))
-    if (typeof caches !== 'undefined') await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    if (await serverAnswers()) {
+      const regs = (await navigator.serviceWorker?.getRegistrations?.()) ?? []
+      await Promise.all(regs.map((r) => r.unregister()))
+      if (typeof caches !== 'undefined') await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    }
   } catch {
     /* reload anyway */
   }
-  window.location.reload()
+  page.reload()
 }
 
 /** Reloads for a new version if this error is one and no reload just happened. Returns whether it started one. */
 export function reloadIfStale(error) {
-  if (!isChunkError(error) || !claimReload()) return false
-  reloadFresh()
+  if (!isChunkError(error)) return false
+  // Without a connection and without a copy on the device there is nothing to load: the page that is open is better than none.
+  if (!navigator.onLine && !navigator.serviceWorker?.controller) return false
+  if (!claimReload()) return false
+  if (newVersionReady()) page.reload()
+  else reloadFresh()
   return true
 }
 

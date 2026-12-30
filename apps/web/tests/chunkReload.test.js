@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-import { claimReload, installChunkReload, isChunkError, quietly } from '../src/lib/chunkReload.js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { claimReload, installChunkReload, isChunkError, quietly, reloadFresh, reloadIfStale } from '../src/lib/chunkReload.js'
+import * as version from '../src/lib/newVersion.js'
+import { page } from '../src/lib/pageReload.js'
 
 const memory = () => {
   const data = {}
@@ -45,4 +47,66 @@ it('does not reload the page for a download nobody is waiting for', async () => 
   await expect(quietly(fail)).rejects.toThrow('gone')
   expect(reload).not.toHaveBeenCalled()
   reload.mockRestore()
+})
+
+describe('loading the page again', () => {
+  const gone = new TypeError('Failed to fetch dynamically imported module: https://x/assets/A-1.js')
+  const worker = { unregister: vi.fn(async () => true) }
+  const online = (value) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(value)
+  let forgotten
+  beforeEach(() => {
+    sessionStorage.clear()
+    forgotten = []
+    vi.stubGlobal('caches', { keys: async () => ['precache'], delete: async (name) => forgotten.push(name) })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true })),
+    )
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { controller: {}, getRegistrations: async () => [worker] },
+    })
+    vi.spyOn(page, 'reload').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    delete navigator.serviceWorker
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('takes everything from the server when it answers', async () => {
+    await reloadFresh()
+    expect(fetch.mock.calls[0][0]).toMatch(/^\/index\.html\?\d+$/) // not the service worker's own copy
+    expect(forgotten).toEqual(['precache'])
+    expect(worker.unregister).toHaveBeenCalled()
+    expect(page.reload).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['there is no connection', async () => Promise.reject(new TypeError('Failed to fetch'))],
+    ['the server is in trouble', async () => ({ ok: false })],
+  ])('keeps the copy on the device when %s: the app could not be opened without it', async (_, answer) => {
+    worker.unregister.mockClear()
+    fetch.mockImplementation(answer)
+    await reloadFresh()
+    expect(forgotten).toEqual([])
+    expect(worker.unregister).not.toHaveBeenCalled()
+    expect(page.reload).toHaveBeenCalled()
+  })
+
+  it('needs nothing from the server when the new version is already on the device', () => {
+    vi.spyOn(version, 'newVersionReady').mockReturnValue(true)
+    expect(reloadIfStale(gone)).toBe(true)
+    expect(page.reload).toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('leaves the open page alone when there is neither a connection nor a copy', () => {
+    online(false)
+    navigator.serviceWorker.controller = null
+    expect(reloadIfStale(gone)).toBe(false)
+    expect(page.reload).not.toHaveBeenCalled()
+    navigator.serviceWorker.controller = {}
+    expect(reloadIfStale(gone)).toBe(true) // with a copy, that is what opens
+  })
 })
