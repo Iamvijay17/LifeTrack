@@ -40,9 +40,23 @@ export function reloadIfStale(error) {
   return true
 }
 
+let quiet = 0
+/**
+ * For a download nobody is waiting for (the background jobs, a form fetched before it is opened). If it fails, the page must not reload under the hands of
+ * the person using it: `load` just rejects. Whoever needs the file later gets the error then, and with it the reload.
+ */
+export async function quietly(load) {
+  quiet++
+  try {
+    return await load()
+  } finally {
+    quiet--
+  }
+}
+
 /** Vite tells us when a lazy page's files fail to load. */
 export function installChunkReload() {
   window.addEventListener('vite:preloadError', (e) => {
-    if (reloadIfStale(e.payload)) e.preventDefault()
+    if (!quiet && reloadIfStale(e.payload)) e.preventDefault()
   })
 }

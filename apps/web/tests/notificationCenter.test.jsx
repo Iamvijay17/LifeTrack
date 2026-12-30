@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { openNotificationDrawer } from '@/features/notifications/drawerState'
 import { addDays, todayStr, zonedToMs } from '@/lib/dates'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
 import { pickDate, pickOption, pickTime } from './pickers'
@@ -257,6 +258,17 @@ describe('the drawer', () => {
     await user.click(within(drawer).getByRole('link', { name: 'New reminder' }))
     expect(await screen.findByRole('dialog', { name: 'New reminder' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Reminders', hidden: true })).toHaveAttribute('aria-selected', 'true') // hidden: the open dialog hides the page behind it
+  })
+})
+
+describe('the drawer, asked for before it is here', () => {
+  it('a tap on the bell before the drawer has been downloaded opens it once it arrives, and it stays open', async () => {
+    openNotificationDrawer() // the bell sets this; the drawer itself comes after the first paint
+    await open('/')
+    const drawer = await screen.findByRole('dialog', { name: 'Notifications' })
+    await act(async () => {})
+    expect(drawer).toBeInTheDocument()
+    expect(within(drawer).getByText('No notifications')).toBeInTheDocument()
   })
 })
 

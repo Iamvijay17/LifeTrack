@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import * as D from '@radix-ui/react-dialog'
 import { BellOff, CheckCheck, Settings2, X } from 'lucide-react'
@@ -46,7 +46,13 @@ export function NotificationDrawer() {
       setUnreadOnly(false)
     }
   }, [open])
-  useEffect(() => closeNotificationDrawer(), [pathname])
+  // The bell can be tapped before this has been downloaded (AfterFirstPaint): arriving on the page where that happened is not going somewhere.
+  const page = useRef(pathname)
+  useEffect(() => {
+    if (page.current === pathname) return
+    page.current = pathname
+    closeNotificationDrawer()
+  }, [pathname])
   useEffect(() => closeNotificationDrawer, []) // signing out unmounts the shell: the drawer must not still be "open" for the next person
 
   const status = unreadOnly ? 'unread' : 'inbox'

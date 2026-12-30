@@ -45,7 +45,6 @@ import { cn } from '@/lib/utils'
 import { useQuick } from '@/features/quick/QuickActions'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { auth } from '@/services/auth'
-import { createTask } from '@/services/api'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import {
   CAPTURE_KINDS,
@@ -154,7 +153,8 @@ export function CommandCenterProvider({ children }) {
   const [capture] = useAction(async (kind, text) => {
     const c = captureRow(kind, text, today)
     if (!c) return
-    if (kind === 'task') await createTask(c.row)
+    if (kind === 'task')
+      await (await import('@/services/api')).createTask(c.row) // on use: the frame of the app does not wait for it
     else await store.insert(c.table, c.row)
     toast.success({ task: 'Task added', note: 'Note saved', reminder: 'Reminder set' }[kind], { description: c.label })
   })

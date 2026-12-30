@@ -25,3 +25,31 @@ try {
     }
   }
 } catch (e) {}
+// Someone who is signed in gets the app's frame and the page they opened: ask for those files now, not after the entry has run and asked for them one after
+// the other. The page comes second, once the entry is here, so that the two do not share a slow connection while nothing can be drawn yet. The list is
+// written into index.html by the build (scripts/first-load.js). Only a head start: without it the app loads the same files a little later.
+try {
+  var table = JSON.parse(document.getElementById('lt-preload').textContent);
+  var signedIn = Object.keys(localStorage).some(function (k) {
+    return k === 'lifetrack-dev:session' || /^sb-.+-auth-token$/.test(k);
+  });
+  var ask = function (i) {
+    var file = table.files[i];
+    var link = document.createElement('link');
+    var css = /\.css$/.test(file);
+    link.rel = css ? 'preload' : 'modulepreload';
+    if (css) link.as = 'style';
+    link.crossOrigin = '';
+    link.href = '/' + file;
+    document.head.appendChild(link);
+    return link;
+  };
+  if (signedIn) {
+    var next = table.motion.concat(table.pages[location.pathname.replace(/(.)\/+$/, '$1')] || []);
+    var entry = ask(table.entry);
+    entry.onload = entry.onerror = function () {
+      next.forEach(ask);
+    };
+    table.frame.forEach(ask);
+  }
+} catch (e) {}

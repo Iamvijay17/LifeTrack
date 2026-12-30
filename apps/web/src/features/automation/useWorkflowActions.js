@@ -2,7 +2,8 @@ import { useCallback } from 'react'
 import { toast } from 'sonner'
 import { useConfirm } from '@/components/shared/Confirm'
 import { modifiesData, validateWorkflow } from '@lifetrack/core/automation'
-import { deleteRow, saveWorkflow, setAutomationsPaused, setWorkflowEnabled } from '@/services/api'
+import { deleteRow } from '@/services/api'
+import { saveWorkflow, setAutomationsPaused, setWorkflowEnabled } from '@/services/automationApi'
 import { toAppError } from '@/services/errors'
 
 /** Switching on, off, duplicating, deleting and pausing: each asks first where it should, and says what happened. */

@@ -5,7 +5,6 @@
 // live updates from the real database are ignored. The memory is plain JavaScript state in this tab: reloading the page, signing out or choosing
 // "Exit demo" ends it, and the real data is exactly as it was.
 import { useSyncExternalStore } from 'react'
-import { demoStages } from '@/lib/demoData'
 import { todayStr } from '@/lib/dates'
 import * as sync from '@/sync'
 import { getUserId } from './session'
@@ -29,6 +28,7 @@ export const useDemo = () => useSyncExternalStore(subscribe, () => active)
 export const useDemoInfo = () => useSyncExternalStore(subscribe, () => seeded)
 
 async function fill(fresh) {
+  const { demoStages } = await import('@/lib/demoData')
   const stages = demoStages(todayStr())
   const made = {}
   const counts = {}

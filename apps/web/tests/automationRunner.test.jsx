@@ -5,7 +5,7 @@ import { useAutomationRunner } from '@/features/automation/useAutomation'
 // The in-app half of the routines: when it checks, and what it tells the executor about module locks.
 const api = vi.hoisted(() => ({ runAutomations: vi.fn(async () => ({ ran: 0 })) }))
 const locks = vi.hoisted(() => ({ closed: [] }))
-vi.mock('@/services/api', () => api)
+vi.mock('@/services/automationApi', () => api)
 vi.mock('@/features/security/useModuleLocks', () => ({ useModuleLocks: () => ({ closed: locks.closed }) }))
 vi.mock('@/hooks/useSettings', () => {
   const value = { settings: { timezone: 'Asia/Kolkata', week_starts_on: 1, currency: 'INR' }, row: { id: 's' } }

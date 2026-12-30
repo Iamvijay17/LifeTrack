@@ -5,6 +5,7 @@ import { PageLoader } from '@/components/loaders/PageLoader'
 import { messageForPath } from '@/components/loaders/messages'
 import { ChartGradients } from '@/components/shared/chartParts'
 import { AnimatePresence, ease, m } from '@/components/motion/primitives'
+import { useAfterFirstPaint } from './useAfterFirstPaint'
 import { Sidebar } from './Sidebar'
 import { MobileNav } from './MobileNav'
 import { Banners, SaveStatus, LiveDot, SyncPill } from './StatusIndicators'
@@ -13,31 +14,33 @@ import { Logo } from './Logo'
 import { GlobalSearch } from './GlobalSearch'
 import { NotificationBell } from './NotificationBell'
 import { ProfileMenu } from './ProfileMenu'
-import { useReminderRunner } from '@/features/notifications/useReminderRunner'
-import { useNotificationDelivery } from '@/features/notifications/useNotificationDelivery'
-import { useSmartNotifications } from '@/features/notifications/useSmartNotifications'
-import { useRecurringRunner } from '@/features/finance/useRecurringRunner'
-import { useCalendarAlerts } from '@/features/calendar/useCalendarAlerts'
-import { useAutomationRunner } from '@/features/automation/useAutomation'
-import { useCompanionShortcut } from '@/features/companion/useCompanionShortcut'
 import { ContextMenuProvider, useContextMenu } from '@/components/context-menu'
 import { QuickAddMenu, QuickFab, QuickActionsProvider } from '@/features/quick/QuickActions'
 import { CommandCenterProvider } from '@/features/command/CommandCenter'
-import { useSeedDefaults } from '@/hooks/useSeedDefaults'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useThemeSync } from '@/hooks/useTheme'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { DemoChip } from '@/features/demo/Demo'
 import { exitDemo } from '@/services/demo'
 import { useOnboardingSync } from '@/hooks/useOnboarding'
-import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow'
 import { TourProvider } from '@/features/tour/TourProvider'
-import { SmartUiHost } from '@/features/smart/SmartUiHost'
-import { GlobalBanner } from '@/features/smart/GlobalBanner'
 import { setAppearance, useAppearance, useAppearanceSync } from '@/hooks/useAppearance'
 import { moduleForPath, navItemForPath } from '@/lib/modules'
+import { arrived } from '@/lib/arrived'
+import { PageFallback } from '@/lib/lazyPage'
 import { pageTitle } from '@/lib/nav'
 import { cn } from '@/lib/utils'
+
+// Reminders, automations, the notification drawer, setup: nothing of it is needed to show the page the person came for.
+const loadLater = async () => {
+  await arrived('background')
+  return (await import('./AfterFirstPaint')).AfterFirstPaint
+}
+// A banner is chosen two seconds after the page is there (SmartUiHost), so its code can come later as well. On its own because it has its place in the page.
+const loadBanner = async () => {
+  await arrived('banner')
+  return (await import('@/features/smart/GlobalBanner')).GlobalBanner
+}
 
 /** The column a page's content sits in; the banner above it lines up with it. */
 const COLUMN = 'mx-auto w-full max-w-[76rem] px-4 md:px-6 min-[1536px]:max-w-[96rem] min-[1920px]:max-w-[120rem] min-[1920px]:px-10'
@@ -93,38 +96,26 @@ function Header() {
   )
 }
 
-/**
- * The background jobs that run while the app is open. They read the data tables (tasks, reminders, notifications…), so they live in their own
- * component: a change to one of those tables re-renders this, not the sidebar, header and navigation around every page.
- */
-function Runners() {
-  useReminderRunner()
-  useSmartNotifications()
-  useNotificationDelivery()
-  useRecurringRunner()
-  useCalendarAlerts()
-  useAutomationRunner()
-  useCompanionShortcut()
-  return null
-}
-
 function Shell() {
   const menu = useContextMenu()
   const { sidebar } = useAppearance()
   // Between a phone and a laptop (768-1023px) the sidebar is always the icon rail: the full one would leave a tablet barely 500px for the page.
   const compact = useMediaQuery('(min-width: 768px) and (max-width: 1023px)')
+  // On a phone the sidebar is never on screen, so its forty links are not drawn either: that was part of the wait when the app opens.
+  const phone = useMediaQuery('(max-width: 767px)')
   const collapsed = sidebar.collapsed || compact
   const toggle = () => setAppearance({ sidebar: { collapsed: !collapsed } })
   const { pathname } = useLocation()
   const outlet = useOutlet()
+  const arriving = <PageLoader message={messageForPath(pathname)} />
   const main = useRef(null)
+  const Later = useAfterFirstPaint(loadLater)
+  const GlobalBanner = useAfterFirstPaint(loadBanner)
   useThemeSync()
   useAppearanceSync()
   useOnboardingSync()
   useEffect(() => () => void exitDemo(), []) // signing out (or leaving the app) always ends a demo
   useUndoShortcuts()
-
-  useSeedDefaults()
 
   useEffect(() => {
     main.current?.focus({ preventScroll: true })
@@ -152,7 +143,6 @@ function Shell() {
           >
             Skip to content
           </a>
-          <Runners />
           <ChartGradients />
           <AnimatePresence initial={false}>
             <m.div
@@ -166,7 +156,7 @@ function Shell() {
               transition={{ duration: 0.8 }}
             />
           </AnimatePresence>
-          <Sidebar collapsed={collapsed} locked={compact} onToggle={toggle} />
+          {!phone && <Sidebar collapsed={collapsed} locked={compact} onToggle={toggle} />}
           {/* Right-clicking the page's empty space opens the menu the page registered (usePageContextMenu); the header keeps the browser's own. */}
           <div
             className={cn('min-h-dvh transition-[padding] duration-200 ease-out', collapsed ? 'md:pl-[68px]' : 'md:pl-60')}
@@ -174,7 +164,7 @@ function Shell() {
           >
             <Banners />
             <Header />
-            <GlobalBanner className={COLUMN} />
+            {GlobalBanner && <GlobalBanner className={COLUMN} />}
             <main
               id="main"
               ref={main}
@@ -192,7 +182,9 @@ function Shell() {
                   transition={{ duration: 0.26, ease: ease.out }}
                 >
                   <ErrorBoundary variant="section" resetKey={pathname}>
-                    <Suspense fallback={<PageLoader message={messageForPath(pathname)} />}>{outlet}</Suspense>
+                    <PageFallback.Provider value={arriving}>
+                      <Suspense fallback={arriving}>{outlet}</Suspense>
+                    </PageFallback.Provider>
                   </ErrorBoundary>
                 </m.div>
               </AnimatePresence>
@@ -201,8 +193,7 @@ function Shell() {
           <MobileNav />
           <SyncCenter />
           <QuickFab />
-          <OnboardingFlow />
-          <SmartUiHost />
+          {Later && <Later />}
         </TourProvider>
       </CommandCenterProvider>
     </QuickActionsProvider>
