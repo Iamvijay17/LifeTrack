@@ -7,6 +7,9 @@ import { addDays, todayStr, zonedToMs } from '@/lib/dates'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
 import { pickDate, pickOption, pickTime } from './pickers'
 
+// An open app leaves the first two minutes to the server, which has no part here. Without this, nothing would be due yet in a run just after midnight.
+vi.mock('@lifetrack/core/notificationSources', async (original) => ({ ...(await original()), SOURCE_CLIENT_GRACE_MS: 0 }))
+
 // The notification centre through the real app and the in-browser backend: what a person does, and what ends up stored.
 // The first render compiles the lazily loaded page, which is slow on a busy machine.
 vi.setConfig({ testTimeout: 60_000 })
