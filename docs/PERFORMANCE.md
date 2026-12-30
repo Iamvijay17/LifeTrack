@@ -7,7 +7,11 @@ Numbers here come from existing audits and from measuring the committed `apps/we
 
 | Technique | Where |
 | --- | --- |
-| Every page is a lazy chunk (`React.lazy`); the shell does not import chart code | `src/App.jsx`, `components/shared/chartParts.jsx` vs `charts.jsx` |
+| Every page is a lazy chunk (`lazyPage`, not `React.lazy`, see below); the shell does not import chart code | `src/App.jsx`, `lib/lazyPage.jsx`, `components/shared/chartParts.jsx` vs `charts.jsx` |
+| Three shared files (entry, frame, icons) instead of about eighty small ones; the shared packages are marked free of side effects, so the entry holds only what it uses | `scripts/first-load.js`, `vite.config.js` |
+| Signed in, the browser asks for the frame and the opened page's files together with the entry, not one after the other. A new page needs a line in `PAGE_FILES` (a unit test compares it with the routes) | `scripts/first-load.js`, `public/theme-init.js` |
+| Reminders, automations, the notification drawer, setup and banners load once the page is on screen; a failed download is tried again | `components/layout/AfterFirstPaint.jsx`, `useAfterFirstPaint.js` |
+| On a first visit the service worker starts its downloads 4 s after the page has loaded; an installed one is untouched | `src/main.jsx`, `lib/whenSettled.js` |
 | Motion engine in its own chunk (`LazyMotion`, `m.*`) | `components/motion/primitives.jsx` |
 | Quick-add forms load on first use (≈ 45 KB off the shell) | `features/quick/QuickDialogs.jsx` |
 | Fonts self-hosted; only Latin subsets are precached | `index.css`, `vite.config.js` `globIgnores` |
@@ -17,6 +21,32 @@ Numbers here come from existing audits and from measuring the committed `apps/we
 
 Measured in the Nov 4 build (gzip): main `index` chunk ≈ 64 KB · shared chunk containing the Supabase client/`useAction` ≈ 65 KB · Recharts chunk ≈ 98 KB (loaded only by chart pages) · forms chunk ≈ 20 KB · 80 JS files, ≈ 1.2 MB
 uncompressed JS in total, 1.9 MB `dist`. The Phase 8A audit reports main 63 KB, charts 98 KB, Supabase 68 KB, largest page 11 KB.
+
+### First visit on a slow phone (Dec 30 2026)
+
+Lab: 150 ms latency, 200,000 bytes/s down, 4x CPU slowdown, empty cache, **signed in**, local-mode build, median of 5 visits, old and new build visited in turns. "Title" is when the page's own heading is really visible:
+the page content fades in, and LCP does not count what fades in, so LCP mostly tells when the app's frame is there. On the first three pages the element it picks is the "DEV MODE" banner, which only local builds have; read "Title" for the page itself.
+
+| Page | LCP before | LCP now | Title before | Title now | Downloaded | Main thread blocked |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/` | 5.00 s | 2.65 s | 5.84 s | 3.82 s | 631 → 615 KB | 0.66 → 0.62 s |
+| `/planner` | 4.98 s | 2.64 s | 5.84 s | 2.96 s | 611 → 601 KB | 0.50 → 0.44 s |
+| `/finance` | 4.98 s | 2.64 s | 7.13 s | 5.02 s | 735 → 723 KB | 1.01 → 0.95 s |
+| `/insights` | 6.18 s | 3.17 s | 6.16 s | 3.14 s | 687 → 673 KB | 0.54 → 0.54 s |
+
+Layout shift stays at 0.000 (`/finance` 0.003, as before). The first grey frame comes slightly later (0.70 → 0.79 s). Later visits, where the service worker has the app: LCP 0.74-1.20 s before, 0.54-0.86 s now.
+
+**The target of 2.5 s was not reached.** What stands in the way: about 286 KB (React, router, motion, styles, the frame) have to arrive before anything of the app can be drawn, which takes until 1.9 s at this speed, and running it takes another 0.65 s.
+Going lower needs less code in the frame, or a first screen drawn by the server. On `/finance` the heading waits for the chart library and the form checks (about 140 KB), because `FinancePage.jsx` imports its charts and dialogs directly; loading them on demand, as `InsightsPage.jsx` does, is the next step there.
+
+Not measured: the production build has the Supabase client instead of the local backend, and waits for the server's answer about the app lock. By size, the files `index.html` asks for went from 352 to 270 KB (gzip) in a production-style build.
+
+Two traps:
+
+- `React.lazy` with `Suspense` keeps a finished page hidden for up to 500 ms after a loader was shown. `lazyPage` shows it at once.
+- Signed out, every address shows the sign-in page, so a measurement that does not sign in measures that page four times.
+
+Measure again (give an old and a new build together, on a quiet machine): `node scripts/measure-pages.mjs dist-old,dist-new 5` in `apps/web`; `--detail` lists every download, `--again` measures a later visit.
 
 ## 2. Data access cost (the main scaling limit)
 
@@ -57,7 +87,7 @@ Indexes follow the access pattern `(user_id, date)` for every dated table, parti
 | --- | --- | --- |
 | Full-table fetch growth (`food_logs`, `workouts`/`exercise_logs`, `transactions`) | Design in `packages/data/src/supabaseAdapter.js` | Range queries by month; incremental fetch using `updated_at` |
 | Realtime subscribes to 30 tables × 3 events on one channel | `supabaseAdapter.subscribe` | Subscribe only to tables currently loaded |
-| Large Recharts chunk | 98 KB gzip | Replace with a lighter library or hand-rolled SVG for simple charts |
+| Large Recharts chunk | 98 KB gzip; `/finance` waits for it before showing its heading | Load the charts on demand there; replace with a lighter library or hand-rolled SVG for simple charts |
 | Repository weight from exercise photos | 99 MB in git | Git LFS or serve photos from object storage/CDN |
 | Web store is hand-written | `hooks/store.js` | Consolidate with the TanStack Query approach used on mobile |
 | No field performance data | none collected | Add Web Vitals reporting if privacy policy permits |

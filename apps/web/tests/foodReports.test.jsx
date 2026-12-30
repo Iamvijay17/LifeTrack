@@ -135,11 +135,11 @@ describe('Insights: Food tab', () => {
     show(<InsightsPage />)
     await openFood(user)
     const page = document.body
-    await waitFor(() => expect(page).toHaveTextContent('1,475 kcal'))
+    expect(await screen.findByText('Calories by meal')).toBeInTheDocument() // the module's charts arrive after the page
+    expect(page).toHaveTextContent('1,475 kcal')
     expect(page).toHaveTextContent('3 of 3 days logged')
     expect(page).toHaveTextContent('target met: 1 of 2 days')
     expect(page).toHaveTextContent('2,600 ml')
-    expect(screen.getByText('Calories by meal')).toBeInTheDocument()
     const csv = await csvOf(user)
     expect(csv).toMatch(/Food & Nutrition,Average calories,kcal,1475,,,,unavailable/)
     expect(csv).toMatch(/Food & Nutrition,Days on calorie target,%,50,/)
