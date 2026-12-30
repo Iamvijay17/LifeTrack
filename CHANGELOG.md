@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (Android: reminders missing after the app was force-stopped)
+- Android drops an app's planned alerts when it is force-stopped, which some phones do when you swipe it away. Opening LifeTrack again now plans quick-log reminders
+  and the end of a running focus or rest timer again. Before, it took them for still planned.
+- Quick-log reminders start as soon as you come back from allowing notifications in the phone's settings.
+
 ### Fixed (Android: a reminder's button did nothing)
 - **Tapping "+250 ml", a mood or a sleep answer on a reminder while LifeTrack was closed saved nothing.** Now it is logged without opening the app.
 - The same tap while LifeTrack was open on its lock screen was lost too. It is kept, and added once you unlock.

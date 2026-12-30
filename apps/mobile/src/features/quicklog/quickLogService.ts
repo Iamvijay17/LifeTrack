@@ -73,6 +73,8 @@ export function createQuickLogs(d: QuickLogDeps) {
   let chain: Promise<unknown> = Promise.resolve()
   const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run }
   const handledHere = new Set<string>()
+  /** Has this run of the app scheduled anything yet? Android forgets every alarm when an app is force-stopped (some phones do that when it is swiped away). */
+  let scheduledHere = false
 
   const cancelAll = async () => {
     const s = await read<State | null>(STATE_KEY, null)
@@ -101,13 +103,14 @@ export function createQuickLogs(d: QuickLogDeps) {
     const byId = new Map(items.map((i) => [i.id as string, prepare(i, input, nowMs)]))
     const sig = JSON.stringify([plan.map((p) => [p.itemId, p.atMs]), [...byId].map(([id, p]) => [id, p.content.title, p.category]), goalMl, tz, user])
     const old = await read<State | null>(STATE_KEY, null)
-    if (old?.sig === sig) return plan.length
+    if (old?.sig === sig && scheduledHere) return plan.length
     const keep = new Set(plan.map((p) => slotId(p.itemId, p.atMs)))
     const stale = (old?.slots ?? []).filter((x) => !keep.has(x.id)).map((x) => x.id)
     if (stale.length) await d.cancel(stale).catch(() => {})
     const defined = new Set<string>()
     for (const p of byId.values()) if (!defined.has(p.category)) { defined.add(p.category); await d.defineCategory(p.category, p.actions) }
     for (const p of plan) await d.schedule(byId.get(p.itemId)!.content, p.atMs, slotId(p.itemId, p.atMs))
+    scheduledHere = true
     await write(STATE_KEY, { user, tz, goalMl, sig, slots: plan.map((p) => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })) } satisfies State)
     return plan.length
   })

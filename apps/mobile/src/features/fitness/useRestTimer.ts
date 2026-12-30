@@ -39,7 +39,11 @@ export const restTimer = createRestTimer({
     AccessibilityInfo.announceForAccessibility('Rest over. Ready for your next set.')
   },
 })
-AsyncStorage.multiGet([REST_KEY, LENGTH_KEY]).then(([rest, length]) => restTimer.restore({ rest: rest[1], length: length[1] })).catch(() => {})
+AsyncStorage.multiGet([REST_KEY, LENGTH_KEY]).then(([rest, length]) => {
+  restTimer.restore({ rest: rest[1], length: length[1] })
+  const running = restTimer.get().rest
+  if (running) notifier.sync(running) // scheduled again: Android forgets alarms when an app is force-stopped
+}).catch(() => {})
 AppState.addEventListener('change', (s) => { if (s === 'active') restTimer.check() })
 
 export function useRestTimer() {

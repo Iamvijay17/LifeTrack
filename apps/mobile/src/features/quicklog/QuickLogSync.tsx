@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { quickLogsOf } from '@lifetrack/core/quickLog'
@@ -32,12 +32,14 @@ export function QuickLogSync() {
   const healthLog = health.rows.find((h: any) => h.log_date === today) ?? null
   const waterMl: number = waterDay(water.rows, healthLog, today).total
 
+  const [visit, setVisit] = useState(0) // back on the screen: notifications may have been allowed in the phone's settings meanwhile
+
   useEffect(() => {
     if (!android || !row) return // wait until the real timezone and goal have loaded
     if (!wanted) { quickLogs.cancelAll().catch(() => {}); return }
     if (!ready) return // do not plan from an empty history
     quickLogs.sync({ user: settings, context: { waterMl, healthLog }, waterLogs: water.rows }).catch(() => {})
-  }, [android, row, wanted, ready, settings, waterMl, healthLog, water.rows, today])
+  }, [android, row, wanted, ready, settings, waterMl, healthLog, water.rows, today, visit])
 
   useEffect(() => {
     if (!android) return
@@ -45,7 +47,7 @@ export function QuickLogSync() {
     // Answers that could not be logged at the time (no network, a lock) are added once the app is open and unlocked, and has a connection.
     const flush = () => { quickLogs.flushPending().then((n) => { if (n > 0) refresh() }).catch(() => {}) }
     flush()
-    const state = AppState.addEventListener('change', (s) => { if (s === 'active') flush() })
+    const state = AppState.addEventListener('change', (s) => { if (s === 'active') { flush(); setVisit((n) => n + 1) } })
     const off = connection.subscribe(() => { if (!connection.isDown()) flush() })
     return () => { state.remove(); off() }
   }, [android])

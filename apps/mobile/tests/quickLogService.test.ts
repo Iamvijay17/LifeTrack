@@ -76,6 +76,17 @@ describe('scheduling', () => {
     await svc.sync(input([water()]))
     expect(spy).not.toHaveBeenCalled()
   })
+  it('schedules again after the app was started again, because a force-stop takes the alarms away', async () => {
+    const { svc, deps, scheduled } = make()
+    const n = await svc.sync(input([water()]))
+    scheduled.clear() // Android
+    const next = createQuickLogs(deps)
+    expect(await next.sync(input([water()]))).toBe(n)
+    expect(scheduled.size).toBe(n)
+    const spy = vi.spyOn(scheduled, 'set')
+    await next.sync(input([water()]))
+    expect(spy).not.toHaveBeenCalled()
+  })
   it('editing the list replaces what changed and drops what is gone', async () => {
     const { svc, scheduled, cancelled } = make()
     await svc.sync(input([water(), mood()]))
