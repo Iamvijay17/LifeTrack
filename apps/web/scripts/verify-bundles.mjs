@@ -19,8 +19,10 @@ function build(name, env) {
   const dir = join(out, 'assets')
   const text = (files) => files.map((f) => readFileSync(join(out, f), 'utf8')).join('\n')
   // What every page downloads: the entry and the frame of the app, from the list the page itself uses (scripts/first-load.js).
-  const { files, entry, frame } = JSON.parse(readFileSync(join(out, 'index.html'), 'utf8').match(/id="lt-preload">(.*?)<\/script>/s)[1])
+  const page = readFileSync(join(out, 'index.html'), 'utf8')
+  const { files, entry, frame } = JSON.parse(page.match(/id="lt-preload">(.*?)<\/script>/s)[1])
   return {
+    page,
     all: text(
       readdirSync(dir)
         .filter((f) => f.endsWith('.js'))
@@ -42,6 +44,7 @@ try {
   check('…and talks to the configured Supabase project', sb.all.includes('abcdefgh.supabase.co'))
   check("…whose first screen does not wait for demo mode's database", sb.all.includes(ENGINE) && !sb.first.includes(ENGINE))
   check('…and which leaves out the unused client for file storage', !sb.all.includes('x-upsert'))
+  check('…and which connects to it early', /rel="preconnect" href="https:\/\/abcdefgh\.supabase\.co" crossorigin/.test(sb.page))
   const local = build('local', { VITE_LOCAL_MODE: 'true' })
   check('explicit VITE_LOCAL_MODE=true build still includes the local backend (E2E needs it)', local.all.includes(MARKER))
 } finally {
