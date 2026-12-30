@@ -29,7 +29,6 @@ jest.mock('../src/lib/supabase', () => ({
 }))
 jest.mock('../src/lib/security', () => ({ security: null }))
 // The quick-log background task needs the native notification and task modules; it is imported by the layout only for its side effect.
-jest.mock('../src/features/quicklog/task', () => ({}))
 // The home screen widget has its own tests (todayWidget.test.tsx).
 jest.mock('../src/features/widget/WidgetSync', () => ({ WidgetSync: () => null }))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))

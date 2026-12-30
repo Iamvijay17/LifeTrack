@@ -433,3 +433,21 @@ describe('no answer gets lost on the way', () => {
     expect(await svc.flushPending()).toBe(1)
   })
 })
+
+describe('telling the rest of the app that an answer is saved', () => {
+  it('at once, while the confirmation still stands, and only when it was saved', async () => {
+    const { deps, dismissed } = make()
+    let end = () => {}
+    const svc = createQuickLogs({ ...deps, sleep: () => new Promise<void>((r) => { end = r }) })
+    const logged = vi.fn(async () => { throw new Error('the widget is gone') })
+    const answer = svc.handleResponse(tap('ql:water:250'), logged)
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(1))
+    expect(dismissed).toEqual([])
+    end()
+    expect(await answer).toBe('logged')
+    expect(dismissed).toEqual(['ql-1'])
+    expect(await svc.handleResponse(tap('ql:water:250'), logged)).toBe('duplicate')
+    expect(await svc.handleResponse(tap('ql:skip', 'ql-2'), logged)).toBe('skipped')
+    expect(logged).toHaveBeenCalledTimes(1)
+  })
+})

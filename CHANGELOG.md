@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (Android: a reminder's button did nothing)
+- **Tapping "+250 ml", a mood or a sleep answer on a reminder while LifeTrack was closed saved nothing.** Now it is logged without opening the app.
+- The same tap while LifeTrack was open on its lock screen was lost too. It is kept, and added once you unlock.
+- With LifeTrack open, the new drink shows at once instead of after about five seconds.
+
 ### Fixed (web and phone: the lock opened again by itself)
 - Locked without a connection, by "Lock now" or by leaving, LifeTrack could open again without a PIN as soon as the connection was back. Now it stays locked until you unlock it.
 

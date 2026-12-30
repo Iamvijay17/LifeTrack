@@ -219,10 +219,15 @@ export function createQuickLogs(d: QuickLogDeps) {
     return out('failed')
   }
 
-  /** A button was tapped (from the background task with the app closed, or from the screen with the app open). */
-  const handleResponse = async (resp: Resp): Promise<ResponseResult> => {
+  /** A button was tapped (with the app closed, in the background or open: see ./task.ts). `logged` runs at once when the answer is saved, to show it elsewhere. */
+  const handleResponse = async (resp: Resp, logged?: () => Promise<unknown>): Promise<ResponseResult> => {
     const { result, clear } = await serial(() => handle(resp))
-    if (clear) { await sleep(5000); await d.dismiss(clear).catch(() => {}) } // the confirmation was only to say it worked
+    if (clear) {
+      const shown = logged?.().catch(() => {})
+      await sleep(5000) // the confirmation was only to say it worked
+      await d.dismiss(clear).catch(() => {})
+      await shown
+    }
     return result
   }
 

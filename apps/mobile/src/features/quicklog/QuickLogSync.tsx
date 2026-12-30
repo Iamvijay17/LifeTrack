@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import { AppState, Platform } from 'react-native'
-import * as Notifications from 'expo-notifications'
 import { useQuery } from '@tanstack/react-query'
 import { quickLogsOf } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
@@ -19,8 +18,8 @@ function useRowsWhen(table: string, enabled: boolean) {
 }
 
 /**
- * Keeps this phone's quick-log reminders in step with the list in the account, today's state and the water history, and handles a button tapped
- * while the app is open. A button tapped while the app is closed is handled by the background task in ./task.ts. Android only; renders nothing.
+ * Keeps this phone's quick-log reminders in step with the list in the account, today's state and the water history, and saves the answers that still wait.
+ * The buttons themselves are handled in ./task.ts, which also works with no screen open. Android only; renders nothing.
  */
 export function QuickLogSync() {
   const { settings, row } = useSettings()
@@ -43,17 +42,12 @@ export function QuickLogSync() {
   useEffect(() => {
     if (!android) return
     const refresh = () => { for (const t of ['water_logs', 'health_logs']) store.refetch(t).catch(() => {}) }
-    // A button tapped while the app is open. (When it is in the background the task handles it, so only act while it is the active app.)
-    const tap = Notifications.addNotificationResponseReceivedListener((r) => {
-      if (AppState.currentState !== 'active') return
-      quickLogs.handleResponse(r).then((res) => { if (res === 'logged') refresh() }).catch(() => {})
-    })
     // Answers that could not be logged at the time (no network, a lock) are added once the app is open and unlocked, and has a connection.
     const flush = () => { quickLogs.flushPending().then((n) => { if (n > 0) refresh() }).catch(() => {}) }
     flush()
     const state = AppState.addEventListener('change', (s) => { if (s === 'active') flush() })
     const off = connection.subscribe(() => { if (!connection.isDown()) flush() })
-    return () => { tap.remove(); state.remove(); off() }
+    return () => { state.remove(); off() }
   }, [android])
 
   return null

@@ -1,5 +1,9 @@
-// The app's entry point: Expo Router, plus the home screen widget's background handler, which Android can call with no screen open (see register.ts).
+// The app's entry point: Expo Router, plus what Android can call with no screen open: the home screen widget (widget/register.ts) and the answer buttons of
+// the quick-log reminders (quicklog/task.ts). They belong here, not in app/: Expo Router loads those files only when the first screen is drawn.
 import 'expo-router/entry'
 import { Platform } from 'react-native'
 
-if (Platform.OS === 'android') require('./src/features/widget/register')
+if (Platform.OS === 'android') {
+  require('./src/features/widget/register')
+  require('./src/features/quicklog/task')
+}
