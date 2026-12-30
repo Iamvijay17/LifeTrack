@@ -34,14 +34,17 @@ const loadLater = async () => {
   await arrived('background')
   return (await import('./AfterFirstPaint')).AfterFirstPaint
 }
-// A banner is chosen two seconds after the page is there (SmartUiHost), so its code can come later as well. On its own because it has its place in the page.
+// A banner is chosen two seconds after the page is there (SmartUiHost), so its code can come later as well. On its own because its place is in the page.
 const loadBanner = async () => {
   await arrived('banner')
   return (await import('@/features/smart/GlobalBanner')).GlobalBanner
 }
 
-/** The column a page's content sits in; the banner above it lines up with it. */
-const COLUMN = 'mx-auto w-full max-w-[76rem] px-4 md:px-6 min-[1536px]:max-w-[96rem] min-[1920px]:max-w-[120rem] min-[1920px]:px-10'
+/** The banner's place at the top of a page. `late` tells it that the page was there before its code. */
+function BannerPlace({ Banner }) {
+  const [late] = useState(!Banner)
+  return Banner && <Banner late={late} />
+}
 
 /** The sticky top bar. On its own so that crossing the scroll threshold repaints only this, and its hairline appears only once content is under it. */
 function Header() {
@@ -161,8 +164,12 @@ function Shell() {
         >
           <Banners />
           <Header />
-          {GlobalBanner && <GlobalBanner className={COLUMN} />}
-          <main id="main" ref={main} tabIndex={-1} className={cn(COLUMN, 'pb-28 pt-4 outline-none focus-visible:ring-0 md:pb-10 md:pt-5')}>
+          <main
+            id="main"
+            ref={main}
+            tabIndex={-1}
+            className="mx-auto w-full max-w-[76rem] px-4 pb-28 pt-4 outline-none focus-visible:ring-0 md:px-6 md:pb-10 md:pt-5 min-[1536px]:max-w-[96rem] min-[1920px]:max-w-[120rem] min-[1920px]:px-10"
+          >
             {/* A page leaves quickly and the next one rises in. Nothing here waits on data: each page shows its own skeleton. */}
             <AnimatePresence mode="wait" initial={false}>
               <m.div
@@ -173,6 +180,7 @@ function Shell() {
                 exit={{ opacity: 0, transition: { duration: 0.09, ease: ease.in } }}
                 transition={{ duration: 0.26, ease: ease.out }}
               >
+                <BannerPlace Banner={GlobalBanner} />
                 <ErrorBoundary variant="section" resetKey={pathname}>
                   <PageFallback.Provider value={arriving}>
                     <Suspense fallback={arriving}>{outlet}</Suspense>

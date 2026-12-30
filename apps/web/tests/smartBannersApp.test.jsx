@@ -1,9 +1,9 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { todayStr } from '@/lib/dates'
-import { bannerStore, clearLocalBanners } from '@/features/smart/state'
+import { bannerStore, clearLocalBanners, useBannerFeed } from '@/features/smart/state'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
 
 // The smart banners through the real app and the in-browser backend: a missing detail raises a banner, the banner opens exactly that form, saving
@@ -41,7 +41,37 @@ beforeEach(() => {
 })
 afterEach(() => vi.useRealTimers())
 
-const banner = () => screen.findByTestId('banner', {}, slot)
+/** A banner does not push the open page down: it takes its place when the app goes out of sight, as when the person looks at something else. */
+const lookAway = () => {
+  const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  hidden.mockRestore()
+}
+/** One has been chosen. */
+const chosen = async () => {
+  const feed = renderHook(() => useBannerFeed())
+  await waitFor(() => expect(feed.result.current.visible).not.toEqual([]), slot)
+  feed.unmount()
+}
+const banner = async () => {
+  await chosen()
+  lookAway()
+  return screen.findByTestId('banner', {}, slot)
+}
+const noBanner = async () => {
+  await new Promise((r) => setTimeout(r, 3500)) // the banner source starts a moment after the app opens
+  lookAway()
+  expect(screen.queryByTestId('banner')).toBeNull()
+}
+
+it('comes with the next page: the one that is open is not pushed down', async () => {
+  await setup({ budget: false })
+  renderApp('/habits')
+  await chosen()
+  expect(screen.queryByTestId('banner')).toBeNull()
+  await userEvent.click(screen.getAllByRole('link', { name: 'Planner' })[0])
+  expect(await screen.findByTestId('banner', {}, slot)).toHaveTextContent('Set a monthly budget')
+})
 
 describe('missing information', () => {
   it('raises a banner naming what is missing; its button opens only that form; saving removes the banner', async () => {
@@ -89,8 +119,7 @@ describe('missing information', () => {
     await waitFor(() => expect(screen.queryByTestId('banner')).toBeNull())
     first.unmount()
     renderApp('/')
-    await new Promise((r) => setTimeout(r, 3500)) // the banner source starts a moment after the app opens
-    expect(screen.queryByTestId('banner')).toBeNull()
+    await noBanner()
     await waitFor(async () => expect((await db.list('user_settings'))[0].banner_state.skipped.finance_monthly_budget.on).toBe(true), {
       timeout: 10_000,
     })
@@ -99,15 +128,13 @@ describe('missing information', () => {
   it('says nothing to an account that has only just been created', async () => {
     await setup({ budget: false, old: false })
     renderApp('/')
-    await new Promise((r) => setTimeout(r, 3500))
-    expect(screen.queryByTestId('banner')).toBeNull()
+    await noBanner()
   })
 
   it('a complete account sees no banner at all', async () => {
     await setup()
     renderApp('/')
-    await new Promise((r) => setTimeout(r, 3500))
-    expect(screen.queryByTestId('banner')).toBeNull()
+    await noBanner()
   })
 })
 
@@ -119,8 +146,7 @@ describe('dismissal', () => {
     await waitFor(() => expect(screen.queryByTestId('banner')).toBeNull())
     first.unmount()
     renderApp('/')
-    await new Promise((r) => setTimeout(r, 3500))
-    expect(screen.queryByTestId('banner')).toBeNull()
+    await noBanner()
     await waitFor(
       async () =>
         expect(Object.keys((await db.list('user_settings'))[0].banner_state.dismissed).some((k) => k.includes('finance'))).toBe(true),
@@ -174,10 +200,11 @@ describe('announcements', () => {
     expect(b).toHaveTextContent('Planned maintenance tonight')
     expect(screen.getAllByTestId('banner')).toHaveLength(1)
   })
-  it('switching announcements off in the notification preferences hides them, but not a notice about your own data', async () => {
-    await setup({ budget: false })
+  it('switching announcements off in the notification preferences hides them', async () => {
+    await setup()
     ann.rows = [row({ key: 'promo', kind: 'promo', title: 'A big sale' })]
     renderApp('/notifications?tab=prefs')
+    expect(await banner()).toHaveTextContent('A big sale')
     await userEvent.click(await screen.findByRole('switch', { name: 'Product news and offers' }, slot))
     await waitFor(() => expect(screen.queryByText('A big sale')).toBeNull())
   })
@@ -195,6 +222,7 @@ describe('regressions', () => {
     const spy = vi.spyOn(db, 'list').mockImplementation((t) => (t === 'milestones' ? Promise.reject(new Error('no')) : list(t)))
     try {
       renderApp('/')
+      await banner()
       // Every banner in the slot is counted as shown a moment after it appears.
       const shown = () => [...bannerStore.session().shown]
       await waitFor(() => expect(shown().some((k) => k.startsWith('deadline:tasks:'))).toBe(true), slot)

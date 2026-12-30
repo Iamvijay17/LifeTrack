@@ -17,6 +17,7 @@ import {
   selectBanners,
   setBannerPrefs,
   setSkipped,
+  slotOpen,
   tipSeen,
 } from '../src/banners'
 
@@ -255,5 +256,20 @@ describe('mergeBannerState: two devices end up identical', () => {
     const c = setBannerPrefs(EMPTY_STATE, { promotions: true }, NOW + 1)
     expect(mergeBannerState(a, c).prefs.promotions).toBe(true)
     expect(mergeBannerState(c, a).prefs.promotions).toBe(true)
+  })
+})
+
+describe('slotOpen: a banner does not push down a page that is in use', () => {
+  const banner = (over) => ({ severity: 'info', source: 'announcement', ...over })
+  const open = (banners, over) => slotOpen({ banners, inUse: false, wasOpen: false, ...over })
+  it('opens with a page, or while it is out of sight, and stays open until there is nothing left', () => {
+    expect(open([banner()])).toBe(true)
+    expect(open([banner()], { inUse: true })).toBe(false)
+    expect(open([banner()], { inUse: true, wasOpen: true })).toBe(true)
+    expect(open([], { wasOpen: true })).toBe(false)
+  })
+  it('lets a critical notice, and the answer to something just done, in at once', () => {
+    expect(open([banner({ severity: 'critical' })], { inUse: true })).toBe(true)
+    expect(open([banner(), banner({ source: 'local' })], { inUse: true })).toBe(true)
   })
 })

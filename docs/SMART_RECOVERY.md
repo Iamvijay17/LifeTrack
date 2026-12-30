@@ -56,7 +56,7 @@ RLS `owner_all`, Realtime, `set_updated_at` and the same-owner guard follow the 
 | Layer | Files |
 | --- | --- |
 | Rules | `packages/core/src/recovery.js`: `planRecovery`, `checkPlacement`, `importanceScore`, `projectLoads`, `recoveryConfig`, history helpers. Reuses `buildCalendarItems` (events, exceptions, interviews, timed tasks) and the time helpers in `@lifetrack/utils`. |
-| Operations | `packages/data/src/api.js`: `applyReschedules`, `undoReschedules`, `dismissRecovery` |
+| Operations | `packages/data/src/recovery.js`: `applyReschedules`, `undoReschedules`, `dismissRecovery` |
 | Schema | `packages/schemas/src/tables.ts`, `packages/constants/src/schema.js` (defaults, unique rule, backup order), `packages/data/src/errors.js` |
 | UI | `apps/web/src/features/recovery/*`: `RecoveryPage`, `SuggestionCard`, `AdjustDialog`, `PreviewDialog`, `DayLoadPanel`, `HistoryPanel`, `SettingsDialog`, `RecoveryBanner`, `useRecovery` |
 | Tests | `packages/core/tests/recovery.test.js` (rules, time zones, clock changes), `packages/data/tests/recovery.test.js` (apply, duplicates, stale data, rollback, undo), `apps/web/tests/recovery.test.jsx` (the page through the real app), `supabase/tests/pglite` (RLS and constraints through the shared fixtures) |

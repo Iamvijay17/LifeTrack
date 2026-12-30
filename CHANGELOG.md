@@ -13,7 +13,13 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - When a part of the app could not be downloaded, reloading without a connection removed the copy on your device, and LifeTrack did not open any more. The copy stays now.
 - **A change to the look made just before the page was closed or loaded again was undone on the next visit** (accent, text size, spacing, motion, the sidebar). It is kept now, and sent then.
 
+### Fixed (web and phone: the page moved under your finger)
+- **A banner no longer pushes the open page down** some seconds after LifeTrack has opened, just when you are about to tap something. It is at the top of the next page or
+  tab you open, or it is there when you come back to the app. Only an urgent notice still comes at once.
+
 ### Changed (web: pages open faster the first time)
+- LifeTrack connects to its database while its files are still on their way. On a slow phone each opening is about 0.2 seconds shorter.
+- Pages download less code of other areas: Finance, for example, 29 KB of its own instead of 59.
 - **Finance, Sleep & Health, Food & Nutrition, Fitness, Learning and Jobs show their headings and numbers first**, and the charts a moment later. On a slow phone, Finance
   is there after 2.9 seconds instead of 4.7. This is about the first visit after an update; later visits were fast already.
 

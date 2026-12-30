@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { Toaster } from 'sonner'
@@ -27,7 +27,8 @@ const { bannerStore, publishFeed, bannerActions, startBannerStore, stopBannerSto
 const { db } = await import('@/services/db')
 const { openNotificationDrawer } = await import('@/features/notifications/drawerState')
 
-const b = (over = {}) => normalizeBanner({ key: 'k1', kind: 'promo', title: 'Hello there', body: 'A line of detail', ...over })
+const b = (over = {}) =>
+  normalizeBanner({ key: 'k1', kind: 'promo', source: 'announcement', title: 'Hello there', body: 'A line of detail', ...over })
 const Where = () => <output data-testid="where">{useLocation().pathname}</output>
 const shell = (ui, path = '/') =>
   render(
@@ -123,64 +124,114 @@ describe('BannerCarousel', () => {
 })
 
 describe('GlobalBanner', () => {
-  it('draws nothing when the engine chose nothing, and slides in what it chose', async () => {
+  /** The app goes out of sight (another app, a locked phone), or comes back. */
+  const appIs = (state) => {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state)
+    act(() => void document.dispatchEvent(new Event('visibilitychange')))
+  }
+  const wait = (ms) => act(async () => void vi.advanceTimersByTime(ms))
+  const choose = (...visible) => act(() => publishFeed({ visible, hidden: [] }))
+  const slotShown = () => screen.queryByTestId('banner-slot') !== null
+  beforeEach(() => vi.useFakeTimers({ shouldAdvanceTime: true }))
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('draws nothing when the engine chose nothing, and what it chose comes with the page', async () => {
+    const page = shell(<GlobalBanner />)
+    expect(slotShown()).toBe(false)
+    page.unmount()
+    choose(b())
     shell(<GlobalBanner />)
-    expect(screen.queryByTestId('banner-slot')).toBeNull()
-    act(() => publishFeed({ visible: [b()], hidden: [] }))
-    expect(await screen.findByTestId('banner')).toHaveTextContent('Hello there')
-    act(() => publishFeed({ visible: [], hidden: [] }))
-    await waitFor(() => expect(screen.queryByTestId('banner')).toBeNull())
+    expect(screen.getByTestId('banner')).toHaveTextContent('Hello there')
+    choose()
+    await waitFor(() => expect(slotShown()).toBe(false))
+  })
+  it('belongs to the page when it is chosen as the page opens (the choice depends on the page)', async () => {
+    shell(<GlobalBanner />)
+    await wait(100)
+    choose(b())
+    expect(slotShown()).toBe(true)
+  })
+  it('does not push down a page that is in use: it waits until the app has been out of sight', async () => {
+    shell(<GlobalBanner />)
+    await wait(500)
+    choose(b())
+    expect(slotShown()).toBe(false)
+    appIs('hidden')
+    expect(slotShown()).toBe(true)
+    appIs('visible')
+    await wait(500)
+    expect(slotShown()).toBe(true) // it stays
+    choose()
+    await waitFor(() => expect(slotShown()).toBe(false))
+    choose(b({ key: 'k2' }))
+    expect(slotShown()).toBe(false) // and the next one waits again
+  })
+  it('is not put into a page that was there before the banner’s own code', () => {
+    choose(b())
+    shell(<GlobalBanner late />)
+    expect(slotShown()).toBe(false)
+  })
+  it('a critical notice and the answer to what was just done do not wait', async () => {
+    shell(<GlobalBanner late />)
+    choose(b({ kind: 'maintenance', title: 'Back in ten minutes' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Back in ten minutes')
+    choose()
+    await waitFor(() => expect(slotShown()).toBe(false))
+    choose(b({ key: 'done', kind: 'success', source: 'local', title: 'Your profile is complete' }))
+    expect(screen.getByText('Your profile is complete')).toBeInTheDocument()
   })
   it('a route button navigates, and following an announcement dismisses it for good', async () => {
-    const banner = b({ primary: { label: 'See offer', action: { type: 'route', to: '/finance' } } })
+    choose(b({ primary: { label: 'See offer', action: { type: 'route', to: '/finance' } } }))
     shell(<GlobalBanner />)
-    act(() => publishFeed({ visible: [banner], hidden: [] }))
-    await userEvent.click(await screen.findByRole('button', { name: 'See offer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'See offer' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/finance')
     expect(bannerStore.get().dismissed.k1).toBeTruthy()
   })
-  it('has no button on the page the button would open', async () => {
-    publishFeed({ visible: [b({ kind: 'reminder', primary: { label: 'Open', action: { type: 'route', to: '/finance' } } })], hidden: [] })
+  it('has no button on the page the button would open', () => {
+    choose(b({ kind: 'reminder', primary: { label: 'Open', action: { type: 'route', to: '/finance' } } }))
     shell(<GlobalBanner />, '/finance')
-    expect(await screen.findByText('Hello there')).toBeVisible()
+    expect(screen.getByText('Hello there')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Dismiss: Hello there' })).toBeVisible()
   })
-  it('the drawer button opens the notification drawer; a missing-info button keeps the banner', async () => {
-    const banner = b({
-      kind: 'missing_info',
-      primary: { label: 'Add now', action: { type: 'modal', modal: 'missing-info', section: 'finance' } },
-      secondary: { label: 'Notifications', action: { type: 'drawer', drawer: 'notifications' } },
-    })
+  it('the drawer button opens the notification drawer; a missing-info button keeps the banner', () => {
+    choose(
+      b({
+        kind: 'missing_info',
+        primary: { label: 'Add now', action: { type: 'modal', modal: 'missing-info', section: 'finance' } },
+        secondary: { label: 'Notifications', action: { type: 'drawer', drawer: 'notifications' } },
+      }),
+    )
     shell(<GlobalBanner />)
-    act(() => publishFeed({ visible: [banner], hidden: [] }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Notifications' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }))
     expect(openNotificationDrawer).toHaveBeenCalled()
     expect(bannerStore.get().dismissed).toEqual({})
   })
   it('dismissing records it in the store and on this device', async () => {
+    choose(b())
     shell(<GlobalBanner />)
-    act(() => publishFeed({ visible: [b()], hidden: [] }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Dismiss: Hello there' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss: Hello there' }))
     expect(bannerStore.get().dismissed.k1).toBeTruthy()
     expect(JSON.parse(localStorage.getItem('lifetrack:banners:u-ui')).dismissed.k1).toBeTruthy()
     await bannerStore.flush()
   })
   it('counts an impression once the banner has been on screen a moment, once per session', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
-    try {
-      shell(<GlobalBanner />)
-      act(() => publishFeed({ visible: [b()], hidden: [] }))
-      expect(bannerStore.get().seen.k1).toBeUndefined()
-      await act(async () => void vi.advanceTimersByTime(1300))
-      expect(bannerStore.get().seen.k1.n).toBe(1)
-      act(() => publishFeed({ visible: [], hidden: [] }))
-      act(() => publishFeed({ visible: [b()], hidden: [] }))
-      await act(async () => void vi.advanceTimersByTime(1300))
-      expect(bannerStore.get().seen.k1.n).toBe(1) // shown again in the same session: not counted again
-    } finally {
-      vi.useRealTimers()
-    }
+    const page = shell(<GlobalBanner late />)
+    choose(b())
+    await wait(1300)
+    expect(bannerStore.get().seen.k1).toBeUndefined() // chosen, but waiting for its place
+    page.unmount()
+    const next = shell(<GlobalBanner />)
+    expect(bannerStore.get().seen.k1).toBeUndefined()
+    await wait(1300)
+    expect(bannerStore.get().seen.k1.n).toBe(1)
+    next.unmount()
+    shell(<GlobalBanner />)
+    await wait(1300)
+    expect(bannerStore.get().seen.k1.n).toBe(1) // shown again in the same session: not counted again
   })
 })
 

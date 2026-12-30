@@ -1,3 +1,4 @@
+import { AppState } from 'react-native'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -41,7 +42,11 @@ jest.mock('../src/lib/supabase', () => ({
   authService: { updateDisplayName: jest.fn(async () => {}) },
 }))
 const mockPath = { value: '/' }
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter, usePathname: () => mockPath.value, useSegments: () => [], useLocalSearchParams: () => ({}), useFocusEffect: () => {} }))
+const mockOpenTab = { value: false } // the slot's tab is the one that is open
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter, usePathname: () => mockPath.value, useSegments: () => [], useLocalSearchParams: () => ({}),
+  useFocusEffect: (effect: () => () => void) => { const open = mockOpenTab.value; jest.requireActual('react').useEffect(() => (open ? effect() : undefined), [effect, open]) },
+}))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }))
@@ -62,6 +67,7 @@ const b = (o: Record<string, unknown> = {}) => normalizeBanner({ key: 'k1', kind
 
 beforeEach(async () => {
   mockPath.value = '/'
+  mockOpenTab.value = false
   mockTables = {}
   mockSlow = {}
   mockBroken = []
@@ -114,6 +120,43 @@ describe('BannerCarousel', () => {
 })
 
 describe('BannerSlot', () => {
+  const news = () => b({ source: 'announcement' })
+  const choose = (...visible: Banner[]) => act(async () => publishFeed({ visible, hidden: [] }))
+  const shown = () => screen.queryByTestId('banner-slot') !== null
+  const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 450)) })
+
+  it('does not push down a tab that is in use: the banner is there when the person comes back to it', async () => {
+    const listen = jest.mocked(AppState.addEventListener)
+    mockOpenTab.value = true
+    await render(wrap(<BannerSlot />))
+    const appIs = (state: 'active' | 'background') => act(async () => listen.mock.calls.at(-1)![1](state))
+    await settle()
+    await choose(news())
+    expect(shown()).toBe(false)
+    await appIs('background')
+    expect(shown()).toBe(true)
+    await appIs('active')
+    await settle()
+    expect(shown()).toBe(true) // it stays
+    await choose()
+    await choose(news())
+    expect(shown()).toBe(false) // and the next one waits again, until another tab is open
+    mockOpenTab.value = false
+    await screen.rerender(wrap(<BannerSlot />))
+    expect(shown()).toBe(true)
+  })
+  it('a tab that is just opening has its banner from the start; a critical notice does not wait', async () => {
+    mockOpenTab.value = true
+    await choose(news())
+    const { unmount } = await render(wrap(<BannerSlot />))
+    expect(shown()).toBe(true)
+    await unmount()
+    await choose()
+    await render(wrap(<BannerSlot />))
+    await settle()
+    await choose(b({ kind: 'maintenance', severity: 'critical', source: 'announcement', title: 'Back in ten minutes' }))
+    expect(screen.getByText('Back in ten minutes')).toBeTruthy()
+  })
   it('is empty until the engine has chosen something, then shows it; dismissing records it', async () => {
     await render(wrap(<BannerSlot />))
     expect(screen.queryByTestId('banner-slot')).toBeNull()
