@@ -1,5 +1,18 @@
 // The parts of charts that don't need Recharts, so the app shell and small tiles can use them without loading the chart library.
 
+export const C = {
+  primary: 'var(--c-primary)',
+  secondary: 'var(--c-secondary)',
+  success: 'var(--c-success)',
+  warning: 'var(--c-warning)',
+  danger: 'var(--c-danger)',
+  grid: 'var(--c-grid)',
+  axis: 'var(--c-axis)',
+  mod: 'rgb(var(--mod))',
+  mod2: 'rgb(var(--mod-2))',
+}
+export const PALETTE = ['#8B5CF6', '#22C55E', '#F59E0B', '#3B82F6', '#EC4899', '#14B8A6', '#EF4444', '#A1A1AA']
+
 /** Gradients for chart fills, defined once by <ChartGradients /> in the app shell. */
 export const G = {
   mod: 'url(#lt-g-mod)',
@@ -60,6 +73,34 @@ export function EmptyChart({ text }) {
         ))}
       </div>
       <p className="max-w-xs text-[13px]">{text}</p>
+    </div>
+  )
+}
+
+/** A text version of a series for `<Chart summary>`. Long series are reduced to their range and latest value, which is what a listener needs. */
+export function seriesSummary(title, rows, key, unit = '') {
+  const points = rows.filter((r) => r[key] != null)
+  if (!points.length) return `${title}: no data.`
+  const text = (r) => `${r.label} ${Math.round(r[key] * 100) / 100}${unit}`
+  if (points.length <= 12) return `${title}: ${points.map(text).join(', ')}.`
+  const values = points.map((r) => r[key])
+  return `${title}: ${points.length} points from ${points[0].label} to ${points.at(-1).label}, lowest ${Math.min(...values)}${unit}, highest ${Math.max(...values)}${unit}, latest ${text(points.at(-1))}.`
+}
+
+/**
+ * The place of a chart, or the reason there is none. `summary` is what screen readers get instead of the drawing. A page that fetches its drawings on demand
+ * has the box from the start, so nothing moves when they arrive.
+ */
+export function ChartBox({ height = 220, children, empty, emptyText = 'No data in this range yet.', summary }) {
+  if (empty)
+    return (
+      <div style={{ height }}>
+        <EmptyChart text={emptyText} />
+      </div>
+    )
+  return (
+    <div style={{ height }} {...(summary ? { role: 'img', 'aria-label': summary } : {})}>
+      {children}
     </div>
   )
 }

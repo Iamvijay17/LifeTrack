@@ -10,9 +10,11 @@ import { Menu } from '@/components/ui/menu'
 import { useTable } from '@/hooks/store'
 import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
+import { lazyFile } from '@/lib/lazyFile'
 import { cn } from '@/lib/utils'
 import { toggleRecurringRule } from '@/services/api'
-import { RecurringRuleDialog } from './RecurringRuleDialog'
+
+const RecurringRuleDialog = lazyFile(() => import('./RecurringRuleDialog')).dialog('RecurringRuleDialog')
 
 /** Rent, EMI, subscriptions: rules that add their transactions by themselves when they fall due. */
 export function RecurringRules({ money, transactions, today }) {

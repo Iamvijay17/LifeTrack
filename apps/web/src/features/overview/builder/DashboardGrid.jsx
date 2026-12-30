@@ -1,11 +1,15 @@
 import { Component, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Responsive } from 'react-grid-layout'
 import 'react-grid-layout/css/styles.css'
 import './grid.css'
 import { AlertTriangle, ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
 import { Menu } from '@/components/ui/menu'
 import { BREAKPOINTS, GRID, limitsFor, sizeKeyOf, widgetDef } from '@lifetrack/core/dashboardBuilder'
+import { lazyFile } from '@/lib/lazyFile'
 import { cn } from '@/lib/utils'
+
+/** The page fetches it while the records are read. */
+export const gridLibrary = lazyFile(() => import('./gridLibrary'))
+const Responsive = gridLibrary.part('Responsive')
 
 /** The breakpoint for a container this wide. */
 export const breakpointFor = (width) => BREAKPOINTS.find((bp) => width >= GRID.breakpoints[bp]) ?? 'sm'

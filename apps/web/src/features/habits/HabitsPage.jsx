@@ -14,14 +14,17 @@ import { useToday } from '@/hooks/useToday'
 import { useIsDesktop } from '@/hooks/useMediaQuery'
 import { summarizeHabits } from '@/domain/habits'
 import { celebrate } from '@/lib/celebrate'
+import { lazyFile } from '@/lib/lazyFile'
 import { habitBulkItems, habitItems, habitsPageItems } from './contextMenu'
-import { HabitDialog } from './HabitDialog'
 import { HabitRow } from './HabitRow'
 import { HabitsNumbers, HabitsOverview } from './HabitsOverview'
 import { ConsistencyView } from './ConsistencyView'
 import { ConsistencyCard } from './ConsistencyCard'
 import { PerHabitStats } from './PerHabitStats'
 import { useHabits } from './useHabits'
+
+// The form brings the validation library, which the page does not wait for.
+const HabitDialog = lazyFile(() => import('./HabitDialog')).dialog('HabitDialog')
 
 export default function HabitsPage() {
   const today = useToday()

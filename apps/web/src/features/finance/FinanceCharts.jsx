@@ -1,9 +1,17 @@
 import { useMemo } from 'react'
-import { Area, AreaChart, Bar, BarChart, Cell, ComposedChart, Legend, Line, Pie, PieChart } from 'recharts'
-import { Chart, C, PALETTE, grid, tooltip, xAxis, yAxis, G } from '@/components/shared/charts'
+import { GhostBars } from '@/components/loaders/SkeletonLoader'
+import { ChartBox, PALETTE } from '@/components/shared/chartParts'
+import { RingChart } from '@/components/shared/simpleCharts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { bucketSeries, bucketUnit } from '@/domain/finance'
 import { fmtDay } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
+
+/** The chart library is most of what this page weighs. The titles, the lists and the place of each chart do not wait for it. */
+export const drawings = lazyFile(() => import('./FinanceDrawings'))
+const bars = <GhostBars className="lt-delayed h-full" />
+const TrendChart = drawings.part('TrendChart', bars)
+const SpreadChart = drawings.part('SpreadChart', bars)
 
 const PER = { day: 'Daily', week: 'Weekly', month: 'Monthly', year: 'Yearly' }
 const NOUN = { expense: 'spending', income: 'income', savings: 'savings' }
@@ -36,7 +44,6 @@ export function FinanceCharts({ stats, rows, period, trendRows, trend, today, mo
     [rows, period.from, upto, unit, weekStartsOn, basis],
   )
   const spreadTitle = `${PER[unit]} ${noun}`
-  const color = basis === 'expense' ? C.danger : C.mod
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
@@ -56,29 +63,18 @@ export function FinanceCharts({ stats, rows, period, trendRows, trend, today, mo
                   </div>
                 </div>
               )}
-              <Chart
+              <RingChart
                 height={200}
                 empty={categories.length === 0}
                 emptyText="Nothing to show for these dates and filters."
                 summary={categories.map((b) => `${b.key} ${money(b.paise)}, ${Math.round(b.share * 100)}%`).join('; ')}
-              >
-                <PieChart>
-                  <Pie
-                    data={categories.map((b) => ({ name: b.key, value: b.paise / 100 }))}
-                    dataKey="value"
-                    innerRadius={64}
-                    outerRadius={90}
-                    paddingAngle={3}
-                    cornerRadius={5}
-                    stroke="none"
-                  >
-                    {categories.map((b, i) => (
-                      <Cell key={b.key} fill={PALETTE[i % PALETTE.length]} aria-label={b.key} />
-                    ))}
-                  </Pie>
-                  {tooltip({ formatter: (v) => money(Math.round(v * 100)) })}
-                </PieChart>
-              </Chart>
+                parts={categories.map((b, i) => ({ key: b.key, label: b.key, value: b.paise / 100, color: PALETTE[i % PALETTE.length] }))}
+                format={(v) => money(Math.round(v * 100))}
+                inner={64}
+                outer={90}
+                gap={3}
+                corner={5}
+              />
             </div>
             <ul className="mt-3 space-y-2">
               {categories.slice(0, 6).map((b, i) => (
@@ -121,7 +117,7 @@ export function FinanceCharts({ stats, rows, period, trendRows, trend, today, mo
             <CardTitle>{trendTitle}</CardTitle>
           </CardHeader>
           <CardContent>
-            <Chart
+            <ChartBox
               height={220}
               empty={series.every((s) => !s.income && !s.expense && !s.savings)}
               emptyText="Add transactions to see trends."
@@ -132,18 +128,8 @@ export function FinanceCharts({ stats, rows, period, trendRows, trend, today, mo
                 )
                 .join('; ')}
             >
-              <ComposedChart data={series}>
-                {grid()}
-                {xAxis({ dataKey: 'label', minTickGap: 8 })}
-                {yAxis({ tickFormatter: (v) => money(v, { compact: true }), width: 56 })}
-                {tooltip({ formatter: (v) => money(v) })}
-                <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
-                <Bar name="Income" dataKey="income" fill={G.success} radius={[5, 5, 2, 2]} />
-                <Bar name="Expenses" dataKey="expense" fill={G.danger} radius={[5, 5, 2, 2]} />
-                <Bar name="Savings" dataKey="savings" fill={G.violet} radius={[5, 5, 2, 2]} />
-                <Line name="Cash flow" dataKey="net" stroke={C.mod} strokeWidth={2} dot={false} />
-              </ComposedChart>
-            </Chart>
+              <TrendChart series={series} money={money} />
+            </ChartBox>
           </CardContent>
         </Card>
         <Card>
@@ -151,36 +137,14 @@ export function FinanceCharts({ stats, rows, period, trendRows, trend, today, mo
             <CardTitle>{spreadTitle}</CardTitle>
           </CardHeader>
           <CardContent>
-            <Chart
+            <ChartBox
               height={140}
               empty={spread.every((d) => !d.paise)}
               emptyText="Nothing to show for these dates and filters."
               summary={`${spreadTitle}. Highest ${money(Math.max(...spread.map((d) => d.paise), 0))} of ${money(stats.basisTotal)} in total.`}
             >
-              {/* One or two points make no line: bars show them. */}
-              {spread.length < 3 ? (
-                <BarChart data={spread}>
-                  {xAxis({ dataKey: 'label' })}
-                  {tooltip({ formatter: (v) => money(Math.round(v * 100)) })}
-                  <Bar name={noun} dataKey="amount" fill={color} radius={[5, 5, 2, 2]} maxBarSize={48} />
-                </BarChart>
-              ) : (
-                <AreaChart data={spread}>
-                  {xAxis({ dataKey: 'label', minTickGap: 18 })}
-                  {tooltip({ formatter: (v) => [money(Math.round(v * 100)), noun] })}
-                  <Area
-                    type="monotone"
-                    dataKey="amount"
-                    stroke={color}
-                    strokeWidth={2.5}
-                    fill={basis === 'expense' ? G.dangerArea : color}
-                    fillOpacity={basis === 'expense' ? 1 : 0.15}
-                    dot={false}
-                    activeDot={{ r: 4 }}
-                  />
-                </AreaChart>
-              )}
-            </Chart>
+              <SpreadChart spread={spread} basis={basis} noun={noun} money={money} />
+            </ChartBox>
           </CardContent>
         </Card>
       </div>

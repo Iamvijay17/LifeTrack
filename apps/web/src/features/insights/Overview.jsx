@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart } from 'recharts'
-import { Chart, C, PALETTE, grid, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
+import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { Segmented } from '@/components/ui/misc'
 import { Reveal } from '@/components/motion/primitives'
 import { fmtDuration } from '@/lib/dates'
-import { Delta, Panel, legend, Metric } from './parts'
+import { Delta, Panel, Metric } from './parts'
 import { formatValue } from './format'
 
 const TREND = [

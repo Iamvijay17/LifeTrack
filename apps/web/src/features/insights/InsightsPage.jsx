@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { BarChart3, ChevronLeft, ChevronRight, FileDown, FileSpreadsheet, Loader2, Printer, Sheet } from 'lucide-react'
@@ -17,7 +17,7 @@ import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { buildInsightsReport } from '@/domain/insights'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import { fmtDay } from '@/lib/dates'
-import { quietly } from '@/lib/chunkReload'
+import { lazyFile } from '@/lib/lazyFile'
 import { formatMoney } from '@/lib/money'
 import { download } from '@/services/csv'
 import { downloadBytes } from '@/services/xlsx'
@@ -30,15 +30,15 @@ import { insightsFilenameXlsx, insightsToXlsx } from './xlsxExport'
 import { usePeriod } from './usePeriod'
 
 // The chart library is a third of what this page weighs: the title and the controls do not wait for it.
-const loadOverview = () => import('./Overview')
-const loadModules = () => import('./Modules')
-const Overview = lazy(() => loadOverview().then((m) => ({ default: m.Overview })))
-const moduleTab = (name) => lazy(() => loadModules().then((m) => ({ default: m[name] })))
-const LearningTab = moduleTab('LearningTab')
-const FitnessTab = moduleTab('FitnessTab')
-const FoodTab = moduleTab('FoodTab')
-const FinanceTab = moduleTab('FinanceTab')
-const HabitsTab = moduleTab('HabitsTab')
+const overview = lazyFile(() => import('./Overview'))
+const modules = lazyFile(() => import('./Modules'))
+const charts = <SkeletonLoader variant="chart" />
+const Overview = overview.part('Overview', charts)
+const LearningTab = modules.part('LearningTab', charts)
+const FitnessTab = modules.part('FitnessTab', charts)
+const FoodTab = modules.part('FoodTab', charts)
+const FinanceTab = modules.part('FinanceTab', charts)
+const HabitsTab = modules.part('HabitsTab', charts)
 
 const TABLES = [
   'habits',
@@ -85,9 +85,7 @@ export default function InsightsPage() {
   const [params, setParams] = useSearchParams()
   const tab = TABS.some((t) => t.value === params.get('tab')) ? params.get('tab') : 'overview'
   // Fetched while the records are still loading, so the charts are usually here first.
-  useEffect(() => {
-    quietly(tab === 'overview' ? loadOverview : loadModules).catch(() => {}) // the tab itself reports a failed download
-  }, [tab])
+  useEffect(() => (tab === 'overview' ? overview : modules).prefetch(), [tab])
   const period = usePeriod(today, settings.week_starts_on, 'month')
   const money = (paise, opts) => formatMoney(paise, settings.currency, opts)
 
@@ -272,22 +270,18 @@ export default function InsightsPage() {
                 title="This period has not started yet"
                 description="Nothing is counted for days that have not happened. Go back to the current period, or pick an earlier one."
               />
+            ) : tab === 'overview' ? (
+              <Overview report={report} money={money} />
+            ) : tab === 'learning' ? (
+              <LearningTab report={report} money={money} locked={locked} />
+            ) : tab === 'fitness' ? (
+              <FitnessTab report={report} money={money} locked={locked} />
+            ) : tab === 'nutrition' ? (
+              <FoodTab report={report} money={money} locked={locked} />
+            ) : tab === 'finance' ? (
+              <FinanceTab report={report} money={money} locked={locked} />
             ) : (
-              <Suspense fallback={<SkeletonLoader variant="chart" />}>
-                {tab === 'overview' ? (
-                  <Overview report={report} money={money} />
-                ) : tab === 'learning' ? (
-                  <LearningTab report={report} money={money} locked={locked} />
-                ) : tab === 'fitness' ? (
-                  <FitnessTab report={report} money={money} locked={locked} />
-                ) : tab === 'nutrition' ? (
-                  <FoodTab report={report} money={money} locked={locked} />
-                ) : tab === 'finance' ? (
-                  <FinanceTab report={report} money={money} locked={locked} />
-                ) : (
-                  <HabitsTab report={report} money={money} />
-                )}
-              </Suspense>
+              <HabitsTab report={report} money={money} />
             )}
             {notes.length > 0 && <p className="text-xs text-muted-foreground">Data notes: {notes.join(' · ')}.</p>}
           </div>

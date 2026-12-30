@@ -16,6 +16,7 @@ import { toAppError } from '@/services/errors'
 import { applyCalendarChange, deleteCalendarEvent, setTaskStatus } from '@/services/api'
 import * as store from '@/hooks/store'
 import { addDays } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { cn } from '@/lib/utils'
 import {
   agendaSections,
@@ -34,17 +35,19 @@ import { DragProvider } from './dnd'
 import { useCalendarPrefs } from './calendarPrefs'
 import { VIEWS, clock, rangeTitle, stepDate, tint, viewRange } from './format'
 import { ItemDetails } from './ItemDetails'
-import { ItemDialog } from './ItemDialog'
 import { calendarHit, calendarItemItems, calendarPageItems, calendarSlotItems } from './contextMenu'
 import { DayPanel, MonthView } from './MonthView'
 import { useScopePrompt } from './ScopePrompt'
-import { SettingsDialog } from './SettingsDialog'
 import { ShortcutsDialog } from './ShortcutsDialog'
 import { TimeGrid } from './TimeGrid'
 import { Toolbar } from './Toolbar'
 import { UnscheduledTray } from './UnscheduledTray'
 import { useCalendarFilters, useCalendarView } from './useCalendarState'
 import './calendar.css'
+
+// The forms bring the validation library, which the page does not wait for.
+const ItemDialog = lazyFile(() => import('./ItemDialog')).dialog('ItemDialog')
+const SettingsDialog = lazyFile(() => import('./SettingsDialog')).dialog('SettingsDialog')
 
 const TABLES = [
   'tasks',

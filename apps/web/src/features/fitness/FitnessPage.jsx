@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useContextMenu, usePageContextMenu } from '@/components/context-menu'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate } from '@/components/shared/states'
+import { DataGate, PageSkeleton } from '@/components/shared/states'
+import { drawings } from '@/components/shared/simpleCharts'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
 import { useTables } from '@/hooks/store'
@@ -14,18 +15,21 @@ import { useAction } from '@/hooks/useAction'
 import { historyOf, libraryGroups, planLabel, setsByWorkout, weekStats, weeklySeries } from '@/domain/fitness'
 import { weightSeries } from '@/domain/health'
 import { addDays, eachDay, startOfWeek } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { exerciseItems, fitnessPageItems, routineItems, workoutItems } from './contextMenu'
-import { BodyTab } from './BodyTab'
-import { ExerciseDialog } from './ExerciseDialog'
 import { FitnessStats } from './FitnessStats'
 import { HistoryTab } from './HistoryTab'
 import { LibraryTab } from './LibraryTab'
-import { MeasurementDialog } from './MeasurementDialog'
-import { ProgressTab } from './ProgressTab'
-import { RoutineDialog } from './RoutineDialog'
 import { RoutinesTab } from './RoutinesTab'
 import { WeekTab } from './WeekTab'
-import { WorkoutDialog } from './WorkoutDialog'
+
+// The forms bring the validation library and two of the tabs the chart library: the page waits for neither.
+const WorkoutDialog = lazyFile(() => import('./WorkoutDialog')).dialog('WorkoutDialog')
+const RoutineDialog = lazyFile(() => import('./RoutineDialog')).dialog('RoutineDialog')
+const ExerciseDialog = lazyFile(() => import('./ExerciseDialog')).dialog('ExerciseDialog')
+const MeasurementDialog = lazyFile(() => import('./MeasurementDialog')).dialog('MeasurementDialog')
+const ProgressTab = lazyFile(() => import('./ProgressTab')).part('ProgressTab', <PageSkeleton variant="chart" />)
+const BodyTab = lazyFile(() => import('./BodyTab')).part('BodyTab', <PageSkeleton variant="chart" cards={0} />)
 
 const TABS = [
   { value: 'week', label: 'This week' },
@@ -37,6 +41,7 @@ const TABS = [
 ]
 
 export default function FitnessPage() {
+  useEffect(() => drawings.prefetch(), []) // while the records are read
   const today = useToday()
   const { settings, save: saveSettings } = useSettings()
   const weekStartsOn = settings.week_starts_on

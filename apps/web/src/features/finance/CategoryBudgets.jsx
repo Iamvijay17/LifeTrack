@@ -11,9 +11,10 @@ import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useWhileOpen } from '@/hooks/useWhileOpen'
 import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
+import { lazyFile } from '@/lib/lazyFile'
 import { copyBudgets } from '@/services/api'
-import { CategoryBudgetDialog } from './CategoryBudgetDialog'
 
+const CategoryBudgetDialog = lazyFile(() => import('./CategoryBudgetDialog')).dialog('CategoryBudgetDialog')
 const TONE = { ok: 'success', warning: 'warning', danger: 'danger' }
 
 /**

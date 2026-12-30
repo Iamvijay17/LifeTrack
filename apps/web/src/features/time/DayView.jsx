@@ -1,7 +1,6 @@
-import { Cell, Pie, PieChart } from 'recharts'
 import { Plus } from 'lucide-react'
-import { Chart, tooltip } from '@/components/shared/charts'
 import { DateNav } from '@/components/shared/DateNav'
+import { RingChart } from '@/components/shared/simpleCharts'
 import { EmptyState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -99,29 +98,16 @@ export function DayView({ day, date, setDate, today, tz, byId, onAdd, onEdit, on
       {day.byCategory.length > 0 && (
         <Panel title="Where the time went" hint="Share of the time you logged.">
           <div className="flex flex-wrap items-center gap-6">
-            <div
-              className="h-44 w-44 shrink-0"
-              role="img"
-              aria-label={`Time by category: ${day.byCategory.map((c) => `${c.label} ${mins(c.minutes)}`).join(', ')}.`}
-            >
-              <Chart height={176}>
-                <PieChart>
-                  <Pie
-                    data={day.byCategory}
-                    dataKey="minutes"
-                    nameKey="label"
-                    innerRadius={48}
-                    outerRadius={80}
-                    paddingAngle={2}
-                    stroke="none"
-                  >
-                    {day.byCategory.map((c) => (
-                      <Cell key={c.key} fill={c.color} />
-                    ))}
-                  </Pie>
-                  {tooltip({ formatter: (x, n) => [mins(x), n] })}
-                </PieChart>
-              </Chart>
+            <div className="w-44 shrink-0">
+              <RingChart
+                height={176}
+                summary={`Time by category: ${day.byCategory.map((c) => `${c.label} ${mins(c.minutes)}`).join(', ')}.`}
+                parts={day.byCategory.map((c) => ({ key: c.key, label: c.label, value: c.minutes, color: c.color }))}
+                format={mins}
+                inner={48}
+                outer={80}
+                gap={2}
+              />
             </div>
             <ul className="min-w-[12rem] flex-1 space-y-2.5 text-sm">
               {day.byCategory.map((c) => (

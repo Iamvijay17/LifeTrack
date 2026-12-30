@@ -14,11 +14,12 @@ import { useAction } from '@/hooks/useAction'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
+import { lazyFile } from '@/lib/lazyFile'
 import { cn } from '@/lib/utils'
 import { cancelRecurringRule, payRecurring, restartRecurringRule, toggleRecurringRule } from '@/services/api'
 import { Figure } from './FinanceStats'
-import { RecurringRuleDialog } from './RecurringRuleDialog'
 
+const RecurringRuleDialog = lazyFile(() => import('./RecurringRuleDialog')).dialog('RecurringRuleDialog')
 const DUE_TONE = { overdue: 'text-danger', today: 'text-warning', soon: 'text-foreground' }
 const day = (d) => fmtDay(d, 'd MMM yyyy')
 

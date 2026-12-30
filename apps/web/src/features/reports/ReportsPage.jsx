@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Download, FileDown } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate } from '@/components/shared/states'
+import { DataGate, PageSkeleton } from '@/components/shared/states'
 import { DateRangePicker } from '@/components/shared/DateRangePicker'
 import { Button } from '@/components/ui/button'
 import { useTable, useTables } from '@/hooks/store'
@@ -14,15 +14,18 @@ import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import { useHealthLogs } from '@/features/health/useHealthLogs'
 import { fmtDay } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { formatMoney } from '@/lib/money'
 import { download } from '@/services/csv'
 import { DailyActivityTable } from './DailyActivityTable'
-import { ReportCharts } from './ReportCharts'
-import { ReportFood } from './ReportFood'
 import { ReportSummary } from './ReportSummary'
 import { reportFilename, reportToCsv } from './reportCsv'
 import { ExportPdfDialog } from './pdf/ExportPdfDialog'
 import { MODULE_TABLES } from './pdf/templates'
+
+// They bring the chart library, which the summary does not wait for.
+const ReportCharts = lazyFile(() => import('./ReportCharts')).part('ReportCharts', <PageSkeleton variant="chart" cards={0} />)
+const ReportFood = lazyFile(() => import('./ReportFood')).part('ReportFood', <PageSkeleton variant="chart" cards={0} />)
 
 const TABLES = [
   'tasks',

@@ -55,7 +55,8 @@ import { FoodPickerDialog } from '@/features/nutrition/FoodPickerDialog'
 import { GoalsDialog } from '@/features/nutrition/GoalsDialog'
 import { CustomFoodDialog } from '@/features/nutrition/CustomFoodDialog'
 import { FoodEntryForm } from '@/features/nutrition/FoodEntryForm'
-import { blankEntryValues } from '@/features/nutrition/FoodEntryFlow'
+import { blankDraft } from '@/features/nutrition/FoodEntryFlow'
+import { foodLogDraftToForm } from '@lifetrack/schemas'
 import NutritionPage from '@/features/nutrition/NutritionPage'
 
 const DAY = '2026-11-02'
@@ -439,7 +440,15 @@ describe('create / edit food dialog', () => {
 
 describe('entry form', () => {
   const render_ = (props = {}) =>
-    render(<FoodEntryForm open onOpenChange={vi.fn()} entry={null} values={blankEntryValues({ date: DAY, meal: 'lunch' })} {...props} />)
+    render(
+      <FoodEntryForm
+        open
+        onOpenChange={vi.fn()}
+        entry={null}
+        values={foodLogDraftToForm(blankDraft({ date: DAY, meal: 'lunch' }))}
+        {...props}
+      />,
+    )
   it('validates before saving and keeps the form open with the error beside the field', async () => {
     const user = userEvent.setup()
     render_()
@@ -479,7 +488,7 @@ describe('entry form', () => {
       entry,
       title: 'Edit food entry',
       values: {
-        ...blankEntryValues({ date: DAY, meal: 'breakfast', name: 'Idli' }),
+        ...foodLogDraftToForm(blankDraft({ date: DAY, meal: 'breakfast', name: 'Idli' })),
         kcal: '58',
         quantity: '2',
         food_id: entry.food_id,

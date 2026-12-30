@@ -26,6 +26,7 @@ import {
   trendWindow,
 } from '@/domain/finance'
 import { fmtDay, monthKey, monthStart } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { formatMoney } from '@/lib/money'
 import { download, toCsv, txColumns } from '@/services/csv'
 import { financePageItems, transactionBulkItems, transactionItems } from './contextMenu'
@@ -37,12 +38,14 @@ import { EMPTY_FILTERS, toQuery } from './filterState'
 import { FinanceStats } from './FinanceStats'
 import { BillsView } from './BillsView'
 import { BudgetAlert } from './BudgetAlert'
-import { FinanceCharts } from './FinanceCharts'
+import { FinanceCharts, drawings } from './FinanceCharts'
 import { RecurringRules } from './RecurringRules'
 import { SavingsGoals } from './SavingsGoals'
 import { LIST_ID, TransactionList } from './TransactionList'
-import { TransactionDialog } from './TransactionDialog'
-import { BudgetDialog } from './BudgetDialog'
+
+// The forms bring the validation library, which the page does not wait for.
+const TransactionDialog = lazyFile(() => import('./TransactionDialog')).dialog('TransactionDialog')
+const BudgetDialog = lazyFile(() => import('./BudgetDialog')).dialog('BudgetDialog')
 
 const VIEWS = [
   { value: 'overview', label: 'Overview' },
@@ -69,6 +72,7 @@ export default function FinancePage() {
     setFilters(EMPTY_FILTERS)
     setParams({}, { replace: true })
   }, [params, setParams, today])
+  useEffect(() => drawings.prefetch(), []) // while the transactions are read
   const [txnDialog, setTxnDialog] = useState({ open: false, txn: null, type: 'expense' })
   const [budgetOpen, setBudgetOpen] = useState(false)
 

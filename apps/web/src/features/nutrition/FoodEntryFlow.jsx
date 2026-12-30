@@ -2,21 +2,20 @@ import { foodLogDraftToForm } from '@lifetrack/schemas'
 import { FoodEntryForm } from './FoodEntryForm'
 import { FoodPickerDialog } from './FoodPickerDialog'
 
-/** The blank starting values for an entry typed from scratch. */
-export const blankEntryValues = ({ date, meal, time = '', name = '' }) =>
-  foodLogDraftToForm({
-    name,
-    category: 'Other',
-    meal_type: meal,
-    log_date: date,
-    log_time: time,
-    quantity: 1,
-    serving_label: '1 serving',
-    per: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 },
-  })
+/** An entry typed from scratch. */
+export const blankDraft = ({ date, meal, time = '', name = '' }) => ({
+  name,
+  category: 'Other',
+  meal_type: meal,
+  log_date: date,
+  log_time: time,
+  quantity: 1,
+  serving_label: '1 serving',
+  per: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 },
+})
 
 /**
- * Add / edit / duplicate a food entry. `flow` is null (closed), { mode: 'pick', date, meal } or { mode: 'form', entry, values, title }.
+ * Add / edit / duplicate a food entry. `flow` is null (closed), { mode: 'pick', date, meal } or { mode: 'form', entry, draft, title }.
  * Picking a food can log it right away; "Add notes, date or time" and "Enter manually" continue in the full form.
  */
 export function FoodEntryFlow({ flow, setFlow, n, today, nowTime, toggleFavorite, categories }) {
@@ -38,14 +37,14 @@ export function FoodEntryFlow({ flow, setFlow, n, today, nowTime, toggleFavorite
         logs={n.logs}
         ctx={ctx}
         onToggleFavorite={toggleFavorite}
-        onManual={(name) => setFlow({ mode: 'form', entry: null, title: 'Add food entry', values: blankEntryValues({ ...ctx, name }) })}
-        onDetails={(draft) => setFlow({ mode: 'form', entry: null, title: 'Add food entry', values: foodLogDraftToForm(draft) })}
+        onManual={(name) => setFlow({ mode: 'form', entry: null, title: 'Add food entry', draft: blankDraft({ ...ctx, name }) })}
+        onDetails={(draft) => setFlow({ mode: 'form', entry: null, title: 'Add food entry', draft })}
       />
       <FoodEntryForm
         open={!!form}
         onOpenChange={close}
         entry={form?.entry ?? null}
-        values={form?.values ?? blankEntryValues({ date: today, meal: 'breakfast' })}
+        values={foodLogDraftToForm(form?.draft ?? blankDraft({ date: today, meal: 'breakfast' }))}
         title={form?.title}
         categories={categories}
       />

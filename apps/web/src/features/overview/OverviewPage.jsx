@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useContextMenu, usePageContextMenu } from '@/components/context-menu'
@@ -64,7 +64,7 @@ import { KpiStrip } from './KpiStrip'
 import { LearningCard } from './LearningCard'
 import { SleepCard } from './SleepCard'
 import { BudgetCard, CalendarCard, FocusCard, InterviewsCard, NotesCard, TransactionsCard } from './MoreCards'
-import { DashboardGrid } from './builder/DashboardGrid'
+import { DashboardGrid, gridLibrary } from './builder/DashboardGrid'
 import { EditBar, SaveNote } from './builder/EditBar'
 import { TemplatesDialog } from './builder/TemplatesDialog'
 import { WidgetLibrary } from './builder/WidgetLibrary'
@@ -613,6 +613,7 @@ function Overview() {
 
 /** The Dashboard: opens with the copy kept on this device, then brings itself up to date (see CopyFirst). */
 export default function OverviewPage() {
+  useEffect(() => gridLibrary.prefetch(), []) // while the records are read
   return (
     <CopyFirst.Provider value>
       <Overview />

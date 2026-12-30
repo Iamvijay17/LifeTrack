@@ -16,14 +16,17 @@ import { useToday } from '@/hooks/useToday'
 import { rescheduleReminder } from '@/services/api'
 import { sortReminders, togglePatch } from '@/domain/reminders'
 import { timeStrInTz } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { HistoryTab } from './HistoryTab'
 import { InboxTab } from './InboxTab'
 import { PreferencesTab } from './PreferencesTab'
-import { ReminderDialog } from './ReminderDialog'
 import { RemindersTab } from './RemindersTab'
 import { SnoozeDialog } from './SnoozeDialog'
 import { useNotificationActions } from './useNotificationActions'
 import { useNotificationSettings } from './useNotificationSettings'
+
+// The form brings the validation library, which the page does not wait for.
+const ReminderDialog = lazyFile(() => import('./ReminderDialog')).dialog('ReminderDialog')
 
 const TABS = ['inbox', 'reminders', 'history', 'prefs']
 

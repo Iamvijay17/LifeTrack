@@ -4,7 +4,7 @@ import { bulkDelete, changeField, changeFields, copyDetails, count } from '@/com
 import { fmtDay } from '@/lib/dates'
 import { download, toCsv, txColumns } from '@/services/csv'
 import * as store from '@/hooks/store'
-import { categoryOptions } from './CategoryField'
+import { categoryOptions } from './categories'
 
 const SIGN = { income: '+', expense: '−', savings: '' }
 

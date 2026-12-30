@@ -1,20 +1,7 @@
-import { Area, Bar, CartesianGrid, Line, Pie, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, CartesianGrid, Legend, Line, Pie, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { motionOff } from '@/components/motion/tokens'
-import { EmptyChart } from './chartParts'
-export { ChartGradients, G, SparkBars, SparkDots } from './chartParts'
-
-export const C = {
-  primary: 'var(--c-primary)',
-  secondary: 'var(--c-secondary)',
-  success: 'var(--c-success)',
-  warning: 'var(--c-warning)',
-  danger: 'var(--c-danger)',
-  grid: 'var(--c-grid)',
-  axis: 'var(--c-axis)',
-  mod: 'rgb(var(--mod))',
-  mod2: 'rgb(var(--mod-2))',
-}
-export const PALETTE = ['#8B5CF6', '#22C55E', '#F59E0B', '#3B82F6', '#EC4899', '#14B8A6', '#EF4444', '#A1A1AA']
+import { ChartBox } from './chartParts'
+export { C, G, PALETTE, seriesSummary } from './chartParts'
 
 // A snappy, shared rhythm for every chart in the app instead of Recharts' default 1.5 seconds, and none at all for reduced motion.
 for (const series of [Bar, Line, Area, Pie]) {
@@ -48,29 +35,28 @@ export const tooltip = (p = {}) => (
   />
 )
 
-/** A text version of a series for `<Chart summary>`. Long series are reduced to their range and latest value, which is what a listener needs. */
-export function seriesSummary(title, rows, key, unit = '') {
-  const points = rows.filter((r) => r[key] != null)
-  if (!points.length) return `${title}: no data.`
-  const text = (r) => `${r.label} ${Math.round(r[key] * 100) / 100}${unit}`
-  if (points.length <= 12) return `${title}: ${points.map(text).join(', ')}.`
-  const values = points.map((r) => r[key])
-  return `${title}: ${points.length} points from ${points[0].label} to ${points.at(-1).label}, lowest ${Math.min(...values)}${unit}, highest ${Math.max(...values)}${unit}, latest ${text(points.at(-1))}.`
-}
+/** The legend above a chart with several series. */
+export const legend = () => (
+  <Legend
+    verticalAlign="top"
+    align="right"
+    height={28}
+    iconType="circle"
+    iconSize={8}
+    wrapperStyle={{ fontSize: 12, color: 'var(--c-axis)' }}
+  />
+)
 
-/** `summary` is what screen readers get instead of the drawing. */
-export function Chart({ height = 220, children, empty, emptyText = 'No data in this range yet.', summary }) {
-  if (empty)
-    return (
-      <div style={{ height }}>
-        <EmptyChart text={emptyText} />
-      </div>
-    )
-  return (
-    <div style={{ height }} {...(summary ? { role: 'img', 'aria-label': summary } : {})}>
-      <ResponsiveContainer width="100%" height="100%" debounce={60}>
-        {children}
-      </ResponsiveContainer>
-    </div>
-  )
-}
+/** The drawing itself, as large as the box it is in. */
+export const Plot = ({ children }) => (
+  <ResponsiveContainer width="100%" height="100%" debounce={60}>
+    {children}
+  </ResponsiveContainer>
+)
+
+/** A chart in its box (see ChartBox for `height`, `empty`, `emptyText` and `summary`). */
+export const Chart = ({ children, ...box }) => (
+  <ChartBox {...box}>
+    <Plot>{children}</Plot>
+  </ChartBox>
+)

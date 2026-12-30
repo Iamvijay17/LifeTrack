@@ -10,8 +10,10 @@ import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { savingsGoalPercent } from '@/domain/finance'
 import { fmtDay } from '@/lib/dates'
 import { celebrate } from '@/lib/celebrate'
-import { SavingsGoalDialog } from './SavingsGoalDialog'
-import { AddFundsDialog } from './AddFundsDialog'
+import { lazyFile } from '@/lib/lazyFile'
+
+const SavingsGoalDialog = lazyFile(() => import('./SavingsGoalDialog')).dialog('SavingsGoalDialog')
+const AddFundsDialog = lazyFile(() => import('./AddFundsDialog')).dialog('AddFundsDialog')
 
 function GoalTile({ goal: g, money, onFunds, onEdit, onDelete }) {
   const pct = savingsGoalPercent(g)

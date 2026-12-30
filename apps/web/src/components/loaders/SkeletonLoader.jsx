@@ -41,17 +41,22 @@ function Rows({ rows }) {
   )
 }
 
+const BARS = [40, 62, 35, 78, 55, 90, 48, 70, 30, 66, 52, 84]
+/** Grey bars in the place of a chart that is on its way. */
+export const GhostBars = ({ className }) => (
+  <div aria-hidden className={cn('flex items-end gap-2', className)}>
+    {BARS.map((h, i) => (
+      <div key={i} className="skeleton min-w-0 flex-1 rounded-t-md" style={{ height: `${h}%` }} />
+    ))}
+  </div>
+)
+
 /** A chart card: title, then bars at the height of the real charts (h-56 / h-64 match `ChartCard`) so the page doesn't jump when data arrives. */
 function ChartCard({ className }) {
-  const heights = [40, 62, 35, 78, 55, 90, 48, 70, 30, 66, 52, 84]
   return (
     <Card className={cn('space-y-4 p-4', className)}>
       <Skeleton className="h-4 w-36" />
-      <div aria-hidden className="flex h-48 items-end gap-2 sm:h-56">
-        {heights.map((h, i) => (
-          <div key={i} className="skeleton min-w-0 flex-1 rounded-t-md" style={{ height: `${h}%` }} />
-        ))}
-      </div>
+      <GhostBars className="h-48 sm:h-56" />
     </Card>
   )
 }

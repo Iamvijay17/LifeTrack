@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataGate } from '@/components/shared/states'
+import { drawings } from '@/components/shared/simpleCharts'
 import { useTables } from '@/hooks/store'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { useSettings } from '@/hooks/useSettings'
@@ -35,6 +36,7 @@ import { TimerCard } from './TimerCard'
 import { useFocusTimer } from './useFocusTimer'
 
 export default function FocusPage() {
+  useEffect(() => drawings.prefetch(), []) // while the records are read
   const today = useToday()
   const { settings } = useSettings()
   const prefs = settings.focus_prefs

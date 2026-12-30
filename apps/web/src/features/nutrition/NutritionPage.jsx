@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Plus, Target } from 'lucide-react'
-import { foodLogDraftToForm } from '@lifetrack/schemas'
 import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataGate } from '@/components/shared/states'
+import { DataGate, PageSkeleton } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
@@ -15,16 +14,19 @@ import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { duplicateDraft, entriesOn, entryRow, foodKeyOf, guessMeal, perServing, withFavorite } from '@/domain/nutrition'
 import { timeStrInTz } from '@/lib/dates'
+import { lazyFile } from '@/lib/lazyFile'
 import { entryBulkItems, entryItems, mealSectionItems, nutritionPageItems } from './contextMenu'
-import { AnalyticsTab } from './AnalyticsTab'
 import { CalendarTab } from './CalendarTab'
-import { CustomFoodDialog } from './CustomFoodDialog'
-import { FoodEntryFlow } from './FoodEntryFlow'
-import { FoodsTab } from './FoodsTab'
-import { GoalsDialog } from './GoalsDialog'
 import { TodayTab } from './TodayTab'
 import { logEntry } from './logEntry'
 import { useNutrition } from './useNutrition'
+
+// The forms bring the validation library and the analytics the chart library: the day's food waits for neither.
+const FoodEntryFlow = lazyFile(() => import('./FoodEntryFlow')).dialog('FoodEntryFlow')
+const GoalsDialog = lazyFile(() => import('./GoalsDialog')).dialog('GoalsDialog')
+const CustomFoodDialog = lazyFile(() => import('./CustomFoodDialog')).dialog('CustomFoodDialog')
+const FoodsTab = lazyFile(() => import('./FoodsTab')).part('FoodsTab', <PageSkeleton variant="list" />)
+const AnalyticsTab = lazyFile(() => import('./AnalyticsTab')).part('AnalyticsTab', <PageSkeleton variant="chart" />)
 
 const TABS = [
   { value: 'today', label: 'Today' },
@@ -80,19 +82,14 @@ export default function NutritionPage() {
           mode: 'form',
           entry,
           title: 'Edit food entry',
-          values: foodLogDraftToForm({
-            ...entry,
-            quantity: Number(entry.quantity),
-            log_time: entry.log_time?.slice(0, 5) ?? '',
-            per: perServing(entry),
-          }),
+          draft: { ...entry, quantity: Number(entry.quantity), log_time: entry.log_time?.slice(0, 5) ?? '', per: perServing(entry) },
         }),
       openDuplicate: (entry, date) =>
         setFlow({
           mode: 'form',
           entry: null,
           title: 'Duplicate entry',
-          values: foodLogDraftToForm(duplicateDraft(entry, { date, time: '' })),
+          draft: duplicateDraft(entry, { date, time: '' }),
         }),
       deleteEntry: (entry) =>
         removeEntry(entry.id, { title: 'Delete this entry?', description: `${entry.name} · ${Math.round(entry.kcal)} kcal` }),
@@ -202,6 +199,7 @@ export default function NutritionPage() {
       </DataGate>
       <SelectionBar selection={sel} noun="entry" build={() => bulk([...sel.selected])} />
       <FoodEntryFlow
+        open={!!flow}
         flow={flow}
         setFlow={setFlow}
         n={n}
