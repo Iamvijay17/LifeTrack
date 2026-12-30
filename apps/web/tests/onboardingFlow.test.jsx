@@ -2,10 +2,11 @@ import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { Link, MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 
 const save = vi.fn(async () => {})
-vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), message: vi.fn() }) }))
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), message: vi.fn(), dismiss: vi.fn() }) }))
 vi.mock('@/hooks/useSettings', () => ({ useSettings: () => ({ settings: { habit_prefs: {} }, row: null, loading: false, save }) }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'u1' }, displayName: '' }) }))
 vi.mock('@/services/auth', () => ({ auth: { updateDisplayName: vi.fn(async () => {}) } }))
@@ -90,5 +91,24 @@ describe('SetupCard and tours', () => {
     await user.click(screen.getByRole('button', { name: /reset dashboard tour/i }))
     expect(screen.queryByText('Skipped')).not.toBeInTheDocument()
     act(() => restartTour('dashboard'))
+  })
+
+  it("a page's tour offer goes when that page is left", async () => {
+    const user = userEvent.setup()
+    toast.mockClear()
+    act(() => updateOnboarding({ status: 'done' }))
+    render(
+      <MemoryRouter initialEntries={['/finance']}>
+        <TourProvider>
+          <Link to="/finance?month=2026-11">Another month</Link>
+          <Link to="/settings">Leave</Link>
+        </TourProvider>
+      </MemoryRouter>,
+    )
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('New to Finance?', expect.anything()), { timeout: 3000 })
+    await user.click(screen.getByText('Another month'))
+    expect(toast.dismiss).not.toHaveBeenCalled()
+    await user.click(screen.getByText('Leave'))
+    expect(toast.dismiss).toHaveBeenCalledWith(toast.mock.calls[0][1].id)
   })
 })
