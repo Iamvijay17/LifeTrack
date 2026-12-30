@@ -30,6 +30,7 @@ import { useTables } from '../src/hooks/useTables'
 import { signOutCleanly } from '../src/lib/signOut'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { SavedCopyNotice, useNotice } from '../src/ui/SavedCopyNotice'
+import type { Insert, TableName } from '../src/data/rows'
 
 const server = (globalThis as any).__server
 /** The system says that the app went to the background, came back… (data/client.ts listens from the start). */
@@ -51,7 +52,7 @@ const alert = jest.spyOn(Alert, 'alert')
 /** The next question on the screen gets this answer. */
 const answer = (text: string) => alert.mockImplementationOnce((_t, _m, buttons) => buttons!.find((b) => b.text === text)!.onPress!())
 const offline = (yes: boolean) => { server.online = !yes }
-const add = (row: object, table = 'tasks') => act(async () => { await store.insert(table, row as any) })
+const add = (row: object, table: TableName = 'tasks') => act(async () => { await store.insert(table, row as Insert<TableName>) })
 const back = () => act(async () => { offline(false); sync.tryNow(); await new Promise((r) => setTimeout(r, 50)) })
 const openList = () => fireEvent.press(line()!)
 const entries = () => screen.queryAllByTestId('waiting-change')

@@ -7,14 +7,15 @@ import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { Button, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 const FIELDS: [keyof ReturnType<typeof nutritionGoalsToForm>, string][] = [['calorie_goal', 'Calories (kcal)'], ['protein_goal_g', 'Protein (g)'], ['carbs_goal_g', 'Carbs (g)'], ['fat_goal_g', 'Fat (g)'], ['fiber_goal_g', 'Fibre (g)'], ['water_goal_ml', 'Water (ml)']]
 
 /** Daily targets. Every field is optional; empty means "no goal". The app never suggests a number. */
-export function GoalsForm({ visible, settingsRow, onClose }: { visible: boolean; settingsRow: any | null; onClose: () => void }) {
+export function GoalsForm({ visible, settingsRow, onClose }: { visible: boolean; settingsRow: RowOf<'nutrition_settings'> | null; onClose: () => void }) {
   const { settings } = useSettings()
   const { values, errors, set, reset, validate, edit } = useZodForm(nutritionGoalsFormSchema, nutritionGoalsToForm(null, null))
-  useEffect(() => { if (visible) reset(nutritionGoalsToForm(settingsRow, settings.water_goal_ml), settingsRow ?? {}) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(nutritionGoalsToForm(settingsRow, settings.water_goal_ml), settingsRow) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async () => {
     const v = validate()
     if (!v) return

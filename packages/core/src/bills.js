@@ -14,6 +14,7 @@ export const BILL_FILTERS = [
   { value: 'bills', label: 'Bills' },
   { value: 'subscriptions', label: 'Subscriptions' },
 ]
+/** @template T @param {T[]} rules @param {string} [filter] @returns {T[]} */
 export const filterBills = (rules, filter = 'all') => rules.filter((r) => isBill(r) && (filter === 'all' || isSubscription(r) === (filter === 'subscriptions')))
 
 // ---- what it costs

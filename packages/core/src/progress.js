@@ -91,7 +91,12 @@ export function dailyProgress({
   return { items, done, total, percent: total ? Math.round((done / total) * 100) : null }
 }
 
-/** Set of dates on which something productive was actually completed. */
+/**
+ * Set of dates on which something productive was actually completed.
+ * @param {{ habitLogs?: any[], tasks?: any[], sessions?: any[], workouts?: any[] }} rows
+ * @param {string} tz
+ * @returns {Set<string>}
+ */
 export function activeDates({ habitLogs = [], tasks = [], sessions = [], workouts = [] }, tz) {
   const s = new Set()
   for (const l of habitLogs) if (l.status === 'done') s.add(l.log_date)

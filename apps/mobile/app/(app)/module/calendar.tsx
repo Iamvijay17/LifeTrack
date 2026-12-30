@@ -21,6 +21,7 @@ import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { afterSheetClose } from '../../../src/ui/Sheet'
 import { DataGate, MonthNav, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Txt } from '../../../src/ui'
+import type { CalendarItem, CalendarPrefs } from '../../../src/lib/coreTypes'
 
 // The calendar itself needs these. The rest is context (interviews, reminders, deadlines): if one of them cannot be read, the calendar still works and says so.
 const CORE = ['tasks', 'calendar_events', 'calendar_event_exceptions'] as const
@@ -33,7 +34,7 @@ export default function Calendar() {
   const today = useToday()
   const nowMs = useNow(60_000)
   const { settings } = useSettings()
-  const prefs = useMemo(() => calendarPrefs(settings) as any, [settings])
+  const prefs = useMemo(() => calendarPrefs(settings) as CalendarPrefs, [settings])
   const tz: string = prefs.timezone
   const core = useTables(...CORE)
   const context = useTables(...CONTEXT)
@@ -42,9 +43,9 @@ export default function Calendar() {
   useEffect(() => { if (isValidDay(params.date)) setPicked(params.date) }, [params.date])
   const date = picked ?? today
   const month = date.slice(0, 7)
-  const range = useMemo(() => viewRange('month', monthStart(date), prefs.week_starts_on), [month, prefs.week_starts_on]) // eslint-disable-line react-hooks/exhaustive-deps
+  const range = useMemo(() => viewRange('month', monthStart(date), prefs.week_starts_on), [month, prefs.week_starts_on]) // eslint-disable-line react-hooks/exhaustive-deps -- `month` is the month of `date`: another day in it is the same range
 
-  const items: any[] = useMemo(() => {
+  const items = useMemo((): CalendarItem[] => {
     const { from, to } = range
     const c = core.data, x = context.data
     return buildCalendarItems({
@@ -53,14 +54,14 @@ export default function Calendar() {
     }, { from, to, tz, today, nowMs })
   }, [core.data, context.data, range, tz, today, nowMs])
 
-  const [details, setDetails] = useState<any | null>(null)
+  const [details, setDetails] = useState<CalendarItem | null>(null)
   const [form, setForm] = useState<FormState | null>(null)
   // The day in a link from the search is the event's UTC day; its own is the one it is shown on here. A repeating event opens on its first time that was not
   // cancelled, or on the one the link names (`on`, from Home).
   useOpenRecord(core, {
     event: { rows: core.data.calendar_events, open: (e) => {
       const day = localDayMinutes(Date.parse(e.starts_at), e.timezone || tz).date
-      const between = (from: string, to: string): any[] => buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions } as any, { from, to, tz, today, nowMs })
+      const between = (from: string, to: string): CalendarItem[] => buildCalendarItems({ events: [e], exceptions: core.data.calendar_event_exceptions }, { from, to, tz, today, nowMs })
       const near = isValidDay(params.on) ? params.on : null
       const named = near && isValidDay(params.date) ? between(addDays(params.date, -1), addDays(params.date, 1)).find((i) => i.occurrenceDate === near) : null
       const item = named ?? between(day, addDays(day, 400))[0]
@@ -68,7 +69,7 @@ export default function Calendar() {
       setDetails(item ?? null)
     } },
   })
-  const [toggle] = useAction((i: any) => api.setTaskStatus(i.row, i.done ? 'pending' : 'done', today))
+  const [toggle] = useAction(async (i: CalendarItem) => { if (i.kind === 'task') await api.setTaskStatus(i.row, i.done ? 'pending' : 'done', today) })
   const select = useCallback((d: string) => setPicked(d), [])
   const create = () => setForm({ date })
   const refetch = () => Promise.all([core.refetch(), context.refetch()])

@@ -89,7 +89,7 @@ const FORMS: [string, () => React.ReactElement, string, [string | RegExp, string
   ['a block of time', behind((s) => <EntrySheet {...s} entry={null} range={null} date={YESTERDAY} options={[{ value: 'work', label: 'Work' }]} tz="Asia/Kolkata" />), 'Log time', [['Note (optional)', 'Standup']]],
   ['an exercise', behind((s) => <ExerciseForm {...s} />), 'Add exercise', [['Name', 'Squat']]],
   ['a routine', behind((s) => <RoutineForm {...s} routine={null} library={[]} />), 'Create routine', [['Notes', 'Slow'], ['Name', 'Push day']]],
-  ['a workout', behind((s, today) => <WorkoutForm {...s} workout={null} sets={[]} routines={[]} library={[]} today={today} date={today} routineId={null} />), 'Log workout', [['Name', 'Legs']]],
+  ['a workout', behind((s, today) => <WorkoutForm {...s} workout={null} sets={[]} routines={[]} library={[]} date={today} routineId={null} />), 'Log workout', [['Name', 'Legs']]],
   ['measurements', behind((s, today) => <MeasurementForm {...s} today={today} />), 'Save', [['Waist (cm)', '80']]],
   ['the target weight', () => <BodyCard logs={[]} latestKg={70} today={TODAY} />, 'Save', [['Target weight (kg)', '65']], ['Set height and target', 'Set height and target'], { user_settings: [{}] }],
 ]

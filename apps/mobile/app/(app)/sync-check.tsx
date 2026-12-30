@@ -3,20 +3,18 @@ import { toAppError } from '@lifetrack/data'
 import { useAuth } from '../../src/providers/AuthProvider'
 import { store } from '../../src/data/client'
 import { useTable } from '../../src/data/useTable'
-import type { Row } from '../../src/data/queryStore'
 import { Button, Card, Screen, Txt } from '../../src/ui'
 import { useTheme } from '../../src/providers/ThemeProvider'
-
-interface Settings extends Row { id: string; user_id: string; daily_study_target_minutes: number; timezone: string; currency: string }
 
 /** Proves the same account/RLS/realtime path works from mobile: edit here, watch it change on web (and vice versa). */
 export default function SyncCheck() {
   const { email, session } = useAuth()
   const { colors } = useTheme()
-  const { rows, loading, error, fetching, refetch } = useTable<Settings>('user_settings')
+  const { rows, loading, error, fetching, refetch } = useTable('user_settings')
   const [err, setErr] = useState('')
   const s = rows[0]
   const bump = async (d: number) => {
+    if (!s) return
     setErr('')
     try { await store.update('user_settings', s.id, { daily_study_target_minutes: Math.max(0, Math.min(1440, s.daily_study_target_minutes + d)) }) }
     catch (e) { setErr(toAppError(e).message) }

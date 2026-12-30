@@ -86,6 +86,8 @@ const isOverdueDigest = (n) => String(n.dedupe_key ?? '').startsWith('src:tasks-
  *         recovery: the path of the screen that finds new times for overdue tasks, if the app has one; bell: every screen shows the notification bell.
  * At most one banner per rule, so an enormous backlog is still one line. Each key names the thing and the day it is about, so a dismissal
  * hides today's banner but a new deadline (a different key) is shown.
+ * @param {{ tasks?: any[], goals?: any[], milestones?: any[] | null, sessions?: any[] | null, notifications?: any[] }} [data]
+ * @param {{ today: string, nowMs?: number, recovery?: string | null, bell?: boolean }} ctx
  */
 export function signalBanners({ tasks = [], goals = [], milestones = [], sessions = [], notifications = [] } = {}, { today, nowMs = Date.now(), recovery = null, bell = false }) {
   const out = []

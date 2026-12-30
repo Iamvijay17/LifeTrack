@@ -5,10 +5,11 @@ import { haptics } from '../lib/haptics'
 import { useTheme } from '../providers/ThemeProvider'
 import { moduleForSegment } from './accent'
 import { useNotice } from './SavedCopyNotice'
+import type { BottomTabBarProps as TabBarProps } from 'expo-router/js-tabs'
 
 const PILL_WIDTH = 52
 /** The bottom tabs: a pill slides between destinations, and the active one wears its module's colour. */
-export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets }: any) {
+export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets }: Pick<TabBarProps, 'state' | 'descriptors' | 'emitter' | 'insets'> & { navigateToTab: (key: string) => void }) {
   const { colors, scheme } = useTheme()
   const notice = useNotice() // it sits under the tabs and keeps clear of the system bar itself
   const [width, setWidth] = useState(0)
@@ -17,7 +18,7 @@ export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets 
   const x = useRef(new Animated.Value(state.index)).current
   useEffect(() => {
     Animated.spring(x, { toValue: state.index, stiffness: motion.spring.stiffness, damping: motion.spring.damping, mass: 0.8, useNativeDriver: true }).start()
-  }, [state.index]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [state.index, x])
   const active = moduleAccents[moduleForSegment(state.routes[state.index].name)]
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ flexDirection: 'row', backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border, paddingBottom: notice ? 0 : insets?.bottom ?? 0, paddingTop: 6 }}>
@@ -27,7 +28,7 @@ export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets 
           transform: [{ translateX: x.interpolate({ inputRange: [0, Math.max(1, count - 1)], outputRange: [0, slot * Math.max(1, count - 1)] }) }],
         }} />
       ) : null}
-      {state.routes.map((route: any, i: number) => {
+      {state.routes.map((route, i) => {
         const { options } = descriptors[route.key]
         const focused = state.index === i
         const color = focused ? moduleAccents[moduleForSegment(route.name)].text[scheme] : colors.mutedForeground

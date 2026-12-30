@@ -113,7 +113,10 @@ export const repeatLabel = (repeat) => REPEATS.find((r) => r.value === repeat)?.
 /** A kind is enabled unless the user explicitly turned it off. */
 export const prefEnabled = (prefs, kind) => prefs?.[kind] !== false
 export const sortInbox = (notifications) => [...notifications].sort((a, b) => b.created_at.localeCompare(a.created_at))
-/** Active reminders first, then by next date/time. */
+/**
+ * Active reminders first, then by next date/time.
+ * @template T @param {T[]} reminders @returns {T[]}
+ */
 export const sortReminders = (reminders) => [...reminders].sort((a, b) => Number(b.active) - Number(a.active) || (a.remind_date + a.remind_time).localeCompare(b.remind_date + b.remind_time))
 
 /** A kind is on unless the user explicitly turned it off (alias kept for the web app). */

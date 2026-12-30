@@ -54,7 +54,7 @@ export function useEntrance() {
   useEffect(() => {
     if (off) { v.setValue(1); return }
     Animated.timing(v, { toValue: 1, duration: motion.slow, delay: nextSlot() * 45, easing: EASE_OUT, useNativeDriver: true }).start()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- plays once, when it appears
   return useMemo(() => ({ opacity: v, translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }), [v])
 }
 
@@ -65,7 +65,7 @@ export function FadeIn({ children, delay = 0, y = 10, style }: { children: React
   useEffect(() => {
     if (off) { v.setValue(1); return }
     Animated.timing(v, { toValue: 1, duration: motion.slow, delay, easing: EASE_OUT, useNativeDriver: true }).start()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- plays once, when it appears
   return <Animated.View style={[style, { opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [y, 0] }) }] }]}>{children}</Animated.View>
 }
 
@@ -76,7 +76,7 @@ export function GrowIn({ children, from = 'bottom', style }: { children: ReactNo
   useEffect(() => {
     if (off) { v.setValue(1); return }
     Animated.timing(v, { toValue: 1, duration: 600, delay: 80, easing: EASE_OUT, useNativeDriver: true }).start()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- plays once, when it appears
   const scale = v.interpolate({ inputRange: [0, 1], outputRange: [from === 'bottom' ? 0 : 0.7, 1] })
   const move = from === 'bottom' ? { transformOrigin: 'bottom' as const, transform: [{ scaleY: scale }] } : { transform: [{ scale }, { rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-90deg', '0deg'] }) }] }
   return <Animated.View style={[style, { opacity: v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }) }, move]}>{children}</Animated.View>
@@ -137,7 +137,7 @@ export function ProgressRing({ value, size = 112, stroke = 10, colors: tint, lab
     if (off) { v.setValue(pct); return }
     // Stroke offset is a property of the SVG, which the native driver can't reach.
     Animated.timing(v, { toValue: pct, duration: 900, easing: EASE_OUT, useNativeDriver: false }).start()
-  }, [pct, off]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pct, off, v])
   return (
     <View accessible={!!label} accessibilityRole={label ? 'progressbar' : undefined} accessibilityLabel={label} accessibilityValue={label && value != null ? { min: 0, max: 100, now: Math.round(pct) } : undefined} style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
@@ -220,7 +220,7 @@ export function CheckCircle({ done, onPress, label, color, size = 26, disabled }
   const a = useAccent()
   const tint = color ?? a.from
   const v = useRef(new Animated.Value(done ? 1 : 0)).current
-  useEffect(() => { Animated.spring(v, { toValue: done ? 1 : 0, stiffness: 520, damping: 18, mass: 0.8, useNativeDriver: true }).start() }, [done]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { Animated.spring(v, { toValue: done ? 1 : 0, stiffness: 520, damping: 18, mass: 0.8, useNativeDriver: true }).start() }, [done, v])
   const off = useReducedMotion() || process.env.NODE_ENV === 'test'
   const [burst, setBurst] = useState(0)
   return (
@@ -240,7 +240,7 @@ const SPARKS = 8
 /** A ring and eight sparks flying out of a check that was just ticked. Mounted for half a second, then gone. */
 function Sparks({ size, color, onDone }: { size: number; color: string; onDone: () => void }) {
   const t = useRef(new Animated.Value(0)).current
-  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 480, easing: EASE_OUT, useNativeDriver: true }).start(onDone) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 480, easing: EASE_OUT, useNativeDriver: true }).start(onDone) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- plays once, when it appears
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color, opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 2] }) }] }} />
@@ -266,7 +266,7 @@ export function StrikeText({ done, style, containerStyle, numberOfLines = 1, chi
   useEffect(() => {
     if (off) { v.setValue(done ? 1 : 0); return }
     Animated.timing(v, { toValue: done ? 1 : 0, duration: 260, easing: EASE_OUT, useNativeDriver: true }).start()
-  }, [done, off]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [done, off, v])
   const color = StyleSheet.flatten(style)?.color
   return (
     <View style={containerStyle}>
@@ -292,7 +292,7 @@ export function Skeleton({ height = 16, width = '100%', radius = 8, style }: { h
     ]))
     loop.start()
     return () => loop.stop()
-  }, [off]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [off, v])
   return <Animated.View style={[{ height, width, borderRadius: radius, backgroundColor: colors.muted, opacity: v }, style]} />
 }
 
@@ -317,7 +317,7 @@ function ConfettiBurst({ width, height, badge, onDone }: { width: number; height
     spin: `${(Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 540)}deg`,
     color: CONFETTI[i % CONFETTI.length],
   }))).current
-  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(onDone) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(onDone) }, []) // eslint-disable-line react-hooks/exhaustive-deps -- plays once, when it appears
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill}>
       {pieces.map((p, i) => (

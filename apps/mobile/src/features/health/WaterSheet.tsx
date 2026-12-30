@@ -11,6 +11,7 @@ import { useSettings } from '../../hooks/useSettings'
 import { Sheet } from '../../ui/Sheet'
 import { ProgressBar } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 /**
  * Adds water to the day's total. Each drink is saved as an entry (the same ones Food & Nutrition lists), so "Undo" removes exactly the last one.
@@ -19,11 +20,11 @@ import { Button, Field, Txt } from '../../ui'
 export function WaterSheet({ visible, onClose, date, current, goal }: { visible: boolean; onClose: () => void; date: string; current: number; goal: number }) {
   const [custom, setCustom] = useState('')
   const [added, setAdded] = useState<number[]>([])
-  const water = useTable<any>('water_logs')
+  const water = useTable('water_logs')
   const { settings } = useSettings()
   const keepsEntries = !water.error
   const total = Math.max(current, drinksTotal(water.rows, date))
-  const lastEntry: any = keepsEntries ? lastWaterEntry(water.rows, date) : null
+  const lastEntry: RowOf<'water_logs'> | null = keepsEntries ? lastWaterEntry(water.rows, date) : null
   const undoAmount: number | undefined = lastEntry ? lastEntry.amount_ml : !keepsEntries && total > 0 ? added.at(-1) : undefined
   const [add, adding] = useAction(async (ml: number) => {
     if (keepsEntries) await api.logWater(date, ml, timeStrInTz(new Date(), settings.timezone))

@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
+import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { eachDay, fmtDay, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz } from '@lifetrack/utils'
 import {
-  MEAL_LABEL, analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, foodKeyOf, frequentFoods, guessMeal, missingDays,
+  analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, foodKeyOf, frequentFoods, guessMeal, missingDays,
   categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, viewRange, waterDay, weeklyTrend, withFavorite,
 } from '@lifetrack/core/nutrition'
 import { foodLogDraftToForm, type FoodLogForm } from '@lifetrack/schemas'
@@ -28,15 +28,20 @@ import { confirm } from '../../../src/ui/confirm'
 import { Badge, Chip, DataGate, DateNav, EmptyState, MonthNav, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, ProgressRing } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
+import type { CatalogFood, DayMeal, NutritionAnalysis, NutritionPoint } from '../../../src/lib/coreTypes'
+import type { FoodDraft, Nutrition } from '../../../src/lib/coreTypes'
+import type {  } from '../../../src/lib/coreTypes'
+import { estimateOf } from '../../../src/features/nutrition/estimate'
 
 type Tab = 'today' | 'history' | 'insights' | 'foods'
 type View_ = 'daily' | 'weekly' | 'monthly'
 const MACRO_COLOR: Record<string, string> = { protein_g: '#84CC16', carbs_g: '#F59E0B', fat_g: '#F43F5E' }
 const MACRO_NAME: Record<string, string> = { protein_g: 'Protein', carbs_g: 'Carbs', fat_g: 'Fat' }
 
-type Flow = { mode: 'pick'; date: string; meal: string } | { mode: 'form'; entry: any | null; title: string; values: FoodLogForm } | null
+type Flow = { mode: 'pick'; date: string; meal: string } | { mode: 'form'; entry: RowOf<'food_logs'> | null; title: string; values: FoodLogForm } | null
 
-function EntryRow({ entry, onPress }: { entry: any; onPress: () => void }) {
+function EntryRow({ entry, onPress }: { entry: RowOf<'food_logs'>; onPress: () => void }) {
   const { colors } = useTheme()
   const q = Number(entry.quantity)
   return (
@@ -51,7 +56,7 @@ function EntryRow({ entry, onPress }: { entry: any; onPress: () => void }) {
   )
 }
 
-function MealCard({ meal, onAdd, onEntry }: { meal: any; onAdd: () => void; onEntry: (e: any) => void }) {
+function MealCard({ meal, onAdd, onEntry }: { meal: DayMeal; onAdd: () => void; onEntry: (e: RowOf<'food_logs'>) => void }) {
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -61,12 +66,12 @@ function MealCard({ meal, onAdd, onEntry }: { meal: any; onAdd: () => void; onEn
         </View>
         <Button title="Add" variant="ghost" onPress={onAdd} />
       </View>
-      {meal.entries.map((e: any) => <EntryRow key={e.id} entry={e} onPress={() => onEntry(e)} />)}
+      {meal.entries.map((e) => <EntryRow key={e.id} entry={e} onPress={() => onEntry(e)} />)}
     </Card>
   )
 }
 
-const star = (food: any, on: boolean) => saveOnNewest('nutrition_settings', (row) => ({ favorite_foods: withFavorite(row?.favorite_foods ?? [], food, on) }))
+const star = (food: CatalogFood, on: boolean) => saveOnNewest('nutrition_settings', (row) => ({ favorite_foods: withFavorite(row?.favorite_foods ?? [], food, on) }))
 
 export default function Nutrition() {
   const { colors } = useTheme()
@@ -80,29 +85,29 @@ export default function Nutrition() {
   const day = chosen ?? today
   const [flow, setFlow] = useState<Flow>(null)
   const [goalsOpen, setGoalsOpen] = useState(false)
-  const [foodDialog, setFoodDialog] = useState<{ open: boolean; food: any | null }>({ open: false, food: null })
-  const [menuFor, setMenuFor] = useState<any | null>(null)
-  const categories = useMemo(() => [...new Set([...FOOD_CATEGORIES, ...n.catalog.map((f: any) => f.category)])], [n.catalog])
+  const [foodDialog, setFoodDialog] = useState<{ open: boolean; food: CatalogFood | null }>({ open: false, food: null })
+  const [menuFor, setMenuFor] = useState<RowOf<'food_logs'> | null>(null)
+  const categories = useMemo(() => [...new Set([...FOOD_CATEGORIES, ...n.catalog.map((f) => f.category)])], [n.catalog])
 
   const [setStar] = useAction(star, { per: (food, on) => `${food.ref} ${on}` })
-  const toggleFavorite = (ref: string) => setStar(n.catalog.find((f: any) => f.ref === ref), !n.favorites.includes(ref))
-  const [quickAdd] = useAction(async (entry: any, date: string) => {
+  const toggleFavorite = (ref: string) => setStar(n.catalog.find((f) => f.ref === ref), !n.favorites.includes(ref))
+  const [quickAdd] = useAction(async (entry: RowOf<'food_logs'>, date: string) => {
     const meal = date === today ? guessMeal(Number(nowTime().slice(0, 2))) : entry.meal_type
     await store.insert('food_logs', entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
   }, { per: foodKeyOf })
   const [del] = useAction((id: string) => store.remove('food_logs', id))
-  const [removeFood] = useAction((food: any) => api.deleteFood(food))
+  const [removeFood] = useAction((food: { id: string }) => api.deleteFood(food))
   useOpenRecord(n, { food: { rows: n.logs, open: (e) => { setTab('today'); setChosen(e.log_date); setMenuFor(e) } } })
 
   const openAdd = (date = day, meal?: string) => setFlow({ mode: 'pick', date, meal: meal ?? guessMeal(Number(nowTime().slice(0, 2))) })
-  const openEdit = (entry: any) => setFlow({ mode: 'form', entry, title: 'Edit food entry', values: foodLogDraftToForm({ ...entry, quantity: Number(entry.quantity), log_time: entry.log_time?.slice(0, 5) ?? '', per: perServing(entry) }) })
-  const openDuplicate = (entry: any, date: string) => setFlow({ mode: 'form', entry: null, title: 'Duplicate entry', values: foodLogDraftToForm(duplicateDraft(entry, { date, time: '' }) as any) })
+  const openEdit = (entry: RowOf<'food_logs'>) => setFlow({ mode: 'form', entry, title: 'Edit food entry', values: foodLogDraftToForm({ ...entry, quantity: Number(entry.quantity), log_time: entry.log_time?.slice(0, 5) ?? '', per: perServing(entry) as Nutrition }) })
+  const openDuplicate = (entry: RowOf<'food_logs'>, date: string) => setFlow({ mode: 'form', entry: null, title: 'Duplicate entry', values: foodLogDraftToForm(duplicateDraft(entry, { date, time: '' }) as FoodDraft) })
   const blankValues = (date: string, meal: string, name = ''): FoodLogForm => foodLogDraftToForm({ name, category: 'Other', meal_type: meal as FoodLogForm['meal_type'], log_date: date, log_time: '', quantity: 1, serving_label: '1 serving', per: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 } })
   const closeFlow = () => setFlow(null)
 
   const meals = useMemo(() => dayMeals(n.logs, day), [n.logs, day])
   const totals = useMemo(() => dayTotals(n.logs, day), [n.logs, day])
-  const water = useMemo(() => waterDay(n.waterLogs, n.healthLogs.find((h: any) => h.log_date === day), day), [n.waterLogs, n.healthLogs, day])
+  const water = useMemo(() => waterDay(n.waterLogs, n.healthLogs.find((h) => h.log_date === day), day), [n.waterLogs, n.healthLogs, day])
   const frequent = useMemo(() => frequentFoods(n.logs, 6), [n.logs])
   const recent = useMemo(() => recentFoods(n.logs, 10), [n.logs])
   const goal = n.goals.kcal
@@ -112,7 +117,7 @@ export default function Nutrition() {
   const form = flow?.mode === 'form' ? flow : null
   const ctx = pick ? { date: pick.date, meal: pick.meal, time: pick.date === today ? nowTime() : '' } : { date: today, meal: 'breakfast', time: '' }
 
-  const entryActions = (e: any) => [
+  const entryActions = (e: RowOf<'food_logs'>) => [
     { label: 'Edit', onPress: () => openEdit(e) },
     { label: 'Duplicate', onPress: () => openDuplicate(e, day) },
     { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this entry?', `${e.name} · ${Math.round(e.kcal)} kcal`)) del(e.id) } },
@@ -157,7 +162,7 @@ export default function Nutrition() {
               <View style={{ gap: 6 }}>
                 <Txt variant="small" muted>Quick add</Txt>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                  {[...frequent, ...recent.filter((r: any) => !frequent.some((f: any) => f.key === r.key)).slice(0, 6)].map((f: any) => (
+                  {[...frequent, ...recent.filter((r) => !frequent.some((f) => f.key === r.key)).slice(0, 6)].map((f) => (
                     <Chip key={f.key} label={`${f.name.length > 22 ? f.name.slice(0, 21) + '…' : f.name} · ${Math.round(f.entry.kcal)}`} onPress={() => quickAdd(f.entry, day)} />
                   ))}
                 </ScrollView>
@@ -165,14 +170,14 @@ export default function Nutrition() {
             ) : null}
             {entriesOn(n.logs, day).length === 0 && n.logs.length === 0
               ? <EmptyState title="Log your first meal" description="Search the Indian starter foods or add your own. Everything is saved to your account." action={{ label: 'Log food', onPress: () => openAdd() }} />
-              : meals.map((meal: any) => <MealCard key={meal.id} meal={meal} onAdd={() => openAdd(day, meal.id)} onEntry={setMenuFor} />)}
+              : meals.map((meal) => <MealCard key={meal.id} meal={meal} onAdd={() => openAdd(day, meal.id)} onEntry={setMenuFor} />)}
           </>) : null}
 
           {tab === 'history' ? <History n={n} today={today} weekStartsOn={settings.week_starts_on} selected={day} onOpenDay={(d) => { setChosen(d); setTab('today') }} /> : null}
           {tab === 'insights' ? <Insights n={n} today={today} weekStartsOn={settings.week_starts_on} waterGoal={settings.water_goal_ml} onOpenDay={(d) => { setChosen(d); setTab('today') }} /> : null}
-          {tab === 'foods' ? <Foods n={n} categories={categories} toggleFavorite={toggleFavorite} onCreate={() => setFoodDialog({ open: true, food: null })} onEdit={(food) => setFoodDialog({ open: true, food })} onRemove={async (food) => {
+          {tab === 'foods' ? <Foods n={n} toggleFavorite={toggleFavorite} onCreate={() => setFoodDialog({ open: true, food: null })} onEdit={(food) => setFoodDialog({ open: true, food })} onRemove={async (food) => {
             const reset = food.source === 'edited'
-            if (await confirm(reset ? `Reset ${food.name} to the original?` : `Delete ${food.name}?`, 'Meals you already logged keep their values.', reset ? 'Reset' : 'Delete')) removeFood(food)
+            if (await confirm(reset ? `Reset ${food.name} to the original?` : `Delete ${food.name}?`, 'Meals you already logged keep their values.', reset ? 'Reset' : 'Delete')) removeFood({ id: food.id! })
           }} /> : null}
           <Button title="Daily targets" variant="ghost" onPress={() => setGoalsOpen(true)} />
         </DataGate>
@@ -222,15 +227,15 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
   const [month, setMonth] = useState<string | null>(null)
   const anchor = view === 'monthly' ? (month ?? monthStart(today)) : today
   const range = useMemo(() => viewRange(view, anchor, weekStartsOn), [view, anchor, weekStartsOn])
-  const a: any = useMemo(() => analyze(n.logs, range.from, range.to, n.goals), [n.logs, range, n.goals])
+  const a = useMemo(() => analyze(n.logs, range.from, range.to, n.goals) as NutritionAnalysis, [n.logs, range, n.goals])
   const weeks = useMemo(() => (view === 'weekly' ? weeklyTrend(n.logs, today, 8, weekStartsOn) : []), [view, n.logs, today, weekStartsOn])
   const goal = n.goals.kcal
-  const calorieData = view === 'weekly' ? weeks.map((w: any) => ({ label: w.label, value: w.kcal })) : a.series.map((p: any) => ({ label: view === 'monthly' ? String(p.day) : p.short, value: p.logged ? Math.round(p.kcal) : null }))
-  const waterByDay = new Map<string, number>(healthLogsWithDrinks(n.healthLogs, n.waterLogs).map((h: any) => [h.log_date, h.water_ml]))
+  const calorieData = view === 'weekly' ? weeks.map((w) => ({ label: w.label, value: w.kcal })) : a.series.map((p) => ({ label: view === 'monthly' ? String(p.day) : p.short, value: p.logged ? Math.round(p.kcal) : null }))
+  const waterByDay = new Map<string, number>(healthLogsWithDrinks(n.healthLogs, n.waterLogs).map((h) => [h.log_date, h.water_ml]))
   const waterDays = eachDay(range.from, range.to).map((d) => waterByDay.get(d) || 0).filter(Boolean)
   const avgWater = waterDays.length ? Math.round(waterDays.reduce((s, v) => s + v, 0) / waterDays.length) : null
   const hasData = a.averages.loggedDays > 0
-  const standout = (label: string, p: any) => p && (
+  const standout = (label: string, p: NutritionPoint | null) => p && (
     <Pressable key={label} accessibilityRole="button" accessibilityLabel={`${label}: ${Math.round(p.kcal)} calories on ${fmtDay(p.d, 'd MMMM')}`} onPress={() => onOpenDay(p.d)} style={{ minHeight: 48, justifyContent: 'center' }}>
       <Txt variant="small" muted>{label}</Txt>
       <Text style={{ color: colors.foreground, fontWeight: '600' }}>{fmtKcal(p.kcal)} · {fmtDay(p.d, 'EEE, d MMM')}</Text>
@@ -241,24 +246,24 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
     {view === 'monthly' ? <MonthNav month={anchor} thisMonth={monthStart(today)} onChange={setMonth} /> : <Txt variant="small" muted>{view === 'daily' ? 'Last 14 days' : 'Last 8 weeks'}</Txt>}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       <StatTile label="Avg daily calories" value={a.averages.kcal == null ? '—' : fmtKcal(a.averages.kcal)} sub={goal ? `goal ${fmtKcal(goal)}` : 'on days you logged'} />
-      <StatTile label="Days logged" value={`${a.averages.loggedDays} / ${a.series.filter((p: any) => p.d <= today).length}`} sub={`${Math.round(a.totals.kcal).toLocaleString('en-IN')} kcal in total`} />
+      <StatTile label="Days logged" value={`${a.averages.loggedDays} / ${a.series.filter((p) => p.d <= today).length}`} sub={`${Math.round(a.totals.kcal).toLocaleString('en-IN')} kcal in total`} />
       <StatTile label="Avg protein" value={a.averages.protein_g == null ? '—' : `${a.averages.protein_g} g`} sub={n.goals.protein_g ? `goal ${n.goals.protein_g} g` : 'per logged day'} />
       <StatTile label="Avg water" value={avgWater == null ? '—' : `${avgWater} ml`} sub={waterGoal ? `goal ${waterGoal} ml` : 'per day with water'} />
     </View>
     <Card>
       <Txt variant="heading">{view === 'weekly' ? 'Average daily calories per week' : 'Calories per day'}</Txt>
-      {hasData ? <BarChart data={calorieData} unit=" kcal" refLine={goal || undefined} summary={`Calories: ${calorieData.filter((d: any) => d.value != null).map((d: any) => `${d.label} ${d.value}`).join(', ')}`} /> : <Txt muted>Log some meals to see your calories here.</Txt>}
+      {hasData ? <BarChart data={calorieData} unit=" kcal" refLine={goal || undefined} summary={`Calories: ${calorieData.filter((d) => d.value != null).map((d) => `${d.label} ${d.value}`).join(', ')}`} /> : <Txt muted>Log some meals to see your calories here.</Txt>}
     </Card>
     <Card>
       <Txt variant="heading">Protein, carbs and fat</Txt>
       {hasData ? (<>
-        <DonutChart slices={a.macros.map((m: any) => ({ label: MACRO_NAME[m.key], value: m.kcal, color: MACRO_COLOR[m.key] }))} centerLabel={fmtKcal(a.averages.kcal)} summary={a.macros.map((m: any) => `${MACRO_NAME[m.key]} ${m.percent}%`).join(', ')} />
-        {a.macros.map((m: any) => <View key={m.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: MACRO_COLOR[m.key] }} /><View style={{ flex: 1 }}><Txt>{MACRO_NAME[m.key]}</Txt></View><Txt muted>{m.grams} g avg</Txt><Txt>{m.percent}%</Txt></View>)}
+        <DonutChart slices={a.macros.map((m) => ({ label: MACRO_NAME[m.key], value: m.kcal, color: MACRO_COLOR[m.key] }))} centerLabel={fmtKcal(a.averages.kcal)} summary={a.macros.map((m) => `${MACRO_NAME[m.key]} ${m.percent}%`).join(', ')} />
+        {a.macros.map((m) => <View key={m.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: MACRO_COLOR[m.key] }} /><View style={{ flex: 1 }}><Txt>{MACRO_NAME[m.key]}</Txt></View><Txt muted>{m.grams} g avg</Txt><Txt>{m.percent}%</Txt></View>)}
       </>) : <Txt muted>Macros appear once you log food.</Txt>}
     </Card>
     <Card>
       <Txt variant="heading">Calories by meal</Txt>
-      {a.meals.map((m: any) => (
+      {a.meals.map((m) => (
         <View key={m.id} style={{ gap: 4, marginTop: 6 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt>{m.label}</Txt><Txt muted>{Math.round(m.kcal).toLocaleString('en-IN')} kcal · {m.percent}%</Txt></View>
           <ProgressBar value={m.percent} label={`${m.label} share of calories`} />
@@ -271,7 +276,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
     </Card>
     <Card>
       <Txt variant="heading">Food history</Txt>
-      {a.top.length === 0 ? <Txt muted>Foods you log will be counted here.</Txt> : a.top.map((f: any) => (
+      {a.top.length === 0 ? <Txt muted>Foods you log will be counted here.</Txt> : a.top.map((f) => (
         <View key={f.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 }}>
           <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{f.name}</Text><Txt variant="small" muted>last {fmtDay(f.last, 'd MMM')}</Txt></View>
           <Txt>{f.count}×</Txt><Txt muted>{Math.round(f.kcal)} kcal</Txt>
@@ -281,13 +286,13 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
   </>)
 }
 
-function Foods({ n, categories, toggleFavorite, onCreate, onEdit, onRemove }: { n: ReturnType<typeof useNutrition>; categories: string[]; toggleFavorite: (ref: string) => void; onCreate: () => void; onEdit: (f: any) => void; onRemove: (f: any) => void }) {
+function Foods({ n, toggleFavorite, onCreate, onEdit, onRemove }: { n: ReturnType<typeof useNutrition>; toggleFavorite: (ref: string) => void; onCreate: () => void; onEdit: (f: CatalogFood) => void; onRemove: (f: CatalogFood) => void }) {
   const { colors } = useTheme()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<'all' | 'mine' | 'favorites'>('all')
   const [category, setCategory] = useState('all')
-  const [menu, setMenu] = useState<any | null>(null)
-  const foods = useMemo(() => searchFoods(scope === 'mine' ? n.catalog.filter((f: any) => f.source !== 'starter') : n.catalog, { query, category, scope: scope === 'favorites' ? 'favorites' : 'all', favorites: n.favorites }), [n.catalog, n.favorites, query, scope, category])
+  const [menu, setMenu] = useState<CatalogFood | null>(null)
+  const foods = useMemo(() => searchFoods(scope === 'mine' ? n.catalog.filter((f) => f.source !== 'starter') : n.catalog, { query, category, scope: scope === 'favorites' ? 'favorites' : 'all', favorites: n.favorites }), [n.catalog, n.favorites, query, scope, category])
   const cats = categoriesInUse(n.catalog, FOOD_CATEGORIES)
   const [shown, setShown] = useState(40)
   useEffect(() => setShown(40), [query, scope, category])
@@ -299,12 +304,12 @@ function Foods({ n, categories, toggleFavorite, onCreate, onEdit, onRemove }: { 
     <CategoryRow query={query} value={category} categories={cats} onChange={setCategory} />
     {foods.length === 0 ? <EmptyState title={scope === 'mine' ? 'No foods of your own yet' : scope === 'favorites' ? 'No favourites yet' : 'No match'} description={scope === 'mine' ? 'Create a food, or edit a starter food to make it yours.' : 'Try another spelling.'} /> : (
       <Card>
-        {foods.slice(0, shown).map((f: any) => (
+        {foods.slice(0, shown).map((f) => (
           <View key={f.ref} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`${f.name}, ${Math.round(f.kcal)} calories. Actions`} onPress={() => setMenu(f)} style={{ flex: 1, minHeight: 60, paddingVertical: 6, justifyContent: 'center' }}>
               <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Text style={{ color: colors.foreground, fontWeight: '500', fontSize: 16 }}>{f.name}</Text>
-                {f.source === 'custom' ? <Badge tone="primary">Yours</Badge> : f.source === 'edited' ? <Badge tone="primary">Edited</Badge> : <Badge>≈ {((ESTIMATE_BASIS as any)[f.basis]?.label ?? 'estimate').toLowerCase()}</Badge>}
+                {f.source === 'custom' ? <Badge tone="primary">Yours</Badge> : f.source === 'edited' ? <Badge tone="primary">Edited</Badge> : <Badge>≈ {(estimateOf(f)?.label ?? 'estimate').toLowerCase()}</Badge>}
               </View>
               <Txt variant="small" muted>{f.category} · {f.serving_label}</Txt>
               <Txt variant="small" muted>P {f.protein_g} · C {f.carbs_g} · F {f.fat_g} · Fibre {f.fiber_g}</Txt>

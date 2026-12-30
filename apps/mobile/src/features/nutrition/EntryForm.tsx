@@ -9,11 +9,12 @@ import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, SelectField, TimeField } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 /** Add, edit or duplicate a food entry. Nutrition is typed per serving; the total for the quantity is shown live and is what is stored. */
-export function EntryForm({ visible, entry, values: start, title, categories, onClose }: { visible: boolean; entry: any | null; values: FoodLogForm; title: string; categories: string[]; onClose: () => void }) {
+export function EntryForm({ visible, entry, values: start, title, categories, onClose }: { visible: boolean; entry: RowOf<'food_logs'> | null; values: FoodLogForm; title: string; categories: string[]; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(foodLogFormSchema, start)
-  useEffect(() => { if (visible) reset(start, entry) }, [visible, entry?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(start, entry) }, [visible, entry?.id, start]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return

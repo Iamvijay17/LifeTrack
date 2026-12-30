@@ -10,6 +10,9 @@ import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { Badge, Chip, ChipGroup, EmptyState, Segmented } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
+import type { CatalogFood, FoodDraft } from '../../lib/coreTypes'
+import { estimateOf } from './estimate'
 
 type Scope = 'all' | 'recent' | 'favorites'
 const CUSTOM_WEIGHT = '__custom_weight__'
@@ -35,7 +38,7 @@ export function CategoryRow({ query, value, categories, onChange }: { query: str
   )
 }
 
-function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDetails }: { food: any; ctx: { date: string; meal: string; time: string }; favorite: boolean; onToggleFavorite: () => void; onBack: () => void; onSaved: () => void; onDetails: (draft: any) => void }) {
+function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDetails }: { food: CatalogFood; ctx: { date: string; meal: string; time: string }; favorite: boolean; onToggleFavorite: () => void; onBack: () => void; onSaved: () => void; onDetails: (draft: FoodDraft) => void }) {
   const { colors } = useTheme()
   const options = servingOptions(food)
   const [variant, setVariant] = useState('')
@@ -46,7 +49,7 @@ function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDeta
   const byWeight = servingLabel === CUSTOM_WEIGHT
   const unit = servingUnit(food)
   const customOption = byWeight ? customServing(food, grams) : null
-  const serving = byWeight ? customOption ?? options[0] : options.find((o: any) => o.label === servingLabel) ?? options[0]
+  const serving = byWeight ? customOption ?? options[0] : options.find((o) => o.label === servingLabel) ?? options[0]
   const q = Number(qty)
   const valid = q > 0 && q <= 100 && (!byWeight || !!customOption)
   const total = scaleNutrition(scaleNutrition(foodNutrition(food, variant), 1, serving.factor), valid ? q : 0)
@@ -62,13 +65,13 @@ function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDeta
       <Pressable accessibilityRole="button" accessibilityLabel="Back to results" onPress={onBack} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-back" size={22} color={colors.foreground} /></Pressable>
       <View style={{ flex: 1 }}>
         <Text style={{ color: colors.foreground, fontSize: 18, fontWeight: '600' }}>{food.name}</Text>
-        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Txt variant="small" muted>{food.category}</Txt>{food.approximate ? <Badge tone="warning">{(ESTIMATE_BASIS as any)[food.basis]?.label ?? 'Approximate'}</Badge> : null}</View>
-        {food.approximate ? <Txt variant="small" muted>{(ESTIMATE_BASIS as any)[food.basis]?.hint ?? ESTIMATE_BASIS.recipe.hint} You can change the numbers when you add it.</Txt> : null}
+        <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Txt variant="small" muted>{food.category}</Txt>{food.approximate ? <Badge tone="warning">{estimateOf(food)?.label ?? 'Approximate'}</Badge> : null}</View>
+        {food.approximate ? <Txt variant="small" muted>{estimateOf(food)?.hint ?? ESTIMATE_BASIS.recipe.hint} You can change the numbers when you add it.</Txt> : null}
       </View>
       <Star on={favorite} onPress={onToggleFavorite} name={food.name} />
     </View>
-    {food.variants.length > 0 ? <ChipGroup label="Preparation" value={variant} options={[{ value: '', label: 'Standard' }, ...food.variants.map((v: any) => ({ value: v.label, label: v.label }))]} onChange={setVariant} /> : null}
-    <ChipGroup label="Serving size" value={servingLabel} options={[...options.map((o: any) => ({ value: o.label, label: o.label })), ...(supportsCustomWeight(food) ? [{ value: CUSTOM_WEIGHT, label: 'Custom weight' }] : [])]} onChange={setServingLabel} />
+    {food.variants.length > 0 ? <ChipGroup label="Preparation" value={variant} options={[{ value: '', label: 'Standard' }, ...food.variants.map((v) => ({ value: v.label, label: v.label }))]} onChange={setVariant} /> : null}
+    <ChipGroup label="Serving size" value={servingLabel} options={[...options.map((o) => ({ value: o.label, label: o.label })), ...(supportsCustomWeight(food) ? [{ value: CUSTOM_WEIGHT, label: 'Custom weight' }] : [])]} onChange={setServingLabel} />
     {byWeight ? <Field label={`Amount in ${unit === 'ml' ? 'millilitres' : 'grams'}`} value={grams} onChangeText={setGrams} keyboardType="decimal-pad" placeholder="e.g. 175" error={grams !== '' && !customOption ? 'Enter an amount above 0' : undefined} /> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ flex: 1 }}><Txt>How many?</Txt></View>
@@ -82,26 +85,26 @@ function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDeta
     </View>
     <ChipGroup label="Meal" value={meal} options={MEALS.map((m) => ({ value: m.id, label: m.label }))} onChange={setMeal} />
     <Button title={`Add to ${MEAL_LABEL[meal]}`} onPress={() => add()} loading={pending} disabled={!valid} />
-    <Button title="Add notes, date or time" variant="ghost" onPress={() => onDetails(draft())} />
+    <Button title="Add notes, date or time" variant="ghost" onPress={() => onDetails(draft() as FoodDraft)} />
   </>)
 }
 
 /** Search foods, then pick preparation, serving and quantity with live nutrition. */
-export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, onToggleFavorite, onManual, onDetails }: { visible: boolean; onClose: () => void; catalog: any[]; favorites: string[]; logs: any[]; ctx: { date: string; meal: string; time: string }; onToggleFavorite: (ref: string) => void; onManual: (name: string) => void; onDetails: (draft: any) => void }) {
+export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, onToggleFavorite, onManual, onDetails }: { visible: boolean; onClose: () => void; catalog: CatalogFood[]; favorites: string[]; logs: RowOf<'food_logs'>[]; ctx: { date: string; meal: string; time: string }; onToggleFavorite: (ref: string) => void; onManual: (name: string) => void; onDetails: (draft: FoodDraft) => void }) {
   const { colors } = useTheme()
   const [query, setQuery] = useState('')
   const [scope, setScope] = useState<Scope>('all')
   const [category, setCategory] = useState('all')
   const [picked, setPicked] = useState<string | null>(null)
   useEffect(() => { if (visible) { setQuery(''); setScope('all'); setCategory('all'); setPicked(null); setShown(PAGE) } }, [visible])
-  const recentRefs = useMemo(() => recentFoods(logs, 40).map((r: any) => r.ref).filter(Boolean) as string[], [logs])
+  const recentRefs = useMemo(() => recentFoods(logs, 40).map((r) => r.ref).filter(Boolean) as string[], [logs])
   const categories = useMemo(() => categoriesInUse(catalog, FOOD_CATEGORIES), [catalog])
   const [shown, setShown] = useState(PAGE)
   useEffect(() => setShown(PAGE), [query, scope, category])
   const results = useMemo(() => {
     const found = searchFoods(catalog, { query, category, scope, favorites, recentRefs })
     if (query.trim() || scope !== 'all') return found
-    return [...found.filter((f: any) => f.meals.includes(ctx.meal)), ...found.filter((f: any) => !f.meals.includes(ctx.meal))]
+    return [...found.filter((f) => f.meals.includes(ctx.meal)), ...found.filter((f) => !f.meals.includes(ctx.meal))]
   }, [catalog, query, category, scope, favorites, recentRefs, ctx.meal])
   const current = picked ? catalog.find((f) => f.ref === picked) : null
   return (
@@ -112,7 +115,7 @@ export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, on
         <Field label="Search foods" value={query} onChangeText={setQuery} placeholder="Idli, biryani, இட்லி…" autoFocus returnKeyType="search" />
         <Segmented value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'recent', label: 'Recent' }, { value: 'favorites', label: 'Favourites' }]} />
         <CategoryRow query={query} value={category} categories={categories} onChange={setCategory} />
-        {results.length === 0 ? <EmptyState title={scope === 'favorites' ? 'No favourites yet' : scope === 'recent' ? 'Nothing eaten recently' : 'No match'} description={scope === 'favorites' ? 'Tap the star on a food to keep it here.' : 'Try another spelling, or enter it yourself.'} /> : results.slice(0, shown).map((f: any) => (
+        {results.length === 0 ? <EmptyState title={scope === 'favorites' ? 'No favourites yet' : scope === 'recent' ? 'Nothing eaten recently' : 'No match'} description={scope === 'favorites' ? 'Tap the star on a food to keep it here.' : 'Try another spelling, or enter it yourself.'} /> : results.slice(0, shown).map((f) => (
           <View key={f.ref} style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Pressable accessibilityRole="button" accessibilityLabel={`${f.name}, ${Math.round(f.kcal)} calories`} onPress={() => setPicked(f.ref)} style={{ flex: 1, minHeight: 56, paddingVertical: 6, justifyContent: 'center' }}>
               <Text style={{ color: colors.foreground, fontWeight: '500', fontSize: 16 }}>{f.name}{f.source !== 'starter' ? <Text style={{ color: colors.primary, fontSize: 12 }}>{f.source === 'custom' ? '  yours' : '  edited'}</Text> : null}</Text>

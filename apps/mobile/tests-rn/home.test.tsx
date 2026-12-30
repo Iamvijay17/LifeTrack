@@ -1,4 +1,4 @@
-import { Text } from 'react-native'
+import { StyleSheet, Text } from 'react-native'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { router, Stack } from 'expo-router'
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
@@ -194,6 +194,12 @@ describe('Undo after completing a task', () => {
 })
 
 describe('the Planner', () => {
+  it('marks an urgent task like a high one, not like a low one', async () => {
+    await start({ tasks: ['low', 'high', 'urgent'].map((priority, i) => task(10 + i, `Task ${i}`, { priority })) }, '/planner')
+    const color = async (word: string) => StyleSheet.flatten((await screen.findByText(word, {}, T8)).props.style).color
+    expect(await color('urgent')).toBe(await color('high'))
+    expect(await color('urgent')).not.toBe(await color('low'))
+  })
   it('moves an overdue task to today, keeping its time, and back with Undo', async () => {
     const before = addDays(TODAY, -3)
     await start({ tasks: [task(10, 'Old bill', { due_date: before, start_time: '18:05:00' })] }, '/planner')

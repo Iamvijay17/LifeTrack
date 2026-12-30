@@ -3,11 +3,13 @@ import { fmtDay } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { ProgressBar } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
+import type { MoneyStats } from '../../lib/coreTypes'
 
 type Group = { key: string; paise: number; count: number; share: number }
 
 /** The numbers for exactly the filtered transactions (`stats` is transactionStats() of them). */
-export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }: { stats: any; total: number; periodLabel: string; money: (p: number) => string; onClear: () => void }) {
+export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }: { stats: MoneyStats; total: number; periodLabel: string; money: (p: number) => string; onClear: () => void }) {
   const { colors } = useTheme()
   const row = (label: string, value: string, sub?: string) => (
     <View key={label} style={{ flexBasis: '46%', flexGrow: 1 }}>
@@ -16,7 +18,7 @@ export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }
       {sub ? <Txt variant="small" muted>{sub}</Txt> : null}
     </View>
   )
-  const one = (t: any) => `${t.note || t.category} · ${fmtDay(t.txn_date, 'd MMM yyyy')}`
+  const one = (t: RowOf<'transactions'>) => `${t.note || t.category} · ${fmtDay(t.txn_date, 'd MMM yyyy')}`
   const breakdown = (title: string, groups: Group[]) => (
     <View style={{ gap: 6 }}>
       <Txt variant="small" muted>{title}</Txt>
@@ -41,10 +43,10 @@ export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }
           {row('Income', money(s.income))}
           {row('Savings', money(s.savings))}
           {row('Net', money(s.net))}
-          {row(`Average ${s.basis}`, money(s.average))}
+          {row(`Average ${s.basis}`, money(s.average ?? 0))}
           {row('Transactions', String(s.count))}
-          {row(`Largest ${s.basis}`, money(s.highest.amount_paise), one(s.highest))}
-          {row(`Smallest ${s.basis}`, money(s.lowest.amount_paise), one(s.lowest))}
+          {s.highest && row(`Largest ${s.basis}`, money(s.highest.amount_paise), one(s.highest))}
+          {s.lowest && row(`Smallest ${s.basis}`, money(s.lowest.amount_paise), one(s.lowest))}
         </View>
         {breakdown(`By category (${s.basis})`, s.categories)}
         {breakdown(`By payment method (${s.basis})`, s.methods)}

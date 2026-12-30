@@ -1,7 +1,7 @@
 // Whether the server can be reached, learned from the requests themselves. The app has no module that watches the network, and one would know less: a phone
 // can be on a Wi-Fi that leads nowhere.
 
-type Fetch = (input: any, init?: any) => Promise<any>
+type Fetch = typeof fetch
 
 /**
  * How long a request may take, with everything it downloads. A server that accepts a request and then says nothing would hold it for ever, and Android has no

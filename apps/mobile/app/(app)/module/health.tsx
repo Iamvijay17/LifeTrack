@@ -36,6 +36,7 @@ import { confirm } from '../../../src/ui/confirm'
 import { Chip, DataGate, DateNav, StatTile, TimeField, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Gradient } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
 
 const TABS = [['overview', 'Overview'], ['sleep', 'Sleep'], ['water', 'Water'], ['wellness', 'Mood'], ['insights', 'Insights'], ['reminders', 'Reminders']] as const
 const STARS = [[8, 14], [22, 34], [38, 10], [52, 26], [68, 12], [84, 30]]
@@ -75,13 +76,13 @@ export default function Health() {
   useEffect(() => { if (TABS.some(([key]) => key === asked)) setTab(asked as string) }, [asked])
   const [moodSeen, setMoodSeen] = useState(false)
   if (tab === 'wellness' && !moodSeen) setMoodSeen(true)
-  const log = data.health_logs.find((h: any) => h.log_date === day)
-  const { rows: drinks } = useTable<any>('water_logs')
+  const log = data.health_logs.find((h) => h.log_date === day)
+  const { rows: drinks } = useTable('water_logs')
   const drinksMl = drinksTotal(drinks, day)
   // What every tab shows: a day's water is never less than its logged drinks (the same number Food & Nutrition shows).
-  const logs: any[] = useMemo(() => healthLogsWithDrinks(data.health_logs, drinks), [data.health_logs, drinks])
+  const logs = useMemo((): RowOf<'health_logs'>[] => healthLogsWithDrinks(data.health_logs, drinks), [data.health_logs, drinks])
   const { values, errors, set, reset, validate } = useZodForm(healthFormSchema, healthToForm(null))
-  const { rows: sessions } = useTable<any>('sleep_sessions')
+  const { rows: sessions } = useTable('sleep_sessions')
   const baseline = useRef(healthToForm(null))
   const shownDay = useRef(day)
   const stored = () => formWithDrinks(healthToForm(log), drinksMl)
@@ -91,7 +92,7 @@ export default function Health() {
     reset(shownDay.current !== day ? next : (keepTouched(values, baseline.current, next) as typeof next))
     baseline.current = next
     shownDay.current = day
-  }, [day, log?.id, log?.updated_at, drinksMl]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [day, log?.id, log?.updated_at, drinksMl]) // eslint-disable-line react-hooks/exhaustive-deps -- what is typed and the row itself are read as they are when one of these changes
   // After every render: a save makes the form clean by moving the baseline, which is not state.
   useEffect(() => { keepDay(!sameValue(values, baseline.current)) })
   const liveSleep = sleepMinutes(values.bedtime, values.wake_time)
@@ -109,11 +110,11 @@ export default function Health() {
     // The drinks outlive the log, so the day keeps their water. Not added up by the server, so that it can wait for a connection as the deletion can.
     if (drinksMl) await api.saveHealth(day, { water_ml: drinksMl })
   })
-  const h: any = useMemo(() => healthSummary(logs, today), [logs, today])
+  const h = useMemo(() => healthSummary(logs, today), [logs, today])
   const cardio = addedCardioSteps(h.todayLog, data.workouts, today)
   const stepsToday = (h.todayLog?.steps ?? 0) + cardio
   const sleepGoal = sleepGoalOf(settings)
-  const { consistency, energy }: any = useMemo(() => {
+  const { consistency, energy } = useMemo(() => {
     const recent = h.history.slice(0, 14) // the 14 newest logs
     return { consistency: sleepConsistency(recent, { goalMinutes: sleepGoal }), energy: averageEnergy(recent) }
   }, [h, sleepGoal])

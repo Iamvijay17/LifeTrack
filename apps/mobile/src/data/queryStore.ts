@@ -22,7 +22,7 @@ export interface DbAdapter {
   upsert(table: string, rows: Input[], opts?: UpsertOpts & Opts): Promise<Row[]>
   remove(table: string, id: string, opts?: Opts): Promise<void>
   removeMany(table: string, ids: string[], opts?: Opts): Promise<void>
-  rpc(fn: string, args: Input): Promise<any>
+  rpc(fn: string, args: Input): Promise<unknown>
 }
 /** What the store needs of the changes that wait for a connection. */
 export type Later = Pick<Sync, 'holds' | 'save' | 'overlay' | 'isDown' | 'whileUp'>

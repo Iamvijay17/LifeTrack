@@ -40,7 +40,10 @@ export const dayStatus = (date, workouts) => {
   return off ? off.status : null
 }
 
-/** Weekly stats + the last 8 weeks of workout counts/volume. */
+/**
+ * Weekly stats + the last 8 weeks of workout counts/volume.
+ * @param {{ workouts: any[], logs: any[], plan?: any, today: string, weekStartsOn?: number }} opts
+ */
 export function fitnessWeek({ workouts, logs, plan = {}, today, weekStartsOn = 1 }) {
   const byWorkout = setsByWorkout(logs)
   const completed = workouts.filter((x) => x.status === 'completed')

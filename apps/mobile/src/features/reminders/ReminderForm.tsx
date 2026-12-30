@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 import { reminderEdit } from '@lifetrack/core/formChanges'
-import { REMINDER_KINDS, REPEATS, clientNowTime, withAnchorDay } from '@lifetrack/core/reminders'
+import { REMINDER_KINDS, REPEATS, withAnchorDay } from '@lifetrack/core/reminders'
 import { PRIORITIES } from '@lifetrack/core/notifications'
 import { blankReminder, reminderFormSchema, reminderToForm, reminderToPayload } from '@lifetrack/schemas'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
@@ -12,15 +12,16 @@ import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, TimeField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 // A new time, or saving a reminder that is off, re-arms it.
 const reminderRow = (v: Parameters<typeof reminderToPayload>[0]) => withAnchorDay(reminderToPayload(v))
 
-export function ReminderForm({ visible, reminder, today, onClose }: { visible: boolean; reminder: any | null; today: string; onClose: () => void }) {
+export function ReminderForm({ visible, reminder, today, onClose }: { visible: boolean; reminder: RowOf<'reminders'> | null; today: string; onClose: () => void }) {
   const { settings } = useSettings()
   const { values, errors, set, reset, validate, edit } = useZodForm(reminderFormSchema, blankReminder(today))
   // Not again when the day changes while it is open: that would clear what has been typed.
-  useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today), reminder) }, [visible, reminder?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today), reminder) }, [visible, reminder?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return

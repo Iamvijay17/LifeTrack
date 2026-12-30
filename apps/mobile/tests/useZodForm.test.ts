@@ -17,8 +17,10 @@ const { useZodForm } = await import('../src/hooks/useZodForm')
 
 const schema = z.object({ name: z.string().min(1, 'Name it'), kind: z.enum(['a', 'b']), items: z.array(z.string().min(1, 'Item')) })
 type In = z.input<typeof schema>
+type Row = { id: string; at: string }
 const start: In = { name: '', kind: 'a', items: [''] }
-const render = () => { cursor = 0; return useZodForm(schema, start) }
+// eslint-disable-next-line react-hooks/rules-of-hooks -- React itself is replaced above
+const render = () => { cursor = 0; return useZodForm<typeof schema, Row>(schema, start) }
 
 beforeEach(() => { cells.length = 0 })
 
@@ -53,7 +55,7 @@ describe('edit(): what a save is compared with', () => {
     render().reset({ name: 'Run', kind: 'a', items: ['x'] }, row)
     render().set('name', 'Walk')
     expect(render().edit()).toEqual({ row, before: row })
-    expect(render().edit((v, from) => ({ ...v, at: from.at.slice(0, 5) })).before).toEqual({ ...row, at: '09:00' })
+    expect(render().edit((v, from) => ({ ...v, at: from!.at.slice(0, 5) })).before).toEqual({ ...row, at: '09:00' })
   })
   it('is the stored row itself when the form would refuse it', () => {
     render().reset({ name: '', kind: 'a', items: ['x'] }, row)

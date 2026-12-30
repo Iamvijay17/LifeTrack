@@ -54,6 +54,7 @@ export const PAYMENT_METHODS = ['Cash', 'UPI', 'Credit card', 'Debit card', 'Ban
 
 // ---- presentation helpers shared by the Finance screens
 export const TX_TYPES = [{ value: 'expense', label: 'Expense' }, { value: 'income', label: 'Income' }, { value: 'savings', label: 'Savings' }]
+/** @type {{ income: 'success', expense: 'danger', savings: 'primary' }} */
 export const TYPE_TONE = { income: 'success', expense: 'danger', savings: 'primary' }
 export const signFor = (type) => (type === 'income' ? '+' : type === 'expense' ? '−' : '')
 export const savingsShareOfIncome = (s) => (s.income ? Math.round((s.savings / s.income) * 100) : null)

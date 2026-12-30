@@ -93,6 +93,9 @@ function previousWindow(unit, count, w, today) {
  * @param {{ preset?: string, shift?: number, from?: string, to?: string }} period
  * @param {string} today
  * @param {{ weekStartsOn?: number, transactions?: any[] }} [options]
+ * @param {any} period
+ * @param {string} today
+ * @param {{ weekStartsOn?: number, transactions?: any[] }} [opts]
  */
 export function resolvePeriod(period, today, { weekStartsOn = 1, transactions = [] } = {}) {
   const { preset = 'this_month', shift = 0 } = period ?? {}
@@ -141,6 +144,7 @@ export function resolvePeriod(period, today, { weekStartsOn = 1, transactions = 
 
 export const shiftPeriod = (period, step) => ({ ...period, shift: (period.shift ?? 0) + step })
 
+/** @template T @param {T[]} transactions @param {{ from: string, to: string }} period @returns {T[]} */
 export const inPeriod = (transactions, { from, to }) => transactions.filter((t) => t.txn_date >= from && t.txn_date <= to)
 
 /** The first of the month when the window lies inside one calendar month (budgets are monthly), else null. */
@@ -172,7 +176,10 @@ const list = (many, one) => (many?.length ? many : one ? [one] : null)
 /** A recurring transaction was posted by a rule. `recurring_date` survives the rule being deleted. */
 export const isRecurring = (t) => t.recurring_date != null || t.recurring_rule_id != null
 
-/** How many separate filters are narrowing the list (search included). */
+/**
+ * How many separate filters are narrowing the list (search included).
+ * @param {{ types?: string[], type?: string, categories?: string[], category?: string, methods?: string[], method?: string, q?: string, min?: number | null, max?: number | null, recurring?: string, from?: string, to?: string }} [f]
+ */
 export function activeFilterCount(f = {}) {
   return [
     list(f.types, f.type),
@@ -202,6 +209,11 @@ export const sortTransactions = (rows, sort = 'newest') => [...rows].sort(COMPAR
 /**
  * Transactions matching every filter that is set (values inside one filter are alternatives), in `sort` order.
  * Accepts the lists (types, categories, methods) and the single-value forms (type, category, method), plus from / to dates.
+ * @template T
+ * @param {T[]} transactions
+ * @param {{ types?: string[], type?: string, categories?: string[], category?: string, methods?: string[], method?: string, q?: string, min?: number | null, max?: number | null, recurring?: string, from?: string, to?: string }} [f]
+ * @param {string} [sort]
+ * @returns {T[]}
  */
 export function filterTransactions(transactions, f = {}, sort = 'newest') {
   const types = list(f.types, f.type)
@@ -224,6 +236,10 @@ export function filterTransactions(transactions, f = {}, sort = 'newest') {
 }
 
 // --------------------------------------------------------------- statistics
+/**
+ * @param {any[]} rows
+ * @returns {{ income: number, expense: number, savings: number, net: number, count: number }}
+ */
 export function totals(rows) {
   const out = { income: 0, expense: 0, savings: 0, count: rows.length }
   for (const t of rows) out[t.type] += t.amount_paise
@@ -292,6 +308,10 @@ const bucketLabel = (key, unit, spansYears) =>
 /**
  * Income, expense, savings and net per day / week / month / year across the window, oldest first, empty buckets included.
  * `rows` are expected to be inside the window already.
+ * @param {any[]} rows
+ * @param {{ from: string, to: string }} period
+ * @param {{ unit?: string, weekStartsOn?: number }} [opts]
+ * @returns {{ key: string, label: string, income: number, expense: number, savings: number, net: number }[]}
  */
 export function bucketSeries(rows, { from, to }, { unit = bucketUnit({ from, to }), weekStartsOn = 1 } = {}) {
   const spansYears = from.slice(0, 4) !== to.slice(0, 4)

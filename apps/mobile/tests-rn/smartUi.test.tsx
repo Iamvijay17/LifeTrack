@@ -10,6 +10,8 @@ import { SetupChecklist } from '../src/features/smart/SetupChecklist'
 import { BannerPreferencesCard } from '../src/features/smart/BannerPreferencesCard'
 import { SmartToastHost, resetSmartToasts, showSmartToast } from '../src/features/smart/SmartToast'
 import { bannerStore, clearLocalBanners, openSmartModal, publishFeed, startBannerStore, stopBannerStore, closeSmartModal, bannerActions, ACCOUNT_WAIT_MS } from '../src/features/smart/state'
+import { normalizeBanner } from '@lifetrack/core/banners'
+import type { Banner } from '../src/features/smart/types'
 
 // The smart banners on the phone: the banner and carousel, the slot that shows what the engine chose, and the whole missing-information flow through the
 // real data path (banner -> sheet with only the missing fields -> validation -> save -> banner gone).
@@ -56,7 +58,7 @@ const wrap = (ui: React.ReactNode) => (
     </ThemeProvider>
   </SafeAreaProvider>
 )
-const b = (o: Record<string, unknown> = {}) => ({ key: 'k1', kind: 'promo', severity: 'info', title: 'Hello there', body: 'Some body', icon: 'info', primary: null, secondary: null, ...o })
+const b = (o: Record<string, unknown> = {}) => normalizeBanner({ key: 'k1', kind: 'promo', severity: 'info', title: 'Hello there', body: 'Some body', icon: 'info', primary: null, secondary: null, ...o }) as Banner
 
 beforeEach(async () => {
   mockPath.value = '/'

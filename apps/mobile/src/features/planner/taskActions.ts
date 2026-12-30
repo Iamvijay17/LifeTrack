@@ -1,12 +1,13 @@
 import { api, store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { showSmartToast } from '../smart/SmartToast'
+import type { RowOf } from '../../data/rows'
 
-type Task = any
+type Task = RowOf<'tasks'>
 /** Its own id per task and no quiet time: Undo must always belong to the task that was tapped last. */
 const say = (task: Task, title: string, undo?: () => void) =>
   showSmartToast({ id: `task:${task.id}`, tone: 'success', title, description: task.title, dedupeMs: 0, action: undo && { label: 'Undo', onPress: undo } })
-const putBack = (task: Task, fields: string[]) => store.update('tasks', task.id, Object.fromEntries(fields.map((f) => [f, task[f] ?? null])))
+const putBack = (task: Task, fields: (keyof Task)[]) => store.update('tasks', task.id, Object.fromEntries(fields.map((f) => [f, task[f] ?? null])))
 
 /**
  * Completes a task and offers Undo, which puts back the status it had. A repeating task has already made its next occurrence, which Undo could not take back,

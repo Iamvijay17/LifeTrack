@@ -35,7 +35,7 @@ export function Section({ title, desc, children }: { title: string; desc?: strin
 
 export function ProfileSection() {
   const { displayName } = useAuth()
-  const { rows } = useTable<any>('profiles')
+  const { rows } = useTable('profiles')
   const [name, setName] = useState(displayName)
   useEffect(() => setName(displayName), [displayName])
   const [save, pending] = useAction(async () => {
@@ -76,7 +76,7 @@ export function PreferencesSection() {
     shown.current = { form: preferencesToForm(settings), goal: goalText }
     reset(keepTouched(values, was.form, shown.current.form) as typeof values)
     setSleepGoal((g) => (g === was.goal ? goalText : g))
-  }, [settings.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps -- only when the stored settings change; what is typed is read as it is then
   const [submit, pending] = useAction(async () => {
     const v = validate()
     const hours = Number(sleepGoal)
@@ -88,13 +88,13 @@ export function PreferencesSection() {
   })
   const tzs = (TIMEZONES as string[]).includes(settings.timezone) ? TIMEZONES : [settings.timezone, ...TIMEZONES]
   const dirty = JSON.stringify(values) !== JSON.stringify(preferencesToForm(settings)) || sleepGoal !== goalText
-  const num = (k: 'daily_study_target_minutes' | 'water_goal_ml' | 'steps_goal', label: string, hint?: string) =>
-    <Field label={label} value={String(values[k] ?? '')} onChangeText={(t) => set(k, t as any)} error={errors[k]} keyboardType="number-pad" />
+  const num = (k: 'daily_study_target_minutes' | 'water_goal_ml' | 'steps_goal', label: string) =>
+    <Field label={label} value={String(values[k] ?? '')} onChangeText={(t) => set(k, t)} error={errors[k]} keyboardType="number-pad" />
   return (
     <Section title="Preferences" desc="All dates and daily totals use this timezone on every device.">
       <SelectField label={`Timezone (today there: ${todayStr(values.timezone)})`} value={values.timezone} options={(tzs as string[]).map((t) => ({ value: t, label: t }))} onChange={(v) => set('timezone', v)} error={errors.timezone} />
       <ChipGroup label="Currency" value={values.currency} options={Object.keys(CURRENCIES).map((c) => ({ value: c as 'INR' | 'USD' | 'EUR', label: `${c} (${CURRENCIES[c].symbol})` }))} onChange={(v) => set('currency', v)} />
-      <ChipGroup label="Week starts on" value={String(values.week_starts_on)} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }]} onChange={(v) => set('week_starts_on', v as any)} />
+      <ChipGroup label="Week starts on" value={String(values.week_starts_on)} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }]} onChange={(v) => set('week_starts_on', v)} />
       {num('daily_study_target_minutes', 'Daily study target (minutes)')}
       <Field label="Default monthly expense budget" value={values.monthly_budget} onChangeText={(t) => set('monthly_budget', t)} error={errors.monthly_budget} keyboardType="decimal-pad" placeholder="e.g. 30000" />
       {num('water_goal_ml', 'Water goal (ml)')}
@@ -108,13 +108,13 @@ export function PreferencesSection() {
 export function ScoreWeightsSection() {
   const { settings, save } = useSettings()
   const base = normalizeWeights(settings.score_weights) as Record<string, number>
-  const [w, setW] = useDraft<Record<string, string | number>>('weights', settings.updated_at, base)
-  const total = (SCORE_CATEGORIES as any[]).reduce((a, c) => a + (Number(w[c.key]) || 0), 0)
-  const dirty = (SCORE_CATEGORIES as any[]).some((c) => Number(w[c.key]) !== base[c.key])
-  const [submit, pending] = useAction(async () => { await save({ score_weights: validateScoreWeights(w) }) })
+  const [w, setW] = useDraft<Record<string, string | number>>('weights', settings.updated_at ?? '', base)
+  const total = SCORE_CATEGORIES.reduce((a, c) => a + (Number(w[c.key]) || 0), 0)
+  const dirty = SCORE_CATEGORIES.some((c) => Number(w[c.key]) !== base[c.key])
+  const [submit, pending] = useAction(async () => { await save({ score_weights: validateScoreWeights(w) as Record<string, number> }) })
   return (
     <Section title="Daily score weights" desc="Categories with nothing planned or logged that day are skipped and the remaining weights are re-balanced, so rest days are never penalised.">
-      {(SCORE_CATEGORIES as any[]).map((c) => (
+      {SCORE_CATEGORIES.map((c) => (
         <Field key={c.key} label={`${c.label} — ${total > 0 ? Math.round(((Number(w[c.key]) || 0) / total) * 100) : 0}% of the total`} value={String(w[c.key] ?? '')} onChangeText={(t) => setW({ ...w, [c.key]: t })} keyboardType="number-pad" maxLength={3} />
       ))}
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -128,7 +128,7 @@ export function ScoreWeightsSection() {
 export function FocusSection() {
   const { settings, save } = useSettings()
   const f = settings.focus_prefs as { short_break: number; long_break: number; long_every: number }
-  const [v, setV] = useDraft('focus', settings.updated_at, { short_break: String(f.short_break), long_break: String(f.long_break), long_every: String(f.long_every) })
+  const [v, setV] = useDraft('focus', settings.updated_at ?? '', { short_break: String(f.short_break), long_break: String(f.long_break), long_every: String(f.long_every) })
   const [submit, pending] = useAction(async () => {
     const r = focusPrefsFormSchema.safeParse(v)
     if (!r.success) throw new Error(r.error.issues[0].message)

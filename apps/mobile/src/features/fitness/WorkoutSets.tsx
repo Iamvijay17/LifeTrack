@@ -7,17 +7,18 @@ import { Button, Field } from '../../ui'
 import { useAccent } from '../../ui/accent'
 import { CheckCircle } from '../../ui/motion'
 import { Sheet } from '../../ui/Sheet'
+import type { DraftSet } from '../../lib/coreTypes'
 
 /**
  * The sets (reps × weight) of one exercise in the workout form. Each set's number opens a sheet to mark the set or remove it. In a new workout (`onTick`)
  * a set can be ticked off, which starts the rest; the tick is not saved.
  */
-export function WorkoutSets({ sets, onChange, onTick }: { sets: any[]; onChange: (sets: any[]) => void; onTick?: (k: number) => void }) {
+export function WorkoutSets({ sets, onChange, onTick }: { sets: DraftSet[]; onChange: (sets: DraftSet[]) => void; onTick?: (k: number) => void }) {
   const { colors, radius } = useTheme()
   const accent = useAccent()
   const [sheet, setSheet] = useState({ open: false, k: 0 })
   const names = nameSets(sets)
-  const edit = (k: number, patch: object) => onChange(sets.map((s, q) => (q === k ? { ...s, ...patch } : s)))
+  const edit = (k: number, patch: Partial<DraftSet>) => onChange(sets.map((s, q) => (q === k ? { ...s, ...patch } : s)))
   const remove = (k: number) => onChange(sets.filter((_, q) => q !== k))
   const close = () => setSheet((x) => ({ ...x, open: false }))
   return (<>
@@ -41,7 +42,7 @@ export function WorkoutSets({ sets, onChange, onTick }: { sets: any[]; onChange:
       {SET_TYPES.map((t) => {
         const selected = !!sets[sheet.k] && setTypeOf(sets[sheet.k]) === t.value
         return (
-          <Pressable key={t.value} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={t.label} onPress={() => { edit(sheet.k, { type: t.value }); close() }}
+          <Pressable key={t.value} accessibilityRole="radio" accessibilityState={{ selected }} accessibilityLabel={t.label} onPress={() => { edit(sheet.k, { type: t.value as DraftSet['type'] }); close() }}
             style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 8, backgroundColor: selected ? colors.accent : 'transparent' }}>
             <Text style={{ width: 18, textAlign: 'center', color: colors.mutedForeground, fontWeight: '700' }}>{t.mark || '1'}</Text>
             <Text style={{ color: colors.foreground, fontSize: 16, fontWeight: selected ? '600' : '400' }}>{t.label}</Text>

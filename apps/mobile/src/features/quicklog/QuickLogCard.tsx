@@ -16,6 +16,7 @@ import { Sheet } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
 import { Button, Card, Field, Txt } from '../../ui'
 import { ensureNotificationPermission, quickLogs } from './index'
+import type { QuickItem } from './types'
 
 /**
  * Notification preferences: quick-log reminders. A notification asks one question with answer buttons ("+250 ml", "+500 ml", Skip) and logs the answer
@@ -25,14 +26,14 @@ export function QuickLogCard() {
   const { colors } = useTheme()
   const { settings, save } = useSettings()
   const today = useToday()
-  const items: any[] = quickLogsOf(settings)
-  const [editing, setEditing] = useState<{ item: any; isNew: boolean } | null>(null)
+  const items = quickLogsOf(settings) as QuickItem[]
+  const [editing, setEditing] = useState<{ item: QuickItem; isNew: boolean } | null>(null)
   const [message, setMessage] = useState('')
   const [blocked, setBlocked] = useState(false)
   const android = Platform.OS === 'android'
-  const writeList = (list: any[]) => save({ habit_prefs: { ...settings.habit_prefs, quick_logs: list } })
-  const [persist, saving] = useSheetSave(editing, () => setEditing(null), async (_newId, _still, list: any[]) => { await writeList(list); return true })
-  const [toggle] = useAction(async (item: any, on: boolean) => {
+  const writeList = (list: QuickItem[]) => save({ habit_prefs: { ...settings.habit_prefs, quick_logs: list } })
+  const [persist, saving] = useSheetSave(editing, () => setEditing(null), async (_newId, _still, list: QuickItem[]) => { await writeList(list); return true })
+  const [toggle] = useAction(async (item: QuickItem, on: boolean) => {
     setMessage('')
     if (on && android) {
       const p = await ensureNotificationPermission() // asked now, when the person switches a reminder on
@@ -41,13 +42,13 @@ export function QuickLogCard() {
     setBlocked(false)
     await writeList(upsertItem(items, { ...item, on }))
   })
-  const [test] = useAction(async (item: any) => {
-    const healthLog = store.shown('health_logs').find((h: any) => h.log_date === today) ?? null
+  const [test] = useAction(async (item: QuickItem) => {
+    const healthLog = store.shown('health_logs').find((h) => h.log_date === today) ?? null
     const waterLogs = store.shown('water_logs')
     await quickLogs.sendTest(item, { user: settings, context: { waterMl: waterDay(waterLogs, healthLog, today).total, healthLog }, waterLogs })
     setMessage('A test reminder will arrive in a few seconds. Pull down the notification and tap a button.')
   }, { errorTitle: 'Could not send the test' })
-  const add = (type: string) => setEditing({ item: defaultQuickLog(type, newQuickLogId(items)), isNew: true })
+  const add = (type: string) => setEditing({ item: defaultQuickLog(type, newQuickLogId(items)) as QuickItem, isNew: true })
 
   return (
     <Card>
@@ -64,7 +65,7 @@ export function QuickLogCard() {
         </View>
       ))}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {QUICK_TYPES.map((t: any) => <Button key={t.value} title={`＋ ${t.label}`} variant="ghost" disabled={items.length >= 8} onPress={() => add(t.value)} />)}
+        {QUICK_TYPES.map((t) => <Button key={t.value} title={`＋ ${t.label}`} variant="ghost" disabled={items.length >= 8} onPress={() => add(t.value)} />)}
       </View>
       {android ? <Txt variant="small" muted>If reminders come late or not at all, your phone may be stopping LifeTrack in the background (OPPO, Xiaomi, Vivo and OnePlus do this). In the phone settings, allow LifeTrack to run in the background and to auto-start.</Txt> : null}
       {message ? <Txt variant="small">{message}</Txt> : null}
@@ -86,17 +87,17 @@ export function QuickLogCard() {
   )
 }
 
-function Editor({ initial, isNew, saving, canTest, onClose, onSave, onDelete, onTest }: { initial: any; isNew: boolean; saving: boolean; canTest: boolean; onClose: () => void; onSave: (i: any) => void; onDelete: () => void; onTest: (i: any) => void }) {
+function Editor({ initial, isNew, saving, canTest, onClose, onSave, onDelete, onTest }: { initial: QuickItem; isNew: boolean; saving: boolean; canTest: boolean; onClose: () => void; onSave: (i: QuickItem) => void; onDelete: () => void; onTest: (i: QuickItem) => void }) {
   const { colors } = useTheme()
-  const [item, setItem] = useState(initial)
+  const [item, setItem] = useState<QuickItem>(initial)
   const [custom, setCustom] = useState('')
   const [newTime, setNewTime] = useState('12:00') // the picker reports the hour and the minute one after the other, so a time is added with its own button
-  const t: any = quickType(item.type)
-  const errors: Record<string, string> = validateQuickLog(item)
-  const problems = Object.values(errors) as string[]
+  const t = quickType(item.type)!
+  const errors = validateQuickLog(item)
+  const problems = Object.values(errors)
   const left = t.suggested.filter((v: number) => !item.values.includes(v))
-  const set = (patch: object) => setItem({ ...item, ...patch })
-  const setSchedule = (patch: object) => setItem({ ...item, schedule: { ...item.schedule, ...patch } })
+  const set = (patch: Partial<QuickItem>) => setItem({ ...item, ...patch })
+  const setSchedule = (patch: Partial<QuickItem['schedule']>) => setItem({ ...item, schedule: { ...item.schedule, ...patch } })
   const small = { minWidth: 40, minHeight: 40, alignItems: 'center' as const, justifyContent: 'center' as const }
   return (
     <Sheet visible title={isNew ? 'New quick-log reminder' : 'Edit reminder'} onClose={onClose}
@@ -105,7 +106,7 @@ function Editor({ initial, isNew, saving, canTest, onClose, onSave, onDelete, on
         {canTest ? <Button title="Send a test reminder" variant="ghost" onPress={() => onTest(item)} /> : null}
         {!isNew ? <Button title="Delete" variant="danger" onPress={onDelete} /> : null}
       </View>}>
-      {isNew ? <ChipGroup label="What it logs" value={item.type} options={QUICK_TYPES.map((x: any) => ({ value: x.value, label: x.label }))} onChange={(v) => setItem(changeType(item, v))} /> : null}
+      {isNew ? <ChipGroup label="What it logs" value={item.type} options={QUICK_TYPES.map((x) => ({ value: x.value, label: x.label }))} onChange={(v) => setItem(changeType(item, v))} /> : null}
       <Field label="Question" value={item.question} onChangeText={(question) => set({ question })} maxLength={80} error={errors.question} />
 
       <View style={{ gap: 6 }}>

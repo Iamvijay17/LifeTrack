@@ -50,7 +50,7 @@ export default function Focus() {
   const [target, setTarget] = useState('')
   const [label, setLabel] = useState('')
 
-  const todays = useMemo(() => data.focus_sessions.filter((s: any) => s.session_date === today), [data.focus_sessions, today])
+  const todays = useMemo(() => data.focus_sessions.filter((s) => s.session_date === today), [data.focus_sessions, today])
   const doneToday = completedCount(todays)
   const [save] = useAction(api.recordFocus)
 
@@ -80,16 +80,16 @@ export default function Focus() {
   const [remove] = useAction((id: string) => store.remove('focus_sessions', id))
 
   const { from, to } = weekRange(today, settings.week_starts_on)
-  const week = useMemo(() => dailyFocus(data.focus_sessions, from, to).map((d: any) => ({ label: fmtDay(d.date, 'EEE'), value: d.minutes })), [data.focus_sessions, from, to])
-  const weekTotal = week.reduce((a: number, d: any) => a + d.value, 0)
+  const week = useMemo(() => dailyFocus(data.focus_sessions, from, to).map((d) => ({ label: fmtDay(d.date, 'EEE'), value: d.minutes })), [data.focus_sessions, from, to])
+  const weekTotal = week.reduce((a, d) => a + d.value, 0)
   const active = timer.timer
   const shownMode = active?.mode ?? mode
   const total = (active?.plannedMinutes ?? (valid ? minutes : 25)) * 60
-  const openTasks = data.tasks.filter((t: any) => t.status === 'pending' || t.status === 'in_progress')
+  const openTasks = data.tasks.filter((t) => t.status === 'pending' || t.status === 'in_progress')
   const targetOptions = [
     { value: '', label: 'Nothing specific' },
-    ...openTasks.map((t: any) => ({ value: `task:${t.id}`, label: t.title, group: 'Tasks' })),
-    ...data.learning_topics.filter((t: any) => !t.archived).map((t: any) => ({ value: `topic:${t.id}`, label: t.name, group: t.group_name })),
+    ...openTasks.map((t) => ({ value: `task:${t.id}`, label: t.title, group: 'Tasks' })),
+    ...data.learning_topics.filter((t) => !t.archived).map((t) => ({ value: `topic:${t.id}`, label: t.name, group: t.group_name })),
   ]
 
   return (
@@ -105,7 +105,7 @@ export default function Focus() {
                 <View style={{ gap: 12 }}>
                   {mode === 'focus' ? (<>
                     <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-                      {PRESETS.map((p: any) => <Chip key={p.minutes} label={p.label} selected={preset === String(p.minutes)} onPress={() => setPreset(String(p.minutes))} />)}
+                      {PRESETS.map((p) => <Chip key={p.minutes} label={p.label} selected={preset === String(p.minutes)} onPress={() => setPreset(String(p.minutes))} />)}
                       <Chip label="Custom" selected={preset === 'custom'} onPress={() => setPreset('custom')} />
                     </View>
                     {preset === 'custom' ? <Field label="Minutes" value={custom} onChangeText={setCustom} keyboardType="number-pad" maxLength={3} /> : null}
@@ -137,10 +137,10 @@ export default function Focus() {
             <StatTile label="Focus today" value={fmtDuration(Math.round(focusMinutes(todays)))} sub={`${doneToday} completed block${doneToday === 1 ? '' : 's'}`} />
             <StatTile label="This week" value={fmtDuration(Math.round(weekTotal))} sub={`${fmtDay(from, 'd MMM')} – ${fmtDay(to, 'd MMM')}`} />
           </View>
-          <Card><Txt variant="heading">Weekly focus (minutes)</Txt><BarChart data={week} summary={`Focus minutes this week: ${week.map((d: any) => `${d.label} ${d.value}`).join(', ')}`} /></Card>
+          <Card><Txt variant="heading">Weekly focus (minutes)</Txt><BarChart data={week} summary={`Focus minutes this week: ${week.map((d) => `${d.label} ${d.value}`).join(', ')}`} /></Card>
           <Card>
             <Txt variant="heading">Today&apos;s sessions</Txt>
-            {todays.length === 0 ? <EmptyState title="No focus sessions yet today" description="Start a 25-minute block — short, distraction-free work adds up." /> : [...todays].sort((a: any, b: any) => b.started_at.localeCompare(a.started_at)).map((s: any) => {
+            {todays.length === 0 ? <EmptyState title="No focus sessions yet today" description="Start a 25-minute block — short, distraction-free work adds up." /> : [...todays].sort((a, b) => b.started_at.localeCompare(a.started_at)).map((s) => {
               const name = focusSessionName(s, data.tasks, data.learning_topics)
               return (
                 <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>

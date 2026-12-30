@@ -60,7 +60,7 @@ function useLateFocus(field: React.RefObject<InputRef | null>, on: boolean) {
       if (++asks < MAX_ASKS) timer = setTimeout(ask, ASK_EVERY_MS)
     }, ASK_EVERY_MS)
     return () => { sub.remove(); clearTimeout(timer) }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- once, when the field appears
 }
 
 export function Field({ label, error, inputRef, style, autoFocus, ...input }: { label: string; error?: string; inputRef?: React.Ref<InputRef> } & TextInputProps) {

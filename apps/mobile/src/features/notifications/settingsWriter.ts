@@ -1,6 +1,6 @@
 import { mergeNotificationSettings } from '@lifetrack/core/notifications'
 
-type Json = Record<string, any>
+type Json = Record<string, unknown>
 export interface Quiet { enabled: boolean; from: string; to: string; allow_urgent: boolean }
 export interface NotificationSettings { quiet: Quiet; desktop: boolean; smart: boolean; morning: string; evening: string; lead_minutes: number; log_nudge: boolean }
 /** Only what changed, inside `quiet` too: the rest comes from the stored settings, which may be newer than what the form was showing. */

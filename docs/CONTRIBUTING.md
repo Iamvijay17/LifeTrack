@@ -42,8 +42,9 @@ Product invariants (also in the PR template): **money in integer paise; dates as
 
 ## 3. Code style
 
-Prettier (`.prettierrc.json`: single quotes, no semicolons, trailing commas, 140 columns); ESLint 9 (`apps/web/eslint.config.js`: React + hooks rules, `eqeqeq`, `no-console` except `warn`/`error`). Lint/format scripts cover `apps/web` only; other workspaces
-rely on `tsc --noEmit` (`pnpm typecheck`). Mobile is TypeScript. Prefer small pure functions and JSDoc on exported helpers.
+Prettier (`.prettierrc.json`: single quotes, no semicolons, trailing commas, 140 columns); ESLint 9 (`apps/web/eslint.config.js`: React + hooks rules, `eqeqeq`, `no-console` except `warn`/`error`). The phone has the same rules plus `typescript-eslint` (`apps/mobile/eslint.config.js`),
+where `any` is an error: use the row types in `src/data/rows.ts` and the shapes in `src/lib/coreTypes.ts`. A left-out hook dependency needs its reason next to
+the `eslint-disable` line. The formatter covers `apps/web` only; the packages rely on `tsc --noEmit` (`pnpm typecheck`). Mobile is TypeScript. Prefer small pure functions and JSDoc on exported helpers.
 
 ## 4. Tests
 

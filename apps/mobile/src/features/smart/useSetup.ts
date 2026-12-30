@@ -15,8 +15,8 @@ export function useSetup() {
   const { session } = useAuth()
   const user = session?.user
   const { settings, row, loading: settingsLoading, error: settingsError } = useSettings()
-  const goals = useTable<any>('goals')
-  const health = useTable<any>('health_logs')
+  const goals = useTable('goals')
+  const health = useTable('health_logs')
   const state = useBannerState()
   const displayName = (user?.user_metadata?.display_name as string | undefined) ?? ''
   const snapshot = useMemo(() => ({ displayName, settings, goals: goals.rows, healthLogs: health.rows }), [displayName, settings, goals.rows, health.rows])

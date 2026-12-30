@@ -12,8 +12,7 @@ import { useSetup } from './useSetup'
  */
 export function ProfileCompletionCard() {
   const { colors } = useTheme()
-  const { completion: c, ready } = useSetup()
-  const completion = c as any
+  const { completion, ready } = useSetup()
   const [open, setOpen] = useState(false)
   if (!ready || completion.complete) return null
   const next = completion.open[0]

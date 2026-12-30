@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
 import { fmtDateTime, fmtDay, dateStrInTz, paiseToLpa, uid } from '@lifetrack/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
-import { DEFAULT_PREP, JOB_STATUSES, STATUS_LABEL, applicationEvents, applicationHistory, interviewTone, prepProgress, statusTone } from '@lifetrack/core/jobs'
+import { DEFAULT_PREP, applicationEvents, applicationHistory, interviewTone, prepProgress, statusTone } from '@lifetrack/core/jobs'
 import { api, store } from '../../data/client'
 import { saveOnNewest } from '../../hooks/saveOnNewest'
 import { useAction } from '../../hooks/useAction'
@@ -12,8 +12,12 @@ import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
 import { Badge, Chip, ProgressBar } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
+import { JOB_LABEL, STATUSES, type JobStatus } from './status'
 
-export const StatusBadge = ({ status }: { status: string }) => <Badge tone={statusTone(status) as any}>{(STATUS_LABEL as any)[status]}</Badge>
+type Prep = RowOf<'job_applications'>['prep_checklist'][number]
+
+export const StatusBadge = ({ status }: { status: string }) => <Badge tone={statusTone(status)}>{JOB_LABEL[status]}</Badge>
 
 function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
   const { colors } = useTheme()
@@ -28,18 +32,18 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   )
 }
 
-export function ApplicationDetail({ app, history, events, tz, today, onClose, onEdit, onSchedule, onEditInterview }: { app: any | null; history: any[]; events: any[]; tz: string; today: string; onClose: () => void; onEdit: (a: any) => void; onSchedule: (appId: string) => void; onEditInterview: (e: any) => void }) {
+export function ApplicationDetail({ app, history, events, tz, today, onClose, onEdit, onSchedule, onEditInterview }: { app: RowOf<'job_applications'> | null; history: RowOf<'application_history'>[]; events: RowOf<'interview_events'>[]; tz: string; today: string; onClose: () => void; onEdit: (a: RowOf<'job_applications'>) => void; onSchedule: (appId: string) => void; onEditInterview: (e: RowOf<'interview_events'>) => void }) {
   const { colors } = useTheme()
   const [draft, setDraft] = useState({ id: '', text: '' }) // the prep item being typed, and the application it is for
   const failed = useRef({ id: '', text: '' }) // an item that could not be saved. It may have arrived all the same, so the same text keeps its id.
-  const [move, moving] = useAction((s: string) => api.setApplicationStatus(app, s, today))
-  const [del] = useSheetSave(app?.id, onClose, async () => { await store.remove('job_applications', app.id); return true })
+  const [move, moving] = useAction((s: JobStatus) => api.setApplicationStatus(app!, s, today))
+  const [del] = useSheetSave(app?.id, onClose, async () => { await store.remove('job_applications', app!.id); return true })
   // The list is saved whole, so each change is made on the list as the account has it by then: what another device added or ticked stays. `what` names the
   // change: only a repeat of the same one is ignored while it is on its way.
-  const [savePrep] = useAction((_what: string, change: (list: any[]) => any[]) => saveOnNewest('job_applications', (row) => ({ prep_checklist: change(row?.prep_checklist ?? []) }), app.id), { per: (what) => what })
+  const [savePrep] = useAction((_what: string, change: (list: Prep[]) => Prep[]) => saveOnNewest('job_applications', (row) => ({ prep_checklist: change(row?.prep_checklist ?? []) }), app!.id), { per: (what) => what })
   const [delEvent] = useAction((id: string) => store.remove('interview_events', id))
   if (!app) return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>
-  const checklist: any[] = app.prep_checklist ?? []
+  const checklist: Prep[] = app.prep_checklist ?? []
   const newItem = draft.id === app.id ? draft.text : ''
   const addItem = async () => {
     const text = newItem.trim()
@@ -54,15 +58,15 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
     return savePrep('template', (l) => [...l, ...items.filter((i) => !l.some((x) => x.text === i.text))])
   }
   const prep = prepProgress(checklist)
-  const hist = applicationHistory(app.id, history) as any[]
-  const evs = applicationEvents(app.id, events) as any[]
+  const hist: RowOf<'application_history'>[] = applicationHistory(app.id, history)
+  const evs: RowOf<'interview_events'>[] = applicationEvents(app.id, events)
   const facts = [['Location', app.location], ['Package', app.salary_paise != null ? `${paiseToLpa(app.salary_paise)} LPA` : ''], ['Applied', app.applied_date && fmtDay(app.applied_date, 'd MMM yyyy')], ['Source', app.source], ['Contact', app.contact_person], ['Follow-up', app.followup_date && fmtDay(app.followup_date, 'd MMM yyyy')], ['Resume', app.resume_version]].filter(([, v]) => v)
   return (
     <Sheet visible title={app.company} onClose={onClose}>
       <Txt muted>{app.job_title}</Txt>
       <Section title="Status">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {JOB_STATUSES.map((s: string) => <Chip key={s} label={(STATUS_LABEL as any)[s]} selected={app.status === s} onPress={() => { if (!moving && app.status !== s) move(s) }} />)}
+          {STATUSES.map((s) => <Chip key={s} label={JOB_LABEL[s]} selected={app.status === s} onPress={() => { if (!moving && app.status !== s) move(s) }} />)}
         </View>
       </Section>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
@@ -80,7 +84,7 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
               <Text style={{ color: colors.foreground, fontWeight: '600' }}>{e.round_name}</Text>
               <Txt variant="small" muted>{fmtDateTime(e.scheduled_at, tz)} · {e.mode}</Txt>
             </Pressable>
-            <Badge tone={interviewTone(e.status) as any}>{e.status}</Badge>
+            <Badge tone={interviewTone(e.status)}>{e.status}</Badge>
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove interview ${e.round_name}`} onPress={async () => { if (await confirm('Remove this interview?')) delEvent(e.id) }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: colors.mutedForeground, fontSize: 18 }}>✕</Text>
             </Pressable>
