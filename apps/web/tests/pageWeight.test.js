@@ -11,29 +11,41 @@ const HEAVY = /^(recharts|react-grid-layout|zod|react-hook-form|@hookform\/.+|@l
 const src = resolve(import.meta.dirname, '../src')
 const fileOf = (path) => ['', '.js', '.jsx'].map((end) => path + end).find((f) => /\.jsx?$/.test(f) && existsSync(f))
 
-/** The heavy libraries that `page` imports, itself or through its own files, each with the way it gets there. */
-function heavyImports(page) {
-  const start = resolve(src, 'features', `${page}.jsx`)
-  const from = new Map([[start, null]])
-  const found = []
+/** What has to be here before `start` can run: its own files (each with the one that imports it) and the heavy libraries, with the way they get there. */
+function neededBy(start) {
+  const from = new Map([[resolve(src, start), null]])
+  const heavy = []
   for (const file of from.keys())
     for (const [, name] of readFileSync(file, 'utf8').matchAll(/^(?:import|export)\s(?:[^'";]*?\sfrom\s)?'([^']+)'/gm)) {
       if (HEAVY.test(name)) {
         const way = [name]
         for (let f = file; f; f = from.get(f)) way.unshift(f.slice(src.length + 1))
-        found.push(way.join(' > '))
+        heavy.push(way.join(' > '))
         continue
       }
       const next = name.startsWith('@/') ? resolve(src, name.slice(2)) : name.startsWith('.') ? resolve(dirname(file), name) : null
       const imported = next && fileOf(next)
       if (imported && !from.has(imported)) from.set(imported, file)
     }
-  return found
+  return { files: [...from.keys()].map((file) => file.slice(src.length + 1)), heavy }
 }
+const heavyImports = (page) => neededBy(`features/${page}.jsx`).heavy
 
 describe('what a page waits for on its first visit', () => {
   it.each(Object.keys(PAGE_FILES).filter((path) => !ALL_FORMS.includes(path)))('%s does not wait for a heavy library', (path) => {
     expect(heavyImports(PAGE_FILES[path])).toEqual([])
+  })
+
+  // The frame around every page: what is only seen after a key press or a tap arrives a moment later, with AfterFirstPaint.
+  const LATER = ['features/command/PaletteResults.jsx', 'components/sync/SyncCenter.jsx', 'features/tour/Tours.jsx']
+  const NOT_IN_FRAME = [...LATER, 'features/command/model.js', 'lib/tours.js', 'services/platform.js', 'services/api.js']
+
+  it('the frame does not wait for the palette list, the sync window, the tours or the pages for administrators', () => {
+    const { files, heavy } = neededBy('components/layout/AppShell.jsx')
+    expect(files).toContain('features/command/CommandCenter.jsx')
+    expect(files.filter((file) => NOT_IN_FRAME.includes(file))).toEqual([])
+    expect(heavy).toEqual([])
+    expect(neededBy('components/layout/AfterFirstPaint.jsx').files).toEqual(expect.arrayContaining(LATER))
   })
 
   it('the check itself finds them, also through other files', () => {

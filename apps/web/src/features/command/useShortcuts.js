@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { isTypingTarget } from './model'
+import { isTypingTarget } from './keys'
 import { getChordTables } from '@/hooks/useShortcutPrefs'
 
 const CHORD_MS = 1200

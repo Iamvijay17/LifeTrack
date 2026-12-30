@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { NAV } from '@/lib/nav'
 import { getUserId } from '@/services/session'
-import { bumpUsage, pushRecent, sanitizeRecents, sanitizeUsage } from './model'
+import { bumpUsage, pushRecent, sanitizeRecents, sanitizeUsage } from './recents'
 
 // Recently opened pages and items: a per-device, per-account convenience kept in localStorage (never synced, never required).
 const keyFor = () => `lifetrack:recents:${getUserId() ?? 'anon'}`

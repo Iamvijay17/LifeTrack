@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { history } from '@/lib/actionHistory'
-import { isTypingTarget } from '@/features/command/model'
+import { isTypingTarget } from '@/features/command/keys'
 import { toAppError } from '@/services/errors'
 
 const WHY = {

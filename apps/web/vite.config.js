@@ -6,7 +6,7 @@ import path from 'node:path'
 import { readFileSync } from 'node:fs'
 import { resolveBackend } from './scripts/resolve-backend.js'
 import { buildStamp, commitId } from './scripts/build-info.js'
-import { codeSplitting, pureSharedPackages, routePreload } from './scripts/first-load.js'
+import { codeSplitting, onlyDefinitions, routePreload } from './scripts/first-load.js'
 
 // The one source of the displayed app version: this package's own package.json.
 const { version: APP_VERSION } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'))
@@ -94,12 +94,17 @@ export default defineConfig(({ command, mode }) => ({
       },
     }),
   ],
-  resolve: { alias: { '@': path.resolve(import.meta.dirname, 'src') } },
+  resolve: {
+    alias: {
+      '@': path.resolve(import.meta.dirname, 'src'),
+      '@supabase/storage-js': path.resolve(import.meta.dirname, 'src/lib/noStorage.js'),
+    },
+  },
   server: { host: true, port: 5173 },
   build: {
     rolldownOptions: {
       preserveEntrySignatures: 'allow-extension',
-      treeshake: { moduleSideEffects: pureSharedPackages },
+      treeshake: { moduleSideEffects: onlyDefinitions },
       output: { codeSplitting: codeSplitting() },
     },
   },

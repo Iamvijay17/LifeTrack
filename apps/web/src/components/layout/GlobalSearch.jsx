@@ -1,12 +1,6 @@
 import { Search } from 'lucide-react'
-import { searchData } from '@/features/command/model'
-import { shortcutLabel, useCommandCenter } from '@/features/command/CommandCenter'
-
-/**
- * Kept for callers and tests: the grouped search across pages and the user's own data now lives in the Command Center's model.
- * Returns the groups as `{ title, items }`.
- */
-export const searchAll = (q, data, limit = 5) => searchData(q, data, { limit })
+import { useCommandCenter } from '@/features/command/CommandCenter'
+import { keycaps } from '@/lib/shortcuts'
 
 /** The header's search field. It is a button that opens the Command Center (Ctrl/Cmd + K opens it from anywhere). */
 export function GlobalSearch() {
@@ -25,7 +19,7 @@ export function GlobalSearch() {
         aria-hidden
         className="hidden rounded border border-border bg-surface-2 px-1.5 py-px font-sans text-[10px] font-medium md:inline"
       >
-        {shortcutLabel()}
+        {keycaps(['Mod', 'K']).join(' ')}
       </kbd>
     </button>
   )

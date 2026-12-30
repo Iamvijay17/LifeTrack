@@ -15,16 +15,16 @@ vi.mock('@/hooks/store', () => ({ patch: vi.fn(), tracked: (f) => f() }))
 
 const { OnboardingFlow } = await import('@/features/onboarding/OnboardingFlow')
 const { SetupCard } = await import('@/features/settings/SetupCard')
-const { TourProvider } = await import('@/features/tour/TourProvider')
+const { Tours } = await import('@/features/tour/Tours')
+const { startTour } = await import('@/features/tour/start')
 const { updateOnboarding, putOffOnboarding, restartTour } = await import('@/hooks/useOnboarding')
 
 const app = () =>
   render(
     <MemoryRouter>
-      <TourProvider>
-        <OnboardingFlow />
-        <SetupCard />
-      </TourProvider>
+      <OnboardingFlow />
+      <SetupCard />
+      <Tours />
     </MemoryRouter>,
   )
 
@@ -93,16 +93,27 @@ describe('SetupCard and tours', () => {
     act(() => restartTour('dashboard'))
   })
 
+  it('a tour that is asked for before the tours have arrived starts when they are here, once', async () => {
+    const user = userEvent.setup()
+    act(() => putOffOnboarding())
+    startTour('dashboard')
+    const view = app()
+    expect(await screen.findByRole('dialog', { name: /^Dashboard tour/ })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Skip tour' }))
+    view.unmount()
+    app()
+    expect(screen.queryByTestId('tour')).not.toBeInTheDocument()
+  })
+
   it("a page's tour offer goes when that page is left", async () => {
     const user = userEvent.setup()
     toast.mockClear()
     act(() => updateOnboarding({ status: 'done' }))
     render(
       <MemoryRouter initialEntries={['/finance']}>
-        <TourProvider>
-          <Link to="/finance?month=2026-11">Another month</Link>
-          <Link to="/settings">Leave</Link>
-        </TourProvider>
+        <Link to="/finance?month=2026-11">Another month</Link>
+        <Link to="/settings">Leave</Link>
+        <Tours />
       </MemoryRouter>,
     )
     await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('New to Finance?', expect.anything()), { timeout: 3000 })

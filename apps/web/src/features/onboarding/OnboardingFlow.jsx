@@ -17,7 +17,7 @@ import { parseMoney } from '@/lib/money'
 import { MAX_FAVOURITES, MODULE_CHOICES, STEPS, answeredSteps, normalizeAnswers, planApply, progressOf } from '@/lib/onboarding'
 import { cn } from '@/lib/utils'
 import { auth } from '@/services/auth'
-import { startTour } from '@/features/tour/TourProvider'
+import { startTour } from '@/features/tour/start'
 
 const deviceZone = () => {
   try {

@@ -5,6 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { toAppError } from './errors'
 import { isDemo } from './demo'
 import { invalidateFlags } from './flags'
+import { platformAvailable } from './platformAvailable'
 import { clampPageSize } from '@lifetrack/core/pagination'
 import { listPageSupabase } from '@lifetrack/data'
 
@@ -19,7 +20,7 @@ export class PlatformUnavailable extends Error {
     this.reason = reason
   }
 }
-export const platformAvailable = () => Boolean(supabase) && !isDemo()
+export { platformAvailable }
 const sb = () => {
   if (isDemo()) throw new PlatformUnavailable('demo')
   if (!supabase) throw new PlatformUnavailable('local')

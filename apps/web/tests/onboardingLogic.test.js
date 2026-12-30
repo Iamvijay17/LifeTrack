@@ -9,7 +9,8 @@ import {
   planApply,
   progressOf,
 } from '@/lib/onboarding'
-import { TOURS, findTarget, placePopover, tourByKey, tourForRoute } from '@/lib/tours'
+import { tourForRoute } from '@/lib/tourRoutes'
+import { TOURS, findTarget, placePopover, tourByKey } from '@/lib/tours'
 import { parseMoney } from '@/lib/money'
 
 describe('normalizeOnboarding', () => {

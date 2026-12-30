@@ -7,7 +7,7 @@ import { isDevMode } from '@/services/db'
 import { cn } from '@/lib/utils'
 import { useSyncStatus } from '@/sync'
 import { DemoBanner } from '@/features/demo/Demo'
-import { openSyncCenter } from '@/components/sync/SyncCenter'
+import { openSyncCenter } from '@/components/sync/syncCenterState'
 
 export function SaveStatus() {
   const s = useSaveStatus()

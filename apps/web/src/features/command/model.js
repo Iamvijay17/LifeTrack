@@ -1,5 +1,5 @@
 // The Command Center's logic, free of React so it can be tested on its own: matching, ranking, highlighting, capture parsing,
-// context-aware actions and the shortcut table. Nothing here reads or writes data; the palette hands it rows and acts on the result.
+// context-aware actions. Nothing here reads or writes data; the palette hands it rows and acts on the result.
 import { addDays, format, parseISO } from 'date-fns'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
 import { NAV } from '@/lib/nav'
@@ -345,130 +345,7 @@ export function contextActions(pathname) {
   return CONTEXT[seg] ?? []
 }
 
-// ---------------------------------------------------------------------------------------------------------------------- recents
-
-export const RECENTS_MAX = 8
-
-/** Adds (or moves to the front) an entry, keyed by kind and id, and keeps the newest few. Returns a new list. */
-export function pushRecent(list, entry, max = RECENTS_MAX) {
-  const key = (e) => `${e.kind}:${e.id}`
-  return [entry, ...(list ?? []).filter((e) => key(e) !== key(entry))].slice(0, max)
-}
-
-/** Drops anything malformed from stored recents (storage is the user's to edit, and other versions may have written other shapes). */
-export function sanitizeRecents(value) {
-  if (!Array.isArray(value)) return []
-  return value
-    .filter(
-      (e) =>
-        e &&
-        typeof e.id === 'string' &&
-        typeof e.kind === 'string' &&
-        typeof e.label === 'string' &&
-        typeof e.to === 'string' &&
-        e.to.startsWith('/'),
-    )
-    .slice(0, RECENTS_MAX)
-    .map(({ id, kind, label, sub, to, module }) => ({ id, kind, label, sub: typeof sub === 'string' ? sub : undefined, to, module }))
-}
-
-// -------------------------------------------------------------------------------------------------------------------- shortcuts
-
-/** `g` then a key goes to a page; `c` then a key creates something. Both are listed in the palette's shortcut sheet. */
-export const GO_KEYS = {
-  d: '/',
-  p: '/planner',
-  c: '/calendar',
-  f: '/focus',
-  h: '/habits',
-  n: '/notes',
-  l: '/learning',
-  j: '/jobs',
-  o: '/goals',
-  w: '/fitness',
-  s: '/health',
-  u: '/nutrition',
-  m: '/finance',
-  a: '/analytics',
-  r: '/reports',
-  i: '/notifications',
-  ',': '/settings',
-}
-export const CREATE_KEYS = {
-  t: 'task',
-  w: 'workout',
-  f: 'food',
-  n: 'note',
-  r: 'reminder',
-  e: 'expense',
-  s: 'focus',
-  h: 'habit',
-  v: 'event',
-}
-
-/** What each create shortcut and quick action opens: a quick-add dialog (`quick`) or a page that opens its own form (`to`). */
-export const CREATE_TARGETS = {
-  task: { quick: 'task' },
-  workout: { quick: 'workout' },
-  expense: { quick: 'expense' },
-  food: { to: '/nutrition?add=1' },
-  note: { to: '/notes?new=1' },
-  reminder: { to: '/notifications?tab=reminders&new=1' },
-  focus: { to: '/focus?start=1' },
-  habit: { to: '/habits?new=1' },
-  event: { to: '/calendar?new=1' },
-}
-
-/** Is the event aimed at something the person types into? Single-key shortcuts must stay out of the way of these. */
-export function isTypingTarget(target) {
-  if (!target || typeof target !== 'object' || !('tagName' in target)) return false
-  const tag = String(target.tagName).toLowerCase()
-  if (tag === 'textarea' || tag === 'select') return true
-  if (tag === 'input')
-    return !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'].includes(
-      String(target.type).toLowerCase(),
-    )
-  return !!target.isContentEditable || target.getAttribute?.('contenteditable') === 'true' || !!target.closest?.('[role="textbox"]')
-}
-
-// ------------------------------------------------------------------------------------------------------------------------ usage
-
-/** Counts a run of an action: `{ [id]: { n, at } }`. Returns a new map, keeping the 40 most recently used. */
-export function bumpUsage(map, id, now = Date.now()) {
-  const cur = map?.[id]
-  const next = { ...(map ?? {}), [id]: { n: (cur?.n ?? 0) + 1, at: now } }
-  const keep = Object.entries(next)
-    .sort((a, b) => b[1].at - a[1].at)
-    .slice(0, 40)
-  return Object.fromEntries(keep)
-}
-
-/** Drops anything malformed from stored usage. */
-export function sanitizeUsage(value) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, v]) => v && Number.isFinite(v.n) && v.n > 0 && Number.isFinite(v.at))
-      .map(([k, v]) => [k, { n: v.n, at: v.at }]),
-  )
-}
-
-/** Ids run at least `min` times, most-used first (ties: most recent first), at most `max`. */
-export function frequentIds(map, { min = 2, max = 3 } = {}) {
-  return Object.entries(map ?? {})
-    .filter(([, v]) => v.n >= min)
-    .sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at)
-    .slice(0, max)
-    .map(([id]) => id)
-}
-
-/** Ids run most recently, newest first. */
-export function recentIds(map, max = 3) {
-  return Object.entries(map ?? {})
-    .sort((a, b) => b[1].at - a[1].at)
-    .slice(0, max)
-    .map(([id]) => id)
-}
+// ------------------------------------------------------------------------------------------------------------------- keyboard
 
 /** Index of the first item of the next (or previous) section from `cursor`, wrapping. `sizes` are the section lengths. */
 export function jumpSection(sizes, cursor, dir) {

@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { describe, it, expect } from 'vitest'
 import { parseBlocks } from '@/lib/markdown'
-import { searchAll } from '@/components/layout/GlobalSearch'
+import { searchData } from '@/features/command/model'
 import { parseTags } from '@/domain/notes'
 import { plural, pluralWord } from '@/lib/format'
 import { count } from '@/components/context-menu/helpers'
@@ -26,10 +26,10 @@ describe('search & tags', () => {
       habits: [],
       transactions: [],
     }
-    const groups = searchAll('REACT', data)
+    const groups = searchData('REACT', data)
     expect(groups.map((g) => g.title)).toEqual(['Tasks', 'Notes'])
-    expect(searchAll('focus', data)[0].items[0].to).toBe('/focus')
-    expect(searchAll('   ', data)).toEqual([])
+    expect(searchData('focus', data)[0].items[0].to).toBe('/focus')
+    expect(searchData('   ', data)).toEqual([])
   })
   it('normalises tags', () => {
     expect(parseTags('#React, react , Interview,,')).toEqual(['react', 'interview'])

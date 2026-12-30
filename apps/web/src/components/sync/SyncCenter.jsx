@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { AlertTriangle, CloudOff, RefreshCw, Check, Lock, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
 import { moduleLabel, tableClosed } from '@lifetrack/core/moduleLocks'
@@ -9,19 +9,7 @@ import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { peek } from '@/hooks/store'
 import { cn } from '@/lib/utils'
 import { discard, resolve, retry, syncNow, useQueue, useSyncStatus } from '@/sync'
-
-// Open/close state lives outside React so the header pill, the offline banner and the profile menu can all open the same dialog.
-let isOpen = false
-const subs = new Set()
-export const openSyncCenter = (v = true) => {
-  isOpen = v
-  subs.forEach((f) => f())
-}
-const useOpen = () =>
-  useSyncExternalStore(
-    (f) => (subs.add(f), () => subs.delete(f)),
-    () => isOpen,
-  )
+import { openSyncCenter, useSyncCenterOpen } from './syncCenterState'
 
 function Conflict({ entry }) {
   const c = entry.conflict
@@ -174,7 +162,7 @@ function confirmDiscard(entry) {
 }
 
 export function SyncCenter() {
-  const open = useOpen()
+  const open = useSyncCenterOpen()
   const s = useSyncStatus()
   const queue = useQueue()
   const { closed, unlock } = useModuleLocks()
