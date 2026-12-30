@@ -38,6 +38,11 @@ const open = async (path, heading) => {
   await waitFor(() => expect(screen.queryByRole('status', { name: /loading/i })).toBeNull())
   return utils
 }
+/** The editor has no page heading: it is there once its name field is. */
+const openEditor = async (path) => {
+  renderApp(path)
+  return screen.findByRole('textbox', { name: 'Workflow name' }, { timeout: 40_000 })
+}
 const notify = { kind: 'notify', config: { title: 'Hello {{task.title}}', body: '', priority: 'normal' } }
 const make = async (spec, extra = {}) => {
   const { workflow } = await saveWorkflow(null, { name: 'My flow', description: '', graph: chain(spec), ...extra })
@@ -153,8 +158,7 @@ describe('the editor (phone layout: steps list)', () => {
   beforeEach(() => desktop(false))
   it('saves a new workflow, edits a step, and the change is stored', async () => {
     const user = userEvent.setup()
-    await open('/automation/new?template=morning-plan', 'Automation Studio').catch(() => {})
-    const name = await screen.findByRole('textbox', { name: 'Workflow name' })
+    const name = await openEditor('/automation/new?template=morning-plan')
     expect(await screen.findByText('Ready to switch on')).toBeInTheDocument()
     await user.clear(name)
     await user.type(name, 'Plan the day')
@@ -179,11 +183,52 @@ describe('the editor (phone layout: steps list)', () => {
     await waitFor(async () => expect((await rows('automation_workflows'))[0].graph.nodes[1].config.title).toBe('Top three today'))
   })
 
+  it('keeps what is typed, and the step that is open, while a new workflow is saved for the first time', async () => {
+    const user = userEvent.setup()
+    const name = await openEditor('/automation/new?template=morning-plan')
+    const insert = db.insert
+    let answer
+    const slow = vi.spyOn(db, 'insert').mockImplementationOnce(async (...args) => {
+      await new Promise((go) => (answer = go))
+      return insert(...args)
+    })
+    const before = name.value
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(answer).toBeTypeOf('function'))
+    await user.type(name, ' at eight')
+    await user.click(screen.getByRole('button', { name: /Notify: Plan your day/ }))
+    const dialog = await screen.findByRole('dialog')
+    answer()
+    await waitFor(async () => expect((await rows('automation_workflows')).map((w) => w.name)).toEqual([before]))
+    expect(await screen.findByText('Saved', { selector: '[data-title]' })).toBeInTheDocument() // the message
+    slow.mockRestore()
+    expect(dialog).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }))
+    expect(screen.getByRole('textbox', { name: 'Workflow name' })).toHaveValue(`${before} at eight`)
+    expect(screen.getByText('Unsaved')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    await waitFor(async () => expect((await rows('automation_workflows')).map((w) => w.name)).toEqual([`${before} at eight`])) // the same workflow
+    await waitFor(() => expect(screen.queryByText('Unsaved')).toBeNull())
+  })
+
+  it('starts afresh when another new workflow is opened after that', async () => {
+    const user = userEvent.setup()
+    const name = await openEditor('/automation/new')
+    await user.clear(name)
+    await user.type(name, '  First  ')
+    await user.click(screen.getByRole('button', { name: /Save/ }))
+    await waitFor(() => expect(screen.queryByText('Unsaved')).toBeNull())
+    expect(screen.getByRole('textbox', { name: 'Workflow name' })).toHaveValue('First') // as it was saved
+    await user.click(screen.getByRole('button', { name: 'Back to Automation Studio' }))
+    await user.click(await screen.findByRole('button', { name: /Quick create/ }))
+    expect(await screen.findByRole('textbox', { name: 'Workflow name' })).not.toHaveValue('First')
+    expect(await rows('automation_workflows')).toHaveLength(1)
+  })
+
   it('shows what is wrong, names the step, and tests a workflow without changing anything', async () => {
     await store.insert('tasks', { title: 'Pay rent', priority: 'high', due_date: TODAY })
     const user = userEvent.setup()
-    await open('/automation/new?template=overdue-recovery', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new?template=overdue-recovery')
     await user.click(screen.getByRole('button', { name: /Test/ }))
     const dialog = await screen.findByRole('dialog', { name: /Test workflow/ })
     expect(await within(dialog).findByText('It would do this:')).toBeInTheDocument()
@@ -196,8 +241,7 @@ describe('the editor (phone layout: steps list)', () => {
 
   it('blocks switching on an invalid workflow from the editor', async () => {
     const user = userEvent.setup()
-    await open('/automation/new', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new')
     expect(screen.getByText(/to fix before it can be switched on/)).toBeInTheDocument()
     await user.click(screen.getByRole('switch', { name: 'Switch workflow on' }))
     expect(await screen.findByText(/Not ready: Connect the trigger to a step/)).toBeInTheDocument()
@@ -205,8 +249,8 @@ describe('the editor (phone layout: steps list)', () => {
   })
 
   it('says so when the workflow does not exist', async () => {
-    await open('/automation/00000000-0000-4000-8000-000000000000', 'Automation Studio').catch(() => {})
-    expect(await screen.findByText('That workflow does not exist')).toBeInTheDocument()
+    renderApp('/automation/00000000-0000-4000-8000-000000000000')
+    expect(await screen.findByText('That workflow does not exist', {}, { timeout: 40_000 })).toBeInTheDocument()
   })
 })
 
@@ -214,8 +258,7 @@ describe('the editor (desktop canvas)', () => {
   beforeEach(() => desktop(true))
   it('adds steps from the palette, connects them, undoes and redoes', async () => {
     const user = userEvent.setup()
-    await open('/automation/new', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new')
     const canvas = screen.getByRole('application', { name: /Workflow canvas/ })
     expect(within(canvas).getAllByRole('button', { name: /Trigger:/ })).toHaveLength(1)
     // adding with the trigger selected joins them
@@ -238,8 +281,7 @@ describe('the editor (desktop canvas)', () => {
 
   it('connects through "Runs next", refuses a loop, and removes a step with the keyboard', async () => {
     const user = userEvent.setup()
-    await open('/automation/new?template=missed-habit', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new?template=missed-habit')
     const canvas = screen.getByRole('application', { name: /Workflow canvas/ })
     await user.click(screen.getByRole('button', { name: 'Add action: Show an in-app notification' })) // a second action, not joined (the trigger is not selected)
     const panel = screen.getByRole('complementary', { name: 'Step settings' })
@@ -262,8 +304,7 @@ describe('the editor (desktop canvas)', () => {
 
   it('arrow keys move a step, and the toolbar zooms and tidies', async () => {
     const user = userEvent.setup()
-    await open('/automation/new?template=missed-habit', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new?template=missed-habit')
     const canvas = screen.getByRole('application', { name: /Workflow canvas/ })
     const node = within(canvas).getByRole('button', { name: /Trigger:/ })
     const left = parseInt(node.style.left, 10)
@@ -281,8 +322,7 @@ describe('the editor (desktop canvas)', () => {
 
   it("edits a condition: AND / OR rules for the trigger's subject only", async () => {
     const user = userEvent.setup()
-    await open('/automation/new', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new')
     await user.click(screen.getByRole('button', { name: 'Add condition: If … (AND / OR rules)' }))
     const panel = within(screen.getByRole('complementary', { name: 'Step settings' }))
     expect(panel.getByRole('tab', { name: /All rules match \(AND\)/ })).toBeInTheDocument()
@@ -312,8 +352,7 @@ describe('health triggers', () => {
   it('opens the water template ready to switch on and tries it on the real log', async () => {
     await store.insert('health_logs', { log_date: TODAY, water_ml: 1000 })
     const user = userEvent.setup()
-    await open('/automation/new?template=water-behind', 'Automation Studio').catch(() => {})
-    await screen.findByRole('textbox', { name: 'Workflow name' })
+    await openEditor('/automation/new?template=water-behind')
     expect(await screen.findByText('Ready to switch on')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Test/ }))
     const dialog = await screen.findByRole('dialog', { name: /Test workflow/ })

@@ -106,7 +106,11 @@ function Shell() {
   const phone = useMediaQuery('(max-width: 767px)')
   const collapsed = sidebar.collapsed || compact
   const toggle = () => setAppearance({ sidebar: { collapsed: !collapsed } })
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  // Every address is a page of its own, built afresh and shown from its top. Except when a page gives itself a new address (`samePageAs`: a new workflow gets its
+  // id with the first save): the person is still on it, and what they are typing, what is open and where they scrolled to stay.
+  const [page, setPage] = useState({ pathname, n: 0 })
+  if (page.pathname !== pathname) setPage({ pathname, n: state?.samePageAs === page.pathname ? page.n : page.n + 1 })
   const outlet = useOutlet()
   const arriving = <PageLoader message={messageForPath(pathname)} />
   const main = useRef(null)
@@ -121,6 +125,8 @@ function Shell() {
   useEffect(() => {
     main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
+  }, [page.n])
+  useEffect(() => {
     document.title = pageTitle(pathname)
   }, [pathname])
 
@@ -173,7 +179,7 @@ function Shell() {
             {/* A page leaves quickly and the next one rises in. Nothing here waits on data: each page shows its own skeleton. */}
             <AnimatePresence mode="wait" initial={false}>
               <m.div
-                key={pathname}
+                key={page.n}
                 data-reveal
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}

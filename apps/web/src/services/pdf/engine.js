@@ -31,6 +31,25 @@ const invisible = (cp) =>
   (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) || cp === 0x2060 || cp === 0xfe0e || cp === 0xfe0f
 const EMOJI = /\p{Extended_Pictographic}/u
 
+/**
+ * Which glyphs a text needs is worked out once per text: that is most of the work of a report, and pdf-lib asks for the same text up to three times (how wide it
+ * is, where it ends, what to write). Without kerning, because pdf-lib does not use it: it puts the glyphs side by side.
+ */
+const oncePerText = (font) => {
+  const layout = font.layout.bind(font)
+  const known = new Map()
+  font.layout = (text, features) => {
+    let glyphs = known.get(text)
+    if (!glyphs) {
+      if (known.size > 20000) known.clear()
+      glyphs = layout(text, { ...features, kern: false })
+      known.set(text, glyphs)
+    }
+    return glyphs
+  }
+  return font
+}
+
 class Typeface {
   constructor(pdf, kit) {
     this.pdf = pdf // [regular fonts…], [bold fonts…]: pdf-lib fonts, the first covering the most
@@ -647,10 +666,11 @@ const tick = () => new Promise((r) => setTimeout(r, 0))
  */
 export async function renderPdfDocument(spec, fontBytes, { onProgress } = {}) {
   const pdf = await PDFDocument.create()
-  pdf.registerFontkit(fontkit)
+  const opened = new Map() // font file -> the font read from it
+  pdf.registerFontkit({ create: (b) => opened.set(b, oncePerText(fontkit.create(b))).get(b) })
   const embed = (b) => pdf.embedFont(b, { subset: true })
   const [r1, r2, b1, b2] = await Promise.all(fontBytes.map(embed))
-  const kit = fontBytes.map((b) => fontkit.create(b))
+  const kit = fontBytes.map((b) => opened.get(b))
   const tf = new Typeface(
     [
       [r1, r2],

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { AlertTriangle, ArrowLeft, CheckCircle2, FlaskConical, LayoutList, Redo2, Save, Undo2, Workflow } from 'lucide-react'
 import {
@@ -133,8 +133,9 @@ function EditorBody({ seed, live }) {
         ...(meta.notify_on !== 'never' || live?.notify_on !== undefined ? { notify_on: meta.notify_on } : {}),
       })
       setBaseline(snapshot({ ...workflow, name: meta.name.trim() }))
+      setMeta((m) => (m.name === meta.name ? { ...m, name: meta.name.trim() } : m)) // saved without the spaces around it
       if (switchedOff) toast.warning('Saved, and switched off: it is no longer complete.')
-      if (!live) nav(`/automation/${saved.id}`, { replace: true })
+      if (!live) nav(`/automation/${saved.id}`, { replace: true, state: { samePageAs: '/automation/new' } })
       return saved
     },
     { success: (s) => (s ? 'Saved' : undefined) },
@@ -457,6 +458,12 @@ export default function WorkflowEditor() {
   const [params] = useSearchParams()
   const { workflows, loading, error, refetch } = useAutomationData()
   const live = id === 'new' ? null : (workflows.find((w) => w.id === id) ?? null)
+  // Each workflow that is opened gets an editor of its own. A new one keeps it when the first save gives it its id and address (samePageAs, see AppShell): what
+  // was typed while that ran, the open step and the undo steps would be gone otherwise.
+  const { state } = useLocation()
+  const address = id === 'new' ? `new?${params.get('template') ?? ''}` : id
+  const [editor, setEditor] = useState({ address, n: 0 })
+  if (editor.address !== address) setEditor({ address, n: state?.samePageAs ? editor.n : editor.n + 1 })
   const seed = useMemo(() => {
     if (id === 'new') return fromTemplate(params.get('template')) ?? blankWorkflow()
     return live
@@ -464,7 +471,7 @@ export default function WorkflowEditor() {
   return (
     <DataGate loading={loading} error={error} onRetry={refetch} cards={2}>
       {seed ? (
-        <EditorBody key={id === 'new' ? `new-${params.get('template') ?? ''}` : id} seed={seed} live={live} />
+        <EditorBody key={editor.n} seed={seed} live={live} />
       ) : (
         <div className="mx-auto max-w-md py-16 text-center" role="alert">
           <p className="text-sm font-semibold">That workflow does not exist</p>
