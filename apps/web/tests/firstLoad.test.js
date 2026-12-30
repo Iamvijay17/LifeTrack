@@ -3,6 +3,8 @@ import { resolve } from 'node:path'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PAGE_FILES, preloadTable } from '../scripts/first-load.js'
+import { arrived } from '../src/lib/arrived.js'
+import { isChunkError } from '../src/lib/chunkReload.js'
 import { whenSettled } from '../src/lib/whenSettled.js'
 
 const root = resolve(import.meta.dirname, '..')
@@ -50,6 +52,9 @@ const fakeBuild = () => {
     chunk('icons.js', null, ['runtime.js']),
     chunk('motion.js', 'src/components/motion/features.js', ['index.js']),
     chunk('api.js', null, ['index.js']),
+    chunk('later.js', 'src/components/layout/AfterFirstPaint.jsx', ['icons.js', 'api.js', 'rules.js']),
+    chunk('rules.js', null, ['index.js']),
+    chunk('banner.js', 'src/features/smart/GlobalBanner.jsx', ['index.js', 'motion.js']),
     ...Object.values(PAGE_FILES).map((f) =>
       chunk(`${f}.js`, `src/features/${f}.jsx`, ['index.js', 'icons.js', 'api.js'], f.startsWith('overview') ? ['o.css'] : []),
     ),
@@ -66,6 +71,8 @@ describe('the preload table', () => {
     expect(names(t.motion)).toEqual(['motion.js'])
     expect(names(t.pages['/planner'])).toEqual(['planner/PlannerPage.js', 'api.js'])
     expect(names(t.pages['/']).sort()).toEqual(['api.js', 'o.css', 'overview/OverviewPage.js'])
+    expect(names(t.later.background)).toEqual(['later.js', 'api.js', 'rules.js'])
+    expect(names(t.later.banner)).toEqual(['banner.js'])
   })
 
   it('stops the build when a page has moved', () => {
@@ -153,6 +160,34 @@ describe('useAfterFirstPaint', () => {
     await tick(60_000)
     window.dispatchEvent(new Event('online'))
     expect(load).not.toHaveBeenCalled()
+  })
+})
+
+describe('arrived', () => {
+  const part = (json) => (document.head.innerHTML = `<script type="application/json" id="lt-preload">${json}</script>`)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.head.innerHTML = ''
+  })
+
+  it('waits for every file of the part, and can be asked again after a failure', async () => {
+    part(JSON.stringify({ files: ['a.js', 'b.js', 'c.js'], later: { banner: [0, 2] } }))
+    const fetch = vi
+      .fn(async () => new Response('x'))
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(new Response('x'))
+    vi.stubGlobal('fetch', fetch)
+    await expect(arrived('banner')).rejects.toSatisfy(isChunkError)
+    await arrived('banner')
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/a.js', '/c.js', '/a.js', '/c.js'])
+    fetch.mockRejectedValueOnce(new TypeError('Failed to fetch')) // offline
+    await expect(arrived('banner')).rejects.toSatisfy(isChunkError)
+  })
+
+  it('has nothing to wait for without a list (development)', async () => {
+    await arrived('banner')
+    part('{"files":[]}')
+    await arrived('banner')
   })
 })
 

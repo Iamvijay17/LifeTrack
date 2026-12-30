@@ -10,7 +10,8 @@ import { quietly } from './chunkReload'
  *
  * Like React's lazy() with <Suspense>, but without its brake: once Suspense has shown a fallback, React holds back whatever comes next for up to half a
  * second, although the code is there. Here a component whose file has arrived is shown at once, with nothing before it.
- * A failed download goes to the error boundary around the component.
+ * A failed download goes to the error boundary around the component, which loads the app again: asking for the same file once more is not enough in Chrome,
+ * which remembers a failed import() until then.
  */
 export function lazyFile(load) {
   let file = null
