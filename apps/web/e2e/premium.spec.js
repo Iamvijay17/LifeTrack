@@ -95,6 +95,36 @@ test('navigation: a pinned page leads the sidebar and fills the phone bar; order
   await expect(side.locator('p', { hasText: 'Pinned' })).toBeHidden()
 })
 
+test('sidebar groups close and open, remember it, and always show the page you are on', async ({ page }) => {
+  await register(page)
+  const side = page.getByRole('navigation', { name: 'Main' })
+  const group = (name) => side.getByRole('button', { name, exact: true })
+  const link = (name) => side.getByRole('link', { name, exact: true })
+  // At a laptop's height the daily pages are all there without scrolling the sidebar.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  for (const name of ['Today', 'Daily Planner', 'Habits', 'Sleep & Health', 'Food & Nutrition', 'Finance'])
+    await expect(link(name)).toBeInViewport({ ratio: 1 })
+  await expect(link('Reports')).toHaveCount(0)
+
+  await group('Insights').click()
+  await link('Reports').click()
+  await expect(page).toHaveURL(/\/reports$/)
+  await group('Insights').click()
+  await expect(link('Reports')).toBeVisible() // closed, but this is the open page
+  await expect(link('Analytics')).toHaveCount(0)
+
+  await group('Growth').click()
+  await group('Wellness').click()
+  await page.reload()
+  await expect(group('Growth')).toHaveAttribute('aria-expanded', 'true')
+  await expect(group('Wellness')).toHaveAttribute('aria-expanded', 'false')
+  await expect(link('Sleep & Health')).toHaveCount(0)
+
+  await page.setViewportSize({ width: 800, height: 900 }) // the icon rail has the same groups
+  await group('Wellness').click()
+  await expect(link('Sleep & Health')).toBeVisible()
+})
+
 test('PWA: installable manifest with maskable icon and shortcuts; private data is never cached', async ({ page, request }) => {
   await page.goto('/login')
   const href = await page.locator('link[rel=manifest]').getAttribute('href')

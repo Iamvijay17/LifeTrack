@@ -257,6 +257,7 @@ describe('module pages and the rest of the app', () => {
     renderApp('/habits')
     await screen.findByRole('heading', { name: 'Habits' })
     const nav = screen.getByRole('navigation', { name: 'Main' })
+    await userEvent.click(within(nav).getByRole('button', { name: 'Growth' })) // Job Switch is in a group that starts closed
     expect(within(nav).getAllByTestId('nav-lock')).toHaveLength(2)
     expect(within(nav).getByRole('link', { name: /Finance.*locked/ })).toBeInTheDocument()
   })

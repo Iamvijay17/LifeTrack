@@ -80,10 +80,17 @@ export const NAV_GROUPS = [
   {
     title: 'Insights',
     items: [
-      { to: '/insights', module: 'insights', label: 'Insights', icon: TrendingUp },
-      { to: '/then-now', module: 'thennow', label: 'Then vs Now', short: 'Then/Now', icon: GitCompareArrows },
-      { to: '/analytics', module: 'analytics', label: 'Analytics', icon: BarChart3 },
-      { to: '/reports', module: 'reports', label: 'Reports', icon: FileText },
+      { to: '/insights', module: 'insights', label: 'Insights', hint: 'This period against the last', icon: TrendingUp },
+      {
+        to: '/then-now',
+        module: 'thennow',
+        label: 'Then vs Now',
+        short: 'Then/Now',
+        hint: 'Now against an earlier you',
+        icon: GitCompareArrows,
+      },
+      { to: '/analytics', module: 'analytics', label: 'Analytics', hint: 'Trend charts by area', icon: BarChart3 },
+      { to: '/reports', module: 'reports', label: 'Reports', hint: 'Summaries to print or export', icon: FileText },
     ],
   },
   {
@@ -117,8 +124,23 @@ export function pageTitle(pathname) {
 }
 
 // ------------------------------------------------------- personal arrangement (Settings → Appearance → Navigation)
-/** Most favourites that fit the phone's bottom bar next to "More". */
-export const MAX_PINNED = 4
+export { MAX_PINNED } from './appearance'
+/** How many favourites fit the phone's bottom bar next to "More". */
+export const MAX_ON_BAR = 4
+/** Sidebar groups that start closed: pages opened now and then. Opening or closing any group replaces this with the person's own list. */
+export const CLOSED_BY_DEFAULT = Object.freeze(['Growth', 'Insights', 'System'])
+
+/** The groups that are closed, from the saved sidebar preference (null or missing = never touched). */
+export const closedGroups = (sidebar = {}) => sidebar.closed ?? CLOSED_BY_DEFAULT
+
+/** The new `closed` list after opening or closing one group. */
+export function toggleGroup(sidebar, title) {
+  const closed = closedGroups(sidebar)
+  return closed.includes(title) ? closed.filter((t) => t !== title) : [...closed, title]
+}
+
+/** Whether `pathname` is this entry's page or one below it (/fitness/exercises belongs to /fitness). */
+export const isOnPage = (item, pathname) => pathname === item.to || (item.to !== '/' && pathname.startsWith(`${item.to}/`))
 
 const stable = (items, order) => {
   const rank = (it, i) => {
@@ -154,7 +176,7 @@ export function arrangeNav(sidebar = {}, { admin = false, off } = {}) {
 /** The phone's bottom bar: the favourites when there are any, otherwise the standard four. */
 export function mobilePrimaryItems(sidebar = {}, who = {}) {
   const { pinned } = arrangeNav(sidebar, who)
-  return pinned.length ? pinned.slice(0, MAX_PINNED) : NAV.filter((n) => MOBILE_PRIMARY.includes(n.to))
+  return pinned.length ? pinned.slice(0, MAX_ON_BAR) : NAV.filter((n) => MOBILE_PRIMARY.includes(n.to))
 }
 
 /** Move `to` one place up (-1) or down (+1) inside its own group; returns the new full `order`. */

@@ -231,7 +231,8 @@ describe('Career & Learning', () => {
     ])
     renderApp('/learning')
     await user.click(await screen.findByRole('tab', { name: 'Goals' }, { timeout: 40_000 }))
-    const card = async (t) => (await screen.findByText(t)).closest('.lt-card')
+    // The card's own title: a message about the goal repeats it for a few seconds.
+    const card = async (t) => (await screen.findByText(t, { ignore: '[data-title]' })).closest('.lt-card')
 
     // empty space: page menu
     rightClick(screen.getByRole('main'))

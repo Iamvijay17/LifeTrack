@@ -16,6 +16,16 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Changed (web and phone use one set of rules)
 - The calculations behind goals, habits, fitness, health, jobs, study, finance and analytics existed twice, once for the web and once for the phone. Now there is one of each.
 
+### Changed (web: the pages used every day)
+- **Finance opens with the month's money.** Search and filters are behind one button beside the tabs. They still narrow the figures, charts and list. When the panel is closed,
+  the button shows how many filters are on, and the filtered results have "Clear filters" and "Show in list".
+- **Sidebar groups open and close, and stay that way** on every device. Growth, Insights and System start closed, so the daily pages fit without scrolling. A closed group still
+  shows the page you are on. Insights, Then vs Now, Analytics and Reports each say what they are for.
+- You can pin up to eight pages instead of four. The first four fill the phone's bottom bar.
+- On a phone, Planner, Habits, Finance, Sleep & Health and Food & Nutrition keep their buttons beside the title, so the page starts higher.
+- On a phone, today's habits come before the streak numbers, and Finance's month and date range share one line.
+- Choosing a day in the Sleep & Health history goes to that day's form. On a phone it used to stop at the top of the page, with the form out of sight.
+
 ### Fixed (web: a change made offline could be missing after a reload)
 - **"Offline · 1 saved" appeared a moment before the change was really on the device.** Reloading or closing the page right then lost it. Now it says "saving" until it
   is stored, and the browser asks before the page closes.

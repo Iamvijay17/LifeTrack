@@ -1,4 +1,4 @@
-import { Download } from 'lucide-react'
+import { ArrowDown, Download, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress } from '@/components/ui/misc'
@@ -41,9 +41,9 @@ function Breakdown({ title, rows, money }) {
 
 /**
  * The numbers for exactly the filtered transactions. `stats` is transactionStats() of them; `total` how many the period has
- * before filtering.
+ * before filtering. `onShowList` goes to the matching transactions; `onClear` is given when no other clear button is on screen.
  */
-export function FilteredSummary({ stats: s, total, periodLabel, money, onExport }) {
+export function FilteredSummary({ stats: s, total, periodLabel, money, onExport, onClear, onShowList }) {
   const one = (t) => (t ? `${t.note || t.category} · ${fmtDay(t.txn_date, 'd MMM yyyy')}` : undefined)
   const word = BASIS[s.basis]
   return (
@@ -55,10 +55,22 @@ export function FilteredSummary({ stats: s, total, periodLabel, money, onExport 
             {s.count} of {plural(total, 'transaction')} in {periodLabel}
           </p>
         </div>
-        <Button variant="outline" size="sm" disabled={!s.count} onClick={onExport}>
-          <Download className="h-4 w-4" aria-hidden />
-          Export filtered
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {onClear && (
+            <Button variant="ghost" size="sm" onClick={onClear}>
+              <X className="h-4 w-4" aria-hidden />
+              Clear filters
+            </Button>
+          )}
+          <Button variant="outline" size="sm" disabled={!s.count} onClick={onExport}>
+            <Download className="h-4 w-4" aria-hidden />
+            Export filtered
+          </Button>
+          <Button variant="outline" size="sm" disabled={!s.count} onClick={onShowList}>
+            <ArrowDown className="h-4 w-4" aria-hidden />
+            Show in list
+          </Button>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {s.count === 0 ? (

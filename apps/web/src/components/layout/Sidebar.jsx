@@ -1,11 +1,11 @@
-import { NavLink } from 'react-router-dom'
-import { PanelLeftClose, PanelLeftOpen, LogOut, Lock } from 'lucide-react'
+import { NavLink, useLocation } from 'react-router-dom'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen, LogOut, Lock } from 'lucide-react'
 import { m, spring } from '@/components/motion/primitives'
 import { Tooltip } from '@/components/ui/tooltip'
-import { arrangeNav } from '@/lib/nav'
+import { arrangeNav, closedGroups, isOnPage, toggleGroup } from '@/lib/nav'
 import { useIsAdmin } from '@/hooks/useIsAdmin'
 import { useDisabledModules } from '@/hooks/useFlags'
-import { useAppearance } from '@/hooks/useAppearance'
+import { setAppearance, useAppearance } from '@/hooks/useAppearance'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/hooks/useAuth'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
@@ -14,7 +14,8 @@ import { Logo } from './Logo'
 import { AppVersion } from './AppVersion'
 
 function Item({ item, collapsed }) {
-  const { to, label, icon: Icon, end, module } = item
+  const { to, label, hint, icon: Icon, end, module } = item
+  const hintId = hint && !collapsed ? `nav-hint-${module}` : undefined
   const locked = useModuleLocks().isLocked(module)
   return (
     <Tooltip label={label} disabled={!collapsed}>
@@ -22,10 +23,11 @@ function Item({ item, collapsed }) {
         to={to}
         end={end}
         data-module={module}
+        aria-describedby={hintId}
         className={({ isActive }) =>
           cn(
-            'group relative flex h-9 items-center gap-2.5 rounded-lg px-1 text-[13px] font-medium transition-colors duration-150',
-            collapsed && 'justify-center px-0',
+            'group relative flex items-center gap-2.5 rounded-lg px-1 text-[13px] font-medium transition-colors duration-150',
+            collapsed ? 'h-9 justify-center px-0' : hint ? 'h-10' : 'h-8',
             isActive ? 'text-foreground' : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
           )
         }
@@ -48,7 +50,19 @@ function Item({ item, collapsed }) {
             >
               <Icon className="h-[15px] w-[15px]" aria-hidden />
             </span>
-            {collapsed ? <span className="sr-only">{label}</span> : <span className="relative truncate">{label}</span>}
+            {collapsed ? (
+              <span className="sr-only">{label}</span>
+            ) : hint ? (
+              <span className="relative min-w-0 leading-tight">
+                <span className="block truncate">{label}</span>
+                {/* Read out as the link's description, so its name stays the page's name. */}
+                <span id={hintId} aria-hidden className="block truncate text-[11px] font-normal text-muted-foreground">
+                  {hint}
+                </span>
+              </span>
+            ) : (
+              <span className="relative truncate">{label}</span>
+            )}
             {locked && (
               <>
                 <Lock
@@ -66,6 +80,51 @@ function Item({ item, collapsed }) {
   )
 }
 
+/**
+ * One group of links. Its title opens and closes it (the choice follows the account); a closed group still shows the page you are on, so
+ * the sidebar always says where you are. Favourites have no title button: they are there to be always in reach.
+ */
+function Group({ title, items, collapsed, closed, onToggle }) {
+  const { pathname } = useLocation()
+  const shown = closed ? items.filter((n) => isOnPage(n, pathname)) : items
+  const id = `nav-group-${title.toLowerCase()}`
+  const chevron = (
+    <ChevronDown aria-hidden className={cn('h-3.5 w-3.5 shrink-0 transition-transform duration-150', closed && '-rotate-90')} />
+  )
+  return (
+    <div className={closed && !shown.length ? 'mb-1' : 'mb-2'}>
+      {!onToggle ? (
+        collapsed ? null : (
+          <p className="lt-eyebrow whitespace-nowrap px-1 pb-0.5 pt-1.5 text-[10px]">{title}</p>
+        )
+      ) : (
+        <Tooltip label={title} disabled={!collapsed}>
+          <button
+            type="button"
+            aria-expanded={!closed}
+            aria-controls={shown.length ? id : undefined}
+            onClick={onToggle}
+            className={cn(
+              'flex h-6 w-full items-center rounded-md text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground',
+              collapsed ? 'justify-center' : 'justify-between px-1',
+            )}
+          >
+            <span className={collapsed ? 'sr-only' : 'lt-eyebrow whitespace-nowrap text-[10px]'}>{title}</span>
+            {chevron}
+          </button>
+        </Tooltip>
+      )}
+      {shown.length > 0 && (
+        <div id={id} className="space-y-0.5">
+          {shown.map((item) => (
+            <Item key={item.to} item={item} collapsed={collapsed} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** `locked`: the screen is too narrow for the full sidebar, so it stays the icon rail and there is nothing to toggle. */
 export function Sidebar({ collapsed, locked = false, onToggle }) {
   const { displayName, user } = useAuth()
@@ -73,7 +132,7 @@ export function Sidebar({ collapsed, locked = false, onToggle }) {
   const admin = useIsAdmin()
   const off = useDisabledModules()
   const { pinned, groups } = arrangeNav(sidebar, { admin, off })
-  const shown = pinned.length ? [{ title: 'Pinned', items: pinned }, ...groups] : groups
+  const closed = closedGroups(sidebar)
   const initial = (displayName || user?.email || '?').trim()[0]?.toUpperCase()
   return (
     <aside
@@ -86,19 +145,16 @@ export function Sidebar({ collapsed, locked = false, onToggle }) {
         <Logo showText={!collapsed} />
       </div>
       <m.nav aria-label="Main" layoutScroll className="scrollbar-none flex-1 overflow-y-auto overflow-x-hidden px-3 pb-3">
-        {shown.map((g) => (
-          <div key={g.title} className="mb-3">
-            {!collapsed ? (
-              <p className="lt-eyebrow whitespace-nowrap px-1 pb-1 pt-2 text-[10px]">{g.title}</p>
-            ) : (
-              <div className="mx-2 my-2 border-t border-border" />
-            )}
-            <div className="space-y-0.5">
-              {g.items.map((item) => (
-                <Item key={item.to} item={item} collapsed={collapsed} />
-              ))}
-            </div>
-          </div>
+        {pinned.length > 0 && <Group title="Pinned" items={pinned} collapsed={collapsed} />}
+        {groups.map((g) => (
+          <Group
+            key={g.title}
+            title={g.title}
+            items={g.items}
+            collapsed={collapsed}
+            closed={closed.includes(g.title)}
+            onToggle={() => setAppearance({ sidebar: { closed: toggleGroup(sidebar, g.title) } })}
+          />
         ))}
       </m.nav>
       <div className={cn('flex shrink-0 items-center gap-1 border-t border-border p-2', collapsed && 'flex-col')}>
