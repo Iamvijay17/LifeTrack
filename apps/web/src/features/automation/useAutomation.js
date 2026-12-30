@@ -4,7 +4,7 @@ import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { todayStr } from '@/lib/dates'
-import { runAutomations } from '@/services/api'
+import { runAutomations } from '@/services/automationApi'
 
 export const AUTOMATION_TABLES = ['automation_workflows', 'automation_executions']
 /** The tables a test run reads to pick a real sample (a task, a habit, a goal). */

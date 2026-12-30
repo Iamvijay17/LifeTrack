@@ -24,7 +24,7 @@ import { createTimeAuditApi } from './timeAudit'
  * insert, update, upsert, remove, removeMany, rpc, patch, patchGroup, peek, load and refetch (web: hooks/store.js; mobile: TanStack Query adapter).
  * When a table cannot be fetched, refetch rejects or resolves to the error.
  */
-export function createApi(store) {
+export function createBaseApi(store) {
 
   const nowIso = () => new Date().toISOString()
 
@@ -862,9 +862,17 @@ export function createApi(store) {
     return n
   }
 
-  const automation = createAutomationApi(store, { raiseNotification, setTaskStatus })
   const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
   const timeAudit = createTimeAuditApi(store)
 
-  return { ...automation, ...challenges, ...timeAudit, saveRow, saveEdit, addRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, copyBudgets, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+  return { ...challenges, ...timeAudit, saveRow, saveEdit, addRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, copyBudgets, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
+}
+
+/**
+ * All of it. The web app takes `createBaseApi` and `createAutomationApi` apart: the automation engine brings most of the app's rules with it (insights,
+ * comparisons, reports), and nothing on the page that is opened first needs them.
+ */
+export function createApi(store) {
+  const base = createBaseApi(store)
+  return { ...createAutomationApi(store, { raiseNotification: base.raiseNotification, setTaskStatus: base.setTaskStatus }), ...base }
 }

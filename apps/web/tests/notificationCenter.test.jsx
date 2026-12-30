@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { addDays, todayStr, zonedToMs } from '@/lib/dates'
@@ -223,6 +223,8 @@ describe('finding things', () => {
 })
 
 describe('the drawer', () => {
+  // It arrives a moment after the page, in a file that takes longer to load here than a test waits for a dialog.
+  beforeAll(() => import('@/components/layout/AfterFirstPaint'))
   it('opens from the bell, shows the inbox, acts on it, and closes with Escape or when you go somewhere', async () => {
     const user = userEvent.setup()
     await seed({ title: 'Pay rent', kind: 'bill', link: '/finance', priority: 'high' }, { title: 'Call dentist' })

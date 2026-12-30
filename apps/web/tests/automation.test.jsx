@@ -6,7 +6,7 @@ import { timeStrInTz, todayStr } from '@/lib/dates'
 import { pickOption } from './pickers'
 import { chain } from '@lifetrack/core/automation'
 import * as store from '@/hooks/store'
-import { retryExecution, runAutomations, saveWorkflow, setWorkflowEnabled } from '@/services/api'
+import { retryExecution, runAutomations, saveWorkflow, setWorkflowEnabled } from '@/services/automationApi'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
 
 // Automation Studio through the real app and the in-browser backend: what a person sees and does, and what ends up stored.
