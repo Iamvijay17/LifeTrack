@@ -61,7 +61,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 
 | # | Debt | Sev |
 | --- | --- | --- |
-| T1 | **Duplicated domain layers.** `packages/core/src/*.js` (shared) and `packages/core/src/web/*.js` both hold logic for ~11 domains (analytics, dashboard, finance, fitness, goals, habits, health, jobs, learning, notes, tasks); 9 other `web/` files are one-line re-exports. Parity is protected by golden tests, but changes may need to be made twice (UX_AUDIT P2) | Medium |
+| T1 | ~~Duplicated domain layers~~ **Fixed Dec 30 2026**: `packages/core/src/web/*` is gone; web and phone use the same rules in `packages/core/src/*.js` | – |
 | T2 | Two state/cache implementations: web `hooks/store.js` (custom) vs mobile TanStack Query | Medium |
 | T3 | Whole-table loading on both apps (see [PERFORMANCE.md](PERFORMANCE.md)) | Medium |
 | T4 | No central error reporting/crash analytics ([ERROR_HANDLING.md](ERROR_HANDLING.md)) | Medium |

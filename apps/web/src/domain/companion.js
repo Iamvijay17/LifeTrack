@@ -1,1 +1,1 @@
-export * from '@lifetrack/core/web/companion'
+export * from '@lifetrack/core/companion'

@@ -6,7 +6,7 @@ import { lifeScore } from '@lifetrack/core/lifeScore'
 import { healthLogsWithDrinks, waterDay } from '@lifetrack/core/nutrition'
 import { activeDates } from '@lifetrack/core/progress'
 import { dailyScore } from '@lifetrack/core/score'
-import { activeDayStreak } from '@lifetrack/core/streaks'
+import { activeDayStreak, withPauses } from '@lifetrack/core/streaks'
 import { dateStrInTz } from '@lifetrack/utils'
 import { timeFor } from '../../lib/displayPrefs'
 import type { RowOf } from '../../data/rows'
@@ -15,7 +15,7 @@ import type { Settings } from '../../hooks/useSettings'
 
 /** The tables the widget is computed from. */
 export const WIDGET_TABLES = [
-  'user_settings', 'tasks', 'habits', 'habit_logs', 'study_sessions', 'workouts', 'health_logs', 'water_logs', 'job_applications', 'interview_events',
+  'user_settings', 'tasks', 'habits', 'habit_logs', 'habit_pauses', 'study_sessions', 'workouts', 'health_logs', 'water_logs', 'job_applications', 'interview_events',
 ] as const
 export type WidgetTable = (typeof WIDGET_TABLES)[number]
 export type WidgetRows = { [T in WidgetTable]: RowOf<T>[] }
@@ -50,7 +50,8 @@ export function buildSnapshot(rows: WidgetRows, nowMs: number): WidgetSnapshot {
   const settings = settingsOf(rows.user_settings)
   const tz: string = settings.timezone
   const today = dateStrInTz(nowMs, tz)
-  const { tasks, habits, habit_logs: habitLogs, study_sessions: sessions, workouts } = rows
+  const { tasks, habit_logs: habitLogs, study_sessions: sessions, workouts } = rows
+  const habits = withPauses(rows.habits, rows.habit_pauses)
   // The drinks are the floor of the day's water: health_logs.water_ml alone can be lower than what was logged.
   const healthLogs: RowOf<'health_logs'>[] = healthLogsWithDrinks(rows.health_logs, rows.water_logs)
   const healthOn = (date: string) => healthLogs.find((h) => h.log_date === date) ?? null

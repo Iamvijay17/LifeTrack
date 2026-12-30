@@ -141,10 +141,10 @@ describe('goals domain', () => {
   it('summary: counts, overdue, completion share of CLOSED goals, average progress of active ones', () => {
     const s = goalSummary(rows, [M({ done: true }), M({ done: false })], TODAY)
     expect(s).toMatchObject({ active: 4, overdue: 1, completed: 1, completedShare: 50, milestonesDone: 1, milestonesTotal: 2 })
-    expect(s.avg).toBe(0)
+    expect(s.avgProgress).toBe(0)
   })
   it('summary has no fake numbers when empty', () => {
-    expect(goalSummary([], [], TODAY)).toMatchObject({ active: 0, avg: null, completedShare: null })
+    expect(goalSummary([], [], TODAY)).toMatchObject({ active: 0, avgProgress: null, completedShare: null })
   })
   it('only ACTIVE goals can be overdue', () => {
     expect(isOverdue(G({ due_date: '2026-10-01' }), TODAY)).toBe(true)
@@ -324,7 +324,7 @@ describe('GoalStats', () => {
   it('shows dashes instead of fake percentages when there is nothing to average', () => {
     render(
       <GoalStats
-        summary={{ active: 0, overdue: 0, completed: 0, completedShare: null, avg: null, milestonesDone: 0, milestonesTotal: 0 }}
+        summary={{ active: 0, overdue: 0, completed: 0, completedShare: null, avgProgress: null, milestonesDone: 0, milestonesTotal: 0 }}
       />,
     )
     expect(screen.getByText('—')).toBeInTheDocument()
@@ -333,7 +333,9 @@ describe('GoalStats', () => {
   })
   it('shows the completion share of closed goals', () => {
     render(
-      <GoalStats summary={{ active: 2, overdue: 1, completed: 3, completedShare: 75, avg: 42, milestonesDone: 4, milestonesTotal: 9 }} />,
+      <GoalStats
+        summary={{ active: 2, overdue: 1, completed: 3, completedShare: 75, avgProgress: 42, milestonesDone: 4, milestonesTotal: 9 }}
+      />,
     )
     expect(screen.getByText('75% of closed goals')).toBeInTheDocument()
     expect(screen.getByText('1 overdue')).toBeInTheDocument()

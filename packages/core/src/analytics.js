@@ -1,8 +1,9 @@
-import { addDays, diffDays, eachDay, fmtDay, inRange, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
+import { addDays, dateStrInTz, diffDays, eachDay, fmtDay, inRange, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
+import { goalPercent } from './goals'
 import { counted, countedMinutes, goalProgress, isStudyGoal, problemsSolved } from './learning'
-import { funnel } from './jobs'
-import { completion, countsBy, streaks } from './streaks'
-import { categoryBreakdown } from './finance'
+import { funnel, salaryProgression } from './jobs'
+import { completion, countsBy, streaks, withPauses } from './streaks'
+import { categoryBreakdown, savingsShareOfIncome } from './finance'
 
 /** Group dated values into day / week / month buckets depending on the range length. */
 export function bucketize(items, getDate, getValue, from, to, weekStartsOn = 1) {
@@ -45,11 +46,11 @@ export function resolveRange(preset, custom, today, weekStartsOn = 1) {
 
 /**
  * Every number on the Analytics screen for [from, to]. `d` = { studySessions, goals, applications, history, interviews, workouts,
- * healthLogs, transactions, habits, habitLogs }. Empty ranges stay empty (nulls / zeros), nothing is invented.
+ * healthLogs, transactions, habits, habitLogs, habitPauses? }. `tz` dates what only has a time. Empty ranges stay empty (nulls / zeros), nothing is invented.
  * @param {any} d
- * @param {{ from: string, to: string, upto: string, today: string, weekStartsOn?: number, workoutPlan?: any }} range
+ * @param {{ from: string, to: string, upto: string, today: string, weekStartsOn?: number, workoutPlan?: any, tz?: string }} range
  */
-export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, workoutPlan = {} }) {
+export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, workoutPlan = {}, tz = undefined }) {
   const w = weekStartsOn
   const sessions = d.studySessions.filter((s) => inRange(s.session_date, from, to))
   const study = bucketize(counted(sessions), (s) => s.session_date, (s) => (s.duration_seconds ?? 0) / 3600, from, to, w)
@@ -72,7 +73,7 @@ export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, wor
   const sum = { income: 0, expense: 0, savings: 0 }
   for (const t of tx) sum[t.type] += t.amount_paise
   const spend = bucketize(tx.filter((t) => t.type === 'expense'), (t) => t.txn_date, (t) => t.amount_paise / 100, from, to, w)
-  const habits = d.habits.map((h) => { const logs = d.habitLogs.filter((l) => l.habit_id === h.id); return { h, ...completion(h, logs, from, to, today, w), ...streaks(h, logs, today, w) } })
+  const habits = withPauses(d.habits, d.habitPauses).map((h) => { const logs = d.habitLogs.filter((l) => l.habit_id === h.id); return { h, ...completion(h, logs, from, to, today, w, tz), ...streaks(h, logs, today, w) } })
   const ranked = habits.filter((x) => x.expected > 0).sort((x, y) => y.rate - x.rate || y.done - x.done)
   const totalDone = habits.reduce((s, x) => s + x.done, 0), totalExp = habits.reduce((s, x) => s + x.expected, 0)
   const goals = d.goals.filter((g) => g.status !== 'archived' && isStudyGoal(g))
@@ -90,6 +91,54 @@ export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, wor
     longestStreak: habits.reduce((m, x) => Math.max(m, x.longest), 0),
     activeHabits: d.habits.filter((h) => !h.archived_at).length,
     planConsistency: plannedDays.length ? hit.length / plannedDays.length : null,
-    salaryApps: d.applications.filter((x) => inRange(x.applied_date ?? x.created_at.slice(0, 10), from, to)),
+    salaryApps: d.applications.filter((x) => inRange(x.applied_date ?? dateStrInTz(x.created_at, tz), from, to)),
+  }
+}
+
+const round = (n, dp) => Math.round(n * 10 ** dp) / 10 ** dp
+
+/**
+ * analyticsRange() from the raw tables, grouped by module: what the web's Analytics page and its PDF show. Future days are never counted, and empty ranges
+ * stay empty (nulls / zero-length lists, never invented numbers). `habit_pauses` is optional and may be missing.
+ */
+export function buildAnalytics(data, { from, to, today, weekStartsOn, plan = {}, tz }) {
+  const a = analyticsRange(
+    {
+      studySessions: data.study_sessions, goals: data.goals, applications: data.job_applications, history: data.application_history, interviews: data.interview_events,
+      workouts: data.workouts, healthLogs: data.health_logs, transactions: data.transactions, habits: data.habits, habitLogs: data.habit_logs, habitPauses: data.habit_pauses,
+    },
+    { from, to, upto: to, today, weekStartsOn, workoutPlan: plan, tz },
+  )
+  const named = ({ h, ...x }) => ({ habit: h, ...x })
+  return {
+    learning: {
+      minutes: a.studyMinutes,
+      sessionCount: a.studySessionCount,
+      problems: a.problems,
+      unit: a.study.unit,
+      chart: a.study.data.map((d) => ({ ...d, value: round(d.value, 2) })),
+      goals: a.goalRows.map(({ g }) => ({ goal: g, progress: goalPercent(g, data.milestones ?? [], data.study_sessions) })),
+    },
+    jobs: {
+      funnel: a.jobs,
+      applied: a.apps.length,
+      unit: a.jobBuckets.unit,
+      chart: a.jobBuckets.data,
+      salary: salaryProgression(a.salaryApps, tz).map((d) => ({ ...d, label: fmtDay(d.date, 'd MMM') })),
+    },
+    fitness: {
+      workouts: a.done.length,
+      plannedDays: a.plannedDays.length,
+      hitDays: a.hit.length,
+      consistency: a.planConsistency,
+      minutes: a.done.reduce((s, x) => s + (x.duration_minutes ?? 0), 0),
+      weights: a.weights,
+      weightChange: a.weights.length > 1 ? a.weights.at(-1).kg - a.weights[0].kg : null,
+      unit: a.wBuckets.unit,
+      chart: a.wBuckets.data,
+    },
+    health: { sleepAvg: a.sleepAvg, waterAvg: a.waterAvg, stepsAvg: a.stepsAvg, sleepSeries: a.sleepSeries },
+    finance: { ...a.sum, savingsRate: savingsShareOfIncome(a.sum), unit: a.spend.unit, chart: a.spend.data, categories: a.categories },
+    habits: { rate: a.habitRate, longestStreak: a.longestStreak, active: a.activeHabits, ranked: a.ranked.map(named) },
   }
 }

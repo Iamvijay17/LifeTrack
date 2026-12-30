@@ -1,1 +1,2 @@
-export * from '@lifetrack/core/web/jobs'
+export * from '@lifetrack/core/jobs'
+export { prepProgress as checklistProgress } from '@lifetrack/core/jobs'

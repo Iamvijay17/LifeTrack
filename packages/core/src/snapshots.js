@@ -4,7 +4,7 @@ import { addDays, eachDay, fmtDay, monthKey, monthStart, startOfWeek, weekday } 
 import { isStudyGoal, countedMinutes, goalProgress } from './learning'
 import { isInactive, isOpen } from './tasks'
 import { OPEN_STATUSES } from './jobs'
-import { gymState } from './dashboard'
+import { gymStatus } from './fitness'
 import { stepsForDay } from './fitness'
 import { sleepConsistency, sleepGoalOf } from './sleep'
 import { budgetForMonth, summarize } from './finance'
@@ -107,7 +107,7 @@ export function fitnessSnapshot({ workouts = [], health = null, settings = {}, t
   const steps = stepsForDay(health, workouts, today)
   const stepsGoal = settings.steps_goal ?? 0
   return {
-    today: gymState(todays, plan[String(weekday(today))]),
+    today: gymStatus(todays, plan[String(weekday(today))]),
     todayName: todays.find((w) => w.status === 'completed')?.name ?? null,
     weekCount: inWeek.length,
     weekMinutes: inWeek.reduce((a, w) => a + (w.duration_minutes ?? 0), 0),

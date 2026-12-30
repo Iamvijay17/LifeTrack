@@ -82,7 +82,6 @@ describe('learning domain', () => {
     ]
     const s = weekSeries(
       done.map((x) => ({ ...x, status: 'completed' })),
-      '2026-11-02',
       ['2026-11-02', '2026-11-03'],
       (d) => d.slice(5),
     )

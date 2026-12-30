@@ -2,16 +2,17 @@
 import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
 import { habitStats } from './habits'
 import { activeDates, dailyProgress } from './progress'
-import { addedCardioSteps, stepsForDay } from './fitness'
+import { addedCardioSteps, gymStatus, planValue, stepsForDay } from './fitness'
 import { averageScore, dailyScore } from './score'
-import { goalPercent } from './goals'
+import { goalList, goalRows, visibleGoals } from './goals'
+import { appliedInWeek } from './jobs'
 import { budgetForMonth, summarize } from './finance'
 import { upcomingItems } from './upcoming'
 import { todayAgenda } from './agenda'
 import { eventsNear } from './calendarView'
 import { activeDayStreak } from './streaks'
 import { countedMinutes } from './learning'
-import { byPriority, isOpen } from './tasks'
+import { groupTasksForDay } from './tasks'
 import { dayStatus } from './nutrition'
 
 export const WIDGETS = [
@@ -102,24 +103,84 @@ export function relTime(iso, nowMs = Date.now()) {
   return `${Math.round(mins / 1440)}d ago`
 }
 
-/** Gym state for today: Done / Rest day / Skipped / Planned / Not planned. */
-export function gymState(todayWorkouts, plannedValue) {
-  if (todayWorkouts.some((x) => x.status === 'completed')) return 'Done'
-  if (todayWorkouts.some((x) => x.status === 'rest') || plannedValue === 'rest') return 'Rest day'
-  if (todayWorkouts.some((x) => x.status === 'skipped')) return 'Skipped'
-  return plannedValue ? 'Planned' : 'Not planned'
+/**
+ * Today's headline numbers. `habitStats` is habitStats(); `plan` the weekly workout plan.
+ * Habits count when they are due today (or already have a log today) and are not archived.
+ */
+export function todayHeadlines({ tasks, sessions, healthLogs, transactions, applications, workouts, habitStats, plan, today, weekStart }) {
+  const day = groupTasksForDay(tasks, today, today)
+  const habitsDue = habitStats.filter((s) => !s.habit.archived_at && (s.due || s.today))
+  const todayWorkouts = workouts.filter((x) => x.workout_date === today)
+  return {
+    priorities: day.priorities,
+    hasTasksToday: day.count > 0,
+    openTasks: day.priorities.length + day.pending.length,
+    doneTasks: day.done.length,
+    health: healthLogs.find((h) => h.log_date === today),
+    studyMinutes: countedMinutes(sessions.filter((s) => s.session_date === today)),
+    studyRunning: sessions.some((s) => s.status === 'running'),
+    spentToday: transactions.filter((t) => t.type === 'expense' && t.txn_date === today).reduce((a, t) => a + t.amount_paise, 0),
+    appliedThisWeek: appliedInWeek(applications, weekStart),
+    habitsDue: habitsDue.length,
+    habitsDone: habitsDue.filter((s) => s.today?.status === 'done').length,
+    gym: gymStatus(todayWorkouts, planValue(plan, today)),
+    workoutName: todayWorkouts[0]?.name,
+  }
 }
 
-/** Newest 8 events across modules: { at, kind, text }. */
-export function recentActivity({ tasks, sessions, workouts, transactions, history, applications, habitLogs, habits, currency }, limit = 8) {
-  const a = []
-  for (const t of tasks) if (t.status === 'done' && t.completed_at) a.push({ at: t.completed_at, kind: 'task', text: `Completed “${t.title}”` })
-  for (const s of sessions) if (s.status === 'completed' && s.ended_at) a.push({ at: s.ended_at, kind: 'study', text: `Studied ${fmtDuration(s.duration_seconds / 60)}${s.problems_solved ? ` · ${s.problems_solved} problems` : ''}` })
-  for (const x of workouts) if (x.status === 'completed') a.push({ at: x.created_at, kind: 'workout', text: `Workout: ${x.name}` })
-  for (const t of transactions) a.push({ at: t.created_at, kind: 'money', text: `${t.type === 'income' ? 'Income' : t.type === 'savings' ? 'Saved' : 'Spent'} ${formatMoney(t.amount_paise, currency)} · ${t.category}` })
-  for (const h of history) { const app = applications.find((x) => x.id === h.application_id); if (app) a.push({ at: h.changed_at, kind: 'job', text: `${app.company}: ${h.from_status ? `${h.from_status} → ` : 'added as '}${h.to_status}` }) }
-  for (const l of habitLogs) if (l.status === 'done') { const hb = habits.find((x) => x.id === l.habit_id); if (hb) a.push({ at: l.updated_at ?? l.created_at, kind: 'habit', text: `Checked in: ${hb.name}` }) }
-  return a.sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit)
+/** Daily score for each day of the week starting at `weekStart`; days after today are null. `scoreFor(date)` returns { score }. */
+export function weekScoreSeries(scoreFor, weekStart, today) {
+  return eachDay(weekStart, addDays(weekStart, 6)).map((d) => ({ d, label: fmtDay(d, 'EEE'), score: d > today ? null : scoreFor(d).score }))
+}
+
+/** The nearest-deadline active goals with their real progress (milestones / study / manual), at most `limit`. */
+export function dashboardGoals(goals, milestones, sessions, limit = 4) {
+  return visibleGoals(goalRows(goals, milestones, sessions), { tab: 'active' }).slice(0, limit)
+}
+
+/**
+ * The latest things you did, newest first. `kind` tells the UI which icon to use:
+ * task | study | workout | money | job | habit | sleep.
+ */
+export function recentActivity(
+  { tasks, sessions, workouts, transactions, history, applications, habitLogs, habits, healthLogs = [], currency },
+  limit = 8,
+) {
+  const items = []
+  for (const t of tasks)
+    if (t.status === 'done' && t.completed_at) items.push({ at: t.completed_at, kind: 'task', text: `Completed “${t.title}”` })
+  for (const s of sessions)
+    if (s.status === 'completed' && s.ended_at)
+      items.push({
+        at: s.ended_at,
+        kind: 'study',
+        text: `Studied ${fmtDuration(s.duration_seconds / 60)}${s.problems_solved ? ` · ${s.problems_solved} problems` : ''}`,
+      })
+  for (const x of workouts) if (x.status === 'completed') items.push({ at: x.created_at, kind: 'workout', text: `Workout: ${x.name}` })
+  for (const t of transactions)
+    items.push({
+      at: t.created_at,
+      kind: 'money',
+      text: `${t.type === 'income' ? 'Income' : t.type === 'savings' ? 'Saved' : 'Spent'} ${formatMoney(t.amount_paise, currency)} · ${t.category}`,
+    })
+  for (const h of history) {
+    const app = applications.find((x) => x.id === h.application_id)
+    if (app)
+      items.push({
+        at: h.changed_at,
+        kind: 'job',
+        text: `${app.company}: ${h.from_status ? `${h.from_status} → ` : 'added as '}${h.to_status}`,
+      })
+  }
+  for (const l of habitLogs)
+    if (l.status === 'done') {
+      const habit = habits.find((x) => x.id === l.habit_id)
+      if (habit) items.push({ at: l.updated_at ?? l.created_at, kind: 'habit', text: `Checked in: ${habit.name}` })
+    }
+  // Only nights that were actually recorded: a day with just water or steps is not a sleep entry.
+  for (const h of healthLogs)
+    if (h.sleep_minutes != null && h.created_at) items.push({ at: h.created_at, kind: 'sleep', text: `Logged sleep · ${fmtDuration(h.sleep_minutes)}` })
+  return items.sort((x, y) => y.at.localeCompare(x.at)).slice(0, limit)
 }
 
 /**
@@ -135,11 +196,11 @@ export function dashboardData(d, { settings, today, tz = settings.timezone, nowM
   const scoreFor = (date) => dailyScore({ date, tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, sessions: d.studySessions, workouts: d.workouts, health: healthOn(date), applications: d.applications, interviews: d.interviews, settings, tz })
 
   const weekStart = startOfWeek(today, w)
-  const weekDays = eachDay(weekStart, addDays(weekStart, 6))
-  const weekScores = weekDays.map((day) => ({ d: day, label: fmtDay(day, 'EEE'), score: day > today ? null : scoreFor(day).score }))
-  const todayTasks = d.tasks.filter((t) => t.due_date === today)
-  const todayWorkouts = d.workouts.filter((x) => x.workout_date === today)
-  const habitsToday = stats.filter((s) => !s.habit.archived_at && (s.due || s.today))
+  const weekScores = weekScoreSeries(scoreFor, weekStart, today)
+  const head = todayHeadlines({
+    tasks: d.tasks, sessions: d.studySessions, healthLogs: d.healthLogs, transactions: d.transactions, applications: d.applications, workouts: d.workouts,
+    habitStats: stats, plan: settings.workout_plan, today, weekStart,
+  })
   const health = healthOn(today)
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(new Date(nowMs))) % 24
 
@@ -149,28 +210,27 @@ export function dashboardData(d, { settings, today, tz = settings.timezone, nowM
     score: scoreFor(today),
     weekScores,
     weekAvg: averageScore(weekScores.map((x) => ({ date: x.d, score: x.score })), today).avg,
-    activeGoals: d.goals.filter((g) => g.status === 'active').map((g) => ({ g, p: goalPercent(g, d.milestones, d.studySessions) }))
-      .sort((a, b) => (a.g.due_date ?? '9999').localeCompare(b.g.due_date ?? '9999')).slice(0, 4),
+    activeGoals: goalList(d.goals, d.milestones, d.studySessions).slice(0, 4),
     nutrition: dayStatus(d.foodLogs ?? [], d.nutritionSettings ?? null, today),
     month: summarize(d.transactions, monthKey(today), budgetForMonth(d.budgets, monthStart(today), settings.monthly_budget_paise)),
     agenda: todayAgenda({ tasks: d.tasks, habits: d.habits, habitLogs: d.habitLogs, workouts: d.workouts, routines: d.routines, interviews: d.interviews, applications: d.applications, reminders: d.reminders, topics: d.topics, recurringRules: d.recurringRules, events, exceptions: d.exceptions }, { today, tz, weekStartsOn: w, workoutPlan: settings.workout_plan }),
     upcoming: upcomingItems({ tasks: d.tasks, interviews: d.interviews, applications: d.applications, goals: d.goals, milestones: d.milestones, reminders: d.reminders, recurring: d.recurringRules, events, exceptions: d.exceptions }, { today, tz, nowMs }),
     gettingStarted: gettingStartedSteps({ tasks: d.tasks, habits: d.habits, goals: d.goals, transactions: d.transactions, healthLogs: d.healthLogs }),
-    openToday: todayTasks.filter(isOpen).length,
-    doneTodayTasks: todayTasks.filter((t) => t.status === 'done').length,
-    hasTasksToday: todayTasks.length > 0,
-    topTasks: todayTasks.filter(isOpen).sort(byPriority).slice(0, 3),
+    openToday: head.openTasks,
+    doneTodayTasks: head.doneTasks,
+    hasTasksToday: head.hasTasksToday,
+    topTasks: head.priorities,
     health,
     stepsToday: stepsForDay(health, d.workouts, today),
     cardioStepsToday: addedCardioSteps(health, d.workouts, today),
-    studyMin: countedMinutes(d.studySessions.filter((s) => s.session_date === today)),
-    timerRunning: d.studySessions.some((s) => s.status === 'running'),
-    weekApps: d.applications.filter((a) => a.applied_date && a.applied_date >= weekStart && a.applied_date <= addDays(weekStart, 6)).length,
-    spentToday: d.transactions.filter((t) => t.type === 'expense' && t.txn_date === today).reduce((a, t) => a + t.amount_paise, 0),
-    habitsDue: habitsToday.length,
-    habitsDone: habitsToday.filter((s) => s.today?.status === 'done').length,
-    todayWorkouts,
-    gym: gymState(todayWorkouts, settings.workout_plan?.[String(weekday(today))]),
+    studyMin: head.studyMinutes,
+    timerRunning: head.studyRunning,
+    weekApps: head.appliedThisWeek,
+    spentToday: head.spentToday,
+    habitsDue: head.habitsDue,
+    habitsDone: head.habitsDone,
+    todayWorkouts: d.workouts.filter((x) => x.workout_date === today),
+    gym: head.gym,
     streak: activeDayStreak(activeDates({ habitLogs: d.habitLogs, tasks: d.tasks, sessions: d.studySessions, workouts: d.workouts }, tz), today),
     activity: recentActivity({ tasks: d.tasks, sessions: d.studySessions, workouts: d.workouts, transactions: d.transactions, history: d.history, applications: d.applications, habitLogs: d.habitLogs, habits: d.habits, currency: settings.currency }),
     greeting: greetingFor(hour),

@@ -28,7 +28,7 @@ const svc = vi.hoisted(() => ({
 }))
 vi.mock('sonner', async (orig) => ({
   ...(await orig()),
-  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), message: vi.fn() }),
+  toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), message: vi.fn(), dismiss: vi.fn() }),
 }))
 vi.mock('@/services/mcp', async (orig) => ({ ...(await orig()), ...svc }))
 

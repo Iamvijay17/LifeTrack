@@ -1,7 +1,7 @@
 // GENERATED from packages/core/src/habits.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
 // Habit presentation logic shared by web and mobile (streak maths lives in ./streaks).
 import { addDays, eachDay } from '@lifetrack/utils'
-import { streaks, completion, isDueToday, isScheduled } from './streaks.js'
+import { streaks, completion, isDueToday, isScheduled, withPauses } from './streaks.js'
 
 export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
@@ -11,11 +11,14 @@ export const pctText = (r) => (r == null ? '—' : `${Math.round(r * 100)}%`)
 /** 0..4 intensity for a completion ratio (heatmap cell colour). */
 export const levelFor = (ratio) => (ratio <= 0 ? 0 : ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio < 1 ? 3 : 4)
 
-/** Per-habit stats: streaks, 30-day and overall completion, today's log, and whether it is still due. */
-export function habitStats(habits, habitLogs, today, weekStartsOn = 1) {
+/**
+ * Per-habit stats: streaks, 30-day and overall completion, today's log, and whether it is still due. `habitPauses`: the habit_pauses rows, unless the
+ * habits carry them already (withPauses). Without them a paused day counts as missed.
+ */
+export function habitStats(habits, habitLogs, today, weekStartsOn = 1, habitPauses = undefined) {
   const byHabit = new Map()
   for (const l of habitLogs) { const a = byHabit.get(l.habit_id) ?? []; a.push(l); byHabit.set(l.habit_id, a) }
-  return habits.map((h) => {
+  return withPauses(habits, habitPauses).map((h) => {
     const logs = byHabit.get(h.id) ?? []
     const s = streaks(h, logs, today, weekStartsOn)
     const c30 = completion(h, logs, addDays(today, -29), today, today, weekStartsOn)
@@ -39,20 +42,32 @@ export function habitSummary(stats, day) {
   }
 }
 
+/**
+ * For each day with something planned, how many habits were done out of how many were planned: Map of 'yyyy-MM-dd' -> { done, planned }.
+ * Skipped and rest-day habits are removed from the plan, so they never count against you.
+ */
+export function heatmapCounts(stats, from, to) {
+  const out = new Map()
+  for (const d of eachDay(from, to)) {
+    let done = 0, planned = 0
+    for (const s of stats) {
+      const l = s.logs.find((x) => x.log_date === d)
+      if (l?.status === 'skipped' || l?.status === 'rest') continue
+      const scheduled = s.habit.frequency === 'weekly' ? l?.status === 'done' : isScheduled(s.habit, d)
+      if (l?.status === 'done') { done++; planned++ } else if (scheduled) planned++
+    }
+    if (planned) out.set(d, { done, planned })
+  }
+  return out
+}
+
 /** Heatmap data for the last ~27 weeks. `focus` = 'all' or a habit id. Returns Maps keyed by 'yyyy-MM-dd'. */
 export function habitHeatmap(active, focus, today) {
   const levels = new Map(), titles = new Map()
-  const from = addDays(today, -26 * 7 - 7)
   const subset = focus === 'all' ? active : active.filter((s) => s.habit.id === focus)
-  for (const d of eachDay(from, today)) {
-    let done = 0, planned = 0
-    for (const s of subset) {
-      const l = s.logs.find((x) => x.log_date === d)
-      if (l?.status === 'skipped' || l?.status === 'rest') continue
-      const sched = s.habit.frequency === 'weekly' ? l?.status === 'done' : isScheduled(s.habit, d)
-      if (l?.status === 'done') { done++; planned++ } else if (sched) planned++
-    }
-    if (planned) { levels.set(d, levelFor(done / planned)); titles.set(d, `${done}/${planned} done`) }
+  for (const [d, { done, planned }] of heatmapCounts(subset, addDays(today, -26 * 7 - 7), today)) {
+    levels.set(d, levelFor(done / planned))
+    titles.set(d, `${done}/${planned} done`)
   }
   return { levels, titles }
 }

@@ -67,6 +67,21 @@ export function budgetForMonth(budgets = [], month, defaultBudget = 0) {
   return overall ? overall.amount_paise : defaultBudget
 }
 
+/** The budget that applies to a month: that month's override if there is one, else the default from settings. */
+export function resolveBudget(budgets, monthStartDate, defaultPaise) {
+  const isOverride = budgets.some((b) => b.month === monthStartDate && b.category === '')
+  return { paise: budgetForMonth(budgets, monthStartDate, defaultPaise), isOverride }
+}
+export const monthTransactions = (transactions, mk) => transactions.filter((t) => monthKey(t.txn_date) === mk)
+/** Daily expense series for a month — the whole month, or only up to today when viewing the current month. */
+export function spendingDays(transactions, monthStartDate, today) {
+  const end = monthEnd(monthStartDate)
+  const to = end > today && monthKey(monthStartDate) === monthKey(today) ? today : end
+  return dailySeries(transactions, monthStartDate, to)
+}
+
+export const transactionCategories = (transactions) => [...new Set(transactions.map((t) => t.category))]
+
 /** A heads-up once spending nears the budget (null until then). `sum` is summarize(). */
 export function budgetAlert(sum) {
   if (sum.budgetUsed == null || sum.budgetUsed < 0.8) return null
@@ -81,16 +96,15 @@ export function budgetAlert(sum) {
 export function financeMonth({ transactions, budgets, defaultBudget = 0, month, today }) {
   const mk = monthKey(month)
   const overall = budgets.find((b) => b.month === month && b.category === '')
-  const budget = overall ? overall.amount_paise : defaultBudget
-  const monthTx = transactions.filter((t) => monthKey(t.txn_date) === mk)
-  const through = monthEnd(month) > today && mk === monthKey(today) ? today : monthEnd(month)
+  const budget = budgetForMonth(budgets, month, defaultBudget)
+  const monthTx = monthTransactions(transactions, mk)
   return {
     mk, overall, budget, monthTx,
     summary: summarize(transactions, mk, budget),
     breakdown: categoryBreakdown(monthTx),
     series: monthlySeries(transactions, month, 6).map((s) => ({ ...s, label: fmtDay(s.month + '-01', 'MMM') })),
-    daily: dailySeries(transactions, month, through).map((d) => ({ ...d, day: Number(d.date.slice(8)) })),
+    daily: spendingDays(transactions, month, today).map((d) => ({ ...d, day: Number(d.date.slice(8)) })),
     expenseCount: monthTx.filter((t) => t.type === 'expense').length,
-    categories: [...new Set(monthTx.map((t) => t.category))],
+    categories: transactionCategories(monthTx),
   }
 }

@@ -15,6 +15,7 @@ import { DataGate, DateField, ProgressBar, Segmented, StatTile, pullToRefresh } 
 import { Card, Txt } from '../../../src/ui'
 import type { SalaryPoint } from '../../../src/lib/coreTypes'
 import type { Analytics } from '../../../src/lib/coreTypes'
+import { useHabitRows } from '../../../src/features/habits/useHabitRows'
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   const { colors } = useTheme()
@@ -32,12 +33,13 @@ export default function Analytics() {
   const money = (p: number) => formatMoney(p, settings.currency)
   const { data, loading, refreshing, error, refetch } = useTables('study_sessions', 'goals', 'job_applications', 'application_history', 'interview_events', 'workouts', 'exercise_logs', 'health_logs', 'transactions', 'habits', 'habit_logs')
   const healthLogs = useHealthLogs(data.health_logs)
+  const habits = useHabitRows(data.habits)
   const [preset, setPreset] = useState('month')
   const [custom, setCustom] = useState({ from: addDays(today, -29), to: today })
   const { from, to, upto } = resolveRange(preset, custom, today, w)
 
-  const a = useMemo(() => analyticsRange({ studySessions: data.study_sessions, goals: data.goals, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, workouts: data.workouts, healthLogs, transactions: data.transactions, habits: data.habits, habitLogs: data.habit_logs },
-    { from, to, upto, today, weekStartsOn: w, workoutPlan: settings.workout_plan ?? {} }) as Analytics, [data, healthLogs, from, to, upto, w, today, settings.workout_plan])
+  const a = useMemo(() => analyticsRange({ studySessions: data.study_sessions, goals: data.goals, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, workouts: data.workouts, healthLogs, transactions: data.transactions, habits, habitLogs: data.habit_logs },
+    { from, to, upto, today, weekStartsOn: w, workoutPlan: settings.workout_plan ?? {}, tz: settings.timezone }) as Analytics, [data, healthLogs, habits, from, to, upto, w, today, settings.workout_plan, settings.timezone])
   const bars = (b: { data: { label: string; value: number }[] }, round = 1) => b.data.map((x) => ({ label: x.label, value: Math.round(x.value * round) / round }))
   const salary = (salaryProgression(a.salaryApps, settings.timezone) as SalaryPoint[]).map((x) => ({ label: fmtDay(x.date, 'd MMM'), value: x.lpa }))
 

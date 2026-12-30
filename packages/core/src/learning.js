@@ -36,12 +36,20 @@ export const studyTargetValue = (s) => (s.goal_id ? `g:${s.goal_id}` : s.topic_i
 export const fmtHms = (secs) => [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60].map((n) => String(n).padStart(2, '0')).join(':')
 export const sessionName = (s, goals, topics) => goals.find((g) => g.id === s.goal_id)?.title ?? topics.find((t) => t.id === s.topic_id)?.name ?? 'General study'
 
+const hoursOn = (completed, d) => Math.round((countedMinutes(completed.filter((s) => s.session_date === d)) / 60) * 100) / 100
+/** Hours studied on each of `days`, labelled for the weekly chart. */
+export const weekSeries = (completed, days, label) => days.map((d) => ({ d, label: label(d), hours: hoursOn(completed, d) }))
+/** Completed sessions, newest first. */
+export const sessionHistory = (completed) => [...completed].sort((a, b) => (b.session_date + b.created_at).localeCompare(a.session_date + a.created_at))
+/** Distinct topic group names, in first-seen order. */
+export const topicGroups = (topics) => [...new Set(topics.map((t) => t.group_name))]
+
 /** Everything the Learning overview needs. Only completed sessions count. */
 export function studyOverview(sessions, goals, today, weekStartsOn = 1) {
   const done = counted(sessions)
   const weekStart = startOfWeek(today, weekStartsOn)
   const weekEnd = addDays(weekStart, 6)
-  const week = eachDay(weekStart, weekEnd).map((d) => ({ d, hours: Math.round((countedMinutes(done.filter((s) => s.session_date === d)) / 60) * 100) / 100 }))
+  const week = eachDay(weekStart, weekEnd).map((d) => ({ d, hours: hoursOn(done, d) }))
   return {
     done,
     week,
@@ -53,7 +61,7 @@ export function studyOverview(sessions, goals, today, weekStartsOn = 1) {
     problems: problemsSolved(sessions),
     activeGoals: goals.filter((g) => g.status === 'active').length,
     completedGoals: goals.filter((g) => g.status === 'completed').length,
-    history: [...done].sort((a, b) => (b.session_date + b.created_at).localeCompare(a.session_date + a.created_at)),
+    history: sessionHistory(done),
   }
 }
 

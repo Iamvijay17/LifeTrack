@@ -11,7 +11,7 @@ Audit date: 30 Nov 2026. Scope of this change: **P0 only**.
 | Body | `body_measurements`, one row per day; weight itself is in `health_logs.weight_kg` |
 | Access | RLS per user; module lock `health` covers `health_logs`, `body_measurements`; `nutrition` covers `water_logs` |
 | Goals | `user_settings.water_goal_ml`, `steps_goal`, `habit_prefs.sleep_goal_minutes` |
-| Shared logic | `core/sleep.js`, `core/health.js` (mobile), `core/web/health.js` (web), `core/score.js`, `core/progress.js`, `core/snapshots.js`, `core/fitness.js` (cardio steps) |
+| Shared logic | `core/sleep.js`, `core/health.js`, `core/score.js`, `core/progress.js`, `core/snapshots.js`, `core/fitness.js` (cardio steps) |
 | Steps | typed total plus estimate from cardio workouts (`stepsForDay`) |
 | Consumers | daily score and progress, dashboard widget, analytics, insights, PDF report, CSV, backup, developer API, nutrition water card, fitness body tab |
 | Client reads | the store loads each table completely (pages of 1000), so every screen already holds the full history |
@@ -21,7 +21,7 @@ Audit date: 30 Nov 2026. Scope of this change: **P0 only**.
 1. The Health water dialog used `add_water`, which keeps no entry: web undo only worked inside one dialog session, and mobile always removed 250 ml.
 2. Sleep regularity looked at bedtime only, and averaged wake-up times linearly (23:30 and 00:30 averaged to noon).
 3. Charts were fixed at 7 days and history at 14 records.
-4. Form conversion is written twice (`core/web/health.js` and `schemas/forms.ts`), as are the series helpers (`core/health.js` and `core/web/health.js`). New logic goes into one shared place; the old duplicates are left alone.
+4. Form conversion is written twice (`core/health.js` for the web and `schemas/forms.ts` for the phone). New logic goes into one shared place.
 5. The daily log's water field overwrites the day's total, so it can differ from the sum of water entries. `waterDay` already tolerates this.
 
 ## P0 plan (this change)

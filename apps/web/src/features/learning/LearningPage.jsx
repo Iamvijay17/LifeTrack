@@ -59,10 +59,7 @@ export default function LearningPage() {
   const completed = useMemo(() => counted(sessions), [sessions])
   const weekStart = startOfWeek(today, settings.week_starts_on)
   const weekEnd = addDays(weekStart, 6)
-  const week = useMemo(
-    () => weekSeries(completed, weekStart, eachDay(weekStart, weekEnd), (d) => fmtDay(d, 'EEE')),
-    [completed, weekStart, weekEnd],
-  )
+  const week = useMemo(() => weekSeries(completed, eachDay(weekStart, weekEnd), (d) => fmtDay(d, 'EEE')), [completed, weekStart, weekEnd])
   const todayMinutes = countedMinutes(completed.filter((s) => s.session_date === today))
   const weekMinutes = countedMinutes(completed.filter((s) => s.session_date >= weekStart && s.session_date <= weekEnd))
   const totals = useMemo(() => topicTotals(topics, sessions), [topics, sessions])

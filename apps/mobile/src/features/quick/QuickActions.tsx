@@ -24,6 +24,7 @@ import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { SelectField } from '../../ui/controls'
 import { Button, Txt } from '../../ui'
 import type { HabitStat } from '../../lib/coreTypes'
+import { useHabitRows } from '../habits/useHabitRows'
 
 export type QuickKind = (typeof QUICK_KINDS)[number]['kind']
 const Ctx = createContext<{ open: (k: QuickKind) => void }>({ open: () => {} })
@@ -50,8 +51,9 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, error } = useTables('habits', 'habit_logs')
+  const habits = useHabitRows(data.habits)
   const [toggle, pending] = useAction((id: string, done: boolean) => api.setHabitStatus(id, today, done ? null : 'done'))
-  const list = (habitStats(data.habits, data.habit_logs, today, settings.week_starts_on) as HabitStat[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
+  const list = (habitStats(habits, data.habit_logs, today, settings.week_starts_on) as HabitStat[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
   return (
     <Sheet visible title="Complete habits" onClose={onClose}>
       <Txt muted>Tap to check in for today.</Txt>
