@@ -7,6 +7,10 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web on a phone: Dashboard cards)
+- On a phone each Dashboard card is now as tall as its content. Short cards had empty space under them, and longer ones (key numbers, quick actions) were cut off and
+  had to be scrolled inside. Wide screens and edit mode are as before.
+
 ### Fixed (Android and Reports: a paused habit counted as missed)
 - **Paused habits now stay paused on the phone.** Habits, Home, Analytics, "Complete habits" and the home screen widget did not know about pauses made on the web: the
   streak broke and the percentages fell. Now paused days are left out, as on the web.
