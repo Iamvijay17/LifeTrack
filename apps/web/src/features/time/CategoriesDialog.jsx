@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox, Field, Input } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useConfirm } from '@/components/shared/Confirm'
-import { archiveCategory, deleteCategory, saveCategory } from '@/services/api'
+import { archiveCategory, deleteCategory, saveCategory } from '@/services/timeAuditApi'
 import { BUILTIN_CATEGORIES, CUSTOM_COLORS } from '@lifetrack/core/timeAudit'
 
 const BLANK = { name: '', color: CUSTOM_COLORS[0], productive: false }

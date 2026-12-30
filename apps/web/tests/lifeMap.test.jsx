@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({ linkNodes: vi.fn(), reverseLink: vi.fn(), peek: vi.fn(() => []), update: vi.fn(), remove: vi.fn() }))
-vi.mock('@/services/api', () => ({ linkNodes: mocks.linkNodes, reverseLink: mocks.reverseLink }))
+vi.mock('@/services/lifeMapApi', () => ({ linkNodes: mocks.linkNodes, reverseLink: mocks.reverseLink }))
 vi.mock('@/hooks/store', () => ({ peek: mocks.peek, update: mocks.update, remove: mocks.remove, insert: vi.fn() }))
 vi.mock('@/components/shared/Confirm', () => ({ useConfirm: () => vi.fn(async () => true) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))

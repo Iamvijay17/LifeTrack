@@ -23,7 +23,8 @@ const mocks = vi.hoisted(() => ({
   ask: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }))
-vi.mock('@/services/api', () => ({
+vi.mock('@/services/api', () => ({ deleteRow: mocks.deleteRow }))
+vi.mock('@/services/challengesApi', () => ({
   createChallenge: mocks.createChallenge,
   updateChallenge: mocks.updateChallenge,
   checkInChallenge: mocks.checkInChallenge,
@@ -36,7 +37,6 @@ vi.mock('@/services/api', () => ({
   deleteChallenge: mocks.deleteChallenge,
   settleChallenges: mocks.settleChallenges,
   saveChallengeTemplate: mocks.saveChallengeTemplate,
-  deleteRow: mocks.deleteRow,
 }))
 vi.mock('@/hooks/store', () => {
   const rows = (t) => mocks.tables[t] ?? []

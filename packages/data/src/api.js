@@ -7,16 +7,15 @@ import { cancelPatch, canMarkPaid, paymentRow, restartPatch } from '@lifetrack/c
 import { MIN_RECORD_SECONDS } from '@lifetrack/core/focus'
 import { DEFAULT_TOPICS, DEFAULT_EXERCISES } from '@lifetrack/constants/defaults'
 import { CONFLICT_KEYS } from '@lifetrack/constants/schema'
-import { uid, localDayMinutes, isValidDay, zonedToMs, addDays, diffDays } from '@lifetrack/utils'
-import { carryOccurrence, exceptionOverrides, expandEvent, isOccurrenceDate, normalizeRule, ruleBefore, ruleFrom, shiftRule, shiftSeries } from '@lifetrack/core/calendarRecurrence'
-import { checkPlacement, dismissKey, rescheduleKey, sameSlot } from '@lifetrack/core/recovery'
-import { isOpen } from '@lifetrack/core/tasks'
+import { uid, isValidDay, zonedToMs, addDays, diffDays } from '@lifetrack/utils'
 import { changedFields } from '@lifetrack/core/formChanges'
-import { checkLink, isNodeKey } from '@lifetrack/core/lifeMap'
 import { classifyError } from '@lifetrack/core/offlineSync'
 import { AppError, SET_TYPES_MISSING } from './errors'
 import { createAutomationApi } from './automation'
+import { createCalendarApi } from './calendar'
 import { createChallengeApi } from './challenges'
+import { createLifeMapApi } from './lifeMap'
+import { createRecoveryApi } from './recovery'
 import { createTimeAuditApi } from './timeAudit'
 
 /**
@@ -25,7 +24,6 @@ import { createTimeAuditApi } from './timeAudit'
  * When a table cannot be fetched, refetch rejects or resolves to the error.
  */
 export function createBaseApi(store) {
-
   const nowIso = () => new Date().toISOString()
 
   // ------------------------------------------------------------ generic rows
@@ -164,50 +162,6 @@ export function createBaseApi(store) {
     if (date < habit.start_date) throw new AppError('That day is before the habit started.')
     if (store.peek('habit_logs').some((l) => l.habit_id === habitId && l.log_date === date)) throw new AppError('That day already has a check-in.')
     return store.upsert('habit_logs', { habit_id: habitId, log_date: date, status: 'done', recovered_at: nowIso() }, { onConflict: CONFLICT_KEYS.habit_logs })
-  }
-
-  // ------------------------------------------------------------------ life map
-  /** Remember where a node was left. One saved place per node (the database enforces it), so dragging is an upsert. */
-  async function saveMapPosition(nodeKey, x, y) {
-    if (!isNodeKey(nodeKey) || !Number.isFinite(x) || !Number.isFinite(y)) throw new AppError('That position cannot be saved.')
-    return store.upsert('life_map_positions', { node_key: nodeKey, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 }, { onConflict: CONFLICT_KEYS.life_map_positions })
-  }
-
-  /** Save many positions at once (an auto-arrange). */
-  async function saveMapPositions(entries) {
-    const rows = entries.filter((e) => isNodeKey(e.key) && Number.isFinite(e.x) && Number.isFinite(e.y)).map((e) => ({ node_key: e.key, x: Math.round(e.x * 10) / 10, y: Math.round(e.y * 10) / 10 }))
-    if (!rows.length) return []
-    return store.upsert('life_map_positions', rows, { onConflict: CONFLICT_KEYS.life_map_positions })
-  }
-
-  /** Forget every saved position, so the next draw lays the map out afresh. Links and items are untouched. */
-  async function resetMapLayout() {
-    const ids = store.peek('life_map_positions').map((p) => p.id)
-    if (ids.length) await store.removeMany('life_map_positions', ids)
-    return ids.length
-  }
-
-  /**
-   * Connect two nodes: `from` contributes to `to`. The map's own rules decide (no self-link, no repeat, no reverse duplicate, no loop); the
-   * database enforces the first three again, so two devices cannot create a duplicate.
-   */
-  async function linkNodes(map, from, to, label = '') {
-    const problem = checkLink(map, from, to)
-    if (problem) throw new AppError(problem)
-    return store.insert('life_map_links', { from_key: from, to_key: to, label: String(label).trim().slice(0, 60) })
-  }
-
-  /** Swap the direction of a drawn link. Done as delete + insert so the unique key never collides with itself. */
-  async function reverseLink(linkId) {
-    const l = store.peek('life_map_links').find((x) => x.id === linkId)
-    if (!l) throw new AppError('That link no longer exists.')
-    await store.remove('life_map_links', linkId)
-    try {
-      return await store.insert('life_map_links', { from_key: l.to_key, to_key: l.from_key, label: l.label })
-    } catch (e) {
-      await store.insert('life_map_links', { from_key: l.from_key, to_key: l.to_key, label: l.label }).catch(() => {}) // put it back
-      throw e
-    }
   }
 
   // ------------------------------------------------------------ study sessions
@@ -603,282 +557,32 @@ export function createBaseApi(store) {
     }
   }
 
-  // ---------------------------------------------------------------- calendar
-  // Events are `calendar_events` rows; tasks, interviews and reminders keep living in their own tables and are only rescheduled from the calendar.
-  // Editing a repeating event comes in three scopes: 'this' (one occurrence: an override row in calendar_event_exceptions), 'following' (the series is cut
-  // at that occurrence and a new one continues from it) and 'all'. Multi-row scopes undo what they did if a later step fails, like saveWorkout.
-  const EVENT_FIELDS = ['title', 'description', 'location', 'category', 'category_label', 'priority', 'color', 'all_day', 'starts_at', 'ends_at', 'timezone', 'rrule', 'alert_minutes', 'goal_id', 'topic_id', 'application_id', 'routine_id']
-  const pickEvent = (values) => Object.fromEntries(EVENT_FIELDS.filter((k) => k in values).map((k) => [k, values[k]]))
-  const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
-  const seriesDate = (event) => localDayMinutes(event.starts_at, event.timezone || 'Asia/Kolkata').date
-  const BLANK_OVERRIDES = { title: null, description: null, location: null, category: null, priority: null, color: null, all_day: null, starts_at: null, ends_at: null, alert_minutes: null }
-
-  /** Another device may have changed (or deleted) the event since this screen read it; refuse to overwrite blindly. */
-  function freshEvent(event) {
-    const now = store.peek('calendar_events').find((e) => e.id === event.id)
-    if (!now) throw new AppError('This event was deleted on another device.')
-    if (event.updated_at && now.updated_at && now.updated_at !== event.updated_at)
-      throw new AppError('This event was changed on another device. Review the latest version and try again.')
-    return now
+  return {
+    saveRow, saveEdit, addRow, deleteRow,
+    createTask, setTaskStatus,
+    setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay,
+    startStudy, stopStudy, discardStudy, recordFocus,
+    saveWorkout, saveHealth, saveJournal, importHealth,
+    addWater, logWater, removeWaterLog, editWaterLog, saveNutritionGoals, saveFoodCopy, deleteFood,
+    setApplicationStatus,
+    setMonthBudget, copyBudgets, addSavingsFunds, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule,
+    seedDefaults, setGoalStatus, toggleMilestone,
+    fireDueReminders, toggleReminder, rescheduleReminder,
+    raiseNotification, refreshNotification, markNotificationRead, markNotificationUnread, markAllRead, snoozeNotification,
+    dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, clearReadNotifications,
   }
-  const exceptionsOf = (event) => store.peek('calendar_event_exceptions').filter((x) => x.event_id === event.id)
-
-  /** Creates an event. Pass `id` (a fresh uuid made when the form opened) and a retry or a double submit can never create two: it is there once, as saved last. */
-  const createCalendarEvent = (values) => addRow('calendar_events', values.id ?? uid(), pickEvent(values))
-
-  /**
-   * After a series changed, moves the edits made to single occurrences along with them (see carryOccurrence) and deletes the ones whose occurrence is gone:
-   * an exception is keyed by the date its series produced, so one left behind could change or hide the wrong day.
-   * @param before {rule, start}, @param after {id, rule, start}, @param cut the first occurrence that changed
-   */
-  async function carryExceptions(exceptions, before, after, cut) {
-    const moves = exceptions
-      .map((x) => ({ x, to: carryOccurrence(before, after, cut, x.occurrence_date) }))
-      .sort((a, b) => a.x.occurrence_date.localeCompare(b.x.occurrence_date))
-    const gone = moves.filter((m) => !m.to).map((m) => m.x.id)
-    if (gone.length) await store.removeMany('calendar_event_exceptions', gone)
-    // The database allows one edit per occurrence, so a day has to be free before the next edit takes it.
-    if (after.start > cut) moves.reverse()
-    for (const { x, to } of moves)
-      if (to && (to !== x.occurrence_date || after.id !== x.event_id)) await store.update('calendar_event_exceptions', x.id, { event_id: after.id, occurrence_date: to })
-  }
-
-  /**
-   * Saves an edit to an event.
-   * @param event the series row as the screen last saw it
-   * @param values the edited fields of the OCCURRENCE being edited (starts_at/ends_at are that occurrence's times), plus the series `rrule`
-   * @param {{ scope?: string, occurrenceDate?: string | null }} [opts] scope: 'all' | 'this' | 'following' (ignored for events that do not repeat);
-   *   occurrenceDate: the local date the series generated for the edited occurrence
-   */
-  async function saveCalendarEvent(event, values, { scope = 'all', occurrenceDate = null } = {}) {
-    await Promise.all([store.load('calendar_events'), store.load('calendar_event_exceptions')])
-    event = freshEvent(event)
-    const first = seriesDate(event)
-    const repeats = !!event.rrule
-    const date = occurrenceDate ?? first
-    if (repeats && scope === 'following' && date <= first) scope = 'all' // from the very first occurrence on, that IS the whole series
-    // A drag says where the occurrence went but nothing about the rule: the series keeps repeating, on the days it was moved to.
-    if (repeats && scope !== 'this' && !('rrule' in values) && values.starts_at)
-      values = { ...values, rrule: shiftRule(event.rrule, diffDays(localDayMinutes(values.starts_at, event.timezone || 'Asia/Kolkata').date, date)) }
-
-    if (!repeats || scope === 'all') {
-      let patch = pickEvent(values)
-      if (repeats && occurrenceDate && values.starts_at && values.ends_at)
-        patch = { ...patch, ...shiftSeries(event, date, Date.parse(values.starts_at), Date.parse(values.ends_at), values.all_day ?? event.all_day) }
-      const next = { ...event, ...patch }
-      const row = await store.update('calendar_events', event.id, patch)
-      if (repeats) await carryExceptions(exceptionsOf(event), { rule: event.rrule, start: first }, { id: event.id, rule: next.rrule, start: seriesDate(next) }, first)
-      return row
-    }
-
-    if (scope === 'this') {
-      const [base] = expandEvent(event, [], date, date).filter((o) => o.occurrenceDate === date)
-      if (!base) throw new AppError('That occurrence no longer exists.')
-      // Fields the caller leaves out keep this occurrence's own values (never the series' first-occurrence times).
-      const overrides = exceptionOverrides({ ...event, starts_at: base.startsAt, ends_at: base.endsAt }, { ...event, starts_at: base.startsAt, ends_at: base.endsAt, ...pickEvent(values) })
-      const existing = exceptionsOf(event).find((x) => x.occurrence_date === date)
-      if (Object.values(overrides).every((v) => v == null)) {
-        if (existing) await store.remove('calendar_event_exceptions', existing.id) // edited back to the series' values: drop the override
-        return event
-      }
-      await store.upsert('calendar_event_exceptions', { event_id: event.id, occurrence_date: date, status: 'modified', ...BLANK_OVERRIDES, ...overrides }, { onConflict: CONFLICT_KEYS.calendar_event_exceptions })
-      return event
-    }
-
-    // 'following': cut the old series just before this occurrence and start a new one here
-    // Only what is left of a series that ends after a number of times, unless the person changed how it repeats. Moving "every week" to another weekday,
-    // or its last day along with it, is not such a change.
-    const pace = (rule) => { const r = normalizeRule(rule, first); return r && [r.freq, r.interval, r.count, r.monthlyBy, r.byWeekday?.length] }
-    const samePace = sameJson(pace(event.rrule), pace(values.rrule))
-    const tail = {
-      ...pickEvent(event),
-      ...pickEvent(values),
-      id: uid(),
-      timezone: event.timezone,
-      rrule: values.rrule && samePace && values.rrule.count ? { ...values.rrule, count: ruleFrom(event.rrule, first, date).count } : 'rrule' in values ? values.rrule : event.rrule,
-    }
-    const created = await store.insert('calendar_events', tail)
-    try {
-      await store.update('calendar_events', event.id, { rrule: ruleBefore(event.rrule, first, date) })
-    } catch (e) {
-      await store.remove('calendar_events', created.id).catch(() => {}) // never leave two overlapping series behind
-      throw e
-    }
-    const later = exceptionsOf(event).filter((x) => x.occurrence_date >= date)
-    const superseded = later.filter((x) => x.occurrence_date === date).map((x) => x.id) // the new series replaces this occurrence's own override
-    if (superseded.length) await store.removeMany('calendar_event_exceptions', superseded)
-    const carried = later.filter((x) => x.occurrence_date !== date)
-    await carryExceptions(carried, { rule: event.rrule, start: first }, { id: created.id, rule: tail.rrule, start: seriesDate(tail) }, date)
-    return created
-  }
-
-  /**
-   * Deletes an event, one occurrence of it, or it and everything after. Cancelling one occurrence keeps an override row so it stays gone.
-   * @param event the series row
-   * @param {{ scope?: string, occurrenceDate?: string | null }} [opts]
-   */
-  async function deleteCalendarEvent(event, { scope = 'all', occurrenceDate = null } = {}) {
-    await Promise.all([store.load('calendar_events'), store.load('calendar_event_exceptions')])
-    event = store.peek('calendar_events').find((e) => e.id === event.id)
-    if (!event) return null // already gone (another device)
-    const first = seriesDate(event)
-    const date = occurrenceDate ?? first
-    if (!event.rrule || scope === 'all' || (scope === 'following' && date <= first)) return store.remove('calendar_events', event.id)
-    if (scope === 'this') {
-      if (!isOccurrenceDate(event.rrule, first, date)) return null
-      return store.upsert('calendar_event_exceptions', { event_id: event.id, occurrence_date: date, status: 'cancelled', ...BLANK_OVERRIDES }, { onConflict: CONFLICT_KEYS.calendar_event_exceptions })
-    }
-    await store.update('calendar_events', event.id, { rrule: ruleBefore(event.rrule, first, date) })
-    const gone = exceptionsOf(event).filter((x) => x.occurrence_date >= date).map((x) => x.id)
-    if (gone.length) await store.removeMany('calendar_event_exceptions', gone)
-    return null
-  }
-
-  /**
-   * Applies a change planned by the calendar's drag-and-drop (planMove / planResize / planSchedule in @lifetrack/core/calendar).
-   * Tasks, interviews and reminders are rescheduled in their own tables; events go through saveCalendarEvent with the chosen scope.
-   */
-  async function applyCalendarChange(change, { scope = 'all' } = {}) {
-    if (change.table === 'calendar_events') return saveCalendarEvent(change.event, change.values, { scope, occurrenceDate: change.occurrenceDate })
-    const current = store.peek(change.table).find((r) => r.id === change.id)
-    if (!current) throw new AppError('That item no longer exists. It may have been deleted on another device.')
-    return store.update(change.table, change.id, change.patch)
-  }
-
-  /**
-   * Raises one calendar alert as a notification. The dedupe key names the occurrence and the offset, and is unique per user, so with the app open on
-   * several devices (or tabs) only the first insert wins. Resolves to the notification, or null if another device already raised it.
-   */
-  const raiseCalendarAlert = ({ key, title, body = '', link = '', priority = 'normal', dueAt = null }) => raiseNotification({ key, kind: 'event', title, body, link, priority, dueAt })
-
-
-  // ---------------------------------------------------------- smart recovery
-  // Moving a slipped task is a change to the task itself (due_date / start_time / end_time, the columns the Planner and Calendar already use) plus one
-  // row in task_reschedules, so the history and the duplicate guard live in the database. Order matters: the history row is written FIRST because its
-  // unique `dedupe_key` is the lock (two devices accepting the same suggestion: the second insert fails before any task is touched); if the task update
-  // then fails, the claim is deleted again, so a failed move leaves nothing behind.
-  const RECOVERY_TABLES = ['tasks', 'task_reschedules', 'calendar_events', 'calendar_event_exceptions', 'interview_events']
-  const hm = (t) => (t ? String(t).slice(0, 5) : null)
-  const recoveryData = () => ({
-    tasks: store.peek('tasks'),
-    events: store.peek('calendar_events'),
-    exceptions: store.peek('calendar_event_exceptions'),
-    interviews: store.peek('interview_events'),
-    habits: store.peek('habits'),
-    habitLogs: store.peek('habit_logs'),
-    reschedules: store.peek('task_reschedules'),
-  })
-  const SOURCE_OF = { recover: 'recovery', rebalance: 'rebalance', manual: 'manual' }
-  const SKIP_TEXT = {
-    missing: 'The task no longer exists.',
-    changed: 'It was changed elsewhere since this suggestion was made.',
-    duplicate: 'That move was already applied.',
-    closed: 'It is already finished.',
-  }
-
-  /**
-   * Accepts reschedule suggestions (or manual adjustments). Each change: { taskId, from: { date, start, end }, to: { date, start, end }, reason?, kind? }.
-   * Every change is checked against fresh data right before it is saved: the task must still be exactly where the suggestion found it, the move must not
-   * already have happened, and the new time must not overlap an event, an interview or another timed task (core checkPlacement).
-   * Changes are independent: one that fails does not block the others. Resolves to { applied: [history rows], skipped: [{ taskId, code, message }], batchId }.
-   * @param o { tz, prefs, today, nowMs, source: 'recovery' | 'rebalance' | 'manual' }
-   */
-  async function applyReschedules(changes, { tz, prefs = {}, today, nowMs = Date.now(), source = 'recovery' } = {}) {
-    if (!changes?.length) return { applied: [], skipped: [], batchId: null }
-    await Promise.all(RECOVERY_TABLES.map((t) => store.refetch(t)))
-    const batchId = uid()
-    const applied = []
-    const skipped = []
-    const skip = (c, code, message) => skipped.push({ taskId: c.taskId, code, message: message ?? SKIP_TEXT[code] ?? 'It could not be moved.' })
-    for (const c of changes) {
-      const task = store.peek('tasks').find((t) => t.id === c.taskId)
-      if (!task) { skip(c, 'missing'); continue }
-      if (!isOpen(task)) { skip(c, 'closed'); continue }
-      if (!sameSlot(task, c.from)) { skip(c, 'changed'); continue }
-      const key = rescheduleKey(c.taskId, c.from, c.to)
-      if (store.peek('task_reschedules').some((r) => r.dedupe_key === key && !r.undone_at)) { skip(c, 'duplicate'); continue }
-      const check = checkPlacement(recoveryData(), { today, tz, nowMs, prefs }, { taskId: c.taskId, ...c.to })
-      if (!check.ok) { skip(c, check.errors[0].code, check.errors[0].message); continue }
-      let claim
-      try {
-        claim = await store.insert('task_reschedules', {
-          task_id: task.id, title: task.title.slice(0, 200), action: 'rescheduled', source: SOURCE_OF[c.kind] ?? source,
-          from_date: c.from.date, from_start: c.from.start ?? null, from_end: c.from.end ?? null, to_date: c.to.date, to_start: c.to.start, to_end: c.to.end,
-          reason: (c.reason ?? '').slice(0, 500), batch_id: batchId, dedupe_key: key,
-        })
-      } catch (e) {
-        if (e?.code === '23505') { skip(c, 'duplicate'); continue }
-        throw e
-      }
-      try {
-        await store.update('tasks', task.id, { due_date: c.to.date, start_time: c.to.start, end_time: c.to.end })
-        applied.push(claim)
-      } catch (e) {
-        await store.remove('task_reschedules', claim.id).catch(() => {})
-        skip(c, 'failed', e?.code === '23505' ? 'A repeating task cannot have two occurrences on one day.' : e?.message ? 'The task could not be saved.' : undefined)
-      }
-    }
-    return { applied, skipped, batchId }
-  }
-
-  /**
-   * Puts tasks back where a reschedule found them. Only a move that is still in place is undone (if the task was edited or moved again since, it is left
-   * alone and reported). Resolves to { undone: [history rows], skipped: [{ id, code, message }] }.
-   */
-  async function undoReschedules(ids) {
-    await Promise.all([store.refetch('tasks'), store.refetch('task_reschedules')])
-    const undone = []
-    const skipped = []
-    for (const id of ids) {
-      const row = store.peek('task_reschedules').find((r) => r.id === id)
-      const task = row && store.peek('tasks').find((t) => t.id === row.task_id)
-      if (!row || row.action !== 'rescheduled' || row.undone_at) { skipped.push({ id, code: 'not_applicable', message: 'That move was already undone.' }); continue }
-      if (!task) { skipped.push({ id, code: 'missing', message: 'The task no longer exists.' }); continue }
-      if (task.due_date !== row.to_date || hm(task.start_time) !== hm(row.to_start) || hm(task.end_time) !== hm(row.to_end)) {
-        skipped.push({ id, code: 'changed', message: 'The task was changed again since, so it was left as it is.' })
-        continue
-      }
-      const stamp = nowIso()
-      const marked = await store.update('task_reschedules', id, { undone_at: stamp }) // frees the dedupe key first
-      try {
-        await store.update('tasks', task.id, { due_date: row.from_date, start_time: hm(row.from_start), end_time: hm(row.from_end) })
-        undone.push(marked)
-      } catch (e) {
-        await store.update('task_reschedules', id, { undone_at: null }).catch(() => {})
-        skipped.push({ id, code: 'failed', message: e?.code === '23505' ? 'A repeating task already has an occurrence on that day.' : 'The task could not be restored.' })
-      }
-    }
-    return { undone, skipped }
-  }
-
-  /** "Not now": hides suggestions for these tasks until `until` (a date). Asking twice for the same task and day changes nothing. Resolves to how many were recorded. */
-  async function dismissRecovery(items, until) {
-    let n = 0
-    for (const it of items) {
-      try {
-        await store.insert('task_reschedules', {
-          task_id: it.taskId, title: (it.title ?? '').slice(0, 200), action: 'dismissed', source: 'recovery',
-          from_date: it.from.date, from_start: it.from.start ?? null, from_end: it.from.end ?? null, hide_until: until, dedupe_key: dismissKey(it.taskId, it.from, until),
-        })
-        n++
-      } catch (e) {
-        if (e?.code !== '23505') throw e
-      }
-    }
-    return n
-  }
-
-  const { challengeLength: _unused, ...challenges } = createChallengeApi(store)
-  const timeAudit = createTimeAuditApi(store)
-
-  return { ...challenges, ...timeAudit, saveRow, saveEdit, addRow, deleteRow, createTask, setTaskStatus, setHabitStatus, pauseHabit, resumeHabit, recoverHabitDay, saveMapPosition, saveMapPositions, resetMapLayout, linkNodes, reverseLink, startStudy, stopStudy, discardStudy, saveWorkout, saveHealth, saveJournal, addWater, logWater, removeWaterLog, editWaterLog, importHealth, saveNutritionGoals, saveFoodCopy, deleteFood, setApplicationStatus, setMonthBudget, copyBudgets, addSavingsFunds, seedDefaults, setGoalStatus, toggleMilestone, recordFocus, postDueRecurring, toggleRecurringRule, payRecurring, cancelRecurringRule, restartRecurringRule, fireDueReminders, toggleReminder, rescheduleReminder, clearReadNotifications, markNotificationRead, markNotificationUnread, refreshNotification, markAllRead, snoozeNotification, dismissNotification, dismissNotifications, restoreNotification, deleteNotifications, raiseNotification, createCalendarEvent, saveCalendarEvent, deleteCalendarEvent, applyCalendarChange, raiseCalendarAlert, applyReschedules, undoReschedules, dismissRecovery }
 }
 
-/**
- * All of it. The web app takes `createBaseApi` and `createAutomationApi` apart: the automation engine brings most of the app's rules with it (insights,
- * comparisons, reports), and nothing on the page that is opened first needs them.
- */
+/** All of it, for the phone, its widget and the MCP server. The web app takes the parts one by one, so that no page downloads the rules of another. */
 export function createApi(store) {
   const base = createBaseApi(store)
-  return { ...createAutomationApi(store, { raiseNotification: base.raiseNotification, setTaskStatus: base.setTaskStatus }), ...base }
+  return {
+    ...base,
+    ...createCalendarApi(store, base),
+    ...createRecoveryApi(store),
+    ...createChallengeApi(store),
+    ...createTimeAuditApi(store),
+    ...createLifeMapApi(store),
+    ...createAutomationApi(store, base),
+  }
 }

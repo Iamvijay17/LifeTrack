@@ -5,7 +5,7 @@ import { isKindEnabled } from '@/domain/reminders'
 import { useTables } from '@/hooks/store'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
-import { raiseCalendarAlert } from '@/services/api'
+import { raiseCalendarAlert } from '@/services/calendarApi'
 
 // Calendar settings used to define this; it now lives with the rest of the notification centre. Kept here so the calendar's settings keep importing it.
 export { useBrowserNotifications } from '@/features/notifications/browserNotifications'
