@@ -73,12 +73,14 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$HOME/.android/avd" # avdmanager on GitHub's machines picks another folder by itself
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           image="system-images;android-$ANDROID_API;google_apis;x86_64"
           (yes || true) | "$tools/sdkmanager" --install platform-tools emulator "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
           printf 'hw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$HOME/.android/avd/phone.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 -cores 3 > emulator.log 2>&1 &
-          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           bash apps/mobile/e2e/start.sh
 
       - name: Install the app
