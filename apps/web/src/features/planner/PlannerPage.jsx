@@ -89,6 +89,7 @@ export default function PlannerPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Daily Planner"
         description="Plan the day, finish what matters."
         actions={

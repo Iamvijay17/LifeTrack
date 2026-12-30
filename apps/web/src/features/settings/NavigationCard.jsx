@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, ListOrdered, Pin, PinOff, RotateCcw } from 'lucide-
 import { SettingsSection } from '@/components/shared/SettingsSection'
 import { Button } from '@/components/ui/button'
 import { setAppearance, useAppearance } from '@/hooks/useAppearance'
-import { MAX_PINNED, arrangeNav, moveNavItem } from '@/lib/nav'
+import { MAX_ON_BAR, MAX_PINNED, arrangeNav, moveNavItem } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 
 const iconBtn =
@@ -18,13 +18,13 @@ export function NavigationCard() {
     setAppearance({
       sidebar: { pinned: isPinned(to) ? pinned.filter((n) => n.to !== to).map((n) => n.to) : [...pinned.map((n) => n.to), to] },
     })
-  const custom = sidebar.order.length > 0 || sidebar.pinned.length > 0
+  const custom = sidebar.order.length > 0 || sidebar.pinned.length > 0 || sidebar.closed !== null
   return (
     <SettingsSection
       headingAs="h3"
       icon={ListOrdered}
       title="Navigation"
-      desc={`Pin up to ${MAX_PINNED} favourites (they lead the sidebar and fill the phone's bottom bar) and put pages in the order you use them.`}
+      desc={`Pin up to ${MAX_PINNED} favourites (they lead the sidebar, and the first ${MAX_ON_BAR} fill the phone's bottom bar) and put pages in the order you use them.`}
     >
       <div className="space-y-4">
         {arrangeNav({ order: sidebar.order }).groups.map((g) => {
@@ -79,7 +79,12 @@ export function NavigationCard() {
         })}
       </div>
       <div className="flex justify-end border-t border-border pt-3">
-        <Button variant="ghost" size="sm" disabled={!custom} onClick={() => setAppearance({ sidebar: { order: [], pinned: [] } })}>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={!custom}
+          onClick={() => setAppearance({ sidebar: { order: [], pinned: [], closed: null } })}
+        >
           <RotateCcw className="h-4 w-4" aria-hidden />
           Restore default navigation
         </Button>

@@ -73,7 +73,7 @@ Mobile (`apps/mobile/src/ui`): `Sheet` (draggable bottom sheet), `controls` (`Ca
 
 ## 6. Layout and navigation
 
-**Web** — `AppShell` = sticky header (page icon/title, save status, live dot, search, notifications, quick-add, profile) + sidebar (≥ `md`, grouped: Overview · Productivity · Growth · Wellness · Money · Insights · System)
+**Web** — `AppShell` = sticky header (page icon/title, save status, live dot, search, notifications, quick-add, profile) + sidebar (≥ `md`, grouped: Overview · Productivity · Growth · Wellness · Money · Insights · System; a group title opens and closes it, saved as `appearance_prefs.sidebar.closed`, and a closed group still shows the open page)
 or bottom `MobileNav` (< `md`: Dashboard, Planner, Habits, Finance, More). A "Skip to content" link is the first focusable element. Pages are `Suspense`-lazy with route-specific loader messages, wrapped in an
 `ErrorBoundary`; route changes animate with a short fade. Each page sets a browser title (`pageTitle`). Collapsed-sidebar state persists in `localStorage` (`lifetrack:sidebar`).
 

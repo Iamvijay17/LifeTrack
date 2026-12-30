@@ -1,28 +1,44 @@
-import { useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input, Select } from '@/components/ui/form'
 import { PAYMENT_METHODS, TX_TYPES, activeFilterCount } from '@/domain/finance'
-import { cn } from '@/lib/utils'
 import { MultiSelect } from './MultiSelect'
 import { amountError, toQuery } from './filterState'
 
 const typeLabel = (v) => TX_TYPES.find((t) => t.value === v)?.label ?? v
 
-/** Search and filters for the whole page. `categories` are the ones there are to choose from. */
+const PANEL = 'finance-filters'
+
+/** Opens and closes the filter panel. It takes no line of its own, and shows how many filters are on so a closed panel never hides them. */
+export function FilterToggle({ open, active, onToggle }) {
+  return (
+    <Button variant="outline" aria-expanded={open} aria-controls={open ? PANEL : undefined} onClick={onToggle}>
+      <SlidersHorizontal className="h-4 w-4" aria-hidden />
+      <span className="sm:hidden">Filters{active > 0 && ` (${active})`}</span>
+      <span className="max-sm:hidden">Search &amp; filters{active > 0 && ` (${active})`}</span>
+    </Button>
+  )
+}
+
+/** Search and filters for the whole page: figures, charts and list. `categories` are the ones there are to choose from. */
 export function FilterBar({ filters: f, onChange, onClear, categories }) {
-  const [open, setOpen] = useState(false) // collapsed on phones; always visible from `md` up
+  const search = useRef(null)
+  // Opened to type in, except on a touch screen, where the keyboard would cover the filters.
+  useEffect(() => {
+    if (window.matchMedia?.('(pointer: fine)').matches) search.current?.focus({ preventScroll: true })
+  }, [])
   const set = (key, value) => onChange({ ...f, [key]: value })
   const query = toQuery(f)
-  const active = activeFilterCount({ ...query, q: '' })
   const error = amountError(f)
   return (
-    <Card className="space-y-2 p-3">
+    <Card id={PANEL} className="space-y-2 p-3">
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
+            ref={search}
             className="pl-8"
             placeholder="Search note, category or payment method"
             aria-label="Search transactions"
@@ -30,10 +46,6 @@ export function FilterBar({ filters: f, onChange, onClear, categories }) {
             onChange={(e) => set('q', e.target.value)}
           />
         </div>
-        <Button variant="outline" className="md:hidden" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-          <SlidersHorizontal className="h-4 w-4" aria-hidden />
-          Filters{active > 0 && ` (${active})`}
-        </Button>
         {activeFilterCount(query) > 0 && (
           <Button variant="ghost" size="sm" onClick={onClear}>
             <X className="h-4 w-4" aria-hidden />
@@ -41,7 +53,7 @@ export function FilterBar({ filters: f, onChange, onClear, categories }) {
           </Button>
         )}
       </div>
-      <div className={cn('grid-cols-2 gap-2 md:grid md:grid-cols-3 lg:grid-cols-6', open ? 'grid' : 'hidden')}>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
         <MultiSelect
           label="Types"
           allLabel="All types"

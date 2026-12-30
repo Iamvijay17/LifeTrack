@@ -475,7 +475,7 @@ export const FAQ = [
   {
     cat: 'Basics',
     q: 'Where is everything?',
-    a: 'The sidebar groups every module: Productivity (planner, focus, habits, notes), Growth (learning, jobs, goals), Wellness (fitness, health, food), Money, Insights and System. On a phone, tap More in the bottom bar for the full list.',
+    a: 'The sidebar groups every module: Productivity (planner, focus, habits, notes), Growth (learning, jobs, goals), Wellness (fitness, health, food), Money, Insights and System. Click a group title to close or open it; the choice is remembered, and Growth, Insights and System start closed. Pin the pages you use most under Settings, Navigation. On a phone, tap More in the bottom bar for the full list.',
   },
   {
     cat: 'Basics',

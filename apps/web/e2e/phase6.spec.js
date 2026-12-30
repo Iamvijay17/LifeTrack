@@ -254,6 +254,7 @@ test.describe('finance additions', () => {
     await page.getByLabel('Note').fill('Groceries')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0) // the form animates out; until then the page's filter has a namesake in it
+    await page.getByRole('button', { name: 'Search & filters' }).click()
     await page.getByRole('button', { name: 'Payment methods: All methods' }).click()
     await page.getByRole('group', { name: 'Payment methods' }).getByText('Cash').click()
     await page.keyboard.press('Escape')

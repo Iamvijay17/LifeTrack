@@ -148,13 +148,14 @@ export default function NutritionPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Food & Nutrition"
         description="Calories, macros and water, with Indian starter foods you can edit."
         actions={
           <>
             <Button variant="outline" onClick={() => setGoalsOpen(true)}>
               <Target className="h-4 w-4" aria-hidden />
-              Targets
+              <span className="max-sm:sr-only">Targets</span>
             </Button>
             <Button onClick={() => actions.openAdd({ date: day })}>
               <Plus className="h-4 w-4" aria-hidden />
