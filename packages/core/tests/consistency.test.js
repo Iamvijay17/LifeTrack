@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { streaks, isScheduled, completion, isDueToday } from '../src/streaks'
-import { buildHabitStats } from '../src/web/habits'
+import { habitStats as buildHabitStats } from '../src/habits'
 import {
   dayKind,
   explainStreak,

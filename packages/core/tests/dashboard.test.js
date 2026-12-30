@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { dashboardData, scoreTone, gymState, greetingFor, isWidgetOn, recentActivity, relTime, WIDGETS } from '../src/dashboard'
+import { dashboardData, scoreTone, greetingFor, isWidgetOn, recentActivity, relTime, WIDGETS } from '../src/dashboard'
+import { gymStatus } from '../src/fitness'
 
 const TODAY = '2026-11-02' // Monday
 const NOW = Date.parse('2026-11-02T06:30:00Z') // 12:00 in Asia/Kolkata
@@ -67,7 +68,7 @@ describe('helpers', () => {
   it('greeting, relative time, gym state, widgets', () => {
     expect([2, 9, 14, 19, 23].map(greetingFor)).toEqual(['Still up', 'Good morning', 'Good afternoon', 'Good evening', 'Good night'])
     expect([20e3, 5 * 60e3, 3 * 3600e3, 2 * 86400e3].map((ms) => relTime(new Date(NOW - ms).toISOString(), NOW))).toEqual(['just now', '5m ago', '3h ago', '2d ago'])
-    expect([gymState([{ status: 'rest' }], undefined), gymState([], 'rest'), gymState([{ status: 'skipped' }], 'x'), gymState([], 'rt'), gymState([], undefined)]).toEqual(['Rest day', 'Rest day', 'Skipped', 'Planned', 'Not planned'])
+    expect([gymStatus([{ status: 'rest' }], undefined), gymStatus([], 'rest'), gymStatus([{ status: 'skipped' }], 'x'), gymStatus([], 'rt'), gymStatus([], undefined)]).toEqual(['Rest day', 'Rest day', 'Skipped', 'Planned', 'Not planned'])
     expect(isWidgetOn({ score: false }, 'score')).toBe(false)
     expect(isWidgetOn({}, 'score')).toBe(true)
     expect(isWidgetOn(undefined, 'brand-new-widget')).toBe(true)

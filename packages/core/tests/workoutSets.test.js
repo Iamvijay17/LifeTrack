@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fitnessWeek, workoutMeta } from '../src/fitness'
-import { volume, weekStats, weeklySeries } from '../src/web/fitness'
+import { volume, weekStats, weeklySeries } from '../src/fitness'
 import { bestEstimates, estimateHistory, exerciseProgress, personalRecords } from '../src/records'
 import { createRestTimer } from '../src/restTimer'
 import {

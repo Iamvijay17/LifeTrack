@@ -1,1 +1,1 @@
-export * from '@lifetrack/core/web/notes'
+export * from '@lifetrack/core/notes'

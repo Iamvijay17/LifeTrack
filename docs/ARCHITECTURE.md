@@ -110,8 +110,8 @@ flowchart TD
 | PWA | `vite-plugin-pwa`, autoUpdate, shell-only precache, runtime cache for exercise photos and catalog | `vite.config.js` |
 | Background jobs while open | `useReminderRunner` and `useRecurringRunner` tick every 60 s | `features/notifications/`, `features/finance/` |
 
-`src/domain/*.js` are one-line re-exports (`export * from '@lifetrack/core/…'`) of either the shared rules (`packages/core/src/*.js`, e.g. `nutrition`) or
-the web-flavoured variants in `packages/core/src/web/*.js` (e.g. `fitness`, which adds form conversions), so pages import from one local path.
+`src/domain/*.js` re-export the shared rules (`packages/core/src/*.js`), so pages import from one local path. A few add the name the web pages use for a shared
+rule (`buildHabitStats` for `habitStats`). They hold no rules of their own: a rule is written once, in `packages/core/src`, for web and phone.
 
 ## 4. Mobile architecture
 

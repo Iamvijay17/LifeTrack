@@ -33,6 +33,7 @@ import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 import type { Agenda, AgendaItem, DashboardData } from '../../../src/lib/coreTypes'
 import type { ModuleName } from '@lifetrack/design-tokens'
+import { useHabitRows } from '../../../src/features/habits/useHabitRows'
 
 const QUICK_LOOK: Record<string, { icon: IconName; module: ModuleName }> = {
   task: { icon: 'checkbox-outline', module: 'planner' },
@@ -134,6 +135,7 @@ function Dashboard() {
   const { rows: exceptions } = useTable('calendar_event_exceptions')
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks', 'study_sessions', 'workouts', 'health_logs', 'transactions', 'job_applications', 'application_history', 'interview_events', 'goals', 'milestones', 'habits', 'habit_logs', 'budgets', 'reminders', 'routines', 'learning_topics')
   const healthLogs = useHealthLogs(data.health_logs)
+  const habits = useHabitRows(data.habits)
   const [complete] = useCompleteTask(today)
   // Ticking a row in Today: tasks and habits can be completed (and un-ticked) in place.
   const [toggleAgenda] = useAction(async (i: AgendaItem) => {
@@ -146,7 +148,7 @@ function Dashboard() {
 
   // While the tables are still arriving the page shows its skeleton, so the score, streaks and agenda (a pass over every row of ~20 tables) are not worked
   // out on every partial arrival: that was one full recompute per table landing, on the phone's slow CPU. They run once, when everything is here.
-  const d = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null, events, exceptions }, { settings, today }) as unknown as DashboardData, [loading, data, healthLogs, recurringRules, foodLogs, nutritionSettings, events, exceptions, settings, today])
+  const d = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null, events, exceptions }, { settings, today }) as unknown as DashboardData, [loading, data, healthLogs, habits, recurringRules, foodLogs, nutritionSettings, events, exceptions, settings, today])
   // A brand-new account sees the guide rather than rows of zeros; everything appears after the first real entry.
   const fresh = isWidgetOn(settings.dashboard_widgets, 'getting_started') && isBrandNew(data.tasks, data.habits, data.goals, data.transactions, data.health_logs, data.study_sessions, data.workouts, data.job_applications, events)
   const on = (k: string) => isWidgetOn(settings.dashboard_widgets, k) && !(fresh && WIDGETS_NEEDING_DATA.includes(k))

@@ -47,7 +47,7 @@ Ordered by how often the existing audits flagged them.
 ## 4. Technical improvements (suggestions)
 
 1. Apply and **record** the first green runs of every workflow; then require the status checks and pin Actions to SHAs ([CI.md](CI.md)).
-2. Merge the duplicated `packages/core` domain layers (`src/*.js` vs `src/web/*.js`) — UX_AUDIT P2, [KNOWN_ISSUES.md](KNOWN_ISSUES.md) T1.
+2. ~~Merge the duplicated `packages/core` domain layers~~ (done Dec 30 2026).
 3. Use one cache/mutation implementation (TanStack Query) on web and mobile — T2.
 4. Add error reporting that respects the privacy policy (T4) and Web Vitals for field data.
 5. Extend lint/format to `apps/mobile` and `packages/*`.

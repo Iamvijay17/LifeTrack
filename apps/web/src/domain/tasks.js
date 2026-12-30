@@ -1,1 +1,1 @@
-export * from '@lifetrack/core/web/tasks'
+export * from '@lifetrack/core/tasks'

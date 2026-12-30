@@ -1,7 +1,7 @@
 // One rule for every average: a planned thing counts once it is done, or once its day is over (countsBy in src/streaks).
 import { describe, expect, it } from 'vitest'
 import { analyticsRange } from '../src/analytics'
-import { buildAnalytics } from '../src/web/analytics'
+import { buildAnalytics } from '../src/analytics'
 import { buildReport } from '../src/report'
 import { countsBy } from '../src/streaks'
 
