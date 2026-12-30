@@ -10,7 +10,7 @@ Numbers here come from existing audits and from measuring the committed `apps/we
 | Every page is a lazy chunk (`lazyPage`, not `React.lazy`, see below); the shell does not import chart code | `src/App.jsx`, `lib/lazyPage.jsx`, `components/shared/chartParts.jsx` vs `charts.jsx` |
 | Three shared files (entry, frame, icons) instead of about eighty small ones; the shared packages are marked free of side effects, so the entry holds only what it uses | `scripts/first-load.js`, `vite.config.js` |
 | Signed in, the browser asks for the frame and the opened page's files together with the entry, not one after the other. A new page needs a line in `PAGE_FILES` (a unit test compares it with the routes) | `scripts/first-load.js`, `public/theme-init.js` |
-| Reminders, automations, the notification drawer, setup and banners load once the page is on screen; a failed download is tried again | `components/layout/AfterFirstPaint.jsx`, `useAfterFirstPaint.js` |
+| Reminders, automations, the notification drawer, setup and banners load once the page is on screen. A failed download is tried again: the files are fetched first and imported when all are here, because Chrome never repeats a failed `import()` | `components/layout/AfterFirstPaint.jsx`, `useAfterFirstPaint.js`, `lib/arrived.js` |
 | On a first visit the service worker starts its downloads 4 s after the page has loaded; an installed one is untouched | `src/main.jsx`, `lib/whenSettled.js` |
 | Motion engine in its own chunk (`LazyMotion`, `m.*`) | `components/motion/primitives.jsx` |
 | Quick-add forms load on first use (≈ 45 KB off the shell) | `features/quick/QuickDialogs.jsx` |
@@ -34,7 +34,7 @@ the page content fades in, and LCP does not count what fades in, so LCP mostly t
 | `/finance` | 4.98 s | 2.64 s | 7.13 s | 5.02 s | 735 → 723 KB | 1.01 → 0.95 s |
 | `/insights` | 6.18 s | 3.17 s | 6.16 s | 3.14 s | 687 → 673 KB | 0.54 → 0.54 s |
 
-Layout shift stays at 0.000 (`/finance` 0.003, as before). The first grey frame comes slightly later (0.70 → 0.79 s). Later visits, where the service worker has the app: LCP 0.74-1.20 s before, 0.54-0.86 s now.
+Layout shift stays at 0.000 (`/finance` 0.003, as before). Since 2.9.67 the Dashboard has 0.041: on a phone its cards grow to their content once it is there (`DashboardGrid.jsx`). The first grey frame comes slightly later (0.70 → 0.79 s). Later visits, where the service worker has the app: LCP 0.74-1.20 s before, 0.54-0.86 s now.
 
 **The target of 2.5 s was not reached.** What stands in the way: about 286 KB (React, router, motion, styles, the frame) have to arrive before anything of the app can be drawn, which takes until 1.9 s at this speed, and running it takes another 0.65 s.
 Going lower needs less code in the frame, or a first screen drawn by the server. On `/finance` the heading waits for the chart library and the form checks (about 140 KB), because `FinancePage.jsx` imports its charts and dialogs directly; loading them on demand, as `InsightsPage.jsx` does, is the next step there.

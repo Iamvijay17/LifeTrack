@@ -16,6 +16,7 @@ const whenIdle = (fn) => {
 /**
  * A component that is downloaded after the page is on screen; null until it is here. A failed download must not take the app down (as a lazy component's
  * would), and must not be the end of it either, because reminders depend on it: it is tried again every half minute and when the connection is back.
+ * `load` has to wait for `arrived(...)` before its import(): on its own, a failed import() cannot be repeated in Chrome.
  */
 export function useAfterFirstPaint(load) {
   const [Component, setComponent] = useState(null)

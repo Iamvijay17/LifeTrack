@@ -26,14 +26,21 @@ import { useOnboardingSync } from '@/hooks/useOnboarding'
 import { TourProvider } from '@/features/tour/TourProvider'
 import { setAppearance, useAppearance, useAppearanceSync } from '@/hooks/useAppearance'
 import { moduleForPath, navItemForPath } from '@/lib/modules'
+import { arrived } from '@/lib/arrived'
 import { PageFallback } from '@/lib/lazyPage'
 import { pageTitle } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 
 // Reminders, automations, the notification drawer, setup: nothing of it is needed to show the page the person came for.
-const loadLater = () => import('./AfterFirstPaint').then((m) => m.AfterFirstPaint)
+const loadLater = async () => {
+  await arrived('background')
+  return (await import('./AfterFirstPaint')).AfterFirstPaint
+}
 // A banner is chosen two seconds after the page is there (SmartUiHost), so its code can come later as well. On its own because it has its place in the page.
-const loadBanner = () => import('@/features/smart/GlobalBanner').then((m) => m.GlobalBanner)
+const loadBanner = async () => {
+  await arrived('banner')
+  return (await import('@/features/smart/GlobalBanner')).GlobalBanner
+}
 
 /** The column a page's content sits in; the banner above it lines up with it. */
 const COLUMN = 'mx-auto w-full max-w-[76rem] px-4 md:px-6 min-[1536px]:max-w-[96rem] min-[1920px]:max-w-[120rem] min-[1920px]:px-10'

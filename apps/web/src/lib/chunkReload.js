@@ -43,7 +43,7 @@ export function reloadIfStale(error) {
 let quiet = 0
 /**
  * For a download nobody is waiting for (the background jobs, a form fetched before it is opened). If it fails, the page must not reload under the hands of
- * the person using it: `load` just rejects, and whoever needs the file later asks again.
+ * the person using it: `load` just rejects. Whoever needs the file later gets the error then, and with it the reload.
  */
 export async function quietly(load) {
   quiet++

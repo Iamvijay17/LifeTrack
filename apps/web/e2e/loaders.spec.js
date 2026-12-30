@@ -35,6 +35,20 @@ test.describe('branded loading system', () => {
     await expect(loader).toHaveCount(0)
   })
 
+  test('a background download that fails once is tried again: the notification drawer still opens', async ({ page }) => {
+    let asked = 0
+    await page.route('**/assets/AfterFirstPaint-*.js', (route) =>
+      ++asked === 1 ? route.fulfill({ status: 503, body: '' }) : route.continue(),
+    )
+    await register(page)
+    await page.getByRole('button', { name: /^Notifications/ }).click()
+    await expect.poll(() => asked).toBe(1)
+    await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeHidden()
+    await page.evaluate(() => window.dispatchEvent(new Event('online'))) // or half a minute later
+    await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible()
+    expect(asked).toBeGreaterThan(1)
+  })
+
   test('rings turn in opposite directions; reduced motion stops loops and shows the full check', async ({ page }) => {
     await slow(page, '**/assets/index-*.js', 2500)
     await page.goto('/login', { waitUntil: 'commit' })

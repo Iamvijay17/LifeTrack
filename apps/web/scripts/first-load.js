@@ -79,6 +79,9 @@ export const PAGE_FILES = {
   '/settings': 'settings/SettingsPage',
 }
 
+/** The parts of the app's frame that come after the first paint. src/lib/arrived.js downloads these lists, see there. */
+const LATER = { background: 'src/components/layout/AfterFirstPaint.jsx', banner: 'src/features/smart/GlobalBanner.jsx' }
+
 /** Every file a chunk needs before it can run: itself, what it imports, and their styles. */
 function closure(bundle, chunk) {
   const seen = new Set()
@@ -93,14 +96,17 @@ function closure(bundle, chunk) {
 }
 
 function filesOf(bundle, source) {
-  const chunk = Object.values(bundle).find((c) => c.type === 'chunk' && c.facadeModuleId?.replaceAll('\\', '/').endsWith(`/${source}`))
-  if (!chunk) throw new Error(`first-load.js: no file of the build starts at ${source}. Was it moved, or is it no longer loaded on demand?`)
+  const isIt = (id) => id?.replaceAll('\\', '/').endsWith(`/${source}`)
+  const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+  // A file that others also import from does not "start" at the module, but holds it.
+  const chunk = chunks.find((c) => isIt(c.facadeModuleId)) ?? chunks.find((c) => !c.isEntry && c.moduleIds?.some(isIt))
+  if (!chunk) throw new Error(`first-load.js: no file of the build holds ${source}. Was it moved, or is it no longer loaded on demand?`)
   return closure(bundle, chunk)
 }
 
 /**
  * What public/theme-init.js asks for, as indexes into `files`: the `entry`, the `frame` around every page, the `motion` engine (nothing fades in before it
- * is here) and what each address needs on top of these.
+ * is here) and what each address needs on top of these. `later` is not asked for there: it is for the parts that load after the first paint.
  */
 export function preloadTable(bundle) {
   const files = []
@@ -122,7 +128,8 @@ export function preloadTable(bundle) {
   const pages = Object.fromEntries(
     Object.entries(PAGE_FILES).map(([path, file]) => [path, indexes(filesOf(bundle, `src/features/${file}.jsx`))]),
   )
-  return { files, entry: 0, frame, motion, pages }
+  const later = Object.fromEntries(Object.entries(LATER).map(([part, source]) => [part, indexes(filesOf(bundle, source))]))
+  return { files, entry: 0, frame, motion, pages, later }
 }
 
 /**
