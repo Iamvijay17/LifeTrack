@@ -8,17 +8,18 @@ import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, SelectField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
 import { studyTargetOptions } from './StudyTimer'
+import type { RowOf } from '../../data/rows'
 
 const multiline = { multiline: true, numberOfLines: 3, style: { minHeight: 80, textAlignVertical: 'top' as const, paddingTop: 12 } }
 
-export function SessionForm({ visible, session, goals, topics, today, onClose }: { visible: boolean; session: any | null; goals: any[]; topics: any[]; today: string; onClose: () => void }) {
+export function SessionForm({ visible, session, goals, topics, today, onClose }: { visible: boolean; session: RowOf<'study_sessions'> | null; goals: RowOf<'goals'>[]; topics: RowOf<'learning_topics'>[]; today: string; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(sessionFormSchema(today), blankSession(today))
   // Not again when the day changes while it is open: that would clear what has been typed.
-  useEffect(() => { if (visible) reset(session ? sessionToForm(session) : blankSession(today), session) }, [visible, session?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(session ? sessionToForm(session) : blankSession(today), session) }, [visible, session?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
-    const v = validate() as any
+    const v = validate()
     if (!v) return
-    const toRow = (x: any) => sessionFormToPayload(x, parseStudyTarget(x.target, goals), !!session)
+    const toRow = (x: NonNullable<typeof v>) => sessionFormToPayload(x, parseStudyTarget(x.target, goals), !!session)
     const row = toRow(v)
     if (session) await api.saveEdit('study_sessions', edit(toRow), row); else await api.addRow('study_sessions', newId, row)
     return true
@@ -34,9 +35,9 @@ export function SessionForm({ visible, session, goals, topics, today, onClose }:
   )
 }
 
-export function LearningGoalForm({ visible, goal, topics, onClose }: { visible: boolean; goal: any | null; topics: any[]; onClose: () => void }) {
+export function LearningGoalForm({ visible, goal, topics, onClose }: { visible: boolean; goal: RowOf<'goals'> | null; topics: RowOf<'learning_topics'>[]; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(learningGoalFormSchema, blankLearningGoal())
-  useEffect(() => { if (visible) reset(goal ? learningGoalToForm(goal) : blankLearningGoal(), goal) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(goal ? learningGoalToForm(goal) : blankLearningGoal(), goal) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
@@ -56,16 +57,14 @@ export function LearningGoalForm({ visible, goal, topics, onClose }: { visible: 
   )
 }
 
-export function TopicForm({ visible, topic, groups, today, onClose }: { visible: boolean; topic: any | null; groups: string[]; today: string; onClose: () => void }) {
+export function TopicForm({ visible, topic, groups, today, onClose }: { visible: boolean; topic: RowOf<'learning_topics'> | null; groups: string[]; today: string; onClose: () => void }) {
   const first = groups[0] ?? 'Frontend'
   const { values, errors, set, reset, validate, edit } = useZodForm(topicFormSchema, blankTopic(first))
-  useEffect(() => { if (visible) reset(topic ? topicToForm(topic) : blankTopic(first), topic) }, [visible, topic?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(topic ? topicToForm(topic) : blankTopic(first), topic) }, [visible, topic?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
-    let dates: string[]
-    try { dates = parseRevisionDates(v.revision_dates) } catch (e) { throw e }
-    const row = topicToPayload(v, dates)
+    const row = topicToPayload(v, parseRevisionDates(v.revision_dates))
     if (topic) await api.saveEdit('learning_topics', edit((x) => topicToPayload(x, parseRevisionDates(x.revision_dates))), row); else await api.addRow('learning_topics', newId, row)
     return true
   })

@@ -29,7 +29,10 @@ export function tokenizeInline(text) {
   return out
 }
 
-/** Block parser → array of { type: h|p|quote|code|hr|ul|ol, ... }. */
+/**
+ * Block parser → array of { type: h|p|quote|code|hr|ul|ol, ... }.
+ * @returns {({ type: 'p', text: string } | { type: 'quote', text: string } | { type: 'code', text: string } | { type: 'h', level: number, text: string } | { type: 'hr' } | { type: 'ul' | 'ol', items: { text: string, checked?: boolean }[] })[]}
+ */
 export function parseBlocks(src) {
   const lines = String(src ?? '').replace(/\r\n?/g, '\n').split('\n')
   const blocks = []

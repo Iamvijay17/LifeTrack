@@ -9,13 +9,15 @@ import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField, SelectField, TimeField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
 import { View } from 'react-native'
+import type { RowOf } from '../../data/rows'
+import type { JobStatus } from './status'
 
 const multiline = { multiline: true, numberOfLines: 3, style: { minHeight: 80, textAlignVertical: 'top' as const, paddingTop: 12 } }
 
-export function ApplicationForm({ visible, app, defaultStatus, today, onClose }: { visible: boolean; app: any | null; defaultStatus: string; today: string; onClose: () => void }) {
-  const initial = () => blankApplication(defaultStatus as any, today)
+export function ApplicationForm({ visible, app, defaultStatus, today, onClose }: { visible: boolean; app: RowOf<'job_applications'> | null; defaultStatus: JobStatus; today: string; onClose: () => void }) {
+  const initial = () => blankApplication(defaultStatus, today)
   const { values, errors, set, reset, validate, edit } = useZodForm(applicationFormSchema, initial())
-  useEffect(() => { if (visible) reset(app ? applicationToForm(app) : initial(), app) }, [visible, app?.id, defaultStatus]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(app ? applicationToForm(app) : initial(), app) }, [visible, app?.id, defaultStatus]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
@@ -41,10 +43,10 @@ export function ApplicationForm({ visible, app, defaultStatus, today, onClose }:
   )
 }
 
-export function InterviewForm({ visible, event, applicationId, apps, tz, today, onClose }: { visible: boolean; event: any | null; applicationId: string | null; apps: any[]; tz: string; today: string; onClose: () => void }) {
+export function InterviewForm({ visible, event, applicationId, apps, tz, today, onClose }: { visible: boolean; event: RowOf<'interview_events'> | null; applicationId: string | null; apps: RowOf<'job_applications'>[]; tz: string; today: string; onClose: () => void }) {
   const initial = () => blankInterview(applicationId ?? apps[0]?.id ?? '', today)
   const { values, errors, set, reset, validate, edit } = useZodForm(interviewFormSchema, initial())
-  useEffect(() => { if (visible) reset(event ? interviewToForm(event, tz) : initial(), event) }, [visible, event?.id, applicationId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(event ? interviewToForm(event, tz) : initial(), event) }, [visible, event?.id, applicationId]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return

@@ -196,19 +196,39 @@ export function matchesQuery(n, query) {
   const hay = `${n.title} ${n.body ?? ''} ${categoryLabel(n.kind)} ${priorityLabel(n.priority)}`.toLowerCase()
   return terms.every((t) => hay.includes(t))
 }
-/** `f`: { status: 'inbox' | 'all' | 'unread' | 'read' | 'snoozed' | 'dismissed', kind: 'all' | <kind>, priority: 'all' | <priority>, query } */
+/**
+ * `f`: { status: 'inbox' | 'all' | 'unread' | 'read' | 'snoozed' | 'dismissed', kind: 'all' | <kind>, priority: 'all' | <priority>, query }
+ * @template T
+ * @param {T[]} list
+ * @param {{ status?: string, kind?: string, priority?: string, query?: string }} [f]
+ * @param {number} [nowMs]
+ * @returns {T[]}
+ */
 export function filterNotifications(list, f = {}, nowMs = Date.now()) {
   const { status = 'inbox', kind = 'all', priority = 'all', query = '' } = f
   return list.filter(
     (n) => matchesStatus(n, status, nowMs) && (kind === 'all' || n.kind === kind) && (priority === 'all' || normalizePriority(n.priority) === priority) && matchesQuery(n, query),
   )
 }
-/** Newest first, or most important first (newest first among equals). Does not change the list it is given. */
+/**
+ * Newest first, or most important first (newest first among equals). Does not change the list it is given.
+ * @template T
+ * @param {T[]} list
+ * @param {string} [sort]
+ * @param {number} [nowMs]
+ * @returns {T[]}
+ */
 export function sortNotifications(list, sort = 'newest', nowMs = Date.now()) {
   const newest = (a, b) => arrivedMs(b, nowMs) - arrivedMs(a, nowMs) || String(b.id).localeCompare(String(a.id))
   return [...list].sort(sort === 'priority' ? (a, b) => priorityRank(b.priority) - priorityRank(a.priority) || newest(a, b) : newest)
 }
-/** How many notifications of each category (and in total) match `f`, ignoring its own category choice, for the filter chips. */
+/**
+ * How many notifications of each category (and in total) match `f`, ignoring its own category choice, for the filter chips.
+ * @param {any[]} list
+ * @param {{ status?: string, kind?: string, priority?: string, query?: string }} [f]
+ * @param {number} [nowMs]
+ * @returns {Record<string, number>}
+ */
 export function categoryCounts(list, f = {}, nowMs = Date.now()) {
   const counts = { all: 0 }
   for (const n of filterNotifications(list, { ...f, kind: 'all' }, nowMs)) {
@@ -217,7 +237,13 @@ export function categoryCounts(list, f = {}, nowMs = Date.now()) {
   }
   return counts
 }
-/** Today / Yesterday / Earlier this week / Older, newest first. Empty groups are left out. */
+/**
+ * Today / Yesterday / Earlier this week / Older, newest first. Empty groups are left out.
+ * @template T
+ * @param {T[]} list
+ * @param {{ tz: string, nowMs?: number }} opts
+ * @returns {{ key: string, label: string, items: T[] }[]}
+ */
 export function groupByDay(list, { tz, nowMs = Date.now() }) {
   const today = localDayMinutes(nowMs, tz).date
   const yesterday = addDays(today, -1)

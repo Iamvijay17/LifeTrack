@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDateTime, fmtDay, paiseToLpa } from '@lifetrack/utils'
-import { JOB_STATUSES, STATUS_LABEL, applicationSources, filterApplications, interviewAgenda, interviewTone, jobsOverview, salaryProgression, weeklyApplications } from '@lifetrack/core/jobs'
+import { applicationSources, filterApplications, interviewAgenda, interviewTone, jobsOverview, salaryProgression, weeklyApplications } from '@lifetrack/core/jobs'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -14,6 +14,9 @@ import { BarChart, LineChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { Badge, Chip, DataGate, EmptyState, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Field, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
+import type { InterviewAgenda, JobsOverview, SalaryPoint } from '../../../src/lib/coreTypes'
+import { JOB_LABEL, STATUSES, type JobStatus } from '../../../src/features/jobs/status'
 
 type View_ = 'pipeline' | 'interviews' | 'insights'
 const STAGE_COLOR: Record<string, string> = { interested: '#94A3B8', preparing: '#38BDF8', applied: '#6366F1', assessment: '#F59E0B', interview: '#A855F7', selected: '#22C55E', offer: '#10B981', rejected: '#F43F5E', withdrawn: '#71717A' }
@@ -28,20 +31,20 @@ export default function Jobs() {
   const [q, setQ] = useState('')
   const [status, setStatus] = useState('')
   const [source, setSource] = useState('')
-  const [appForm, setAppForm] = useState<{ open: boolean; app: any | null; status: string }>({ open: false, app: null, status: 'interested' })
-  const [intForm, setIntForm] = useState<{ open: boolean; event: any | null; appId: string | null }>({ open: false, event: null, appId: null })
+  const [appForm, setAppForm] = useState<{ open: boolean; app: RowOf<'job_applications'> | null; status: JobStatus }>({ open: false, app: null, status: 'interested' })
+  const [intForm, setIntForm] = useState<{ open: boolean; event: RowOf<'interview_events'> | null; appId: string | null }>({ open: false, event: null, appId: null })
   const [openId, setOpenId] = useState<string | null>(null)
 
-  const apps: any[] = data.job_applications
+  const apps = data.job_applications
   const detail = apps.find((a) => a.id === openId) ?? null
   const [limit, setLimit] = useState(40)
-  const filtered: any[] = useMemo(() => filterApplications(apps, { q, status, source }), [apps, q, status, source])
+  const filtered = useMemo((): RowOf<'job_applications'>[] => filterApplications(apps, { q, status, source }), [apps, q, status, source])
   const sources = applicationSources(apps) as string[]
-  const o: any = useMemo(() => jobsOverview(apps, data.application_history, data.interview_events, today, w), [apps, data.application_history, data.interview_events, today, w])
-  const agenda: any = useMemo(() => interviewAgenda(data.interview_events, apps, tz), [data.interview_events, apps, tz])
-  const weekly = useMemo(() => weeklyApplications(apps, today, w).map((x: any) => ({ label: x.label, value: x.count })), [apps, today, w])
-  const salary = useMemo(() => (salaryProgression(apps, tz) as any[]).map((d) => ({ label: fmtDay(d.date, 'd MMM'), value: d.lpa })), [apps, tz])
-  const openApp = (a: any) => setOpenId(a.id)
+  const o = useMemo((): JobsOverview => jobsOverview(apps, data.application_history, data.interview_events, today, w), [apps, data.application_history, data.interview_events, today, w])
+  const agenda = useMemo((): InterviewAgenda => interviewAgenda(data.interview_events, apps, tz), [data.interview_events, apps, tz])
+  const weekly = useMemo(() => weeklyApplications(apps, today, w).map((x) => ({ label: x.label, value: x.count })), [apps, today, w])
+  const salary = useMemo(() => (salaryProgression(apps, tz) as SalaryPoint[]).map((d) => ({ label: fmtDay(d.date, 'd MMM'), value: d.lpa })), [apps, tz])
+  const openApp = (a: RowOf<'job_applications'>) => setOpenId(a.id)
   useOpenRecord({ loading, unconfirmed, error, refetch }, { application: { rows: apps, open: (a) => { setView('pipeline'); openApp(a) } } })
 
   return (
@@ -60,9 +63,9 @@ export default function Jobs() {
             <StatTile label="Offers" value={o.funnel.offers} sub={`${o.funnel.rejections} rejections`} />
           </View>
           {apps.length ? (
-            <View accessible accessibilityRole="image" accessibilityLabel={`Pipeline: ${JOB_STATUSES.map((st: string) => [st, apps.filter((a: any) => a.status === st).length] as const).filter(([, n]) => n).map(([st, n]) => `${(STATUS_LABEL as any)[st]} ${n}`).join(', ')}`} style={{ flexDirection: 'row', height: 10, gap: 3, borderRadius: 5, overflow: 'hidden' }}>
-              {JOB_STATUSES.map((st: string) => {
-                const n = apps.filter((a: any) => a.status === st).length
+            <View accessible accessibilityRole="image" accessibilityLabel={`Pipeline: ${STATUSES.map((st) => [st, apps.filter((a) => a.status === st).length] as const).filter(([, n]) => n).map(([st, n]) => `${JOB_LABEL[st]} ${n}`).join(', ')}`} style={{ flexDirection: 'row', height: 10, gap: 3, borderRadius: 5, overflow: 'hidden' }}>
+              {STATUSES.map((st) => {
+                const n = apps.filter((a) => a.status === st).length
                 return n ? <View key={st} style={{ flex: n, backgroundColor: STAGE_COLOR[st] }} /> : null
               })}
             </View>
@@ -70,8 +73,8 @@ export default function Jobs() {
           {o.followups.length || o.upcoming.length ? (
             <Card>
               <Txt variant="heading">Reminders</Txt>
-              {o.followups.map((a: any) => <Pressable key={a.id} accessibilityRole="button" onPress={() => openApp(a)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.foreground }}>Follow up with <Text style={{ fontWeight: '700' }}>{a.company}</Text> <Text style={{ color: colors.mutedForeground }}>({fmtDay(a.followup_date, 'd MMM')})</Text></Text></Pressable>)}
-              {o.upcoming.map((e: any) => <Pressable key={e.id} accessibilityRole="button" onPress={() => openApp(e.app)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.foreground }}>Interview: <Text style={{ fontWeight: '700' }}>{e.app.company}</Text> · {e.round_name} <Text style={{ color: colors.mutedForeground }}>({fmtDateTime(e.scheduled_at, tz)})</Text></Text></Pressable>)}
+              {o.followups.map((a) => <Pressable key={a.id} accessibilityRole="button" onPress={() => openApp(a)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.foreground }}>Follow up with <Text style={{ fontWeight: '700' }}>{a.company}</Text> <Text style={{ color: colors.mutedForeground }}>({fmtDay(a.followup_date, 'd MMM')})</Text></Text></Pressable>)}
+              {o.upcoming.map((e) => <Pressable key={e.id} accessibilityRole="button" onPress={() => openApp(e.app)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.foreground }}>Interview: <Text style={{ fontWeight: '700' }}>{e.app.company}</Text> · {e.round_name} <Text style={{ color: colors.mutedForeground }}>({fmtDateTime(e.scheduled_at, tz)})</Text></Text></Pressable>)}
             </Card>
           ) : null}
           <Segmented value={view} onChange={setView} options={[{ value: 'pipeline', label: 'Pipeline' }, { value: 'interviews', label: 'Interviews' }, { value: 'insights', label: 'Insights' }]} />
@@ -82,7 +85,7 @@ export default function Jobs() {
               <Field label="Search applications" value={q} onChangeText={setQ} placeholder="Company, role, notes…" autoCapitalize="none" returnKeyType="search" />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 <Chip label="All" selected={status === ''} onPress={() => setStatus('')} />
-                {JOB_STATUSES.map((s: string) => <Chip key={s} label={`${(STATUS_LABEL as any)[s]} ${apps.filter((a) => a.status === s).length}`} selected={status === s} onPress={() => setStatus(status === s ? '' : s)} />)}
+                {STATUSES.map((s) => <Chip key={s} label={`${JOB_LABEL[s]} ${apps.filter((a) => a.status === s).length}`} selected={status === s} onPress={() => setStatus(status === s ? '' : s)} />)}
               </ScrollView>
               {sources.length > 0 ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -111,17 +114,17 @@ export default function Jobs() {
           {view === 'interviews' ? (agenda.upcoming.length === 0 && agenda.past.length === 0
             ? <EmptyState title="No interviews yet" description="Schedule one from here or from an application." />
             : (<>
-              {[['Upcoming', agenda.upcoming], ['Past', agenda.past]].map(([title, groups]: any) => groups.length ? (
+              {([['Upcoming', agenda.upcoming], ['Past', agenda.past]] as const).map(([title, groups]) => groups.length ? (
                 <View key={title} style={{ gap: 8 }}>
                   <Text accessibilityRole="header" style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{title}</Text>
-                  {groups.map((g: any) => (
+                  {groups.map((g) => (
                     <View key={g.date} style={{ gap: 6 }}>
                       <Text style={{ color: colors.foreground, fontWeight: '600' }}>{fmtDay(g.date, 'EEEE, d MMM')}</Text>
-                      {g.items.map((e: any) => (
+                      {g.items.map((e) => (
                         <Card key={e.id} onPress={() => setIntForm({ open: true, event: e, appId: e.application_id })}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                             <Text style={{ color: colors.foreground, fontWeight: '600', flex: 1 }}>{e.app.company} · {e.round_name}</Text>
-                            <Badge tone={interviewTone(e.status) as any}>{e.status}</Badge>
+                            <Badge tone={interviewTone(e.status)}>{e.status}</Badge>
                           </View>
                           <Txt variant="small" muted>{fmtDateTime(e.scheduled_at, tz)} · {e.mode}</Txt>
                         </Card>
@@ -133,7 +136,7 @@ export default function Jobs() {
             </>)) : null}
 
           {view === 'insights' ? (<>
-            <Card><Txt variant="heading">Applications per week</Txt><BarChart data={weekly} summary={`Applications per week: ${weekly.map((d: any) => `${d.label} ${d.value}`).join(', ')}`} /></Card>
+            <Card><Txt variant="heading">Applications per week</Txt><BarChart data={weekly} summary={`Applications per week: ${weekly.map((d) => `${d.label} ${d.value}`).join(', ')}`} /></Card>
             <Card><Txt variant="heading">Package progression (LPA)</Txt>
               {salary.length === 0 ? <Txt muted>Add a package (LPA) to applications to see the progression.</Txt> : <LineChart data={salary} unit="L" summary={`Package progression in LPA, latest ${salary.at(-1)!.value}`} />}</Card>
           </>) : null}

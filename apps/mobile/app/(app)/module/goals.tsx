@@ -19,11 +19,12 @@ import { confirm } from '../../../src/ui/confirm'
 import { CheckCircle, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Badge, Chip, DataGate, DateField, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Field, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
 
 /** The milestone being typed. It has its id already, so that saving it again after a lost answer does not add a second one (see api.addRow). */
 const nextMilestone = () => ({ id: uid(), title: '', due: '' })
 
-function Milestones({ goal, milestones }: { goal: any; milestones: any[] }) {
+function Milestones({ goal, milestones }: { goal: RowOf<'goals'>; milestones: RowOf<'milestones'>[] }) {
   const { colors } = useTheme()
   const [draft, setDraft] = useState(nextMilestone)
   const { title, due } = draft
@@ -36,11 +37,11 @@ function Milestones({ goal, milestones }: { goal: any; milestones: any[] }) {
     await api.addRow('milestones', draft.id, { goal_id: goal.id, title: r.data.title, due_date: r.data.due_date || null, position: mine.length })
     setDraft((d) => (d === draft ? nextMilestone() : { ...d, id: uid() })) // the next one may be typed by now
   })
-  const [toggle] = useAction((m: any) => api.toggleMilestone(m))
+  const [toggle] = useAction((m: RowOf<'milestones'>) => api.toggleMilestone(m))
   const [remove] = useAction((id: string) => store.remove('milestones', id))
   return (
     <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 8 }}>
-      {mine.map((m: any) => (
+      {mine.map((m) => (
         <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <CheckCircle done={m.done} onPress={() => toggle(m)} label={`${m.done ? 'Mark not done' : 'Mark done'}: ${m.title}`} color={colors.success} size={22} />
           <StrikeText done={m.done} numberOfLines={3} containerStyle={{ flex: 1 }} style={{ color: m.done ? colors.mutedForeground : colors.foreground }}>{m.title}</StrikeText>
@@ -65,13 +66,13 @@ export default function Goals() {
   const { settings } = useSettings()
   const [period, setPeriod] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
-  const [form, setForm] = useState<{ open: boolean; goal: any | null }>({ open: false, goal: null })
-  const [menu, setMenu] = useState<any | null>(null)
-  const [setStatus] = useAction((g: any, s: string) => api.setGoalStatus(g, s))
+  const [form, setForm] = useState<{ open: boolean; goal: RowOf<'goals'> | null }>({ open: false, goal: null })
+  const [menu, setMenu] = useState<RowOf<'goals'> | null>(null)
+  const [setStatus] = useAction((g: RowOf<'goals'>, s: RowOf<'goals'>['status']) => api.setGoalStatus(g, s))
   const [del] = useAction((id: string) => store.remove('goals', id))
   useOpenRecord({ loading, unconfirmed, error, refetch }, { goal: { rows: data.goals, open: (r) => { setTab(r.status === 'active' ? 'active' : 'history'); setPeriod(''); setMenu(r) } } })
 
-  const shown: any[] = useMemo(() => goalList(data.goals, data.milestones, data.study_sessions, { tab, period }), [data, tab, period])
+  const shown = useMemo(() => goalList(data.goals, data.milestones, data.study_sessions, { tab, period }), [data, tab, period])
   const sum = useMemo(() => goalsSummary(data.goals, data.milestones, data.study_sessions, today), [data, today])
   // Completing a goal is worth celebrating, as it happens.
   const confetti = useConfetti()
@@ -80,7 +81,7 @@ export default function Goals() {
     if (loading || unconfirmed) return
     if (wasCompleted.current != null && sum.completed > wasCompleted.current) confetti.fire('🎯 Goal complete')
     wasCompleted.current = sum.completed
-  }, [sum.completed, loading, unconfirmed]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sum.completed, loading, unconfirmed]) // eslint-disable-line react-hooks/exhaustive-deps -- as it happens: only a change of the count
   const g = menu
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -97,13 +98,13 @@ export default function Goals() {
           {tab === 'dashboard' ? <GoalsDashboard goals={data.goals} milestones={data.milestones} sessions={data.study_sessions} today={today} settings={settings} /> : (<>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             <Chip label="All types" selected={period === ''} onPress={() => setPeriod('')} />
-            {PERIODS.map((p: any) => <Chip key={p.value} label={p.label} selected={period === p.value} onPress={() => setPeriod(p.value)} />)}
+            {PERIODS.map((p) => <Chip key={p.value} label={p.label} selected={period === p.value} onPress={() => setPeriod(p.value)} />)}
           </ScrollView>
           {shown.length === 0
             ? <EmptyState title={tab === 'active' ? 'No active goals' : 'No completed or archived goals yet'} description={tab === 'active' ? 'Set a goal, break it into milestones and watch the progress bar fill.' : 'Finished goals are kept here as your history.'} action={tab === 'active' ? { label: 'Create a goal', onPress: () => setForm({ open: true, goal: null }) } : undefined} />
-            : shown.map(({ g: goal, p }: any) => {
+            : shown.map(({ g: goal, p }) => {
               const over = isOverdue(goal, today), left = daysLeft(goal, today)
-              const ms = data.milestones.filter((m: any) => m.goal_id === goal.id)
+              const ms = data.milestones.filter((m) => m.goal_id === goal.id)
               return (
                 <Card key={goal.id}>
                   <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${goal.title}`} onPress={() => setMenu(goal)} style={{ gap: 6 }}>
@@ -122,7 +123,7 @@ export default function Goals() {
                     </View>
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!open[goal.id] }} onPress={() => setOpen((o) => ({ ...o, [goal.id]: !o[goal.id] }))} style={{ minHeight: 44, justifyContent: 'center' }}>
-                    <Text style={{ color: colors.secondary, fontWeight: '600' }}>Milestones ({ms.filter((m: any) => m.done).length}/{ms.length}) {open[goal.id] ? '▴' : '▾'}</Text>
+                    <Text style={{ color: colors.secondary, fontWeight: '600' }}>Milestones ({ms.filter((m) => m.done).length}/{ms.length}) {open[goal.id] ? '▴' : '▾'}</Text>
                   </Pressable>
                   {open[goal.id] ? <Milestones goal={goal} milestones={data.milestones} /> : null}
                 </Card>

@@ -9,13 +9,16 @@ import { dailyScore } from '@lifetrack/core/score'
 import { activeDayStreak } from '@lifetrack/core/streaks'
 import { dateStrInTz } from '@lifetrack/utils'
 import { timeFor } from '../../lib/displayPrefs'
+import type { RowOf } from '../../data/rows'
+import type { Agenda } from '../../lib/coreTypes'
+import type { Settings } from '../../hooks/useSettings'
 
 /** The tables the widget is computed from. */
 export const WIDGET_TABLES = [
   'user_settings', 'tasks', 'habits', 'habit_logs', 'study_sessions', 'workouts', 'health_logs', 'water_logs', 'job_applications', 'interview_events',
 ] as const
 export type WidgetTable = (typeof WIDGET_TABLES)[number]
-export type WidgetRows = Record<WidgetTable, any[]>
+export type WidgetRows = { [T in WidgetTable]: RowOf<T>[] }
 
 /** What one tap on "+250 ml" adds. */
 export const WATER_STEP_ML = 250
@@ -41,7 +44,7 @@ export interface WidgetSnapshot {
   streak: number
 }
 
-export const settingsOf = (rows: any[]) => ({ ...DEFAULTS.user_settings, ...(rows[0] ?? {}) }) as any
+export const settingsOf = (rows: RowOf<'user_settings'>[]): Settings => ({ ...DEFAULTS.user_settings, ...rows[0] })
 
 export function buildSnapshot(rows: WidgetRows, nowMs: number): WidgetSnapshot {
   const settings = settingsOf(rows.user_settings)
@@ -49,16 +52,16 @@ export function buildSnapshot(rows: WidgetRows, nowMs: number): WidgetSnapshot {
   const today = dateStrInTz(nowMs, tz)
   const { tasks, habits, habit_logs: habitLogs, study_sessions: sessions, workouts } = rows
   // The drinks are the floor of the day's water: health_logs.water_ml alone can be lower than what was logged.
-  const healthLogs: any[] = healthLogsWithDrinks(rows.health_logs, rows.water_logs)
+  const healthLogs: RowOf<'health_logs'>[] = healthLogsWithDrinks(rows.health_logs, rows.water_logs)
   const healthOn = (date: string) => healthLogs.find((h) => h.log_date === date) ?? null
 
   // Only tasks and habits: the other things on the agenda cannot be completed with a tap.
-  const agenda: any = todayAgenda({ tasks, habits, habitLogs }, { today, tz, weekStartsOn: settings.week_starts_on })
+  const agenda: Agenda = todayAgenda({ tasks, habits, habitLogs }, { today, tz, weekStartsOn: settings.week_starts_on })
   const items: WidgetItem[] = [...agenda.timed, ...agenda.anytime, ...agenda.done]
-    .map((i: any) => ({ id: i.refId, kind: i.kind, title: String(i.title ?? ''), time: i.time ? timeFor(settings, i.time) : null, done: i.done }))
+    .map((i) => ({ id: i.refId, kind: i.kind as WidgetItem['kind'], title: String(i.title ?? ''), time: i.time ? timeFor(settings, i.time) : null, done: i.done }))
   const scoreFor = (date: string) => dailyScore({
     date, tasks, habits, habitLogs, sessions, workouts, health: healthOn(date), applications: rows.job_applications, interviews: rows.interview_events, settings, tz,
-  } as any)
+  })
 
   return {
     today,
@@ -70,7 +73,7 @@ export function buildSnapshot(rows: WidgetRows, nowMs: number): WidgetSnapshot {
     waterMl: waterDay(rows.water_logs, rows.health_logs.find((h) => h.log_date === today) ?? null, today).total,
     waterGoalMl: Number(settings.water_goal_ml) || 0,
     score: lifeScore(scoreFor, today, SCORE_DAYS).score,
-    streak: activeDayStreak(activeDates({ habitLogs, tasks, sessions, workouts } as any, tz) as any, today),
+    streak: activeDayStreak(activeDates({ habitLogs, tasks, sessions, workouts }, tz), today),
   }
 }
 

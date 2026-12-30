@@ -28,7 +28,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - name: Lint and formatting (web)
+      - name: Lint (web, mobile) and formatting (web)
         run: |
           pnpm lint
           pnpm format:check

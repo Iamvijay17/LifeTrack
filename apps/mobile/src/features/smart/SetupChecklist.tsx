@@ -20,7 +20,7 @@ export function SetupChecklist() {
   return (
     <View style={{ gap: 12 }}>
       <ProgressBar value={completion.percent} label={`Setup ${completion.percent}% complete`} />
-      {completion.sections.map((s: any) => {
+      {completion.sections.map((s) => {
         const skipped = !s.complete && !s.ask.length
         return (
           <View key={s.key} testID={`setup-${s.key}`} accessibilityLabel={`${s.label}: ${s.complete ? 'done' : skipped ? 'skipped' : 'open'}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border }}>
@@ -28,13 +28,13 @@ export function SetupChecklist() {
             <View style={{ flex: 1 }}>
               <Text style={{ color: colors.foreground, fontWeight: '600' }}>{s.label}</Text>
               <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
-                {s.complete ? 'Done' : skipped ? 'You chose to skip this' : `Missing: ${s.ask.map((f: any) => f.label.replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}`}
+                {s.complete ? 'Done' : skipped ? 'You chose to skip this' : `Missing: ${s.ask.map((f) => f.label.replace(/ \(.*\)$/, '').toLowerCase()).join(', ')}`}
               </Text>
             </View>
             {!s.complete ? (
               <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 {skipped ? (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Ask me again about ${s.label}`} onPress={() => bannerActions.skip(s.fields.map((f: any) => skipKey(s.key, f.key)), false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Ask me again about ${s.label}`} onPress={() => bannerActions.skip(s.fields.map((f) => skipKey(s.key, f.key)), false)} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}>
                     <Text style={{ color: colors.mutedForeground }}>Ask again</Text>
                   </Pressable>
                 ) : null}

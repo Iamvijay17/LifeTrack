@@ -6,6 +6,7 @@ import { api, queryClient } from '../src/data/client'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Accent } from '../src/ui/accent'
 import TimeAudit from '../app/(app)/module/time'
+import { rowOf } from '../tests/rows'
 
 // The Time Audit screen, rendered through the same data path as the app. The clock is fixed at 12:00 in Kolkata on Tuesday 15 December 2026.
 const NOW = Date.parse('2026-12-15T06:30:00Z')
@@ -80,7 +81,7 @@ describe('Time Audit screen', () => {
 
   it('shows a running timer with Stop', async () => {
     mockTables = { user_settings: settings, time_entries: [{ id: 'r1', category: 'work', custom_category_id: null, start_at: new Date(NOW - 5 * 60_000).toISOString(), end_at: null, note: '', source: 'timer' }] }
-    const stop = jest.spyOn(api, 'stopTimer').mockResolvedValue({ id: 'r1' })
+    const stop = jest.spyOn(api, 'stopTimer').mockResolvedValue(rowOf('time_entries', { id: 'r1' }))
     await show()
     expect(await screen.findByText('Work is running', {}, { timeout: 8000 })).toBeTruthy()
     expect(screen.getByRole('timer')).toHaveTextContent('5:00')

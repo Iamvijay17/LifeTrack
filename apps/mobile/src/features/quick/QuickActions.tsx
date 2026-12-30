@@ -23,6 +23,7 @@ import { TaskForm } from '../planner/TaskForm'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { SelectField } from '../../ui/controls'
 import { Button, Txt } from '../../ui'
+import type { HabitStat } from '../../lib/coreTypes'
 
 export type QuickKind = (typeof QUICK_KINDS)[number]['kind']
 const Ctx = createContext<{ open: (k: QuickKind) => void }>({ open: () => {} })
@@ -33,7 +34,7 @@ function StudyStart({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const { data } = useTables('goals', 'learning_topics', 'study_sessions')
   const [target, setTarget] = useState('')
-  const running = data.study_sessions.some((s: any) => s.status === 'running')
+  const running = data.study_sessions.some((s) => s.status === 'running')
   const openTimer = () => { onClose(); afterSheetClose(() => router.push('/module/learning')) }
   const [start, pending] = useSheetSave(true, openTimer, async () => { await api.startStudy(parseStudyTarget(target, data.goals), today); return true })
   return (
@@ -50,7 +51,7 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
   const { settings } = useSettings()
   const { data, loading, error } = useTables('habits', 'habit_logs')
   const [toggle, pending] = useAction((id: string, done: boolean) => api.setHabitStatus(id, today, done ? null : 'done'))
-  const list: any[] = (habitStats(data.habits, data.habit_logs, today, settings.week_starts_on) as any[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
+  const list = (habitStats(data.habits, data.habit_logs, today, settings.week_starts_on) as HabitStat[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
   return (
     <Sheet visible title="Complete habits" onClose={onClose}>
       <Txt muted>Tap to check in for today.</Txt>
@@ -66,14 +67,14 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
 function WaterQuick({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const { settings } = useSettings()
-  const { rows: loaded } = useTable<any>('health_logs')
+  const { rows: loaded } = useTable('health_logs')
   const rows = useHealthLogs(loaded)
   return <WaterSheet visible onClose={onClose} date={today} current={rows.find((h) => h.log_date === today)?.water_ml ?? 0} goal={settings.water_goal_ml} />
 }
 function WorkoutQuick({ onClose }: { onClose: () => void }) {
   const today = useToday()
   const { data } = useTables('routines', 'exercises')
-  return <WorkoutForm visible workout={null} sets={[]} routines={data.routines} library={data.exercises} today={today} date={today} routineId={null} onClose={onClose} />
+  return <WorkoutForm visible workout={null} sets={[]} routines={data.routines} library={data.exercises} date={today} routineId={null} onClose={onClose} />
 }
 
 function NewEntry({ kind, onClose }: { kind: QuickKind; onClose: () => void }) {

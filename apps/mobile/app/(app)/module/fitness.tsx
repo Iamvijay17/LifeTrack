@@ -22,8 +22,12 @@ import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, EmptyState, Segmented, SelectField, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Hero } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
+import type { Insert, RowOf } from '../../../src/data/rows'
+import type { ExerciseGroups, PersonalRecord, WeightHistory } from '../../../src/lib/coreTypes'
 
 type Tab = 'week' | 'routines' | 'history' | 'library' | 'body'
+type Menu = { kind: 'workout'; item: RowOf<'workouts'> } | { kind: 'routine'; item: RowOf<'routines'> } | { kind: 'exercise'; item: RowOf<'exercises'> } | { kind: 'measurement'; item: RowOf<'body_measurements'> }
+
 export default function Fitness() {
   const { colors } = useTheme()
   const today = useToday()
@@ -32,28 +36,28 @@ export default function Fitness() {
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('workouts', 'exercise_logs', 'routines', 'exercises', 'body_measurements', 'health_logs')
   const [tab, setTab] = useState<Tab>('week')
   const [libView, setLibView] = useState<'mine' | 'database'>('mine')
-  const [wForm, setWForm] = useState<{ open: boolean; workout: any | null; date: string; routineId: string | null }>({ open: false, workout: null, date: today, routineId: null })
-  const [rForm, setRForm] = useState<{ open: boolean; routine: any | null }>({ open: false, routine: null })
+  const [wForm, setWForm] = useState<{ open: boolean; workout: RowOf<'workouts'> | null; date: string; routineId: string | null }>({ open: false, workout: null, date: today, routineId: null })
+  const [rForm, setRForm] = useState<{ open: boolean; routine: RowOf<'routines'> | null }>({ open: false, routine: null })
   const [eForm, setEForm] = useState(false)
   const [mForm, setMForm] = useState(false)
   const [progress, setProgress] = useState({ open: false, exercise: '' })
   const [openId, setOpenId] = useState<string | null>(null)
-  const [menu, setMenu] = useState<{ kind: 'workout' | 'routine' | 'exercise' | 'measurement'; item: any } | null>(null)
+  const [menu, setMenu] = useState<Menu | null>(null)
   const [del] = useAction((table: string, id: string) => store.remove(table, id))
-  const [setOff] = useAction((status: string, date: string) => store.insert('workouts', offDayWorkout(status, date)))
+  const [setOff] = useAction((status: 'rest' | 'skipped', date: string) => store.insert('workouts', offDayWorkout(status, date) as Insert<'workouts'>))
   const [setPlan, planning] = useAction((dow: string, value: string) => saveSettings({ workout_plan: { ...settings.workout_plan, [dow]: value || null } }))
 
-  const routines: any[] = data.routines.filter((r: any) => !r.archived_at)
-  const plan = settings.workout_plan ?? {}
-  const fw: any = useMemo(() => fitnessWeek({ workouts: data.workouts, logs: data.exercise_logs, plan, today, weekStartsOn: w }), [data.workouts, data.exercise_logs, plan, today, w])
+  const routines = data.routines.filter((r) => !r.archived_at)
+  const plan = useMemo(() => settings.workout_plan ?? {}, [settings.workout_plan])
+  const fw = useMemo(() => fitnessWeek({ workouts: data.workouts, logs: data.exercise_logs, plan, today, weekStartsOn: w }), [data.workouts, data.exercise_logs, plan, today, w])
   const { weekDays, byWorkout, stats, weeks, completed } = fw
-  const wh: any = useMemo(() => weightHistory(data.health_logs), [data.health_logs])
-  const todayDone: any[] = data.workouts.filter((x: any) => x.workout_date === today)
+  const wh = useMemo((): WeightHistory => weightHistory(data.health_logs), [data.health_logs])
+  const todayDone = data.workouts.filter((x) => x.workout_date === today)
   const planToday = planFor(today, plan, routines)
-  const history: any[] = sortedHistory(data.workouts)
-  const records: any[] = useMemo(() => personalRecords(data.exercise_logs, data.workouts), [data.exercise_logs, data.workouts])
+  const history: RowOf<'workouts'>[] = sortedHistory(data.workouts)
+  const records = useMemo((): PersonalRecord[] => personalRecords(data.exercise_logs, data.workouts), [data.exercise_logs, data.workouts])
   const estimates = useMemo(() => bestEstimates(data.exercise_logs, data.workouts), [data.exercise_logs, data.workouts])
-  const { lib, groups } = exerciseGroups(data.exercises) as any
+  const { lib, groups }: ExerciseGroups = exerciseGroups(data.exercises)
   const m = menu
   // In the list a tap unfolds the workout's sets and Actions… opens its sheet: a link does both, so the sets are there once the sheet is closed.
   useOpenRecord({ loading, unconfirmed, error, refetch }, { workout: { rows: data.workouts, open: (x) => { setTab('history'); setOpenId(x.id); setMenu({ kind: 'workout', item: x }) } } })
@@ -69,7 +73,7 @@ export default function Fitness() {
             <Txt variant="small" muted>{stats.planned ? `${stats.hit}/${stats.planned} planned days done` : 'no days planned yet'}</Txt>
             <View accessibilityElementsHidden style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
               {weekDays.map((d: string) => {
-                const trained = completed.some((x: any) => x.workout_date === d)
+                const trained = completed.some((x) => x.workout_date === d)
                 return (
                   <View key={d} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
                     <Text style={{ color: d === today ? colors.foreground : colors.mutedForeground, fontSize: 10, fontWeight: '600' }}>{fmtDay(d, 'EEEEE')}</Text>
@@ -125,7 +129,7 @@ export default function Fitness() {
               })}
               {routines.length === 0 ? <Txt variant="small" muted>Create a routine in the Routines tab to assign it to days.</Txt> : null}
             </Card>
-            <Card><Txt variant="heading">Workouts per week</Txt><BarChart data={weeks.map((x: any) => ({ label: x.label, value: x.workouts }))} color={colors.success} summary={`Workouts per week: ${weeks.map((x: any) => `${x.label} ${x.workouts}`).join(', ')}`} /></Card>
+            <Card><Txt variant="heading">Workouts per week</Txt><BarChart data={weeks.map((x) => ({ label: x.label, value: x.workouts }))} color={colors.success} summary={`Workouts per week: ${weeks.map((x) => `${x.label} ${x.workouts}`).join(', ')}`} /></Card>
           </>) : null}
 
           {tab === 'routines' ? (<>
@@ -174,7 +178,7 @@ export default function Fitness() {
                     <Txt variant="small" muted>{workoutMeta(x, sets)}</Txt>
                   </Pressable>
                   {open ? (<View style={{ gap: 4, marginTop: 6 }}>
-                    <SupersetBlocks exercises={summarizeSets(sets)}>{(e, i) => <Text key={i} style={{ color: colors.foreground }}><Text style={{ fontWeight: '700' }}>{e.name}</Text> <Text style={{ color: colors.mutedForeground }}>{e.text}</Text></Text>}</SupersetBlocks>
+                    <SupersetBlocks exercises={summarizeSets(sets) as { name: string; text: string }[]}>{(e, i) => <Text key={i} style={{ color: colors.foreground }}><Text style={{ fontWeight: '700' }}>{e.name}</Text> <Text style={{ color: colors.mutedForeground }}>{e.text}</Text></Text>}</SupersetBlocks>
                     {!sets.length ? <Txt muted>{x.notes || 'No sets recorded.'}</Txt> : null}
                     <Button title="Actions…" variant="ghost" onPress={() => setMenu({ kind: 'workout', item: x })} />
                   </View>) : null}
@@ -187,10 +191,10 @@ export default function Fitness() {
             {libView === 'database' ? <ExerciseDatabase library={lib} /> : null}
             {libView === 'mine' ? <Button title="New exercise" variant="ghost" onPress={() => setEForm(true)} /> : null}
             {libView === 'mine' ? <>
-            {groups.map(({ group, items }: any) => (
+            {groups.map(({ group, items }) => (
               <View key={group} style={{ gap: 6 }}>
                 <Text accessibilityRole="header" style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{group}</Text>
-                {items.map((e: any) => (
+                {items.map((e) => (
                   <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Options for ${e.name}`} onPress={() => setMenu({ kind: 'exercise', item: e })} style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ color: colors.foreground }}>{e.name}{e.equipment ? <Text style={{ color: colors.mutedForeground }}> · {e.equipment}</Text> : null}</Text>
                   </Pressable>
@@ -204,11 +208,11 @@ export default function Fitness() {
           {tab === 'body' ? (<>
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Txt variant="heading">Weight trend</Txt><Button title="Log" variant="ghost" onPress={() => setMForm(true)} /></View>
-              {wh.series.length < 2 ? <Txt muted>Log weight on two or more days to see a trend.</Txt> : <LineChart data={wh.series.map((p: any) => ({ label: p.label, value: p.kg }))} unit=" kg" summary={`Weight trend, latest ${wh.latest.weight_kg} kg`} />}
+              {wh.series.length < 2 ? <Txt muted>Log weight on two or more days to see a trend.</Txt> : <LineChart data={wh.series.map((p) => ({ label: p.label, value: p.kg }))} unit=" kg" summary={`Weight trend, latest ${wh.latest?.weight_kg} kg`} />}
             </Card>
             <Card>
               <Txt variant="heading">Measurements</Txt>
-              {data.body_measurements.length === 0 ? <Txt muted>No measurements yet.</Txt> : [...data.body_measurements].sort((a: any, b: any) => b.measured_on.localeCompare(a.measured_on)).map((x: any) => (
+              {data.body_measurements.length === 0 ? <Txt muted>No measurements yet.</Txt> : [...data.body_measurements].sort((a, b) => b.measured_on.localeCompare(a.measured_on)).map((x) => (
                 <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Options for ${fmtDay(x.measured_on, 'd MMMM yyyy')}`} onPress={() => setMenu({ kind: 'measurement', item: x })} style={{ paddingVertical: 8, minHeight: 44 }}>
                   <Text style={{ color: colors.foreground, fontWeight: '600' }}>{fmtDay(x.measured_on, 'd MMM yyyy')}</Text>
                   <Txt variant="small" muted>{measurementLine(x) || '—'}</Txt>
@@ -219,21 +223,17 @@ export default function Fitness() {
         </DataGate>
       </ScrollView>
 
-      <ActionSheet visible={!!m} title={m ? (m.kind === 'workout' ? m.item.name : m.kind === 'measurement' ? fmtDay(m.item.measured_on, 'd MMM yyyy') : m.item.name) : ''} onClose={() => setMenu(null)} actions={m ? ({
-        workout: [
+      <ActionSheet visible={!!m} title={m ? (m.kind === 'workout' ? m.item.name : m.kind === 'measurement' ? fmtDay(m.item.measured_on, 'd MMM yyyy') : m.item.name) : ''} onClose={() => setMenu(null)} actions={!m ? [] : m.kind === 'workout' ? [
           { label: 'Edit', hidden: m.item.status !== 'completed', onPress: () => setWForm({ open: true, workout: m.item, date: m.item.workout_date, routineId: null }) },
           { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this workout?', `${m.item.name} · ${fmtDay(m.item.workout_date)}. Its sets are deleted too.`)) del('workouts', m.item.id) } },
-        ],
-        routine: [
+        ] : m.kind === 'routine' ? [
           { label: 'Start workout', onPress: () => setWForm({ open: true, workout: null, date: today, routineId: m.item.id }) },
           { label: 'Edit', onPress: () => setRForm({ open: true, routine: m.item }) },
           { label: 'Delete', destructive: true, onPress: async () => { if (await confirm(`Delete ${m.item.name}?`, 'Logged workouts stay in your history.')) del('routines', m.item.id) } },
-        ],
-        exercise: [{ label: 'Remove from library', destructive: true, onPress: async () => { if (await confirm(`Remove ${m.item.name} from the library?`, 'Past workouts keep the exercise name.')) del('exercises', m.item.id) } }],
-        measurement: [{ label: 'Delete entry', destructive: true, onPress: async () => { if (await confirm('Delete this entry?')) del('body_measurements', m.item.id) } }],
-      })[m.kind] : []} />
+        ] : m.kind === 'exercise' ? [{ label: 'Remove from library', destructive: true, onPress: async () => { if (await confirm(`Remove ${m.item.name} from the library?`, 'Past workouts keep the exercise name.')) del('exercises', m.item.id) } }]
+        : [{ label: 'Delete entry', destructive: true, onPress: async () => { if (await confirm('Delete this entry?')) del('body_measurements', m.item.id) } }]} />
       <ExerciseProgressSheet visible={progress.open} exercise={progress.exercise} records={records} logs={data.exercise_logs} workouts={data.workouts} onClose={() => setProgress((p) => ({ ...p, open: false }))} />
-      <WorkoutForm visible={wForm.open} workout={wForm.workout} sets={wForm.workout ? byWorkout.get(wForm.workout.id) ?? [] : []} routines={routines} library={lib} today={today} date={wForm.date} routineId={wForm.routineId} onClose={() => setWForm((f) => ({ ...f, open: false }))} />
+      <WorkoutForm visible={wForm.open} workout={wForm.workout} sets={wForm.workout ? byWorkout.get(wForm.workout.id) ?? [] : []} routines={routines} library={lib} date={wForm.date} routineId={wForm.routineId} onClose={() => setWForm((f) => ({ ...f, open: false }))} />
       <RoutineForm visible={rForm.open} routine={rForm.routine} library={lib} onClose={() => setRForm({ open: false, routine: null })} />
       <ExerciseForm visible={eForm} onClose={() => setEForm(false)} />
       <MeasurementForm visible={mForm} today={today} onClose={() => setMForm(false)} />

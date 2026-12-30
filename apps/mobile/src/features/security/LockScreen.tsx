@@ -96,7 +96,7 @@ export function LockScreen() {
     if (lockout <= 0) return
     const t = setInterval(() => setLockout((s) => Math.max(0, s - 1)), 1000)
     return () => clearInterval(t)
-  }, [lockout > 0]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lockout > 0]) // eslint-disable-line react-hooks/exhaustive-deps -- only the start and the end of the wait, not every second
   const wasWaiting = useRef(false)
   useEffect(() => {
     if (lockout > 0) wasWaiting.current = true
@@ -161,7 +161,7 @@ export function LockScreen() {
     const t = setTimeout(offer, 450)
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') setTimeout(offer, 450) })
     return () => { clearTimeout(t); sub.remove() }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- offered once per lock
 
   const waiting = lockout > 0
   const short = useShortWindow()

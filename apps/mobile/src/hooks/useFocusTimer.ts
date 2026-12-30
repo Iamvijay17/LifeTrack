@@ -47,7 +47,7 @@ export function useFocusTimer({ onFinish, canSave }: { onFinish: (t: FocusState)
   }, [key])
 
   // Keep one OS notification scheduled for the end of the running timer (cancelled on pause/stop/finish).
-  useEffect(() => { if (ready) timerNotifier.sync(t).catch(() => {}) }, [ready, t?.endsAt, t?.mode, t?.plannedMinutes]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ready) timerNotifier.sync(t).catch(() => {}) }, [ready, t?.endsAt, t?.mode, t?.plannedMinutes]) // eslint-disable-line react-hooks/exhaustive-deps -- the timer object is new on every change; these decide when it ends
 
   const over = !!t && (t.spent != null || isFinished(t, now))
   const complete = useCallback(async (done: FocusState) => {

@@ -14,11 +14,12 @@ import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { Chip, DataGate, DateField, EmptyState, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Card, Txt } from '../../../src/ui'
 import { GroupCard, breakdownKey, describePeriods } from '../../../src/features/thennow/parts'
+import type { ThenNow } from '../../../src/lib/coreTypes'
 
 // The tables Insights reads, plus budgets. Habit pauses and Time Audit come from migrations that may not have run yet: each is read on its own and
 // its error is ignored, so a missing table means "no data" for that group instead of an error for the screen.
 const CORE = ['habits', 'habit_logs', 'study_sessions', 'focus_sessions', 'learning_topics', 'goals', 'milestones', 'job_applications', 'application_history', 'interview_events', 'workouts', 'exercise_logs', 'health_logs', 'transactions', 'tasks', 'budgets'] as const
-const NONE: any[] = []
+const NONE: never[] = []
 
 export default function ThenNow() {
   const { colors } = useTheme()
@@ -34,9 +35,9 @@ export default function ThenNow() {
   const [custom, setCustom] = useState({ from: addDays(today, -29), to: today })
   const [open, setOpen] = useState<string | null>(null)
 
-  const result: any = useMemo(
+  const result = useMemo(
     () => buildThenNow({ ...data, health_logs: healthLogs, habit_pauses: pauses ?? NONE, time_entries: time.time_entries ?? NONE, time_categories: time.time_categories ?? NONE },
-      { preset, custom, today, tz: settings.timezone, nowMs: Date.now(), weekStartsOn: settings.week_starts_on, plan: settings.workout_plan ?? {} }),
+      { preset, custom, today, tz: settings.timezone, nowMs: Date.now(), weekStartsOn: settings.week_starts_on, plan: settings.workout_plan ?? {} }) as unknown as ThenNow,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `data` is a new object every render; its arrays are what change
     [...CORE.map((t) => data[t]), healthLogs, pauses, time.time_entries, time.time_categories, preset, custom, today, settings.timezone, settings.week_starts_on, settings.workout_plan],
   )
@@ -76,7 +77,7 @@ export default function ThenNow() {
                 <StatTile label="Worse" value={s.worse} sub="moved the wrong way" />
                 <StatTile label="Steady or neutral" value={s.same + s.changed} />
               </View>
-              {result.groups.map((g: any) => (
+              {result.groups.map((g) => (
                 <GroupCard key={g.key} group={g} money={money} names={periods.names} history={result.history}
                   breakdown={result.breakdowns[breakdownKey(g.key) as string]}
                   openKey={open} onToggle={(k) => setOpen((o) => (o === k ? null : k))}

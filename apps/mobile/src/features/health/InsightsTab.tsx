@@ -6,19 +6,20 @@ import {
 } from '@lifetrack/core/healthInsights'
 import { fmtDay } from '@lifetrack/utils'
 import { useAction } from '../../hooks/useAction'
-import { useSettings } from '../../hooks/useSettings'
+import { useSettings, type Settings } from '../../hooks/useSettings'
 import { useTheme } from '../../providers/ThemeProvider'
 import { ChipGroup, Segmented, TimeField } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-type Props = { logs: any[]; workouts: any[]; today: string; settings: any }
+type Props = { logs: RowOf<'health_logs'>[]; workouts: RowOf<'workouts'>[]; today: string; settings: Settings }
 
-function Recap({ logs, workouts, today, sleepGoal }: { logs: any[]; workouts: any[]; today: string; sleepGoal: number }) {
+function Recap({ logs, workouts, today, sleepGoal }: { logs: RowOf<'health_logs'>[]; workouts: RowOf<'workouts'>[]; today: string; sleepGoal: number }) {
   const { colors } = useTheme()
   const [days, setDays] = useState('7')
-  const recap: any = useMemo(() => healthRecap({ logs, workouts }, { today, days: Number(days), sleepGoal }), [logs, workouts, today, days, sleepGoal])
+  const recap = useMemo(() => healthRecap({ logs, workouts }, { today, days: Number(days), sleepGoal }), [logs, workouts, today, days, sleepGoal])
   return (
     <Card>
       <Txt variant="heading">Health recap</Txt>
@@ -26,7 +27,7 @@ function Recap({ logs, workouts, today, sleepGoal }: { logs: any[]; workouts: an
       <Txt variant="small" muted>{fmtDay(recap.from, 'd MMM')} – {fmtDay(recap.to, 'd MMM')}, beside {fmtDay(recap.prevFrom, 'd MMM')} – {fmtDay(recap.prevTo, 'd MMM')}. Water and steps leave out today, which is still going.</Txt>
       {!recap.any ? <Txt muted>Nothing was logged in this period.</Txt> : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
-          {recap.rows.map((row: any) => (
+          {recap.rows.map((row) => (
             <View key={row.key} style={{ flexBasis: '45%', flexGrow: 1 }}>
               <Txt variant="small" muted>{row.label}</Txt>
               <Text style={{ color: row.value == null ? colors.mutedForeground : colors.foreground, fontWeight: row.value == null ? '400' : '500' }}>{formatRecapValue(row.kind, row.value, row.days)}</Text>
@@ -39,17 +40,18 @@ function Recap({ logs, workouts, today, sleepGoal }: { logs: any[]; workouts: an
   )
 }
 
+type Prefs = ReturnType<typeof healthRecapPrefs>
 function RecapReminder() {
   const { colors } = useTheme()
   const { settings, save } = useSettings()
-  const [draft, setDraft] = useState<any>(null)
-  const prefs: any = draft ?? healthRecapPrefs(settings)
-  const [before, setBefore] = useState<any>(null) // what the draft started from: only what differs from it is saved
-  const set = (patch: object) => { if (!draft) setBefore(prefs); setDraft({ ...prefs, ...patch }) }
+  const [draft, setDraft] = useState<Prefs | null>(null)
+  const prefs: Prefs = draft ?? healthRecapPrefs(settings)
+  const [before, setBefore] = useState<Prefs | null>(null) // what the draft started from: only what differs from it is saved
+  const set = (patch: Partial<Prefs>) => { if (!draft) setBefore(prefs); setDraft({ ...prefs, ...patch }) }
   const [submit, saving] = useAction(async () => {
     await save({ habit_prefs: { ...settings.habit_prefs, health_recap: prefs } }, { ...settings, habit_prefs: { ...settings.habit_prefs, health_recap: before ?? prefs } })
     setBefore(prefs)
-    setDraft((d: any) => (d === prefs ? null : d)) // a change made meanwhile stays, to be saved next
+    setDraft((d) => (d === prefs ? null : d)) // a change made meanwhile stays, to be saved next
   })
   return (
     <Card>
@@ -76,8 +78,8 @@ export function InsightsTab({ logs, workouts, today, settings }: Props) {
   const { colors } = useTheme()
   const { sleepGoal, waterGoal, stepsGoal } = insightGoals(settings)
   const [days, setDays] = useState('90')
-  const notices: any[] = useMemo(() => healthNotices({ logs }, { today, sleepGoal, waterGoal }), [logs, today, sleepGoal, waterGoal])
-  const result: any = useMemo(
+  const notices = useMemo(() => healthNotices({ logs }, { today, sleepGoal, waterGoal }), [logs, today, sleepGoal, waterGoal])
+  const result = useMemo(
     () => healthComparisons({ logs, workouts }, { today, days: Number(days), sleepGoal, waterGoal, stepsGoal }),
     [logs, workouts, today, days, sleepGoal, waterGoal, stepsGoal],
   )
@@ -99,12 +101,12 @@ export function InsightsTab({ logs, workouts, today, settings }: Props) {
           <Txt muted>Not available yet: a comparison needs at least {MIN_GROUP_DAYS} days on each side. So far {result.nights} night{result.nights === 1 ? '' : 's'} with sleep and {result.ratedDays} rated day{result.ratedDays === 1 ? '' : 's'} in this window.</Txt>
         ) : !result.items.length ? (
           <Txt muted>{result.checked} comparison{result.checked === 1 ? ' had' : 's had'} enough days, and none showed a clear difference.</Txt>
-        ) : result.items.map((item: any) => (
+        ) : result.items.map((item) => (
           <View key={item.id} style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12, gap: 6 }}>
             <Text style={{ color: colors.foreground, fontWeight: '500' }}>{item.title}</Text>
             <Txt variant="small" muted>{item.text}</Txt>
             <View style={{ flexDirection: 'row', gap: 12 }}>
-              {[item.a, item.b].map((side: any) => (
+              {[item.a, item.b].map((side) => (
                 <View key={side.label} style={{ flex: 1 }}>
                   <Txt variant="small" muted>{side.label}</Txt>
                   <Text style={{ color: colors.foreground, fontWeight: '500' }}>{formatRecapValue(item.kind, side.value, side.days)}</Text>

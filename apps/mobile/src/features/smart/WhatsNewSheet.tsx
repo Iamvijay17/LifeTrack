@@ -24,8 +24,8 @@ export function WhatsNewSheet({ now = () => Date.now() }: { now?: () => number }
   const modal = useSmartModal()
   const version = appVersion()
   const asked = modal?.modal === 'whats-new'
-  const automatic = (pendingRelease as (...a: unknown[]) => any)(state, { appVersion: version, platform: 'mobile', accountAgeMs: accountAgeMs(session?.user as any, now()), onboardingStatus: 'done' })
-  const requested = asked ? releaseNotes().find((e: any) => compareVersions(e.version, version) <= 0 && (!e.platforms || e.platforms.includes('mobile'))) : null
+  const automatic = pendingRelease(state, { appVersion: version, platform: 'mobile', accountAgeMs: accountAgeMs(session?.user, now()), onboardingStatus: 'done' })
+  const requested = asked ? releaseNotes().find((e) => compareVersions(e.version, version) <= 0 && (!e.platforms || e.platforms.includes('mobile'))) : null
   const entry = asked ? requested : automatic
   const granted = useOverlaySlot('whats-new', !!entry, { passive: !asked, priority: 10 })
   if (!granted || !entry) return null
@@ -33,7 +33,7 @@ export function WhatsNewSheet({ now = () => Date.now() }: { now?: () => number }
   return (
     <Sheet visible title={`What’s new · ${entry.title}`} onClose={close} footer={<Button title="Got it" onPress={close} />}>
       <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>Version {entry.version}</Text>
-      {entry.highlights.map((h: any) => (
+      {entry.highlights.map((h) => (
         <View key={h.title} style={{ flexDirection: 'row', gap: 12 }}>
           <View style={{ width: 36, height: 36, borderRadius: radius.md, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name={iconFor(h.icon)} size={18} color={colors.primary} />

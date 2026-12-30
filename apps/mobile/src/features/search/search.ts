@@ -12,7 +12,7 @@ export interface SearchResult {
 }
 export interface SearchPage { q: string; terms: string[]; total: number; rows: SearchResult[] }
 export interface ResultGroup { kind: string; title: string; data: SearchResult[] }
-type Rpc = (fn: string, args: Record<string, unknown>) => Promise<any>
+type Rpc = (fn: string, args: Record<string, unknown>) => Promise<unknown>
 
 /** One request brings the most the function gives; past that the person is asked for a more exact word. */
 export const LIMIT = MAX_PAGE_SIZE
@@ -34,14 +34,14 @@ export async function runSearch(rpc: Rpc, q: string, closed: string[] = []): Pro
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('The search took too long. Please try again.')), TIMEOUT_MS) })
   try {
-    const r = await Promise.race([
+    const r = (await Promise.race([
       rpc('global_search', {
         p_terms: p.terms, p_modules: p.modules, p_from: p.from, p_to: p.to, p_status: p.status, p_category: p.category, p_priority: p.priority,
         p_sort: p.sort, p_limit: p.limit, p_offset: p.offset,
       }),
       late,
-    ])
-    const rows = ((r?.rows ?? []) as any[]).map(resultFromRow).filter(Boolean) as SearchResult[]
+    ])) as { rows?: object[]; total?: number } | null
+    const rows = (r?.rows ?? []).map(resultFromRow).filter(Boolean) as SearchResult[]
     return withoutLocked({ q, terms: p.terms, total: Number(r?.total) || 0, rows }, closed)
   } finally {
     clearTimeout(timer)

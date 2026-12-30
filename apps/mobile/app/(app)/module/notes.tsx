@@ -20,6 +20,7 @@ import { ActionSheet, Sheet, afterSheetClose } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
 import { Badge, Chip, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Field, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
 
 export default function Notes() {
   const { colors } = useTheme()
@@ -30,8 +31,8 @@ export default function Notes() {
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const [tag, setTag] = useState('')
-  const [form, setForm] = useState<{ open: boolean; note: any | null }>({ open: false, note: null })
-  const [view, setView] = useState<any | null>(null)
+  const [form, setForm] = useState<{ open: boolean; note: RowOf<'notes'> | null }>({ open: false, note: null })
+  const [view, setView] = useState<RowOf<'notes'> | null>(null)
   const [menu, setMenu] = useState(false)
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('notes', 'goals', 'tasks')
   // The journal loads its own table, so a pull on its tab has to ask for that one.
@@ -40,18 +41,18 @@ export default function Notes() {
   const categories = useMemo(() => noteCategories(data.notes), [data.notes])
   const tags = useMemo(() => noteTags(data.notes), [data.notes])
   const [limit, setLimit] = useState(40) // render in pages: a few thousand notes must not mount at once
-  const list: any[] = useMemo(() => filterNotes(data.notes, { q, category, tag }), [data.notes, q, category, tag])
+  const list = useMemo((): RowOf<'notes'>[] => filterNotes(data.notes, { q, category, tag }), [data.notes, q, category, tag])
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('notes', id, p))
   const [del] = useAction((id: string) => store.remove('notes', id))
-  useOpenRecord({ loading, unconfirmed, error, refetch }, {
+  useOpenRecord<{ note: RowOf<'notes'>; journal: { id: string } }>({ loading, unconfirmed, error, refetch }, {
     note: { rows: data.notes, open: (n) => { setTab('notes'); setView(n) } },
     journal: (d) => { setTab('journal'); setDate(d ?? null) }, // an entry is written on its day, not in a sheet
   })
   // From a bar on the dashboard to the notes behind it.
   const showNotes = (f: { category?: string; tag?: string }) => { setQ(''); setCategory(f.category ?? ''); setTag(f.tag ?? ''); setTab('notes') }
-  const goalName = (id: string | null) => data.goals.find((g: any) => g.id === id)?.title
-  const taskName = (id: string | null) => data.tasks.find((t: any) => t.id === id)?.title
-  const cur = view ? (data.notes.find((x: any) => x.id === view.id) ?? view) : null
+  const goalName = (id: string | null) => data.goals.find((g) => g.id === id)?.title
+  const taskName = (id: string | null) => data.tasks.find((t) => t.id === id)?.title
+  const cur = view ? (data.notes.find((x) => x.id === view.id) ?? view) : null
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -116,7 +117,7 @@ export default function Notes() {
           { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this note?', cur.title || 'Untitled note')) { setView(null); del(cur.id) } } },
         ] : []} />
       </Sheet>
-      <NoteForm visible={form.open} note={form.note} goals={data.goals} tasks={data.tasks.filter((t: any) => t.status !== 'cancelled')} categories={categories} onClose={() => setForm({ open: false, note: null })} />
+      <NoteForm visible={form.open} note={form.note} goals={data.goals} tasks={data.tasks.filter((t) => t.status !== 'cancelled')} categories={categories} onClose={() => setForm({ open: false, note: null })} />
     </SafeAreaView>
   )
 }

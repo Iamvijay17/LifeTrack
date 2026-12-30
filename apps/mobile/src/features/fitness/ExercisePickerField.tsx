@@ -6,12 +6,14 @@ import { Sheet } from '../../ui/Sheet'
 import { Field } from '../../ui'
 import { ExerciseImage } from './ExerciseDatabase'
 import { useExerciseCatalog } from './exerciseDb'
+import type { RowOf } from '../../data/rows'
+import type { ExerciseSuggestion } from '../../lib/coreTypes'
 
-function Suggestions({ library, onPick }: { library: any[]; onPick: (name: string) => void }) {
+function Suggestions({ library, onPick }: { library: RowOf<'exercises'>[]; onPick: (name: string) => void }) {
   const { colors } = useTheme()
   const { catalog } = useExerciseCatalog() // loads when the sheet opens; without it the list still works, just without photos
   const [query, setQuery] = useState('')
-  const items = useMemo(() => suggestExercises({ library, catalog: catalog?.exercises as any, query }) as any[], [library, catalog, query])
+  const items = useMemo(() => suggestExercises({ library, catalog: catalog?.exercises, query }) as ExerciseSuggestion[], [library, catalog, query])
   return (<>
     <Field label="Search" value={query} onChangeText={setQuery} placeholder="Type to search your exercises and the database" autoCorrect={false} />
     {items.length === 0 ? <Text style={{ color: colors.mutedForeground }}>No exercises match. Use the Name field to type your own.</Text> : null}
@@ -31,7 +33,7 @@ function Suggestions({ library, onPick }: { library: any[]; onPick: (name: strin
 }
 
 /** "Pick from library…" for a workout or routine row: opens a sheet of your exercises (then the exercise database) with a photo beside each name. */
-export function ExercisePickerField({ label, library, onChange, placeholder = 'Pick from library…' }: { label: string; library: any[]; onChange: (name: string) => void; placeholder?: string }) {
+export function ExercisePickerField({ label, library, onChange, placeholder = 'Pick from library…' }: { label: string; library: RowOf<'exercises'>[]; onChange: (name: string) => void; placeholder?: string }) {
   const { colors, radius } = useTheme()
   const [open, setOpen] = useState(false)
   return (

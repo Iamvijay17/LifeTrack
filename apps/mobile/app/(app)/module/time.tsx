@@ -19,8 +19,10 @@ import { Button, Card, Field, Txt } from '../../../src/ui'
 import { EntrySheet } from '../../../src/features/time/EntrySheet'
 import { TimelineBar } from '../../../src/features/time/TimelineBar'
 import { clockAt, columnsOf, elapsedClock, hoursOf, mins } from '../../../src/features/time/format'
+import type { RowOf } from '../../../src/data/rows'
+import type { TimeDay } from '../../../src/lib/coreTypes'
 
-const NONE: any[] = []
+const NONE: never[] = []
 
 export default function TimeAudit() {
   const { colors } = useTheme()
@@ -32,35 +34,35 @@ export default function TimeAudit() {
   const entries = data.time_entries ?? NONE
   const categories = data.time_categories ?? NONE
   const [date, setDate] = useState(today)
-  const [sheet, setSheet] = useState<{ open: boolean; entry: any | null; range: { start_at: string; end_at: string } | null }>({ open: false, entry: null, range: null })
+  const [sheet, setSheet] = useState<{ open: boolean; entry: RowOf<'time_entries'> | null; range: { start_at: string; end_at: string } | null }>({ open: false, entry: null, range: null })
   const [pick, setPick] = useState('work')
   const [note, setNote] = useState('')
 
   const index = useMemo(() => categoryIndex(categories), [categories])
-  const byId = useMemo(() => new Map<string, any>(entries.map((e: any) => [e.id, e])), [entries])
+  const byId = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries])
   const running = useMemo(() => runningEntry(entries), [entries])
-  const day: any = useMemo(() => daySummary(entries, date, tz, index, { nowMs }), [entries, date, tz, index, nowMs])
+  const day = useMemo(() => daySummary(entries, date, tz, index, { nowMs }) as TimeDay, [entries, date, tz, index, nowMs])
   const isToday = date === today
   const none = !day.hasData
   const v = (x: number) => (none ? '—' : mins(x))
 
-  const optionsFor = (entry: any | null) => [
+  const optionsFor = (entry: RowOf<'time_entries'> | null) => [
     ...BUILTIN_CATEGORIES.map((c) => ({ value: c.key, label: c.label })),
-    ...categories.filter((c: any) => !c.archived || (entry && entryKey(entry) === `custom:${c.id}`)).map((c: any) => ({ value: `custom:${c.id}`, label: c.name })),
+    ...categories.filter((c) => !c.archived || (entry && entryKey(entry) === `custom:${c.id}`)).map((c) => ({ value: `custom:${c.id}`, label: c.name })),
   ]
   const [start, starting] = useAction(() => api.startTimer({ ...columnsOf(pick), note }))
-  const [stop, stopping] = useAction(async (e: any) => {
+  const [stop, stopping] = useAction(async (e: RowOf<'time_entries'>) => {
     const done = await api.stopTimer(e)
     if (done) { setNote(''); return }
   })
   const [remove] = useAction((id: string) => store.remove('time_entries', id))
-  const ask = async (e: any) => { if (await confirm('Delete this entry?', 'The time becomes "not logged". This cannot be undone.')) remove(e.id) }
+  const ask = async (e: RowOf<'time_entries'>) => { if (await confirm('Delete this entry?', 'The time becomes "not logged". This cannot be undone.')) remove(e.id) }
 
-  const week: any = useMemo(() => {
+  const week = useMemo(() => {
     const r = periodFor('week', today, settings.week_starts_on ?? 1)
     return rangeSummary(entries, r, tz, index, { nowMs, today })
   }, [entries, today, tz, index, nowMs, settings.week_starts_on])
-  const weekBars = week.rows.map((r: any) => ({ label: fmtDay(r.date, 'EEE'), value: r.hasData ? hoursOf(r.tracked) : null }))
+  const weekBars = week.rows.map((r) => ({ label: fmtDay(r.date, 'EEE'), value: r.hasData ? hoursOf(r.tracked) : null }))
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -69,7 +71,7 @@ export default function TimeAudit() {
         <DataGate loading={loading} error={error} onRetry={refetch}>
           <Card>
             {running ? (
-              <RunningTimer running={running} label={(index.get(entryKey(running)) as any)?.label ?? 'Other'} color={(index.get(entryKey(running)) as any)?.color} onStop={() => stop(running)} pending={stopping} />
+              <RunningTimer running={running} label={index.get(entryKey(running))?.label ?? 'Other'} color={index.get(entryKey(running))?.color} onStop={() => stop(running)} pending={stopping} />
             ) : (
               <View style={{ gap: 12 }}>
                 <Txt variant="heading">Start a timer</Txt>
@@ -99,7 +101,8 @@ export default function TimeAudit() {
                   <TimelineBar day={day} tz={tz} isToday={isToday} onEdit={(id) => setSheet({ open: true, entry: byId.get(id) ?? null, range: null })} />
                   {none ? <EmptyState icon="time-outline" title={isToday ? 'Nothing logged yet today' : 'Nothing was logged this day'} description="Start a timer, or add a block you already lived. Until you log it, this time is simply not logged." action={{ label: 'Add time', onPress: () => setSheet({ open: true, entry: null, range: null }) }} /> : (
                     <View testID="time-day-list">
-                      {day.segments.filter((s: any) => s.kind !== 'upcoming').map((s: any, i: number) => {
+                      {day.segments.map((s, i) => {
+                        if (s.kind === 'upcoming') return null
                         const from = clockAt(day.date, s.startMin, tz)
                         const to = s.kind === 'entry' && s.running ? 'now' : clockAt(day.date, s.endMin, tz)
                         if (s.kind === 'untracked') {
@@ -134,7 +137,7 @@ export default function TimeAudit() {
           {day.byCategory.length > 0 ? (
             <Card>
               <Txt variant="heading">Where the time went</Txt>
-              {day.byCategory.map((c: any) => (
+              {day.byCategory.map((c) => (
                 <View key={c.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 4 }}>
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.color }} />
                   <View style={{ flex: 1 }}><Txt>{c.label}</Txt></View>
@@ -154,7 +157,7 @@ export default function TimeAudit() {
                     <Badge tone="success">{mins(week.totals.productive)} productive</Badge>
                     <Badge>{week.trackedDays} of {week.days} days logged</Badge>
                   </View>
-                  <BarChart data={weekBars} unit=" h" summary={`Hours tracked this week: ${weekBars.map((b: any) => `${b.label} ${b.value ?? 'nothing logged'}`).join(', ')}`} />
+                  <BarChart data={weekBars} unit=" h" summary={`Hours tracked this week: ${weekBars.map((b) => `${b.label} ${b.value ?? 'nothing logged'}`).join(', ')}`} />
                   <Txt variant="small" muted>Average {mins(week.avgPerTrackedDay.tracked)} per logged day. Days with nothing logged are left empty, not shown as zero.</Txt>
                 </>
               ) : <Txt muted>Nothing logged this week yet. Averages only use days you logged something.</Txt>}
@@ -167,7 +170,7 @@ export default function TimeAudit() {
   )
 }
 
-function RunningTimer({ running, label, color, onStop, pending }: { running: any; label: string; color?: string; onStop: () => void; pending: boolean }) {
+function RunningTimer({ running, label, color, onStop, pending }: { running: RowOf<'time_entries'>; label: string; color?: string; onStop: () => void; pending: boolean }) {
   const { colors } = useTheme()
   const now = useNow(1000)
   return (

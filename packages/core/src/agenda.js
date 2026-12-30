@@ -11,11 +11,13 @@ const CLOSED_APPLICATION = ['selected', 'offer', 'rejected', 'withdrawn']
 const KIND_ORDER = ['event', 'task', 'habit', 'workout', 'reminder', 'revision', 'followup', 'bill']
 
 /**
- * @param d { tasks, habits, habitLogs, workouts, routines, interviews, applications, reminders, topics, recurringRules, events, exceptions }
- * @returns { timed, anytime, done, total, doneCount } where each item is
+ * `d`: { tasks, habits, habitLogs, workouts, routines, interviews, applications, reminders, topics, recurringRules, events, exceptions }
+ * Returns { timed, anytime, done, total, doneCount } where each item is
  *   { id, kind, title, time?, done, refId, source? } and `source` is the row to hand back to an action (tasks and habits can be completed from the list).
  * Calendar events are listed but are not work to finish, so `total` and `doneCount` leave them out.
  * Timed items (events, tasks with a time, interviews, reminders) form a rail ordered by time. Everything else sits under "anytime". Finished items sink into `done`.
+ * @param {any} d
+ * @param {{ today: string, tz: string, weekStartsOn?: number, workoutPlan?: any }} opts
  */
 export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }) {
   const timed = []

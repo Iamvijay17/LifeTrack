@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { ScrollView, View } from 'react-native'
+import { ScrollView } from 'react-native'
 import Svg, { Rect } from 'react-native-svg'
 import { addDays, fmtDay, startOfWeek } from '@lifetrack/utils'
 import { useTheme } from '../providers/ThemeProvider'

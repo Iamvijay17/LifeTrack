@@ -9,7 +9,7 @@ import { ActionSheet } from '../../ui/Sheet'
  * A list of exercises with every superset in a marked group. `children(exercise, index, superset)` draws one exercise and gives it a key.
  * `onSplit(index)`, in a form, adds the button that takes the group apart.
  */
-export function SupersetBlocks({ exercises, onSplit, children }: { exercises: any[]; onSplit?: (index: number) => void; children: (exercise: any, index: number, superset: number | null) => ReactElement }) {
+export function SupersetBlocks<E>({ exercises, onSplit, children }: { exercises: E[]; onSplit?: (index: number) => void; children: (exercise: E, index: number, superset: number | null) => ReactElement }) {
   const accent = useAccent()
   return <>{supersetBlocks(exercises).map(({ superset, items }) => {
     const drawn = items.map(({ exercise, index }) => children(exercise, index, superset))
@@ -27,7 +27,7 @@ export function SupersetBlocks({ exercises, onSplit, children }: { exercises: an
 }
 
 /** "Superset": pick the exercise to do together with this one; picking one of a group joins the group. Not there while there is nothing to join. */
-export function SupersetButton({ exercises, index, onJoin }: { exercises: any[]; index: number; onJoin: (index: number, other: number) => void }) {
+export function SupersetButton({ exercises, index, onJoin }: { exercises: object[]; index: number; onJoin: (index: number, other: number) => void }) {
   const [open, setOpen] = useState(false)
   const choices = supersetChoices(exercises, index)
   if (!choices.length) return null

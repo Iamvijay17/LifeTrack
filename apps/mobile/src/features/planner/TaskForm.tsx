@@ -8,15 +8,16 @@ import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 // A time of day (set in the calendar) needs a date, so clearing the date clears the time with it.
 const taskRow = (v: Parameters<typeof taskFormToPayload>[0]) => { const row = taskFormToPayload(v); return row.due_date ? row : { ...row, start_time: null, end_time: null } }
 
-export function TaskForm({ visible, task, defaultDate, onClose }: { visible: boolean; task: any | null; defaultDate: string; onClose: () => void }) {
+export function TaskForm({ visible, task, defaultDate, onClose }: { visible: boolean; task: RowOf<'tasks'> | null; defaultDate: string; onClose: () => void }) {
   const form = useZodForm(taskFormSchema, blankTask(defaultDate))
   const { values, errors, set, reset, validate, edit } = form
   // Not again when the day changes while it is open: that would clear what has been typed.
-  useEffect(() => { if (visible) reset(task ? taskToForm(task) : blankTask(defaultDate), task) }, [visible, task?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(task ? taskToForm(task) : blankTask(defaultDate), task) }, [visible, task?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
 
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()

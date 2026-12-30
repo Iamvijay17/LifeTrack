@@ -5,11 +5,15 @@ import { dateStrInTz, timeStrInTz } from '@lifetrack/utils'
 import {
   buttonValues, categoryIdFor, goalReached, loggedText, logOp, notificationContent, parseQuickAction, planAll, quickActions, quickLogsOf,
 } from '@lifetrack/core/quickLog'
+import type { QuickInput, QuickItem } from './types'
 
 export interface ActionDef { identifier: string; buttonTitle: string; options: { opensAppToForeground: boolean } }
 export interface QuickContent { title: string; body: string; data?: Record<string, unknown>; categoryIdentifier?: string }
 export interface DbError { message: string; code?: string; status?: number }
-export interface DbResult { data: any; error: DbError | null }
+export interface DbResult<T = unknown> { data: T | null; error: DbError | null }
+/** What log_water and add_water give back: the day's log, by itself or beside the new drink. */
+export type WaterAnswer = { entry?: object; water_ml?: number; health?: { water_ml?: number } }
+export type DrinkRow = { id: string; log_time: string | null; amount_ml: number }
 
 export interface QuickLogDeps {
   /** Schedule one reminder for a moment in time, under the given id (the same id again replaces it). */
@@ -22,10 +26,10 @@ export interface QuickLogDeps {
   storage: { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void>; removeItem(k: string): Promise<void> }
   /** Who is signed in on this phone, also when the sign-in has run out and cannot be renewed for want of a connection. Null when nobody is. */
   userId: () => Promise<string | null>
-  rpc: (fn: string, args: Record<string, unknown>) => Promise<DbResult>
+  rpc: (fn: string, args: Record<string, unknown>) => Promise<DbResult<WaterAnswer>>
   upsert: (table: string, row: Record<string, unknown>, onConflict: string) => Promise<DbResult>
   /** The drinks of a day: id, log_time and amount_ml. */
-  drinks: (date: string) => Promise<DbResult>
+  drinks: (date: string) => Promise<DbResult<DrinkRow[]>>
   /** true when the OS lets us show notifications; never prompts */
   canNotify: () => Promise<boolean>
   now?: () => number
@@ -33,14 +37,11 @@ export interface QuickLogDeps {
   sleep?: (ms: number) => Promise<void>
 }
 
-export interface SyncInput {
-  /** the user_settings row merged over defaults: timezone, water_goal_ml, habit_prefs.quick_logs, notification_prefs, notification_settings */
-  user: any
-  /** today's state, so a question already answered today is not asked again */
-  context: { waterMl: number; healthLog: any | null }
-  /** the water_logs rows, used for "your usual amounts" */
-  waterLogs: any[]
-}
+export type { QuickInput as SyncInput }
+/** A write that logs one answer: logOp(). */
+type LogOp =
+  | { kind: 'upsert'; table: string; row: Record<string, unknown>; onConflict: string }
+  | { kind: 'rpc'; fn: string; args: Record<string, unknown>; fallback?: { fn: string; args: Record<string, unknown> } }
 interface Slot { id: string; atMs: number; type: string }
 /** `user`: whose reminders these are. Missing in what an earlier version kept, as in Pending. */
 interface State { user?: string | null; tz: string; goalMl: number; sig: string; slots: Slot[] }
@@ -61,7 +62,10 @@ const missingFunction = (e: DbError) => e.code === 'PGRST202' || e.code === '428
 const retryable = (e: DbError) =>
   /network|fetch|timeout|timed out|offline|failed to connect/i.test(e.message) || [401, 408, 429, 502, 503, 504].includes(e.status ?? 0) || /^PGRST30[13]$/.test(e.code ?? '')
   || e.code === '42501' || /row-level security|permission denied|locked/i.test(e.message)
-const thrown = (e: any) => ({ ok: false as const, error: { message: String(e?.message ?? e), code: e?.code, status: e?.status } as DbError })
+const thrown = (e: unknown) => {
+  const { message = String(e), code, status } = (e ?? {}) as Partial<DbError>
+  return { ok: false as const, error: { message: String(message), code, status } satisfies DbError }
+}
 
 export function createQuickLogs(d: QuickLogDeps) {
   const now = d.now ?? Date.now
@@ -83,7 +87,7 @@ export function createQuickLogs(d: QuickLogDeps) {
   }
 
   /** The reminder content for one item, with the buttons it shows now. */
-  const prepare = (item: any, input: SyncInput, nowMs: number) => {
+  const prepare = (item: QuickItem, input: QuickInput, nowMs: number) => {
     const tz = input.user?.timezone || DEFAULT_TZ
     const goalMl = Number(input.user?.water_goal_ml) || 0
     const values: number[] = buttonValues(item, { waterLogs: input.waterLogs, today: dateStrInTz(nowMs, tz), goalMl, totalMl: input.context.waterMl })
@@ -92,15 +96,15 @@ export function createQuickLogs(d: QuickLogDeps) {
   }
 
   /** Makes the scheduled reminders match the list in the account, today's state and the history. Does nothing when nothing changed. */
-  const sync = (input: SyncInput) => serial(async () => {
+  const sync = (input: QuickInput) => serial(async () => {
     const nowMs = now()
     const tz = input.user?.timezone || DEFAULT_TZ
     const goalMl = Number(input.user?.water_goal_ml) || 0
-    const items: any[] = quickLogsOf(input.user)
+    const items = quickLogsOf(input.user) as QuickItem[]
     const plan: { itemId: string; type: string; atMs: number }[] = planAll({ nowMs, tz, user: input.user, items, context: { goalMl, ...input.context } })
     if (!plan.length || !(await d.canNotify())) { await cancelAll(); return 0 }
     const user = await d.userId()
-    const byId = new Map(items.map((i) => [i.id as string, prepare(i, input, nowMs)]))
+    const byId = new Map(items.map((i) => [i.id, prepare(i, input, nowMs)]))
     const sig = JSON.stringify([plan.map((p) => [p.itemId, p.atMs]), [...byId].map(([id, p]) => [id, p.content.title, p.category]), goalMl, tz, user])
     const old = await read<State | null>(STATE_KEY, null)
     if (old?.sig === sig && scheduledHere) return plan.length
@@ -117,7 +121,7 @@ export function createQuickLogs(d: QuickLogDeps) {
 
   /** Writes one answer. Water goes through `log_water` (falling back to the day's total on a database without it); the rest set a column of the day's health log. */
   const log = async (type: string, value: number, date: string, time: string): Promise<{ ok: true; totalMl: number | null } | { ok: false; error: DbError }> => {
-    const op: any = logOp(type, value, { date, time })
+    const op = logOp(type, value, { date, time }) as LogOp
     if (op.kind === 'upsert') {
       const r = await d.upsert(op.table, op.row, op.onConflict)
       return r.error ? { ok: false, error: r.error } : { ok: true, totalMl: null }
@@ -139,7 +143,7 @@ export function createQuickLogs(d: QuickLogDeps) {
     if (p.type !== 'water') return false
     const r = await d.drinks(p.date)
     if (r.error && retryable(r.error)) throw r.error
-    const drink = (r.data ?? []).find((w: any) => w.amount_ml === p.value && w.log_time?.slice(0, 5) === p.time && !taken.has(w.id))
+    const drink = (r.data ?? []).find((w) => w.amount_ml === p.value && w.log_time?.slice(0, 5) === p.time && !taken.has(w.id))
     if (drink) taken.add(drink.id)
     return !!drink
   }
@@ -247,7 +251,7 @@ export function createQuickLogs(d: QuickLogDeps) {
       await keep(user ? (await read<Pending[]>(PENDING_KEY, [])).filter((p) => !mine(p, user)) : [])
     }),
     /** A test reminder in a few seconds with the item's own question and buttons, so you can see them work. It is not one of the kept slots. */
-    async sendTest(item: any, input: SyncInput) {
+    async sendTest(item: QuickItem, input: QuickInput) {
       const p = prepare(item, input, now())
       await d.defineCategory(p.category, p.actions)
       const at = now() + 4000

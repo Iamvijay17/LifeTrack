@@ -1,9 +1,10 @@
 // Tells the person when a snooze ends, with the app closed too: one local notification per snoozed notification, planned on this phone. The server
 // (send-reminders) pushes a notification only when it is made, never when it comes back. Dependencies injected for tests; the device wiring is in ./index.ts.
 import { categoryEnabled, mayInterrupt, normalizePriority, notificationSettings, quietEndsAtMs, safeLink } from '@lifetrack/core/notifications'
+import type { Cols } from '../../data/rows'
 
-type Row = { id: string; [k: string]: any }
-export interface SnoozeInput { rows: Row[]; tz: string; prefs: Record<string, boolean>; notificationSettings: unknown }
+type Notice = Cols<'notifications', 'id' | 'kind' | 'title' | 'body' | 'link' | 'priority' | 'read_at' | 'snoozed_until' | 'dismissed_at'>
+export interface SnoozeInput { rows: Notice[]; tz: string; prefs: Record<string, boolean>; notificationSettings: unknown }
 export interface SnoozeAlert { id: string; atMs: number; title: string; body: string; data: Record<string, unknown> }
 export interface SnoozeAlertDeps {
   /** Schedule for a moment in time; the same id again replaces it. */

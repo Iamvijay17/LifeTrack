@@ -11,7 +11,7 @@ import { timeStrInTz, todayStr } from '@lifetrack/utils'
 import { api, queryClient, store } from '../../data/client'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { useTable } from '../../data/useTable'
-import { tableKey, type Row } from '../../data/queryStore'
+import { tableKey } from '../../data/queryStore'
 import { useNow } from '../../hooks/useNow'
 import { useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../providers/AuthProvider'
@@ -44,7 +44,7 @@ const markRead = (data: unknown) => {
 export function NotificationsBootstrap() {
   const router = useRouter()
   const { settings, row } = useSettings()
-  const { rows, loading, error } = useTable<Row & { read_at: string | null }>('notifications')
+  const { rows, loading, error } = useTable('notifications')
   const prefs = useRef(settings.notification_prefs)
   prefs.current = settings.notification_prefs
   useSettleSources()
@@ -121,7 +121,7 @@ export function NotificationsBootstrap() {
   // unique, so whichever is second makes no second copy.
   const latest = useRef(settings)
   latest.current = settings
-  const wantsHealth = !!row && (healthRecapPrefs(settings).on || Object.values(healthReminders(settings)).some((r: any) => r.on))
+  const wantsHealth = !!row && (healthRecapPrefs(settings).on || Object.values(healthReminders(settings)).some((r) => r.on))
   useEffect(() => {
     if (!wantsHealth) return
     const tried = new Set<string>()
@@ -132,11 +132,11 @@ export function NotificationsBootstrap() {
       try {
         await Promise.all([store.load('health_logs'), store.load('notifications'), store.load('water_logs').catch(() => {})]) // drinks are optional (migration 0009)
         const nowMs = Date.now()
-        const existing = new Set(store.peek('notifications').map((n: any) => n.dedupe_key))
+        const existing = new Set(store.peek('notifications').map((n) => n.dedupe_key))
         const ctx = { nowMs, tz: latest.current.timezone, user: latest.current }
         const data = { healthLogs: healthLogsWithDrinks(store.peek('health_logs'), store.peek('water_logs')) }
         const all = [...healthCandidates(data, ctx), ...healthRecapCandidates(data, ctx)]
-        for (const c of dueCandidates(all, nowMs, SOURCE_CLIENT_GRACE_MS) as any[]) {
+        for (const c of dueCandidates(all, nowMs, SOURCE_CLIENT_GRACE_MS)) {
           if (tried.has(c.key) || existing.has(c.key)) continue
           await api.raiseNotification({ key: c.key, kind: c.kind, title: c.title, body: c.body, link: c.link, priority: c.priority })
           tried.add(c.key)

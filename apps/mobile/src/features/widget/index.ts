@@ -18,9 +18,10 @@ export const widget = createWidgetService({
   userId: async () => {
     if (!authService) return null
     try { return (await authService.getSession())?.user?.id ?? null }
-    catch (e: any) {
+    catch (e) {
+      const { isNetwork, cause } = (e ?? {}) as { isNetwork?: boolean; cause?: { name?: string } }
       // A saved sign-in whose token could not be renewed for lack of a network is still a sign-in. A refused token is not.
-      if (e?.isNetwork || e?.cause?.name === 'AuthRetryableFetchError') throw e
+      if (isNetwork || cause?.name === 'AuthRetryableFetchError') throw e
       return null
     }
   },

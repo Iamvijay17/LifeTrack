@@ -7,18 +7,19 @@ import { DateField, TimeField } from '../../ui/controls'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { Button, Txt } from '../../ui'
 import type { NotificationSettings } from './settingsWriter'
+import type { Notice } from './actions'
 
 /** The shared snooze choices, each saying when it lands, and a date and time of your own. `n` is the notification to snooze, or null when closed. */
 export function SnoozeSheet({ n, tz, settings, when, onSnooze, onClose }: {
-  n: any | null; tz: string; settings: NotificationSettings; when: (ms: number, nowMs?: number) => string; onSnooze: (n: any, untilMs: number) => void; onClose: () => void
+  n: Notice | null; tz: string; settings: NotificationSettings; when: (ms: number, nowMs?: number) => string; onSnooze: (n: Notice, untilMs: number) => void; onClose: () => void
 }) {
   const { colors } = useTheme()
   const [own, setOwn] = useState<{ date: string; time: string } | null>(null)
   const [error, setError] = useState('')
   useEffect(() => { setOwn(null); setError('') }, [n?.id])
-  const options = (nowMs: number) => snoozeOptions(nowMs, tz, settings) as { id: string; label: string; at: number }[]
+  const options = (nowMs: number) => snoozeOptions(nowMs, tz, settings)
   // A failed save raises an alert, which iOS drops while the sheet is still closing.
-  const choose = (untilMs: number) => { onClose(); afterSheetClose(() => onSnooze(n, untilMs)) }
+  const choose = (untilMs: number) => { if (!n) return; onClose(); afterSheetClose(() => onSnooze(n, untilMs)) }
   const ownMs = own ? zonedToMs(own.date, own.time, tz) : NaN
   const now = Date.now()
   const edit = (patch: Partial<{ date: string; time: string }>) => { setOwn((o) => ({ ...o!, ...patch })); setError('') }

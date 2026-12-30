@@ -6,11 +6,13 @@ import { BarChart, LineChart } from '../../ui/charts'
 import { DataGate, StatTile } from '../../ui/controls'
 import { Card, Txt } from '../../ui'
 import { BarList, RangePicker, inWords } from './parts'
+import type { RowOf } from '../../data/rows'
+import type { Settings } from '../../hooks/useSettings'
 
 const notesText = (n: number) => `${n} note${n === 1 ? '' : 's'}`
 
 /** Writing habits: notes and journal over time, mood, and what the notes are about. `onCategory` and `onTag` open the matching notes. */
-export function NotesDashboard({ notes, today, settings, onCategory, onTag }: { notes: any[]; today: string; settings: any; onCategory: (c: string) => void; onTag: (t: string) => void }) {
+export function NotesDashboard({ notes, today, settings, onCategory, onTag }: { notes: RowOf<'notes'>[]; today: string; settings: Settings; onCategory: (c: string) => void; onTag: (t: string) => void }) {
   const { data, loading, error, refetch } = useTables('journal_entries')
   const journal = data.journal_entries
   const [days, setDays] = useState(30)

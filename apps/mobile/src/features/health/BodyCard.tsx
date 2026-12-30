@@ -8,18 +8,19 @@ import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { DateField, ProgressBar } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 /** Weight averages, BMI and progress to a target. One day's reading is noise, so the numbers shown are averages. */
-export function BodyCard({ logs, latestKg, today }: { logs: any[]; latestKg: number | null; today: string }) {
+export function BodyCard({ logs, latestKg, today }: { logs: RowOf<'health_logs'>[]; latestKg: number | null; today: string }) {
   const { colors } = useTheme()
   const { settings, save } = useSettings()
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState({ height_cm: '', target_weight_kg: '', target_date: '' })
   const [from, setFrom] = useState(settings) // what the form was filled with: only what differs from it is saved
-  const prefs: any = bodyPrefsOf(settings)
-  const trend: any = weightTrend(logs, today, { days: 30, weekStartsOn: settings.week_starts_on })
-  const bmi: any = bmiOf(latestKg, prefs.heightCm)
-  const goal: any = targetProgress(logs, prefs, today)
+  const prefs = bodyPrefsOf(settings)
+  const trend = weightTrend(logs, today, { days: 30, weekStartsOn: settings.week_starts_on })
+  const bmi = bmiOf(latestKg, prefs.heightCm)
+  const goal = targetProgress(logs, prefs, today)
   const [submit, saving] = useSheetSave(editing, () => setEditing(false), async () => {
     let habit_prefs
     try { habit_prefs = bodyPrefsPatch(from, form, latestKg) } catch (e) { Alert.alert('Check the values', (e as Error).message); return }
@@ -43,7 +44,7 @@ export function BodyCard({ logs, latestKg, today }: { logs: any[]; latestKg: num
       {goal ? (
         <View style={{ gap: 6, marginBottom: 8 }}>
           <Text style={{ color: colors.foreground, fontWeight: '500' }}>Target {goal.target} kg · {goal.reached ? 'reached' : `${goal.remaining} kg to go`}</Text>
-          {prefs.targetDate ? <Txt variant="small" muted>{goal.daysLeft >= 0 ? `${goal.daysLeft} day${goal.daysLeft === 1 ? '' : 's'} left` : `${fmtDay(prefs.targetDate, 'd MMM yyyy')} has passed`}</Txt> : null}
+          {goal.daysLeft != null ? <Txt variant="small" muted>{goal.daysLeft >= 0 ? `${goal.daysLeft} day${goal.daysLeft === 1 ? '' : 's'} left` : `${fmtDay(prefs.targetDate, 'd MMM yyyy')} has passed`}</Txt> : null}
           {goal.percent != null ? <ProgressBar value={goal.percent} label="Weight target progress" /> : null}
           <Txt variant="small" muted>{goal.percent != null ? `${goal.percent}% of the way from ${goal.start} kg. ` : ''}Based on your latest weigh-in; daily readings move with water and food.</Txt>
         </View>

@@ -13,27 +13,28 @@ import { confirm } from '../../ui/confirm'
 import { DateNav, TimeField } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 import { Facts } from './Facts'
+import type { RowOf } from '../../data/rows'
 
 /** Daily totals and goal history, the separate drinks of a day (edit or delete), and the time of day you drink. */
-export function WaterTab({ logs, today, goalMl }: { logs: any[]; today: string; goalMl: number }) {
+export function WaterTab({ logs, today, goalMl }: { logs: RowOf<'health_logs'>[]; today: string; goalMl: number }) {
   const { colors } = useTheme()
-  const { rows, error } = useTable<any>('water_logs')
+  const { rows, error } = useTable('water_logs')
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
-  const [editing, setEditing] = useState<any>(null)
+  const [editing, setEditing] = useState<RowOf<'water_logs'> | null>(null)
   const [form, setForm] = useState({ ml: '', time: '' })
-  const history: any = waterHistory(logs, { goalMl, today, days: 30 })
-  const chart = [...history.rows].reverse().map((r: any) => ({ label: fmtDay(r.date, 'd MMM'), value: r.ml }))
+  const history: { rows: { date: string; ml: number; met: boolean | null }[]; average: number | null; met: number | null } = waterHistory(logs, { goalMl, today, days: 30 })
+  const chart = [...history.rows].reverse().map((r) => ({ label: fmtDay(r.date, 'd MMM'), value: r.ml }))
   const entries = rows.filter((w) => w.log_date === day).sort((a, b) => String(b.log_time ?? '').localeCompare(String(a.log_time ?? '')))
   const total = logs.find((h) => h.log_date === day)?.water_ml ?? 0
-  const hours = waterByHour(rows, { from: addDays(today, -29), to: today }).filter((h: any) => h.ml > 0).map((h: any) => ({ label: h.label, value: h.ml }))
+  const hours = waterByHour(rows, { from: addDays(today, -29), to: today }).filter((h) => h.ml > 0).map((h) => ({ label: h.label, value: h.ml }))
   const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async () => {
     const ml = Number(form.ml)
     if (!Number.isInteger(ml) || ml < 1 || ml > 5000) { Alert.alert('Check the amount', 'Enter a whole number from 1 to 5000.'); return }
-    await api.editWaterLog(editing, ml, form.time || null)
+    await api.editWaterLog(editing!, ml, form.time || null)
     return true
   })
-  const [remove] = useAction((w: any) => api.removeWaterLog(w))
+  const [remove] = useAction((w: RowOf<'water_logs'>) => api.removeWaterLog(w))
   return (
     <View style={{ gap: 14 }}>
       <Card>

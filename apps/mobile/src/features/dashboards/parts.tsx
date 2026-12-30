@@ -11,7 +11,7 @@ export const RangePicker = ({ days, onDays }: { days: number; onDays: (d: number
 )
 
 /** "Mon 2, Tue 0": a series in words, for the chart's accessibility label. */
-export const inWords = (title: string, rows: any[], key: string) => `${title}: ${rows.filter((r) => r[key] != null).map((r) => `${r.label} ${r[key]}`).join(', ') || 'no data'}`
+export const inWords = <K extends string>(title: string, rows: ({ label: string } & Record<K, number | null>)[], key: K) => `${title}: ${rows.filter((r) => r[key] != null).map((r) => `${r.label} ${r[key]}`).join(', ') || 'no data'}`
 
 export type BarRow = { key?: string; name: string; text: string; parts: { value: number; soft?: boolean }[]; onPress?: () => void }
 

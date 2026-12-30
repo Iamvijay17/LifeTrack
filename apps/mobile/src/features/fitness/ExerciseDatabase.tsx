@@ -8,6 +8,7 @@ import { Sheet } from '../../ui/Sheet'
 import { Badge, Chip, SelectField } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
 import { type CatalogExercise, exerciseImageUrl, useExerciseCatalog } from './exerciseDb'
+import type { RowOf } from '../../data/rows'
 
 const PAGE = 24
 
@@ -26,9 +27,9 @@ export function ExerciseImage({ path, alt, label, width }: { path: string | null
   )
 }
 
-function Detail({ exercise: e, mine, onClose, source }: { exercise: CatalogExercise | null; mine: any; onClose: () => void; source: { source: string; url: string; license: string; licenseUrl: string } | null }) {
+function Detail({ exercise: e, mine, onClose, source }: { exercise: CatalogExercise | null; mine: RowOf<'exercises'>; onClose: () => void; source: { source: string; url: string; license: string; licenseUrl: string } | null }) {
   const { colors } = useTheme()
-  const [add, adding] = useAction(async () => { await store.insert('exercises', libraryRowFor(e as any)) })
+  const [add, adding] = useAction(async () => { await store.insert('exercises', libraryRowFor(e)) })
   if (!e) return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>
   const { start, end } = imagePair(e)
   const none = !start && !end
@@ -50,7 +51,7 @@ function Detail({ exercise: e, mine, onClose, source }: { exercise: CatalogExerc
 }
 
 /** Search and filter the whole exercise database; tap one for its start/end photos, instructions and an "Add" button. */
-export function ExerciseDatabase({ library }: { library: any[] }) {
+export function ExerciseDatabase({ library }: { library: RowOf<'exercises'>[] }) {
   const { colors } = useTheme()
   const { catalog, loading, error, retry } = useExerciseCatalog()
   const [f, setF] = useState({ query: '', category: '', equipment: '' })
@@ -58,9 +59,9 @@ export function ExerciseDatabase({ library }: { library: any[] }) {
   const [open, setOpen] = useState<CatalogExercise | null>(null)
   const set = (patch: Partial<typeof f>) => { setF((c) => ({ ...c, ...patch })); setLimit(PAGE) }
   const all = catalog?.exercises
-  const results = useMemo(() => (all ? (searchCatalog(all as any, f) as CatalogExercise[]) : []), [all, f])
-  const counts = useMemo(() => (all ? categoryCounts(all as any, f) : {}) as Record<string, number>, [all, f])
-  const equipment = useMemo(() => (all ? facetValues(all as any, 'equipment') : []), [all])
+  const results = useMemo(() => (all ? (searchCatalog(all, f) as CatalogExercise[]) : []), [all, f])
+  const counts = useMemo(() => (all ? categoryCounts(all, f) : {}) as Record<string, number>, [all, f])
+  const equipment = useMemo(() => (all ? facetValues(all, 'equipment') : []), [all])
 
   if (error === 'NO_WEB_URL') return <Txt muted>The exercise database loads from the LifeTrack web app. Set EXPO_PUBLIC_WEB_URL in this build to enable it.</Txt>
   if (loading) return <ActivityIndicator accessibilityLabel="Loading exercises" />
@@ -88,7 +89,7 @@ export function ExerciseDatabase({ library }: { library: any[] }) {
       ))}
       {results.length > limit ? <Button title={`Show ${Math.min(PAGE, results.length - limit)} more (${results.length - limit} hidden)`} variant="ghost" onPress={() => setLimit((n) => n + PAGE)} /> : null}
       <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Exercise data and photos from Free Exercise DB — Unlicense (public domain).</Text>
-      <Detail exercise={open} mine={open ? inLibrary(open as any, library) : null} source={catalog.meta} onClose={() => setOpen(null)} />
+      <Detail exercise={open} mine={open ? inLibrary(open, library) : null} source={catalog.meta} onClose={() => setOpen(null)} />
     </View>
   )
 }

@@ -27,6 +27,7 @@ import Routines from '../app/(app)/module/routines'
 import TimeAudit from '../app/(app)/module/time'
 import Settings from '../app/(app)/module/settings'
 import SignIn from '../app/(auth)/sign-in'
+import type { ComponentProps } from 'react'
 
 // Every screen, rendered for real through the same data path as the app: a shared realistic account, then a brand-new empty one.
 // These catch what a type check can't: a screen that throws as soon as it meets real rows, or no rows at all.
@@ -181,7 +182,9 @@ describe('LifeTabBar', () => {
     // expo-router passes the navigator's emitter and navigateToTab (no `navigation`), so the test mirrors exactly that.
     const emitter = { emit: jest.fn(() => ({ defaultPrevented: false })) }
     const navigateToTab = jest.fn()
-    await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><LifeTabBar state={{ index: 2, routes }} descriptors={descriptors} emitter={emitter} navigateToTab={navigateToTab} insets={{ top: 0, right: 0, bottom: 0, left: 0 }} /></ThemeProvider></SafeAreaProvider>)
+    // Only what the bar reads of the navigator's props.
+    const bar = { state: { index: 2, routes }, descriptors, emitter, navigateToTab, insets: { top: 0, right: 0, bottom: 0, left: 0 } } as unknown as ComponentProps<typeof LifeTabBar>
+    await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><LifeTabBar {...bar} /></ThemeProvider></SafeAreaProvider>)
     expect(screen.getByRole('tab', { name: 'habits' })).toBeSelected()
     await fireEvent.press(screen.getByRole('tab', { name: 'finance' }))
     expect(navigateToTab).toHaveBeenCalledWith('finance')
