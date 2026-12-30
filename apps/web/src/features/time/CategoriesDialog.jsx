@@ -8,6 +8,7 @@ import { useAction } from '@/hooks/useAction'
 import { useConfirm } from '@/components/shared/Confirm'
 import { archiveCategory, deleteCategory, saveCategory } from '@/services/timeAuditApi'
 import { BUILTIN_CATEGORIES, CUSTOM_COLORS } from '@lifetrack/core/timeAudit'
+import { plural } from '@/lib/format'
 
 const BLANK = { name: '', color: CUSTOM_COLORS[0], productive: false }
 
@@ -67,7 +68,7 @@ export function CategoriesDialog({ open, onOpenChange, categories, usage }) {
                 <span className="font-medium">{c.name}</span>
                 {c.productive && <Badge tone="primary">Productive</Badge>}
                 {c.archived && <Badge>Archived</Badge>}
-                <span className="text-xs text-muted-foreground">{usage.get(c.id) ?? 0} entries</span>
+                <span className="text-xs text-muted-foreground">{plural(usage.get(c.id) ?? 0, 'entry')}</span>
                 <span className="ml-auto flex gap-1">
                   <Button variant="ghost" size="icon-sm" aria-label={`Edit ${c.name}`} onClick={() => start(c)}>
                     <Pencil className="h-3.5 w-3.5" />

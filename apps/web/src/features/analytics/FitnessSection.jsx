@@ -32,7 +32,7 @@ export function FitnessSection({ fitness: f }) {
           >
             <BarChart data={f.chart}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}
               {tooltip()}
               <Bar dataKey="value" name="Workouts" fill={C.mod} radius={[5, 5, 2, 2]} />
@@ -48,7 +48,7 @@ export function FitnessSection({ fitness: f }) {
           >
             <LineChart data={f.weights}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: ['dataMin - 1', 'dataMax + 1'] })}
               {tooltip({ formatter: (v) => [`${v} kg`, 'Weight'] })}
               <Line type="monotone" dataKey="kg" stroke={C.mod} strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} />

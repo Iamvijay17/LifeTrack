@@ -14,6 +14,7 @@ import { useAction } from '@/hooks/useAction'
 import { fmtDay, monthStart } from '@/lib/dates'
 import { BUILT_IN_TEMPLATES, activeCards, calendarMarkers, historyEntries, rhythmText } from '@/domain/challenges'
 import { deleteRow } from '@/services/api'
+import { plural } from '@/lib/format'
 
 // ------------------------------------------------------------------------------------------------------------- analytics
 export function AnalyticsPanel({ analytics: a, cards, today }) {
@@ -114,7 +115,7 @@ export function AnalyticsPanel({ analytics: a, cards, today }) {
               ))
             )}
             <p className="pt-2 text-xs text-muted-foreground">
-              {a.checkins} check-ins on {a.activeDays} different days in total.
+              {plural(a.checkins, 'check-in')} on {plural(a.activeDays, 'different day')} in total.
             </p>
           </CardContent>
         </Card>
@@ -162,7 +163,7 @@ export function CalendarPanel({ challenges, checkins, habitLogs, today, onOpen }
             today={today}
             weekStartsOn={settings.week_starts_on}
             labelFor={(d) =>
-              byDay.get(d)?.length ? `${byDay.get(d).filter((k) => k.done).length} of ${byDay.get(d).length} challenges done` : ''
+              byDay.get(d)?.length ? `${byDay.get(d).filter((k) => k.done).length} of ${plural(byDay.get(d).length, 'challenge')} done` : ''
             }
             markFor={(d) => (
               <span className="mt-0.5 flex justify-center gap-0.5">

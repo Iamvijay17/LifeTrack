@@ -349,7 +349,7 @@ describe('WaterDialog', () => {
   it('shows progress and no Undo when there is nothing to take back', () => {
     mocks.rows = [H({ water_ml: 1500 })]
     open()
-    expect(screen.getByText(/1500 ml of 3000 ml today/)).toBeInTheDocument()
+    expect(screen.getByText(/1,500 ml of 3,000 ml today/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Undo last/ })).toBeNull()
   })
   it.each([
@@ -383,8 +383,8 @@ describe('HealthStats and HealthHistory', () => {
     )
     expect(screen.getByText('7h 30m')).toBeInTheDocument()
     expect(screen.getByText(/5 nights logged/)).toBeInTheDocument()
-    expect(screen.getByText('1000 ml')).toBeInTheDocument()
-    expect(screen.getByText('goal 3000 ml')).toBeInTheDocument()
+    expect(screen.getByText('1,000 ml')).toBeInTheDocument()
+    expect(screen.getByText('goal 3,000 ml')).toBeInTheDocument()
     expect(screen.getByText('-1.5 kg since first log')).toBeInTheDocument()
   })
   it('says what is missing instead of showing fake zeros for sleep and weight', () => {
@@ -408,7 +408,7 @@ describe('HealthStats and HealthHistory', () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()
     expect(logFacts(H({ sleep_minutes: null, water_ml: 0, steps: 0, energy_level: null, weight_kg: null }))).toEqual([])
-    expect(logFacts(H()).map((f) => f.text)).toEqual(['7h', '1000 ml', '4,000', '3/5', '80.5 kg'])
+    expect(logFacts(H()).map((f) => f.text)).toEqual(['7h', '1,000 ml', '4,000', '3/5', '80.5 kg'])
     render(<HealthHistory logs={[H()]} onSelect={onSelect} />)
     await user.click(screen.getByRole('button', { name: /Mon, 2 Nov/ }))
     expect(onSelect).toHaveBeenCalledWith(DAY)
@@ -494,6 +494,6 @@ describe('daily log water vs logged drinks', () => {
     mocks.rows = [H({ water_ml: 200 })]
     mocks.water = { rows: [{ id: 'w1', log_date: DAY, amount_ml: 750 }], error: null }
     render(<WaterDialog open onOpenChange={() => {}} date={DAY} />)
-    expect(screen.getByText('750 ml of 3000 ml today')).toBeInTheDocument()
+    expect(screen.getByText('750 ml of 3,000 ml today')).toBeInTheDocument()
   })
 })

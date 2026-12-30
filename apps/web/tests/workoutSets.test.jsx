@@ -320,7 +320,7 @@ describe('supersets in routines', () => {
 describe('history and reports', () => {
   it('the history leaves warm-ups out of the numbers, names the types and shows the superset', async () => {
     render(<HistoryTab history={[workout]} logsByWorkout={new Map([['w1', stored]])} today={TODAY} weekStartsOn={1} onEdit={() => {}} />)
-    expect(screen.getByText(/50 min · 4 sets \+ 1 warm-up · 1,440 kg/)).toBeInTheDocument() // 600 + 320 + 400 + 120
+    expect(screen.getByText(/50m · 4 sets \+ 1 warm-up · 1,440 kg/)).toBeInTheDocument() // 600 + 320 + 400 + 120
     await user.click(screen.getByRole('button', { name: /Push/ }))
     const group = within(screen.getByRole('group', { name: 'Superset' }))
     expect(group.getByText('15×100kg (warm-up), 10×60kg, 8×40kg (drop set)')).toBeInTheDocument()

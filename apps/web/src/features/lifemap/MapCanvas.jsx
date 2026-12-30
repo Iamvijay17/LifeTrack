@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check } from 'lucide-react'
 import { NODE_H, NODE_W } from '@/domain/lifeMap'
 import { sound } from '@/lib/interaction/SoundManager'
@@ -6,7 +6,16 @@ import { cn } from '@/lib/utils'
 import { KIND_STYLE, badgePath, kindColor } from './kinds'
 import { MAX_K, MIN_K } from './useViewport'
 
-const SHORT = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
+// SVG text cannot end in "…" by itself: it is measured in the app's font, or cut by the number of letters where nothing can measure.
+const ruler = typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d')
+const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
+function fit(s, font, room, letters) {
+  if (!ruler) return cut(s, letters)
+  ruler.font = `${font} "Inter Variable", Inter, system-ui, sans-serif`
+  let n = Math.min(s.length, 60)
+  while (n > 2 && ruler.measureText(cut(s, n)).width > room) n--
+  return cut(s, n)
+}
 const edgePath = (a, b) => {
   const x1 = a.x + NODE_W
   const y1 = a.y + NODE_H / 2
@@ -24,6 +33,8 @@ const Node = memo(function Node({ n, x, y, selected, dim, related, matched, zoom
   const path = badgePath(style.shape)
   const done = n.status === 'done'
   const detailed = zoom >= 0.5
+  const title = useMemo(() => fit(n.title, '500 12px', NODE_W - (done ? 70 : 56), 20), [n.title, done]) // the tick has its own corner
+  const detail = useMemo(() => fit(n.detail, '400 10px', NODE_W - 56, 26), [n.detail])
   const label = `${style.label}: ${n.title}. ${n.detail}${n.category ? `. ${n.category}` : ''}${done ? '. Complete' : ''}`
   return (
     <g
@@ -78,12 +89,12 @@ const Node = memo(function Node({ n, x, y, selected, dim, related, matched, zoom
         <Icon x={7.5} y={7.5} width={13} height={13} color={color} strokeWidth={2.2} aria-hidden />
       </g>
       <text x={46} y={detailed ? 24 : 33} className="fill-foreground text-[12px] font-medium" style={{ pointerEvents: 'none' }}>
-        {SHORT(n.title, 21)}
+        {title}
       </text>
       {detailed && (
         <>
           <text x={46} y={38} className="fill-muted-foreground text-[10px]" style={{ pointerEvents: 'none' }}>
-            {SHORT(n.detail, 26)}
+            {detail}
           </text>
           <rect x={46} y={46} width={NODE_W - 62} height={3} rx={1.5} className="fill-muted" />
           <rect

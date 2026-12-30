@@ -1,6 +1,6 @@
 import { Children, Fragment, forwardRef, isValidElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
-import { fmtDay, fmtTimeOfDay, getDisplayPrefs } from '@lifetrack/utils'
+import { fmtDay, fmtTimeOfDay, uses12Hour } from '@lifetrack/utils'
 import { cn } from '@/lib/utils'
 import { useSettings } from '@/hooks/useSettings'
 import { Popup, usePopup } from './popup'
@@ -356,8 +356,8 @@ export const TimePicker = forwardRef(function TimePicker(
   const has = /^\d{2}:\d{2}/.test(current)
   const [h, m] = has ? [current.slice(0, 2), current.slice(3, 5)] : ['09', '00']
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
-  // Values stay 24-hour; only the hour's wording follows the person's 12-hour choice.
-  const hourLabel = (v) => (getDisplayPrefs().time === '12h' ? `${v % 12 || 12} ${v < 12 ? 'AM' : 'PM'}` : v)
+  // Values stay 24-hour; only the hour's wording follows the person's clock.
+  const hourLabel = (v) => (uses12Hour() ? `${v % 12 || 12} ${v < 12 ? 'AM' : 'PM'}` : v)
   const col = (label, items, now, set, text = (v) => v) => (
     <div role="listbox" aria-label={label} className="max-h-48 flex-1 overflow-y-auto">
       {items.map((v) => (

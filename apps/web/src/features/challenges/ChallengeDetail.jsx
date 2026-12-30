@@ -7,7 +7,7 @@ import { useConfirm } from '@/components/shared/Confirm'
 import { usePrompt } from '@/components/shared/Prompt'
 import { useSettings } from '@/hooks/useSettings'
 import { useAction } from '@/hooks/useAction'
-import { addMonths, fmtDay, monthStart } from '@/lib/dates'
+import { addMonths, fmtDay, formatNumber, monthStart } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
 import { rhythmText, progressText, monthCells, totalForecast, templateFromChallenge, isClosed, checkinProblem } from '@/domain/challenges'
@@ -204,7 +204,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
               <>
                 Aim for about{' '}
                 <strong className="tabular-nums">
-                  {forecast.perDay.toLocaleString()}
+                  {formatNumber(forecast.perDay)}
                   {c.unit ? ` ${c.unit}` : ''}
                 </strong>{' '}
                 a day to finish on time.{' '}
@@ -274,7 +274,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
                       {fmtDay(k.checkin_date, 'EEE d MMM')}
                       {(c.kind === 'total' || c.target > 1) && (
                         <span className="ml-2 tabular-nums text-muted-foreground">
-                          {k.amount.toLocaleString()}
+                          {formatNumber(k.amount)}
                           {c.unit ? ` ${c.unit}` : ''}
                         </span>
                       )}

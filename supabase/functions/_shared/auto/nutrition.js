@@ -2,7 +2,7 @@
 // Food & nutrition logic shared by web and mobile: nutrition arithmetic, the food catalogue (starter list + the user's own foods),
 // search, day/week/month summaries, goals, water and "which days are missing". Pure functions only: no React, no Supabase.
 // Dates are 'yyyy-MM-dd' strings in the user's own timezone (chosen by the caller), exactly like every other module.
-import { addDays, compareNames, compareText, eachDay, endOfWeek, fmtDay, formatNumber, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
+import { addDays, compareNames, compareText, eachDay, endOfWeek, fmtDay, fmtMl, formatNumber, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
 
 export const MEALS = [
   { id: 'breakfast', label: 'Breakfast', hint: 'Morning' },
@@ -571,9 +571,9 @@ export const formWithDrinks = (form, drinksMl) => (drinksMl > num(form.water_ml)
 /** Throws, with the way to fix it, when a daily log would say less water than the day's drinks. */
 export function assertWaterCoversDrinks(waterMl, drinksMl) {
   if (num(waterMl) < drinksMl)
-    throw new Error(`${drinksMl} ml of this day's water comes from drinks you logged, so the total can't be lower. To lower it, edit or delete those drinks in the Water tab.`)
+    throw new Error(`${fmtMl(drinksMl)} of this day's water comes from drinks you logged, so the total can't be lower. To lower it, edit or delete those drinks in the Water tab.`)
 }
-export const drinksStayNote = (drinksMl) => `The ${drinksMl} ml from logged drinks stays. To remove it, delete those drinks in the Water tab.`
+export const drinksStayNote = (drinksMl) => `The ${fmtMl(drinksMl)} from logged drinks stays. To remove it, delete those drinks in the Water tab.`
 
 export const isValidWaterAmount = (n) => Number.isFinite(n) && Number.isInteger(n) && n >= 1 && n <= MAX_WATER_ML
 
@@ -715,4 +715,4 @@ export function calendarTotals(logs, from, to) {
 // -------------------------------------------------------------------- formatting
 export const fmtKcal = (n) => `${formatNumber(Math.round(num(n)))} kcal`
 export const fmtGrams = (n) => `${formatNumber(round(n), { maximumFractionDigits: 1 })} g`
-export const fmtMl = (n) => `${formatNumber(Math.round(num(n)))} ml`
+export { fmtMl }

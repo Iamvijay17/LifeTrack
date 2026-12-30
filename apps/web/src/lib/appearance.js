@@ -29,8 +29,8 @@ export const DATE_FORMATS = [
   { value: 'mdy', label: '12/31/2026' },
   { value: 'ymd', label: '2026-12-31' },
 ]
+/** 'auto' is stored until one is chosen: the 12-hour clock. */
 export const TIME_FORMATS = [
-  { value: 'auto', label: 'Default' },
   { value: '12h', label: '12-hour' },
   { value: '24h', label: '24-hour' },
 ]
@@ -72,7 +72,7 @@ export function normalizeAppearance(raw) {
     density: oneOf(DENSITIES, r.density, 'comfortable'),
     motion: oneOf(MOTIONS, r.motion, 'system'),
     date_format: oneOf(DATE_FORMATS, r.date_format, 'auto'),
-    time_format: oneOf(TIME_FORMATS, r.time_format, 'auto'),
+    time_format: oneOf(TIME_FORMATS, r.time_format, DEFAULT_APPEARANCE.time_format),
     sidebar: {
       collapsed: sb.collapsed === true,
       order: paths(sb.order),

@@ -38,7 +38,7 @@ describe('sets saved before set types', () => {
   // What the code printed for these rows before set types existed.
   const BEFORE = {
     volume: [1820, 950],
-    meta: ['Mon, 14 Dec · 50 min · 4 sets · 1,820 kg', 'Mon, 21 Dec · 55 min · 4 sets · 950 kg · cardio 10 min'],
+    meta: ['Mon, 14 Dec · 50m · 4 sets · 1,820 kg', 'Mon, 21 Dec · 55m · 4 sets · 950 kg · cardio 10m'],
     phoneWeek: [950, 1820, 950],
     webWeek: [950, 1820, 950],
     records: [
@@ -93,7 +93,7 @@ describe('set types', () => {
     expect(setCountText([row('w', 'A', 0, 1, 5, 20, W), row('w', 'A', 0, 2, 5, 30, W)])).toBe('2 warm-ups')
     expect(setCountText([row('w', 'A', 0, 1, 5, 20)])).toBe('1 set')
     expect(setCountText([])).toBe('')
-    expect(workoutMeta(workouts[0], logs.slice(0, 4))).toBe('Mon, 14 Dec · 50 min · 3 sets + 1 warm-up · 940 kg')
+    expect(workoutMeta(workouts[0], logs.slice(0, 4))).toBe('Mon, 14 Dec · 50m · 3 sets + 1 warm-up · 940 kg')
   })
   it('the history names the type in words', () => {
     expect(summarizeSets(logs.slice(0, 4))[0].text).toBe('20×90kg (warm-up), 5×60kg, 8×50kg (drop set), 4×60kg (to failure)')

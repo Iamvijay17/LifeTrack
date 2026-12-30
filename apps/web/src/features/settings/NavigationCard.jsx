@@ -40,7 +40,7 @@ export function NavigationCard() {
                       <span className="lt-icon-tile h-7 w-7 rounded-md">
                         <Icon className="h-[15px] w-[15px]" aria-hidden />
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm">{n.label}</span>
+                      <span className="min-w-0 flex-1 text-sm leading-tight">{n.label}</span>
                       <button
                         type="button"
                         className={iconBtn}

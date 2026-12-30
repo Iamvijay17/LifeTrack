@@ -68,7 +68,7 @@ describe('reading wall-clock parts back', () => {
 
 describe('clock formatting', () => {
   it('24-hour and 12-hour', () => {
-    expect(fmtClock(9 * 60 + 5)).toBe('09:05')
+    expect(fmtClock(9 * 60 + 5, false)).toBe('09:05')
     expect(fmtClock(0, true)).toBe('12:00 AM')
     expect(fmtClock(12 * 60 + 30, true)).toBe('12:30 PM')
     expect(fmtClock(23 * 60 + 59, true)).toBe('11:59 PM')

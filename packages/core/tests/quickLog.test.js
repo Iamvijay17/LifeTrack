@@ -149,9 +149,9 @@ describe('editing the buttons', () => {
     expect(removeItem(list, 'wtr001').map((i) => i.id)).toEqual(['bbbb22'])
   })
   it('describes an item in one line', () => {
-    expect(summary(water())).toBe('Every 60 min, 09:00 to 21:00 · +250 ml, +500 ml')
-    expect(summary(water({ days: [1, 2], auto: true }))).toBe('Every 60 min, 09:00 to 21:00 · Mon Tue · your usual amounts')
-    expect(summary({ ...defaultQuickLog('sleep', 'slp001') })).toBe('08:00 · 6.5 h, 7.5 h')
+    expect(summary(water())).toBe('Every 60 min, 9:00 AM to 9:00 PM · +250 ml, +500 ml')
+    expect(summary(water({ days: [1, 2], auto: true }))).toBe('Every 60 min, 9:00 AM to 9:00 PM · Mon Tue · your usual amounts')
+    expect(summary({ ...defaultQuickLog('sleep', 'slp001') })).toBe('8:00 AM · 6.5 h, 7.5 h')
   })
 })
 

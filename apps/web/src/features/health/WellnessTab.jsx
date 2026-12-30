@@ -138,7 +138,7 @@ export function WellnessTab({ logs, today, settings }) {
                   summary={seriesSummary(f.label, series, f.key)}
                 >
                   <LineChart data={series}>
-                    {xAxis({ dataKey: 'label', minTickGap: 16 })}
+                    {xAxis({ dataKey: 'label' })}
                     {yAxis({ domain: [1, 5], ticks: [1, 3, 5] })}
                     {tooltip({ formatter: (v) => [`${v} / 5`, f.label] })}
                     <Line type="monotone" dataKey={f.key} stroke={colour(i)} strokeWidth={2} dot={{ r: 2.5 }} connectNulls />

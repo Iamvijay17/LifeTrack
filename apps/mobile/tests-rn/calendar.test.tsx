@@ -223,7 +223,7 @@ describe('the home agenda', () => {
     mockTables.calendar_events = [event(DAILY)]
     mockTables.tasks = [task(), task({ id: 't2', title: 'Call', status: 'done', completed_at: '2026-12-23T04:00:00Z' })]
     await show(Dashboard)
-    const row = await screen.findByRole('link', { name: 'Event: Standup, 09:00' }, { timeout: 8000 })
+    const row = await screen.findByRole('link', { name: 'Event: Standup, 9:00 AM' }, { timeout: 8000 })
     expect(screen.getByText('1 of 2 done')).toBeTruthy()
     expect(within(row).getByText('Standup')).toBeTruthy()
     await press(row)

@@ -514,7 +514,7 @@ describe('HistoryTab', () => {
   it('summarises a workout and expands to its sets', async () => {
     const user = userEvent.setup()
     render(<HistoryTab today={TODAY} weekStartsOn={1} history={workouts} logsByWorkout={logs} onEdit={() => {}} />)
-    expect(screen.getByText(/50 min · 2 sets · 1,000 kg/)).toBeInTheDocument()
+    expect(screen.getByText(/50m · 2 sets · 1,000 kg/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Legs/ }))
     expect(screen.getByText('5×100kg, 5×100kg')).toBeInTheDocument()
   })

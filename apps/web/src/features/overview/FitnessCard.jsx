@@ -39,11 +39,7 @@ export function FitnessCard({ snap, className }) {
             value={snap.steps == null ? null : snap.steps.toLocaleString('en-IN')}
             sub={snap.stepsGoal ? `goal ${snap.stepsGoal.toLocaleString('en-IN')}` : undefined}
           />
-          <Fact
-            label="Calories eaten"
-            value={snap.calories == null ? null : `${snap.calories.toLocaleString('en-IN')} kcal`}
-            className="col-span-2 [@container(min-width:28rem)]:col-span-1"
-          />
+          <Fact label="Calories eaten" value={snap.calories == null ? null : `${snap.calories.toLocaleString('en-IN')} kcal`} />
         </FactGrid>
         <div>
           <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">

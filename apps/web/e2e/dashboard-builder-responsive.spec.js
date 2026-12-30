@@ -52,7 +52,7 @@ test.describe('dashboard builder on small screens', () => {
     await expect(grid(page).locator('[data-widget="quick"]').getByText('Job application')).toBeAttached()
     const sizes = () =>
       grid(page)
-        .locator('[data-widget] .overflow-y-auto.overscroll-contain')
+        .locator('[data-widget] .overflow-y-auto.overscroll-contain:not(.lt-more)')
         .evaluateAll((els) =>
           els.map((e) => ({
             card: e.closest('[data-widget]').dataset.widget,

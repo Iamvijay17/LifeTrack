@@ -41,12 +41,12 @@ export function WaterCard({ day, goal, date, nowTime, isToday }: { day: WaterDay
           <Button title="Add" disabled={busy || !isValidWaterAmount(n)} onPress={addCustom} />
         </View>
       ) : null}
-      {last ? <Button title={`Undo last (${last.amount_ml} ml)`} variant="ghost" disabled={busy} onPress={() => remove(last)} /> : null}
+      {last ? <Button title={`Undo last (${fmtMl(last.amount_ml)})`} variant="ghost" disabled={busy} onPress={() => remove(last)} /> : null}
       {[...day.entries].reverse().slice(0, 5).map((w) => (
         <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
           <Text style={{ color: colors.mutedForeground }}>{fmtTimeOfDay(w.log_time) || '—'}</Text>
-          <Text style={{ color: colors.foreground }}>{w.amount_ml} ml</Text>
-          <Text accessibilityRole="button" accessibilityLabel={`Delete ${w.amount_ml} ml entry`} onPress={async () => { if (await confirm('Delete this water entry?', `${w.amount_ml} ml will come off the day's total.`)) remove(w) }} style={{ color: colors.danger, padding: 10 }}>Delete</Text>
+          <Text style={{ color: colors.foreground }}>{fmtMl(w.amount_ml)}</Text>
+          <Text accessibilityRole="button" accessibilityLabel={`Delete ${fmtMl(w.amount_ml)} entry`} onPress={async () => { if (await confirm('Delete this water entry?', `${fmtMl(w.amount_ml)} will come off the day's total.`)) remove(w) }} style={{ color: colors.danger, padding: 10 }}>Delete</Text>
         </View>
       ))}
       {day.other > 0 ? <Txt variant="small" muted>+ {fmtMl(day.other)} logged in Sleep &amp; Health</Txt> : null}

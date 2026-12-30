@@ -7,9 +7,10 @@ import { SETTINGS, TABLES, TODAY, toInput } from './fixtures/dataset'
 const event = (id, starts_at, ends_at, o = {}) => ({ id, title: id, all_day: false, starts_at, ends_at, timezone: 'Asia/Kolkata', rrule: null, category: 'personal', ...o })
 
 describe('settings and ranges', () => {
-  it('fills the defaults and takes the week start and timezone from the app', () => {
+  it('fills the defaults and takes the clock, the week start and the timezone from the app', () => {
     expect(calendarPrefs({ timezone: 'UTC', week_starts_on: 0, calendar_prefs: { time_format: '24h' } })).toMatchObject({ time_format: '24h', default_duration: 60, week_starts_on: 0, timezone: 'UTC' })
-    expect(calendarPrefs({ timezone: 'UTC', week_starts_on: '1' }).week_starts_on).toBe(1)
+    expect(calendarPrefs({ timezone: 'UTC', week_starts_on: '1' })).toMatchObject({ week_starts_on: 1, time_format: '12h' })
+    expect(calendarPrefs({ timezone: 'UTC', appearance_prefs: { time_format: '24h' } }).time_format).toBe('24h')
   })
   it('a month is whole weeks from the chosen week start', () => {
     expect(viewRange('month', '2026-12-01', 1)).toMatchObject({ from: '2026-11-30', to: '2027-01-03' })

@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { fmtDay } from '@/lib/dates'
+import { fmtDay, fmtDuration, formatNumber } from '@/lib/dates'
 
 const HEADERS = ['Date', 'Score', 'Tasks', 'Study', 'Focus', 'Workout', 'Habits', 'Sleep', 'Spent', 'Calories']
 
@@ -30,13 +30,13 @@ export function DailyActivityTable({ daily, money }) {
                   <td className="tabular-nums">
                     {d.tasksDone}/{d.tasksPlanned}
                   </td>
-                  <td className="tabular-nums">{d.studyMinutes}m</td>
-                  <td className="tabular-nums">{d.focusMinutes}m</td>
+                  <td className="tabular-nums">{fmtDuration(d.studyMinutes)}</td>
+                  <td className="tabular-nums">{fmtDuration(d.focusMinutes)}</td>
                   <td>{d.workout ? '✓' : '—'}</td>
                   <td className="tabular-nums">{d.habitsDone}</td>
-                  <td className="tabular-nums">{d.sleepHours ?? '—'}</td>
+                  <td className="tabular-nums">{fmtDuration(d.sleepMinutes)}</td>
                   <td className="tabular-nums">{money(d.spentPaise)}</td>
-                  <td className="tabular-nums">{d.kcal == null ? '—' : Math.round(d.kcal).toLocaleString('en-IN')}</td>
+                  <td className="tabular-nums">{d.kcal == null ? '—' : formatNumber(Math.round(d.kcal))}</td>
                 </tr>
               ))}
             </tbody>

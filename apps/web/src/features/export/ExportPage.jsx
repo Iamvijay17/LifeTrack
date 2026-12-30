@@ -40,6 +40,8 @@ export default function ExportPage() {
         </StaggerItem>
         <StaggerItem>
           <CsvCard />
+        </StaggerItem>
+        <StaggerItem>
           <ImportCsvCard />
         </StaggerItem>
         <StaggerItem>

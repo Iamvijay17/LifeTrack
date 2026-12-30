@@ -79,7 +79,7 @@ describe('overlaps', () => {
     await save('09:00', '10:00')
     const err = await save('09:30', '11:00').catch((e) => e)
     expect(err.code).toBe('23P01')
-    expect(err.message).toMatch(/already logged as Work \(09:00 to 10:00\)/)
+    expect(err.message).toMatch(/already logged as Work \(9:00 AM to 10:00 AM\)/)
     expect(err.overlaps).toHaveLength(1)
     expect(err.fit).toEqual({ start_at: new Date(T('10:00')).toISOString(), end_at: new Date(T('11:00')).toISOString() })
     expect(dump('time_entries')).toHaveLength(1)
@@ -146,7 +146,7 @@ describe('the timer', () => {
     await startAt('09:00')
     const err = await api.saveTimeEntry(null, block('10:00', '10:30', { category: 'personal' }), { nowMs: NOW, tz: TZ }).catch((e) => e)
     expect(err.code).toBe('23P01')
-    expect(err.message).toMatch(/Work \(09:00 to now\)/)
+    expect(err.message).toMatch(/Work \(9:00 AM to now\)/)
   })
   it('removes a timer stopped in the same instant instead of saving an empty block', async () => {
     const r = await startAt('09:00')

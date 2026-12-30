@@ -15,7 +15,7 @@ import { Chart, C, grid, tooltip, xAxis, yAxis, seriesSummary, G } from '@/compo
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/form'
 import { Segmented } from '@/components/ui/misc'
-import { fmtDay, fmtDuration } from '@/lib/dates'
+import { fmtDay, fmtDuration, fmtMl } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { SleepFacts } from './SleepFacts'
 
@@ -92,7 +92,7 @@ export function HealthCharts({ logs, workouts, today, weekStartsOn, waterGoal, s
   const per = bucket === 'day' ? null : BUCKET_NOTE[bucket]
   const note = (m, text) => (summary[m].average == null ? per : `avg ${text(summary[m].average)}${per ? ' · weekly or monthly' : ''}`)
   const count = (key) => weightRows.filter((r) => r[key] != null).length
-  const x = xAxis({ dataKey: 'label', minTickGap: 12 })
+  const x = xAxis({ dataKey: 'label' })
 
   return (
     <div className="space-y-4 lg:col-span-3">
@@ -155,7 +155,7 @@ export function HealthCharts({ logs, workouts, today, weekStartsOn, waterGoal, s
         >
           <LineChart data={rows}>
             {x}
-            {yAxis({ domain: [1, 5], ticks: [1, 2, 3, 4, 5] })}
+            {yAxis({ domain: [1, 5], ticks: [1, 2, 3, 4, 5], interval: 0 })}
             {tooltip({ formatter: (v) => [`${v} / 5`, 'Quality'] })}
             <Line type="monotone" dataKey="quality" stroke={C.mod} strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
           </LineChart>
@@ -163,7 +163,7 @@ export function HealthCharts({ logs, workouts, today, weekStartsOn, waterGoal, s
         <QualityComparison summary={quality} />
       </MetricCard>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <MetricCard title="Water (ml)" note={note('water', (v) => `${v} ml`)}>
+        <MetricCard title="Water (ml)" note={note('water', fmtMl)}>
           <Chart
             height={150}
             empty={rows.every((r) => r.water == null)}
@@ -172,7 +172,7 @@ export function HealthCharts({ logs, workouts, today, weekStartsOn, waterGoal, s
           >
             <BarChart data={rows}>
               {x}
-              {tooltip({ formatter: (v) => [`${v} ml`, 'Water'] })}
+              {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
               {waterGoal > 0 && <ReferenceLine y={waterGoal} stroke={C.success} strokeDasharray="4 4" />}
               <Bar dataKey="water" fill={G.mod} radius={[6, 6, 2, 2]} />
             </BarChart>
@@ -202,7 +202,7 @@ export function HealthCharts({ logs, workouts, today, weekStartsOn, waterGoal, s
           >
             <LineChart data={rows}>
               {x}
-              {yAxis({ domain: [1, 5], ticks: [1, 2, 3, 4, 5] })}
+              {yAxis({ domain: [1, 5], ticks: [1, 2, 3, 4, 5], interval: 0 })}
               {tooltip({ formatter: (v) => [`${v} / 5`, 'Energy'] })}
               <Line type="monotone" dataKey="energy" stroke={C.mod} strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />
             </LineChart>

@@ -31,7 +31,8 @@ export async function pickTime(user, trigger, value) {
   await user.click(trigger)
   const pop = await screen.findByRole('dialog', { name: 'Choose time' })
   const [h, m] = value.split(':')
-  await user.click(within(within(pop).getByRole('listbox', { name: 'Hour' })).getByRole('option', { name: h }))
+  const hour = `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`
+  await user.click(within(within(pop).getByRole('listbox', { name: 'Hour' })).getByRole('option', { name: hour }))
   await user.click(within(within(pop).getByRole('listbox', { name: 'Minute' })).getByRole('option', { name: m }))
   await user.click(within(pop).getByRole('button', { name: 'Done' }))
 }

@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
-import { fmtDay, fmtDuration, fmtTimeOfDay, formatMoney } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, formatMoney } from '@lifetrack/utils'
 import { QUICK_KINDS, WIDGETS, WIDGETS_NEEDING_DATA, dashboardData, isBrandNew, isWidgetOn, relTime, widgetOrder } from '@lifetrack/core/dashboard'
 import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
@@ -242,7 +242,7 @@ function Dashboard() {
                   <Ionicons name={UPCOMING_ICON[u.kind]} size={18} color={u.overdue ? colors.danger : colors.mutedForeground} />
                   <Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{u.title}</Text>
                   {u.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{signFor(u.txnType)}{money(u.amount_paise)}</Text> : null}
-                  <Text style={{ color: u.overdue ? colors.danger : colors.mutedForeground, fontSize: 13 }}>{dueLabel({ ...u, time: fmtTimeOfDay(u.time) }, today, (x: string) => fmtDay(x, 'd MMM'))}</Text>
+                  <Text style={{ color: u.overdue ? colors.danger : colors.mutedForeground, fontSize: 13 }}>{dueLabel(u, today, (x: string) => fmtDay(x, 'd MMM'))}</Text>
                 </Pressable>
               ))}
               {d.upcoming.more > 0 ? <Txt variant="small" muted>and {d.upcoming.more} more</Txt> : null}
@@ -253,7 +253,7 @@ function Dashboard() {
               <StatTile module="learning" icon="book-outline" onPress={() => router.push('/module/learning')} label="Learning today" value={fmtDuration(d.studyMin)} sub={d.timerRunning ? 'timer running' : settings.daily_study_target_minutes ? `target ${fmtDuration(settings.daily_study_target_minutes)}` : undefined} progress={settings.daily_study_target_minutes ? Math.min(100, (d.studyMin / settings.daily_study_target_minutes) * 100) : null} />
               <StatTile module="fitness" icon="barbell-outline" onPress={() => router.push('/module/fitness')} label="Gym" value={d.gym} sub={d.todayWorkouts[0]?.name} />
               <StatTile module="health" icon="moon-outline" onPress={() => router.push('/module/health')} label="Sleep" value={h?.sleep_minutes != null ? fmtDuration(h.sleep_minutes) : '—'} sub={h?.sleep_minutes != null ? 'last night' : 'not logged'} />
-              <StatTile module="health" icon="water-outline" onPress={() => router.push('/module/health')} label="Water" value={`${h?.water_ml ?? 0} ml`} sub={settings.water_goal_ml ? `goal ${settings.water_goal_ml}` : undefined} progress={settings.water_goal_ml ? ((h?.water_ml ?? 0) / settings.water_goal_ml) * 100 : null} />
+              <StatTile module="health" icon="water-outline" onPress={() => router.push('/module/health')} label="Water" value={fmtMl(h?.water_ml)} sub={settings.water_goal_ml ? `goal ${fmtMl(settings.water_goal_ml)}` : undefined} progress={settings.water_goal_ml ? ((h?.water_ml ?? 0) / settings.water_goal_ml) * 100 : null} />
               <StatTile module="health" icon="footsteps-outline" onPress={() => router.push('/module/health')} label="Steps" value={d.stepsToday.toLocaleString('en-IN')} sub={settings.steps_goal ? `goal ${settings.steps_goal.toLocaleString('en-IN')}${d.cardioStepsToday > 0 ? ' · incl. cardio' : ''}` : undefined} progress={settings.steps_goal ? (d.stepsToday / settings.steps_goal) * 100 : null} />
               <StatTile module="jobs" icon="briefcase-outline" onPress={() => router.push('/module/jobs')} label="Applications" value={d.weekApps} sub="this week" />
               <StatTile module="finance" icon="wallet-outline" onPress={() => router.navigate('/finance')} label="Spent today" value={money(d.spentToday)} />

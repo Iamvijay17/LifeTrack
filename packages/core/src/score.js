@@ -6,7 +6,7 @@
 //  2. The score is the weighted average of the APPLICABLE categories only — their weights are re-normalised, so a rest
 //     day, a day with no job-search plan, or missing sleep data is never counted as a zero.
 //  3. null (shown as "—") means nothing at all was applicable; a number is never invented.
-import { addDays, dateStrInTz, eachDay, groupBy, weekday } from '@lifetrack/utils'
+import { addDays, dateStrInTz, eachDay, fmtDuration, fmtMl, formatNumber, groupBy, weekday } from '@lifetrack/utils'
 import { countedMinutes, isStudying, STUDY_LOOKBACK_DAYS } from './learning'
 import { habitDay } from './progress'
 import { stepsForDay } from './fitness'
@@ -63,8 +63,8 @@ export function dailyScore({
   const minutes = countedMinutes(sessions.filter((s) => s.session_date === date))
   // The default target is 120 minutes, so it only applies once the user actually studies: a non-learner is not scored zero every day.
   if (target > 0 && isStudying(sessions, date, minutes))
-    cats.learning.push({ label: 'Study time', fraction: frac(minutes, target), detail: `${Math.round(minutes)} / ${target} min` })
-  else if (minutes > 0) cats.learning.push({ label: 'Study time', fraction: 1, detail: `${Math.round(minutes)} min (no target set)` })
+    cats.learning.push({ label: 'Study time', fraction: frac(minutes, target), detail: `${fmtDuration(minutes)} / ${fmtDuration(target)}` })
+  else if (minutes > 0) cats.learning.push({ label: 'Study time', fraction: 1, detail: `${fmtDuration(minutes)} (no target set)` })
   const learnTasks = tasksOf('Learning')
   if (learnTasks.length)
     cats.learning.push({
@@ -100,7 +100,7 @@ export function dailyScore({
   if (workoutPlanned) cats.fitness.push({ label: 'Workout', fraction: didWorkout ? 1 : 0, detail: didWorkout ? 'done' : 'planned' })
   const steps = stepsForDay(health, workouts, date)
   if ((settings.steps_goal ?? 0) > 0 && (steps > 0 || workoutPlanned))
-    cats.fitness.push({ label: 'Steps', fraction: frac(steps, settings.steps_goal), detail: `${steps} / ${settings.steps_goal}` })
+    cats.fitness.push({ label: 'Steps', fraction: frac(steps, settings.steps_goal), detail: `${formatNumber(steps)} / ${formatNumber(settings.steps_goal)}` })
 
   // habits (and everyday Personal / Finance tasks, which have no module of their own)
   const h = habitDay(habits, habitLogs, date)
@@ -117,13 +117,13 @@ export function dailyScore({
     cats.health.push({
       label: 'Sleep',
       fraction: frac(health.sleep_minutes, sleepGoalOf(settings)),
-      detail: `${(health.sleep_minutes / 60).toFixed(1)} h`,
+      detail: fmtDuration(health.sleep_minutes),
     })
   if (health && (settings.water_goal_ml ?? 0) > 0 && (health.water_ml > 0 || health.sleep_minutes != null))
     cats.health.push({
       label: 'Water',
       fraction: frac(health.water_ml ?? 0, settings.water_goal_ml),
-      detail: `${health.water_ml ?? 0} / ${settings.water_goal_ml} ml`,
+      detail: `${formatNumber(health.water_ml ?? 0)} / ${fmtMl(settings.water_goal_ml)}`,
     })
 
   const weights = normalizeWeights(settings.score_weights)

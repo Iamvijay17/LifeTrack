@@ -2,7 +2,7 @@ import { CheckCheck, Copy, CopyPlus, Dumbbell, ExternalLink, PersonStanding, Pen
 import { SEPARATOR } from '@/components/context-menu/items'
 import { changeField, copyDetails, duplicateRow } from '@/components/context-menu/helpers'
 import { countingSets } from '@lifetrack/core/workoutSets'
-import { fmtDay } from '@/lib/dates'
+import { fmtDay, fmtDuration } from '@/lib/dates'
 import { saveWorkout } from '@/services/api'
 import * as store from '@/hooks/store'
 
@@ -43,7 +43,7 @@ export function workoutItems(w, d) {
       onSelect: () =>
         copyDetails(w.name, [
           ['Date', fmtDay(w.workout_date, 'EEE d MMM yyyy')],
-          ['Duration', w.duration_minutes && `${w.duration_minutes} min`],
+          ['Duration', w.duration_minutes && fmtDuration(w.duration_minutes)],
           ['Sets', String(countingSets(d.sets ?? []).length || '')],
           ['Notes', w.notes],
         ]),

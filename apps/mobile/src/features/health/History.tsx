@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native'
 import { HISTORY_METRIC_FILTERS, filterHistory, paginate } from '@lifetrack/core/healthTracking'
 import { importedNote } from '@lifetrack/core/healthImport'
 import { historyLine } from '@lifetrack/core/health'
-import { SLEEP_QUALITY_LABELS, fmtDay, sleepQualityLabel } from '@lifetrack/utils'
+import { SLEEP_QUALITY_LABELS, fmtDay, sleepQualityLabel, plural } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { DateField, SelectField } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
@@ -37,7 +37,7 @@ export function History({ logs, today, goalMinutes, onSelect }: { logs: RowOf<'h
               {active ? <Button title="Clear filters" variant="ghost" onPress={() => { setFilters(NONE); setPage(0) }} /> : null}
             </View>
           ) : null}
-          {active ? <Txt variant="small" muted>{found.length} of {logs.length} logs</Txt> : null}
+          {active ? <Txt variant="small" muted>{found.length} of {plural(logs.length, 'log')}</Txt> : null}
           {found.length === 0 ? (
             <View style={{ gap: 8 }}>
               <Txt muted>No logs match these filters.</Txt>

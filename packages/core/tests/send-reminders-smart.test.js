@@ -151,7 +151,7 @@ const SOURCES = [
   ['a category’s budget', '08:00', { transactions: [spent()], budgets: [budget({ category: 'Food', amount_paise: 800000 })] }, {}, ['Food is over budget by ₹500', 'You have spent 106% of this month’s Food budget', '/finance', 'bill']],
   ['a topic to revise', '08:00', { learning_topics: [topic()] }, {}, ['Revise Graphs', '', '/learning', 'study']],
   ['a goal and its milestone', '08:00', { goals: [goal({ id: 'ship', due_date: '2026-11-12' })], milestones: [milestone()] }, {}, ['2 goal deadlines coming up', 'Ship v2 (tomorrow) · Write docs (today)', '/goals', 'goal']],
-  ['water', '11:00', { health_logs: [healthLog({ water_ml: 200 })], water_logs: [drink()] }, { water_goal_ml: 3000, ...remind({ water: { on: true, every: 120, from: '11:00', to: '12:00' } }) }, ['Time for some water', '500 of 3000 ml so far', '/health', 'health']],
+  ['water', '11:00', { health_logs: [healthLog({ water_ml: 200 })], water_logs: [drink()] }, { water_goal_ml: 3000, ...remind({ water: { on: true, every: 120, from: '11:00', to: '12:00' } }) }, ['Time for some water', '500 of 3,000 ml so far', '/health', 'health']],
   ['winding down', '21:45', {}, remind({ winddown: { on: true } }), ['Start winding down for the night', '', '/health', 'health']],
   ['bedtime', '22:30', {}, remind({ bedtime: { on: true } }), ['Bedtime', '', '/health', 'health']],
   ['last night’s sleep', '08:00', {}, remind({ morning: { on: true } }), ['Log last night’s sleep', '', '/health', 'health']],
@@ -471,7 +471,7 @@ describe('locks', () => {
     expect(read.has('health_logs') || read.has('water_logs')).toBe(false)
     const food = day(byModule('nutrition'))
     expect((await live(food)).read.has('water_logs')).toBe(false)
-    expect(food.notifications.find((n) => n.dedupe_key === `src:health:water:${D}:11:00`).body).toBe('200 of 3000 ml so far') // the daily log alone
+    expect(food.notifications.find((n) => n.dedupe_key === `src:health:water:${D}:11:00`).body).toBe('200 of 3,000 ml so far') // the daily log alone
   })
   it.each(SOURCES)('with the whole-app lock a push about %s shows nothing that is in a lockable module', async (what, time, rows, settings, [title, body, , kind]) => {
     const { sent } = await world({ rows, settings: { [ME]: settings }, lock: wholeApp }).run(at(time))
@@ -660,7 +660,7 @@ describe('interviews', () => {
     const rows = { job_applications: [ACME, application({ id: 'globex', user_id: 'user-2', company: 'Globex' })], interview_events: [interview(), interview({ user_id: 'user-2', application_id: 'globex' })] }
     const w = world({ rows, phones: [ME, 'user-2'], settings: { [ME]: { notification_settings: { lead_minutes: 2880 } } } })
     expect((await w.run(START - 2880 * MIN)).sent.map((m) => m.to)).toEqual(['phone-of-user-1'])
-    expect(w.notifications[0].body).toBe('Starts 2026-11-11 at 3:30 PM')
+    expect(w.notifications[0].body).toBe('Starts 11 Nov at 3:30 PM')
     expect((await w.run(START - 60 * MIN)).sent.map((m) => m.to)).toEqual(['phone-of-user-2'])
   })
 })

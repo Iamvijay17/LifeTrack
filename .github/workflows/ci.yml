@@ -62,9 +62,11 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+      # One run tells everything that is wrong: a package that fails does not keep the others from running.
       - name: vitest with coverage thresholds
-        run: pnpm -r --filter '!@lifetrack/web' --if-present test:coverage
+        run: pnpm -r --no-bail --filter '!@lifetrack/web' --if-present test:coverage
       - name: React Native component tests (jest-expo)
+        if: ${{ !cancelled() }}
         run: pnpm test:rn
 
   database:

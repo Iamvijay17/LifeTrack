@@ -1,5 +1,5 @@
 // Personal records and per-exercise progress. Computed from logged sets (nothing extra is stored), so editing a workout corrects them.
-import { compareNames, compareText } from '@lifetrack/utils'
+import { compareNames, compareText, plural } from '@lifetrack/utils'
 import { countingSets } from './workoutSets'
 
 /** Sets of completed workouts, oldest first, each with its workout date. Warm-ups and sets with no reps never count. */
@@ -45,7 +45,7 @@ export function exerciseProgress(logs, workouts, name) {
   return [...byDay.values()]
 }
 
-export const recordText = (r) => (r.weight > 0 ? `${r.weight} kg × ${r.reps}` : `${r.reps} reps`)
+export const recordText = (r) => (r.weight > 0 ? `${r.weight} kg × ${r.reps}` : plural(r.reps, 'rep'))
 
 // ------------------------------------------------- estimated one-rep max
 export const MAX_ESTIMATE_REPS = 12 // the formula drifts too far above this

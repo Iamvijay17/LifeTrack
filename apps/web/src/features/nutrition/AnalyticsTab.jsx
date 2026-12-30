@@ -6,7 +6,7 @@ import { StatCard } from '@/components/shared/StatCard'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress, Segmented } from '@/components/ui/misc'
 import { MonthNav } from '@/features/finance/MonthNav'
-import { analyze, fmtKcal, healthLogsWithDrinks, viewRange, weeklyTrend } from '@/domain/nutrition'
+import { analyze, fmtKcal, fmtMl, healthLogsWithDrinks, viewRange, weeklyTrend } from '@/domain/nutrition'
 import { eachDay, fmtDay, monthStart } from '@/lib/dates'
 
 export const MACRO_COLOR = { protein_g: '#84CC16', carbs_g: '#F59E0B', fat_g: '#F43F5E' }
@@ -115,8 +115,8 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
         <StatCard
           icon={Droplets}
           label="Avg water"
-          value={avgWater == null ? '—' : `${avgWater} ml`}
-          sub={waterGoal ? `goal ${waterGoal} ml` : 'per day with water'}
+          value={avgWater == null ? '—' : fmtMl(avgWater)}
+          sub={waterGoal ? `goal ${fmtMl(waterGoal)}` : 'per day with water'}
         />
       </div>
 
@@ -136,7 +136,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
           >
             <BarChart data={calorieData}>
               {grid()}
-              {xAxis({ dataKey: 'label', interval: monthly ? 1 : 'preserveStartEnd' })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ width: 44 })}
               {tooltip({ formatter: (v) => [`${v} kcal`, view === 'weekly' ? 'Daily average' : 'Calories'] })}
               {goal > 0 && <ReferenceLine y={goal} stroke={C.success} strokeDasharray="4 4" />}
@@ -210,7 +210,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
             <Chart height={240} empty={!hasData} emptyText="No macros to chart yet." summary={`Macros in grams ${periodLabel}`}>
               <BarChart data={macroData}>
                 {grid()}
-                {xAxis({ dataKey: 'label', interval: monthly ? 1 : 'preserveStartEnd' })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis({})}
                 {tooltip({ formatter: (v, name) => [`${v} g`, name] })}
                 <Bar dataKey="protein_g" name="Protein" stackId="m" fill={MACRO_COLOR.protein_g} />
@@ -254,8 +254,8 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
               summary={`Water in millilitres ${periodLabel}`}
             >
               <BarChart data={waterData}>
-                {xAxis({ dataKey: 'label', interval: monthly ? 1 : 'preserveStartEnd' })}
-                {tooltip({ formatter: (v) => [`${v} ml`, 'Water'] })}
+                {xAxis({ dataKey: 'label' })}
+                {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
                 {waterGoal > 0 && <ReferenceLine y={waterGoal} stroke={C.success} strokeDasharray="4 4" />}
                 <Bar dataKey="ml" fill={G.mod} radius={[6, 6, 2, 2]} />
               </BarChart>

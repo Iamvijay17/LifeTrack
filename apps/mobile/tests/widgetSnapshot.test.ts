@@ -19,13 +19,13 @@ describe('buildSnapshot', () => {
       habits: [habit('read'), habit('gone', { archived_at: '2026-12-10T00:00:00Z' })],
     }), NOW)
     expect(s.items.map((i) => [i.kind, i.id, i.time, i.done])).toEqual([
-      ['task', 'early', '08:00', false], ['task', 'later', '18:00', false], ['habit', 'read', null, false], ['task', 'done', null, true],
+      ['task', 'early', '8:00 AM', false], ['task', 'later', '6:00 PM', false], ['habit', 'read', null, false], ['task', 'done', null, true],
     ])
     expect([s.done, s.total]).toEqual([1, 4])
   })
   it('writes times on the clock the account chose, without the app being open', () => {
     const time = (appearance_prefs?: Record<string, unknown>) => buildSnapshot(rows({ tasks: [task('a', { start_time: '18:05:00' })], user_settings: [rowOf('user_settings', { appearance_prefs })] }), NOW).items[0]!.time
-    expect([time({ time_format: '12h' }), time({ time_format: '24h' }), time({ time_format: 'auto' }), time()]).toEqual(['6:05 PM', '18:05', '18:05', '18:05'])
+    expect([time({ time_format: '12h' }), time({ time_format: '24h' }), time({ time_format: 'auto' }), time()]).toEqual(['6:05 PM', '18:05', '6:05 PM', '6:05 PM'])
   })
   it("water is never less than the day's drinks, whatever health_logs says", () => {
     const water = [rowOf('water_logs', { log_date: D, amount_ml: 250 }), rowOf('water_logs', { log_date: D, amount_ml: 500 }), rowOf('water_logs', { log_date: '2026-12-22', amount_ml: 900 })]

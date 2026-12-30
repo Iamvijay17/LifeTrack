@@ -50,7 +50,7 @@ describe('lists', () => {
     expect(wh.latest.log_date).toBe('2026-11-02')
     expect(wh.series.map((p) => p.kg)).toEqual([72, 71])
     expect(measurementLine({ chest_cm: 100, waist_cm: null, body_fat_pct: 15.5 })).toBe('Chest 100 · BF% 15.5')
-    expect(workoutMeta({ workout_date: '2026-11-02', duration_minutes: 60, cardio_minutes: 10, cardio_distance_km: 2 }, logs.slice(0, 2))).toContain('2 sets · 1,100 kg · cardio 10 min / 2 km')
+    expect(workoutMeta({ workout_date: '2026-11-02', duration_minutes: 60, cardio_minutes: 10, cardio_distance_km: 2 }, logs.slice(0, 2))).toContain('2 sets · 1,100 kg · cardio 10m / 2 km')
     expect(exerciseGroups([{ name: 'B', muscle_group: '' }, { name: 'A', muscle_group: 'Chest' }]).groups.map((g) => g.group)).toEqual(['Chest', 'Other'])
   })
 })

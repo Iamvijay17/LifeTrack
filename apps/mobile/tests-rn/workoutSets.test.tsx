@@ -198,7 +198,7 @@ describe('routines and history', () => {
     await fireEvent.press(screen.getByText('History'))
     expect(await screen.findByText('60 kg × 10')).toBeTruthy() // the record is not the warm-up with 100 kg
     expect(screen.queryByText('100 kg × 15')).toBeNull()
-    await fireEvent.press(screen.getByText(/50 min · 4 sets \+ 1 warm-up · 1,440 kg/)) // 600 + 320 + 400 + 120
+    await fireEvent.press(screen.getByText(/50m · 4 sets \+ 1 warm-up · 1,440 kg/)) // 600 + 320 + 400 + 120
     const group = within(screen.getByTestId('superset'))
     expect(group.getByText(/15×100kg \(warm-up\), 10×60kg, 8×40kg \(drop set\)/)).toBeTruthy()
     expect(group.queryByText(/to failure/)).toBeNull()

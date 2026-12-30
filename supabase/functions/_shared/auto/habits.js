@@ -1,6 +1,6 @@
 // GENERATED from packages/core/src/habits.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
 // Habit presentation logic shared by web and mobile (streak maths lives in ./streaks).
-import { addDays, eachDay, groupBy } from '@lifetrack/utils'
+import { addDays, eachDay, groupBy, plural } from '@lifetrack/utils'
 import { streaks, completion, isDueToday, isScheduled, withPauses } from './streaks.js'
 
 export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -36,6 +36,21 @@ export function habitStats(habits, habitLogs, today, weekStartsOn = 1, habitPaus
   }))
 }
 
+/**
+ * The longest of the streaks in time (3 weeks beat 11 days), as text ('3 weeks') and with its habit.
+ * @param {any[]} stats @param {'current' | 'longest'} key
+ * @returns {{ count: number, days: number, text: string, habit: { name: string } | null }}
+ */
+function longestStreak(stats, key) {
+  let best = { count: 0, days: 0, text: '0 days', habit: null }
+  for (const s of stats) {
+    const weekly = s.unit === 'wk'
+    const days = s[key] * (weekly ? 7 : 1)
+    if (days > best.days) best = { count: s[key], days, text: plural(s[key], weekly ? 'week' : 'day'), habit: s.habit }
+  }
+  return best
+}
+
 /** Headline numbers for the Habits screen. `stats` comes from habitStats. */
 export function habitSummary(stats, day) {
   const active = stats.filter((s) => !s.habit.archived_at)
@@ -45,8 +60,8 @@ export function habitSummary(stats, day) {
     active,
     doneToday,
     total: active.length,
-    longest: active.reduce((m, s) => Math.max(m, s.longest), 0),
-    bestCurrent: active.reduce((m, s) => Math.max(m, s.current), 0),
+    longest: longestStreak(active, 'longest'),
+    bestCurrent: longestStreak(active, 'current'),
     avg30: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null,
   }
 }

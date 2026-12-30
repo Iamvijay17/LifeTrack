@@ -7,7 +7,7 @@
 // All dates are 'yyyy-MM-dd' in the person's own timezone; `today` is passed in (see challengeToday), so "today" is the same everywhere in this file.
 // Paused windows ([{from, to|null}], to = null means still paused) are NEUTRAL days: not expected, never missed, never counted against anyone.
 // An optional linked habit lends its "done" days as check-ins (daily and weekly only), so a habit is never logged twice.
-import { addDays, compareText, diffDays, eachDay, isValidDay, startOfWeek, todayStr } from '@lifetrack/utils'
+import { addDays, compareText, diffDays, eachDay, formatNumber, isValidDay, startOfWeek, todayStr, plural } from '@lifetrack/utils'
 
 export const CHALLENGE_KINDS = [
   { key: 'daily', label: 'Daily', hint: 'Do it every day of the challenge.' },
@@ -489,16 +489,16 @@ export const PACE_LABEL = { ahead: 'Ahead of pace', on_track: 'On track', behind
 /** "12 of 30 pages" style text for the headline number of a card. */
 export function progressText(c, p) {
   const unit = c.unit ? ` ${c.unit}` : ''
-  if (c.kind === 'total') return `${p.units.toLocaleString()} of ${c.target.toLocaleString()}${unit}`
-  if (c.kind === 'daily') return `${p.units} of ${p.goal} days`
-  return `${p.units} of ${p.goal} check-ins`
+  if (c.kind === 'total') return `${formatNumber(p.units)} of ${formatNumber(c.target)}${unit}`
+  if (c.kind === 'daily') return `${p.units} of ${plural(p.goal, 'day')}`
+  return `${p.units} of ${plural(p.goal, 'check-in')}`
 }
 /** A short description of the rhythm: "20 pages every day", "4 days a week", "200,000 steps in total". */
 export function rhythmText(c) {
   const unit = c.unit ? ` ${c.unit}` : ''
-  if (c.kind === 'daily') return c.target > 1 || c.unit ? `${c.target.toLocaleString()}${unit} every day` : 'Every day'
+  if (c.kind === 'daily') return c.target > 1 || c.unit ? `${formatNumber(c.target)}${unit} every day` : 'Every day'
   if (c.kind === 'weekly') return `${c.target} day${c.target === 1 ? '' : 's'} a week`
-  return `${c.target.toLocaleString()}${unit} in total`
+  return `${formatNumber(c.target)}${unit} in total`
 }
 
 // ---------------------------------------------------------------------------------------------------------------- evidence

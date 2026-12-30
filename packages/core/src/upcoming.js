@@ -1,5 +1,5 @@
 // What is coming up across modules, for the dashboard: one list instead of checking each screen.
-import { addDays, compareText, dateStrInTz, minutesToTime, timeStrInTz } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, fmtTimeOfDay, minutesToTime, timeStrInTz } from '@lifetrack/utils'
 import { expandEvent } from './calendarRecurrence'
 import { ruleStatus, ruleTitle } from './recurring'
 
@@ -63,9 +63,9 @@ export function upcomingItems({ tasks = [], interviews = [], applications = [], 
   return { items: all.slice(0, limit), more: Math.max(0, all.length - limit) }
 }
 
-/** "Overdue", "Today", "Tomorrow" or a short date. `fmt(date)` is the caller's date formatter. */
+/** "Overdue", "Today", "Tomorrow, 3:00 PM" or a short date. `fmt(date)` is the caller's date formatter. */
 export function dueLabel(item, today, fmt) {
   if (item.overdue) return item.kind === 'overdue' ? 'Overdue' : `Overdue · ${fmt(item.date)}`
   const day = item.date === today ? 'Today' : item.date === addDays(today, 1) ? 'Tomorrow' : fmt(item.date)
-  return item.time ? `${day}, ${item.time}` : day
+  return item.time ? `${day}, ${fmtTimeOfDay(item.time)}` : day
 }

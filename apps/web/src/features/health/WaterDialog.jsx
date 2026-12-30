@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Droplets } from 'lucide-react'
 import { lastWaterEntry } from '@lifetrack/core/healthTracking'
 import { waterDay } from '@lifetrack/core/nutrition'
-import { timeStrInTz } from '@lifetrack/utils'
+import { fmtMl, formatNumber, timeStrInTz } from '@lifetrack/utils'
 import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form'
@@ -52,14 +52,19 @@ export function WaterDialog({ open, onOpenChange, date }) {
   }
   const goal = settings.water_goal_ml
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Log water" description={`${current} ml${goal ? ` of ${goal} ml` : ''} today`}>
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Log water"
+      description={`${fmtMl(current)}${goal ? ` of ${fmtMl(goal)}` : ''} today`}
+    >
       <div className="space-y-4">
         {goal > 0 && <Progress value={(current / goal) * 100} tone="success" label="Water progress" />}
         <div className="grid grid-cols-4 gap-2">
           {[150, 250, 500, 1000].map((ml) => (
             <Button key={ml} variant="outline" disabled={pending} onClick={() => add(ml)}>
               <Droplets className="h-3.5 w-3.5" />
-              {ml}
+              {formatNumber(ml)}
             </Button>
           ))}
         </div>
@@ -89,7 +94,7 @@ export function WaterDialog({ open, onOpenChange, date }) {
         </form>
         {undoAmount != null && (
           <Button variant="ghost" size="sm" className="text-muted-foreground" disabled={pending} onClick={undo}>
-            Undo last {undoAmount} ml
+            Undo last {fmtMl(undoAmount)}
           </Button>
         )}
       </div>

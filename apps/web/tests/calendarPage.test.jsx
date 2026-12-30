@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { setAppearance } from '@/hooks/useAppearance'
 import { addDays, todayStr, zonedToMs } from '@/lib/dates'
 import { freshBackend, renderApp, signedInUser, db } from './components/helpers'
 import { pickOption } from './pickers'
@@ -325,7 +326,8 @@ describe('settings', () => {
     await pickOption(user, within(dialog).getByLabelText('Time format'), '24h')
     await user.click(within(dialog).getByRole('button', { name: 'Save settings' }))
     expect(await screen.findByRole('button', { name: /Event: Lunch, 13:00 – 14:00/ })).toBeInTheDocument()
-    expect((await db.list('user_settings'))[0].calendar_prefs).toMatchObject({ time_format: '24h' })
+    await waitFor(async () => expect((await db.list('user_settings'))[0].appearance_prefs).toMatchObject({ time_format: '24h' })) // the whole app's clock
+    act(() => setAppearance({ time_format: '12h' }))
   })
 
   it('the week start is the app-wide setting', async () => {

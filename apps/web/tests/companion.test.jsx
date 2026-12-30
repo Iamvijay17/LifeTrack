@@ -96,7 +96,7 @@ describe('widgets', () => {
     )
     render(<UpcomingWidget snap={snap} today={TODAY} />)
     expect(screen.getByText('Call mum')).toBeInTheDocument()
-    expect(screen.getByText('Tomorrow, 09:00')).toBeInTheDocument()
+    expect(screen.getByText('Tomorrow, 9:00 AM')).toBeInTheDocument()
   })
 
   it('the slim bar shows the counts and the time left', () => {

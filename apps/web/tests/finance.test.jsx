@@ -337,7 +337,7 @@ describe('TransactionList', () => {
   it('puts the date on each row when the order is not by date', () => {
     list({ sort: 'highest' })
     expect(screen.queryByRole('heading', { level: 3 })).toBeNull()
-    expect(screen.getAllByText('· 2 Nov')).toHaveLength(2)
+    expect(screen.getAllByText('2 Nov')).toHaveLength(2)
   })
   it('shows an empty state with an add action when the month has nothing', async () => {
     const user = userEvent.setup()

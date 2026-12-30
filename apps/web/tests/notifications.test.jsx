@@ -238,7 +238,7 @@ describe('RemindersTab and PreferencesTab', () => {
     const { rerender } = tab({ reminders: [r], onToggle })
     const row = screen.getByText('Pay rent').closest('li')
     expect(row).toHaveTextContent('Bill')
-    expect(row).toHaveTextContent('Thu, 5 Nov 2026 · 09:00 · weekly')
+    expect(row).toHaveTextContent('Thu, 5 Nov 2026 · 9:00 AM · weekly')
     expect(row).not.toHaveTextContent('done')
     await user.click(screen.getByRole('switch', { name: 'Disable Pay rent' }))
     expect(onToggle).toHaveBeenCalledWith(r)

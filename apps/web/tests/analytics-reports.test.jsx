@@ -383,8 +383,8 @@ describe('sections', () => {
     const s = {
       productivityScore: null,
       scoredDays: 1,
-      studyHours: 2,
-      focusHours: 1,
+      studyMinutes: 120,
+      focusMinutes: 60,
       workouts: 0,
       fitnessConsistency: null,
       habitRate: null,
@@ -399,6 +399,8 @@ describe('sections', () => {
     }
     render(<ReportSummary s={s} money={money} />)
     expect(screen.getByText('1 scored day')).toBeInTheDocument()
+    expect(screen.getByText('2h')).toBeInTheDocument()
+    expect(screen.getByText('1h focus')).toBeInTheDocument()
     expect(screen.getByText('₹500')).toBeInTheDocument()
     expect(screen.getByText('Income ₹1,000')).toBeInTheDocument()
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4)
@@ -414,7 +416,7 @@ describe('sections', () => {
         focusMinutes: 0,
         workout: true,
         habitsDone: 1,
-        sleepHours: null,
+        sleepMinutes: null,
         spentPaise: 12000,
       },
       {
@@ -426,7 +428,7 @@ describe('sections', () => {
         focusMinutes: 0,
         workout: false,
         habitsDone: 0,
-        sleepHours: 7.5,
+        sleepMinutes: 450,
         spentPaise: 0,
       },
     ]
@@ -436,7 +438,7 @@ describe('sections', () => {
     expect(rows[1]).toHaveTextContent('Tue, 27 Oct')
     expect(rows[1]).toHaveTextContent('1/2')
     expect(rows[1]).toHaveTextContent('✓')
-    expect(rows[0]).toHaveTextContent('7.5')
+    expect(rows[0]).toHaveTextContent('7h 30m')
     rerender(<DailyActivityTable daily={[]} money={money} />)
     expect(screen.getByText('No days in this range yet.')).toBeInTheDocument()
   })

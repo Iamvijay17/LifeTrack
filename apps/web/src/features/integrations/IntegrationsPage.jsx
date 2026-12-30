@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { format, formatDistanceToNowStrict } from 'date-fns'
+import { formatDistanceToNowStrict } from 'date-fns'
 import { toast } from 'sonner'
 import { AlertTriangle, Bot, CalendarSync, Cloud, Download, HardDrive, Plug, RefreshCw, Unplug } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -12,6 +12,8 @@ import { Badge, Skeleton } from '@/components/ui/misc'
 import { Select } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import * as store from '@/hooks/store'
+import { fmtDateTime } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { PROVIDERS, integrations } from '@/services/integrations'
 import { buildExport } from '@/services/backup'
 import { download } from '@/services/csv'
@@ -168,10 +170,10 @@ function CalendarControls({ row }) {
           {result.conflicts.map((c) => (
             <div key={c.localId} className="space-y-1.5 rounded-md border border-border bg-card/70 p-2.5">
               <p>
-                <b>LifeTrack:</b> {c.local.title} · {format(new Date(c.local.starts_at), 'd MMM, HH:mm')}
+                <b>LifeTrack:</b> {c.local.title} · {fmtDateTime(c.local.starts_at, deviceZone())}
               </p>
               <p>
-                <b>Google:</b> {c.remote.title} · {format(new Date(c.remote.starts_at), 'd MMM, HH:mm')}
+                <b>Google:</b> {c.remote.title} · {fmtDateTime(c.remote.starts_at, deviceZone())}
               </p>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => pick(c.localId, 'local')} disabled={syncing}>

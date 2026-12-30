@@ -8,14 +8,15 @@ import { Field, Input, Switch } from '@/components/ui/form'
 import { Badge } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
 import { useConfirm } from '@/components/shared/Confirm'
-import { describeDevice } from '@/lib/device'
+import { dateStrInTz, fmtDay } from '@/lib/dates'
+import { describeDevice, deviceZone } from '@/lib/device'
 import { createPasskey, explainPasskeyError } from '@/lib/webauthn'
 import { toAppError } from '@/services/errors'
 import { security } from '@/services/security'
 import { FingerprintScan } from './FingerprintScan'
 import { useSecurity } from './SecurityProvider'
 
-const when = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null)
+const when = (iso) => (iso ? fmtDay(dateStrInTz(iso, deviceZone()), 'd MMM yyyy') : null)
 
 /** Walks through adding a fingerprint / face unlock: name it, the browser asks the sensor, the server checks the signed answer. */
 function AddDialog({ open, onOpenChange, onAdded }) {

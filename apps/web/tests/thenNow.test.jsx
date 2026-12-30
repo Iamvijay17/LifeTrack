@@ -132,7 +132,7 @@ describe('Then vs Now page', () => {
     renderPage()
     const sleep = card('sleep')
     expect(sleep).toHaveAttribute('data-verdict', 'unavailable')
-    expect(within(sleep).getByTestId('unavailable-reason')).toHaveTextContent(/nothing recorded before 2026-11-10/i)
+    expect(within(sleep).getByTestId('unavailable-reason')).toHaveTextContent(/nothing recorded before 10 Nov 2026/i)
     expect(within(sleep).getByLabelText('no data')).toHaveTextContent('—')
     // a module never used at all
     expect(within(card('timeTracked')).getByTestId('unavailable-reason')).toHaveTextContent('Nothing recorded yet.')
@@ -211,7 +211,7 @@ describe('Then vs Now page', () => {
     const [name, csv] = mocks.download.mock.calls[0]
     expect(name).toBe('lifetrack-then-vs-now-month-2026-11-01_to_2026-11-30.csv')
     expect(csv).toMatch(/Gym & Fitness,Workout sessions,count,0,1,1,,"Better \(new, was zero\)",/)
-    expect(csv).toMatch(/Sleep & Health,Average sleep,minutes,,420,,,Not available,"Nothing recorded before 2026-11-10/)
+    expect(csv).toMatch(/Sleep & Health,Average sleep,minutes,,420,,,Not available,"Nothing recorded before 10 Nov 2026/)
   })
 })
 

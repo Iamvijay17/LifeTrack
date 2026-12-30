@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDateTime, fmtDay, paiseToLpa } from '@lifetrack/utils'
+import { fmtDateTime, fmtDay, paiseToLpa, plural } from '@lifetrack/utils'
 import { applicationSources, filterApplications, interviewAgenda, interviewTone, jobsOverview, salaryProgression, weeklyApplications } from '@lifetrack/core/jobs'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
@@ -60,7 +60,7 @@ export default function Jobs() {
             <StatTile label="Applied this week" value={o.thisWeek} sub={`${o.funnel.applied} all time`} />
             <StatTile label="Active pipeline" value={o.active} sub={`${o.total} total tracked`} />
             <StatTile label="Interview rate" value={o.funnel.conversion == null ? '—' : `${Math.round(o.funnel.conversion * 100)}%`} sub={`${o.funnel.interviews} of ${o.funnel.applied} applied`} />
-            <StatTile label="Offers" value={o.funnel.offers} sub={`${o.funnel.rejections} rejections`} />
+            <StatTile label="Offers" value={o.funnel.offers} sub={plural(o.funnel.rejections, 'rejection')} />
           </View>
           {apps.length ? (
             <View accessible accessibilityRole="image" accessibilityLabel={`Pipeline: ${STATUSES.map((st) => [st, apps.filter((a) => a.status === st).length] as const).filter(([, n]) => n).map(([st, n]) => `${JOB_LABEL[st]} ${n}`).join(', ')}`} style={{ flexDirection: 'row', height: 10, gap: 3, borderRadius: 5, overflow: 'hidden' }}>

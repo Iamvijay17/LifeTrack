@@ -72,7 +72,7 @@ describe('Automation Studio dashboard', () => {
     const user = userEvent.setup()
     await open('/automation', 'Automation Studio')
     expect(await screen.findByText('Evening nudge')).toBeInTheDocument()
-    expect(screen.getByText('Every day at 21:00')).toBeInTheDocument()
+    expect(screen.getByText('Every day at 9:00 PM')).toBeInTheDocument()
     expect(screen.getByText('Never run')).toBeInTheDocument()
     await user.click(screen.getByRole('switch', { name: 'Switch on Evening nudge' }))
     await waitFor(async () => expect((await rows('automation_workflows'))[0]).toMatchObject({ id: w.id, enabled: true }))
@@ -380,7 +380,7 @@ describe('health triggers', () => {
     expect(await screen.findByText('Ready to switch on')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Test/ }))
     const dialog = await screen.findByRole('dialog', { name: /Test workflow/ })
-    expect(await within(dialog).findByText(/1000 of 3000 ml/)).toBeInTheDocument()
+    expect(await within(dialog).findByText(/1,000 of 3,000 ml/)).toBeInTheDocument()
   })
 })
 

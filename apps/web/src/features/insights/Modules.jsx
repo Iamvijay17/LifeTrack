@@ -4,7 +4,7 @@ import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis }
 import { AnimatedValue, Reveal } from '@/components/motion/primitives'
 import { CALORIE_TOLERANCE, loggedDaysText } from '@lifetrack/core/nutritionReport'
 import { fmtDuration } from '@/lib/dates'
-import { pctText } from '@/lib/format'
+import { pctText, plural } from '@/lib/format'
 import { formatValue } from './format'
 import { BarList, Metric, ModuleEmpty, Panel } from './parts'
 
@@ -36,7 +36,7 @@ export function LearningTab({ report, money, locked }) {
       ) : (
         <>
           <Grid>
-            <M report={report} k="studyMinutes" label="Study time" money={money} module="learning" sub={`${l.sessions} sessions`} />
+            <M report={report} k="studyMinutes" label="Study time" money={money} module="learning" sub={plural(l.sessions, 'session')} />
             <M
               report={report}
               k="learnConsistency"
@@ -77,7 +77,7 @@ export function LearningTab({ report, money, locked }) {
               >
                 <BarChart data={c.series.rows}>
                   {grid()}
-                  {xAxis({ dataKey: 'label', minTickGap: 18 })}
+                  {xAxis({ dataKey: 'label' })}
                   {yAxis({ width: 36 })}
                   {tooltip({ formatter: (v, n) => [`${v} h`, n] })}
                   {legend()}
@@ -200,7 +200,7 @@ export function FitnessTab({ report, money, locked }) {
           label="Training volume"
           money={money}
           module="fitness"
-          sub={f.sets ? `${f.sets} sets` : 'no sets logged'}
+          sub={f.sets ? plural(f.sets, 'set') : 'no sets logged'}
         />
       </Grid>
       <Two>
@@ -217,7 +217,7 @@ export function FitnessTab({ report, money, locked }) {
           >
             <ComposedChart data={c.series.rows}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ yAxisId: 'l', allowDecimals: false, width: 32 })}
               {yAxis({ yAxisId: 'r', orientation: 'right', width: 40 })}
               {tooltip({ formatter: (v, n) => [n === 'Minutes' ? fmtDuration(v) : v, n] })}
@@ -243,7 +243,7 @@ export function FitnessTab({ report, money, locked }) {
           >
             <LineChart data={weights}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: ['dataMin - 1', 'dataMax + 1'], width: 40 })}
               {tooltip({ formatter: (v) => [`${v} kg`, 'Weight'] })}
               <Line
@@ -272,7 +272,7 @@ export function FitnessTab({ report, money, locked }) {
           title="Sleep"
           hint={
             h
-              ? `${h.nightsLogged} nights logged${h.sleepAvgMinutes == null ? '' : ` · ${fmtDuration(h.sleepAvgMinutes)} average`}`
+              ? `${plural(h.nightsLogged, 'night')} logged${h.sleepAvgMinutes == null ? '' : ` · ${fmtDuration(h.sleepAvgMinutes)} average`}`
               : 'No sleep logged'
           }
         >
@@ -287,7 +287,7 @@ export function FitnessTab({ report, money, locked }) {
             >
               <AreaChart data={c.series.rows}>
                 {grid()}
-                {xAxis({ dataKey: 'label', minTickGap: 18 })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis({ width: 32, domain: [0, 'auto'] })}
                 {tooltip({ formatter: (v) => [`${v} h`, 'Sleep'] })}
                 <Area
@@ -339,7 +339,7 @@ export function FoodTab({ report, money, locked }) {
       >
         <BarChart data={c.series.rows}>
           {grid()}
-          {xAxis({ dataKey: 'label', minTickGap: 18 })}
+          {xAxis({ dataKey: 'label' })}
           {yAxis({ width: 44 })}
           {tooltip({ formatter: (v) => [formatValue(unit, v), title] })}
           {line(goalValue)}
@@ -432,7 +432,7 @@ export function FinanceTab({ report, money, locked }) {
   return (
     <Reveal className="space-y-4">
       <Grid>
-        <M report={report} k="income" label="Income" money={money} module="finance" sub={`${f.transactions} transactions`} />
+        <M report={report} k="income" label="Income" money={money} module="finance" sub={plural(f.transactions, 'transaction')} />
         <M
           report={report}
           k="expense"
@@ -465,7 +465,7 @@ export function FinanceTab({ report, money, locked }) {
           >
             <BarChart data={rows}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ width: 52 })}
               {tooltip({ formatter: (v, n) => [money(Math.round(v * 100)), n] })}
               {legend()}
@@ -568,7 +568,7 @@ export function HabitsTab({ report, money }) {
           >
             <LineChart data={c.series.rows}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: [0, 100], width: 36 })}
               {tooltip({ formatter: (v, n) => [`${v}%`, n] })}
               {legend()}

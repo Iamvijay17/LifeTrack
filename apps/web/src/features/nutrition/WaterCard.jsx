@@ -130,7 +130,7 @@ export function WaterCard({ day, goal, date, today, nowTime }) {
         {day.last && (
           <Button variant="ghost" size="sm" className="self-start text-muted-foreground" disabled={busy} onClick={() => undo(day.last)}>
             <Undo2 className="h-3.5 w-3.5" aria-hidden />
-            Undo last ({day.last.amount_ml} ml)
+            Undo last ({fmtMl(day.last.amount_ml)})
           </Button>
         )}
         {(day.entries.length > 0 || day.other > 0) && (
@@ -141,17 +141,17 @@ export function WaterCard({ day, goal, date, today, nowTime }) {
               .map((w) => (
                 <li key={w.id} className="flex items-center justify-between gap-2">
                   <span className="tabular-nums text-muted-foreground">{timeLabel(w) || '—'}</span>
-                  <span className="flex-1 tabular-nums">{w.amount_ml} ml</span>
+                  <span className="flex-1 tabular-nums">{fmtMl(w.amount_ml)}</span>
                   <button
                     type="button"
                     disabled={healthLocked}
-                    aria-label={`Delete ${w.amount_ml} ml entry`}
+                    aria-label={`Delete ${fmtMl(w.amount_ml)} entry`}
                     className="grid h-6 w-6 place-items-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-danger disabled:pointer-events-none disabled:opacity-50"
                     onClick={async () => {
                       if (
                         await confirm({
                           title: 'Delete this water entry?',
-                          description: `${w.amount_ml} ml will come off the day's total.`,
+                          description: `${fmtMl(w.amount_ml)} will come off the day's total.`,
                         })
                       )
                         del(w)

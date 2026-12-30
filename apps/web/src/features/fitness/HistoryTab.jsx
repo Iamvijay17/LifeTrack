@@ -8,20 +8,11 @@ import { Collapse } from '@/components/motion/primitives'
 import { useShowMore } from '@/hooks/useShowMore'
 import { ShowMore } from '@/components/shared/ShowMore'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
-import { setCountText, summarizeSets, volume } from '@/domain/fitness'
+import { summarizeSets, workoutMeta } from '@/domain/fitness'
 import { SupersetBlocks } from './Superset'
 import { WorkoutCalendar } from './WorkoutCalendar'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-
-function details(x, sets) {
-  return (
-    fmtDay(x.workout_date) +
-    (x.duration_minutes ? ` · ${x.duration_minutes} min` : '') +
-    (sets.length ? ` · ${setCountText(sets)} · ${Math.round(volume(sets)).toLocaleString('en-IN')} kg` : '') +
-    (x.cardio_minutes ? ` · cardio ${x.cardio_minutes} min${x.cardio_distance_km ? ` / ${x.cardio_distance_km} km` : ''}` : '')
-  )
-}
 
 /** `history` is workouts newest first; `logsByWorkout` maps a workout id to its sets. Tap a row to see its sets. */
 export function HistoryTab({ history, logsByWorkout, today, weekStartsOn, onEdit, rowProps }) {
@@ -49,7 +40,7 @@ export function HistoryTab({ history, logsByWorkout, today, weekStartsOn, onEdit
                         className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform duration-200', open && 'rotate-180')}
                       />
                     </p>
-                    <p className="text-xs text-muted-foreground">{details(x, sets)}</p>
+                    <p className="text-xs text-muted-foreground">{workoutMeta(x, sets)}</p>
                   </button>
                   <Menu
                     label="Workout actions"

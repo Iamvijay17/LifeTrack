@@ -16,7 +16,7 @@ import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { useAction } from '@/hooks/useAction'
 import { useTables } from '@/hooks/store'
 import { editWaterLog, removeWaterLog } from '@/services/api'
-import { fmtDay, fmtTimeOfDay } from '@/lib/dates'
+import { fmtDay, fmtMl, fmtTimeOfDay } from '@/lib/dates'
 import { Facts } from './common'
 
 function EditDrink({ entry, onClose }) {
@@ -74,18 +74,18 @@ function Drinks({ logs, today }) {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card data-testid="water-entries">
           <CardHeader>
-            <CardTitle>Drinks · {total} ml</CardTitle>
+            <CardTitle>Drinks · {fmtMl(total)}</CardTitle>
             <DateNav date={day} onChange={setDate} today={today} />
           </CardHeader>
           <CardContent className="p-0 pt-2">
             {entries.length === 0 && <p className="px-5 py-4 text-sm text-muted-foreground">No separate drinks on this day.</p>}
             <ul className="divide-y divide-border/70">
               {entries.map((w) => {
-                const name = `${w.amount_ml} ml at ${fmtTimeOfDay(w.log_time) || 'no time'}`
+                const name = `${fmtMl(w.amount_ml)} at ${fmtTimeOfDay(w.log_time) || 'no time'}`
                 return (
                   <li key={w.id} className="flex items-center justify-between gap-2 px-4 py-2 text-sm md:px-5">
                     <span className="tabular-nums text-muted-foreground">{fmtTimeOfDay(w.log_time) || '—'}</span>
-                    <span className="flex-1 tabular-nums">{w.amount_ml} ml</span>
+                    <span className="flex-1 tabular-nums">{fmtMl(w.amount_ml)}</span>
                     <Button variant="ghost" size="icon-sm" aria-label={`Edit ${name}`} onClick={() => setEditing(w)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
@@ -94,7 +94,7 @@ function Drinks({ logs, today }) {
                       size="icon-sm"
                       aria-label={`Delete ${name}`}
                       onClick={async () => {
-                        if (await confirm({ title: 'Delete this water entry?', description: `${w.amount_ml} ml comes off the day.` }))
+                        if (await confirm({ title: 'Delete this water entry?', description: `${fmtMl(w.amount_ml)} comes off the day.` }))
                           remove(w)
                       }}
                     >
@@ -104,7 +104,7 @@ function Drinks({ logs, today }) {
                 )
               })}
             </ul>
-            {other > 0 && <p className="px-5 py-3 text-xs text-muted-foreground">+ {other} ml typed into the daily log.</p>}
+            {other > 0 && <p className="px-5 py-3 text-xs text-muted-foreground">+ {fmtMl(other)} typed into the daily log.</p>}
           </CardContent>
         </Card>
         <Card>
@@ -124,9 +124,9 @@ function Drinks({ logs, today }) {
               )}
             >
               <BarChart data={hours}>
-                {xAxis({ dataKey: 'label', minTickGap: 12 })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis()}
-                {tooltip({ formatter: (v) => [`${v} ml`, 'Water'] })}
+                {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
                 <Bar dataKey="ml" fill={G.mod} radius={[4, 4, 0, 0]} />
               </BarChart>
             </Chart>
@@ -152,17 +152,17 @@ export function WaterTab({ logs, today, goalMl }) {
         <CardContent className="space-y-3">
           <Facts
             items={[
-              ['Average on logged days', history.average == null ? null : `${history.average} ml`],
+              ['Average on logged days', history.average == null ? null : fmtMl(history.average)],
               ['Days logged', history.rows.length],
               ['Goal met', history.met == null || !history.rows.length ? null : `${history.met} of ${history.rows.length} days`],
-              ['Daily goal', goalMl > 0 ? `${goalMl} ml` : null],
+              ['Daily goal', goalMl > 0 ? fmtMl(goalMl) : null],
             ]}
           />
           <Chart height={170} empty={!chart.length} emptyText="No water logged yet." summary={seriesSummary('Water', chart, 'ml', ' ml')}>
             <BarChart data={chart}>
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis()}
-              {tooltip({ formatter: (v) => [`${v} ml`, 'Water'] })}
+              {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
               {goalMl > 0 && <ReferenceLine y={goalMl} stroke={C.success} strokeDasharray="4 4" />}
               <Bar dataKey="ml" fill={G.mod} radius={[4, 4, 0, 0]} />
             </BarChart>

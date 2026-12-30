@@ -1,18 +1,19 @@
 import { useSyncExternalStore } from 'react'
+import { clockOf } from '@lifetrack/core/clock'
 import { fmtClock, getDisplayPrefs, setDisplayPrefs, timeToMinutes, type DateStyle, type TimeStyle } from '@lifetrack/utils'
 
 // How dates and times are written: the choice made on the web (Settings → Appearance), kept in the account's appearance_prefs. fmtDay, fmtDateTime and
 // fmtTimeOfDay read it from a plain variable, so this file also tells the screens that are already drawn when it changes.
 
 const pick = <T extends string>(allowed: readonly T[], v: unknown): T | 'auto' => (allowed.includes(v as T) ? (v as T) : 'auto')
-type Styled = { appearance_prefs?: Record<string, unknown> | null }
-/** The account's choice. Anything unknown is 'auto': each screen's own wording, and the 24-hour clock. */
+type Styled = { appearance_prefs?: Record<string, unknown> | null; calendar_prefs?: Record<string, unknown> | null }
+/** The account's choice. An unknown date style is 'auto', each screen's own wording; the clock is the 12-hour one until the other is chosen. */
 export const displayPrefsOf = (settings: Styled): { date: DateStyle; time: TimeStyle } => ({
   date: pick(['dmy', 'mdy', 'ymd'] as const, settings.appearance_prefs?.date_format),
-  time: pick(['12h', '24h'] as const, settings.appearance_prefs?.time_format),
+  time: clockOf(settings),
 })
 /** A stored time in an account's own style, for code that runs without the app (the home screen widget). */
-export const timeFor = (settings: Styled, t: string) => fmtClock(timeToMinutes(t)!, displayPrefsOf(settings).time === '12h')
+export const timeFor = (settings: Styled, t: string) => fmtClock(timeToMinutes(t)!, clockOf(settings) === '12h')
 
 let version = 0
 let copies = new WeakMap<object, unknown[]>()

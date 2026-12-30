@@ -137,7 +137,7 @@ describe('the Day tab', () => {
     const user = userEvent.setup({ advanceTimers: () => {} })
     seed()
     page()
-    await user.click(screen.getByRole('button', { name: /Delete Work 09:00 – 10:30/ }))
+    await user.click(screen.getByRole('button', { name: /Delete Work 9:00 AM – 10:30 AM/ }))
     expect(mocks.confirm).toHaveBeenCalled()
     await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('time_entries', 'e1'))
   })

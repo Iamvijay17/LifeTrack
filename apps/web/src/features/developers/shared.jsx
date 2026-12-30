@@ -4,6 +4,8 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/shared/states'
+import { fmtDateTime } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { platformAvailable } from '@/services/platform'
 import { isDemo } from '@/services/demo'
 
@@ -75,4 +77,5 @@ export const ago = (iso) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`
   return `${Math.floor(s / 86400)} d ago`
 }
-export const stamp = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—')
+/** "31 Dec 2026, 3:00 PM", as this device's clock has it: when a server or another app did something. */
+export const stamp = (iso) => (iso ? fmtDateTime(iso, deviceZone(), 'd MMM yyyy') : '—')

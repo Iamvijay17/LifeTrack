@@ -63,7 +63,7 @@ describe('habit flows', () => {
     await store.load('habit_logs')
     for (const d of ['2026-10-31', '2026-11-01', TODAY]) { await api.setHabitStatus(h.id, d, 'done'); await store.refetch('habit_logs') }
     const stats = habitStats(store.peek('habits') as any, store.peek('habit_logs') as any, TODAY, 1)
-    expect(habitSummary(stats, TODAY)).toMatchObject({ doneToday: 1, total: 1, bestCurrent: 3 })
+    expect(habitSummary(stats, TODAY)).toMatchObject({ doneToday: 1, total: 1, bestCurrent: { count: 3, text: '3 days' } })
   })
   it('archive / restore / edit patches are valid; extra columns are not', async () => {
     const { store } = setup()

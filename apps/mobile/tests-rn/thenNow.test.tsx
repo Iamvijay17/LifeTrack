@@ -93,7 +93,7 @@ describe('Then vs Now screen', () => {
   it('an unavailable figure shows its reason, not a zero', async () => {
     mockTables = seed()
     await show()
-    expect(await screen.findByTestId('reason-sleep', {}, { timeout: 8000 })).toHaveProp('children', expect.stringMatching(/Nothing recorded before 2026-11-10/))
+    expect(await screen.findByTestId('reason-sleep', {}, { timeout: 8000 })).toHaveProp('children', expect.stringMatching(/Nothing recorded before 10 Nov 2026/))
     expect(screen.getByTestId('reason-timeTracked')).toHaveProp('children', 'Nothing recorded yet.')
   }, 20000)
 

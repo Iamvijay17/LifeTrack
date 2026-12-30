@@ -35,3 +35,24 @@ test('reloading the page ends the demo', async ({ page }) => {
   await page.reload()
   await expect(page.getByTestId('demo-banner')).toHaveCount(0)
 })
+
+test('on a laptop and a tablet no Dashboard card is cut off, and the page does not show through the header', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await register(page)
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Start demo' }).click()
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  const grid = page.getByTestId('widget-grid')
+  await expect(grid.getByTestId('jobs-card').getByText('Interviews', { exact: true })).toBeAttached()
+  // A long list (.lt-more) scrolls inside its card; the cards themselves have to fit.
+  const cut = () =>
+    grid
+      .locator('[data-widget] .overflow-y-auto:not(.lt-more)')
+      .evaluateAll((els) => els.filter((e) => e.scrollHeight - e.clientHeight > 1).map((e) => e.closest('[data-widget]').dataset.widget))
+  for (const width of [820, 1100, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect.poll(cut, { message: `cards cut at ${width} px` }).toEqual([])
+  }
+  await page.evaluate(() => window.scrollTo(0, 400))
+  await expect(page.locator('header.lt-glass')).toHaveCSS('backdrop-filter', /blur\(14px\)/) // the build once kept only the prefixed name
+})

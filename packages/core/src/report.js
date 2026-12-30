@@ -75,6 +75,7 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
       focusMinutes: Math.round(focusMinutes(of('focus'))),
       workout: of('workouts').some((w) => w.status === 'completed'),
       habitsDone: of('habitLogs').filter((l) => l.status === 'done').length,
+      sleepMinutes: h?.sleep_minutes ?? null,
       sleepHours: h?.sleep_minutes != null ? Math.round((h.sleep_minutes / 60) * 10) / 10 : null,
       spentPaise: of('transactions').filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount_paise, 0),
       kcal: foodByDay.get(date)?.kcal ?? null,
@@ -126,6 +127,8 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
   const jobs = funnel(d.job_applications, d.application_history, d.interview_events, from, to)
 
   const score = averageScore(daily, today)
+  const studyMinutes = countedMinutes(d.study_sessions.filter((s) => inR(s.session_date)))
+  const focusTotal = focusMinutes(d.focus_sessions.filter((s) => inR(s.session_date)))
   return {
     from,
     to,
@@ -137,8 +140,10 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
       productivityScore: score.avg,
       scoredDays: score.scored,
       days: days.length,
-      studyHours: Math.round((countedMinutes(d.study_sessions.filter((s) => inR(s.session_date))) / 60) * 10) / 10,
-      focusHours: Math.round((focusMinutes(d.focus_sessions.filter((s) => inR(s.session_date))) / 60) * 10) / 10,
+      studyMinutes: Math.round(studyMinutes),
+      studyHours: Math.round((studyMinutes / 60) * 10) / 10,
+      focusMinutes: Math.round(focusTotal),
+      focusHours: Math.round((focusTotal / 60) * 10) / 10,
       workouts: workoutsDone.length,
       fitnessConsistency: plannedDays.length ? planHit / plannedDays.length : null,
       habitRate: hExp ? hDone / hExp : null,

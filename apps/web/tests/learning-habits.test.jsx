@@ -133,7 +133,7 @@ describe('habits domain', () => {
     const sum = summarizeHabits(stats, TODAY)
     expect(sum.active).toHaveLength(1)
     expect(sum.doneOnDay).toBe(1)
-    expect(sum.bestCurrent).toBe(1)
+    expect(sum.bestCurrent).toMatchObject({ count: 1, text: '1 day' })
     expect(summarizeHabits([], TODAY)).toMatchObject({ active: [], doneOnDay: 0, avg30: null })
   })
   it('heatmap: planned vs done, with skipped and rest days removed from the plan', () => {

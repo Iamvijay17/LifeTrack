@@ -44,7 +44,7 @@ export function Delta({ row, money, className }) {
 /** A titled chart/list card. */
 export const Panel = ({ title, hint, actions, children, className }) => (
   <Card className={className}>
-    <CardHeader className="flex-row items-center justify-between gap-2">
+    <CardHeader className="flex-wrap gap-y-2.5">
       <div className="min-w-0">
         <CardTitle as="h3">{title}</CardTitle>
         {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}

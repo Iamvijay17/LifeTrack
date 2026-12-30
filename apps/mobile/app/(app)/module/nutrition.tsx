@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
-import { eachDay, fmtDay, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz } from '@lifetrack/utils'
+import { eachDay, fmtDay, fmtMl, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz, plural } from '@lifetrack/utils'
 import {
   analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, foodKeyOf, frequentFoods, guessMeal, missingDays,
   categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, viewRange, waterDay, weeklyTrend, withFavorite,
@@ -206,7 +206,7 @@ function History({ n, today, weekStartsOn: _w, selected: _s, onOpenDay }: { n: R
   const goal = n.goals.kcal
   return (<>
     <MonthNav month={month} thisMonth={monthStart(today)} onChange={(m) => setMonth(m ?? monthStart(today))} />
-    <Txt variant="small" muted>{firstLogDate(n.logs) == null ? 'Log a meal and your days will fill in here.' : `${Object.keys(totals).length} days logged this month${missing.size ? `, ${missing.size} with nothing logged` : ''}.`}</Txt>
+    <Txt variant="small" muted>{firstLogDate(n.logs) == null ? 'Log a meal and your days will fill in here.' : `${plural(Object.keys(totals).length, 'day')} logged this month${missing.size ? `, ${missing.size} with nothing logged` : ''}.`}</Txt>
     <Card>
       {days.length === 0 ? <Txt muted>This month has not started yet.</Txt> : days.map((d) => {
         const t = (totals as Record<string, { kcal: number; count: number }>)[d]
@@ -248,7 +248,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
       <StatTile label="Avg daily calories" value={a.averages.kcal == null ? '—' : fmtKcal(a.averages.kcal)} sub={goal ? `goal ${fmtKcal(goal)}` : 'on days you logged'} />
       <StatTile label="Days logged" value={`${a.averages.loggedDays} / ${a.series.filter((p) => p.d <= today).length}`} sub={`${Math.round(a.totals.kcal).toLocaleString('en-IN')} kcal in total`} />
       <StatTile label="Avg protein" value={a.averages.protein_g == null ? '—' : `${a.averages.protein_g} g`} sub={n.goals.protein_g ? `goal ${n.goals.protein_g} g` : 'per logged day'} />
-      <StatTile label="Avg water" value={avgWater == null ? '—' : `${avgWater} ml`} sub={waterGoal ? `goal ${waterGoal} ml` : 'per day with water'} />
+      <StatTile label="Avg water" value={avgWater == null ? '—' : fmtMl(avgWater)} sub={waterGoal ? `goal ${fmtMl(waterGoal)}` : 'per day with water'} />
     </View>
     <Card>
       <Txt variant="heading">{view === 'weekly' ? 'Average daily calories per week' : 'Calories per day'}</Txt>

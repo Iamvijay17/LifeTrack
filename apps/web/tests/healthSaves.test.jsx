@@ -222,7 +222,7 @@ it('water: an amount typed while the last one is being saved stays', async () =>
   await type('Custom amount in ml', '450')
   await go()
   await waitFor(() => expect(server.rows.water_logs).toHaveLength(1))
-  await screen.findByText('300 ml of 3000 ml today')
+  await screen.findByText('300 ml of 3,000 ml today')
   expect(amount()).toHaveValue(450)
   await waitFor(() => expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled())
   await click('Add')

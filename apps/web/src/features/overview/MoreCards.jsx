@@ -7,7 +7,7 @@ import { MonthCalendar } from '@/components/shared/MonthCalendar'
 import { notePreview } from '@/domain/notes'
 import { useTable } from '@/hooks/store'
 import { budgetTone, signFor } from '@lifetrack/core/finance'
-import { dateStrInTz, fmtDateTime, fmtDay, monthStart } from '@/lib/dates'
+import { dateStrInTz, fmtDateTime, fmtDay, fmtDuration, monthStart } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { WidgetEmpty } from './parts'
 import { AnimatedValue } from '@/components/motion/primitives'
@@ -30,9 +30,11 @@ export function FocusCard({ minutes, targetMinutes, running, className }) {
       <CardContent className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
           <span className="lt-stat-value text-[1.75rem] leading-tight">
-            <AnimatedValue value={`${minutes} min`} />
+            <AnimatedValue value={fmtDuration(minutes)} />
           </span>
-          <span className="text-xs text-muted-foreground">{targetMinutes > 0 ? `of ${targetMinutes} min today` : 'focused today'}</span>
+          <span className="text-xs text-muted-foreground">
+            {targetMinutes > 0 ? `of ${fmtDuration(targetMinutes)} today` : 'focused today'}
+          </span>
         </div>
         {pct != null && <Progress value={pct} label="Focus time today" />}
         <Link

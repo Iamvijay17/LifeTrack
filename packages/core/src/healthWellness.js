@@ -1,6 +1,6 @@
 // Mood and energy, extra sleep sessions, estimated sleep debt, water history and health reminders. Pure logic shared by web and mobile.
 // A day that was not logged is unknown: it is never counted as zero sleep, zero water or a bad mood.
-import { addDays, compareText, dateStrInTz, diffDays, eachDay, fmtDay, monthStart, sleepMinutes, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, diffDays, eachDay, fmtClock, fmtDay, fmtDuration, fmtMl, formatNumber, monthStart, sleepMinutes, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
 import { drinksStayNote } from './nutrition'
 import { sleepGoalOf } from './sleep'
 
@@ -195,9 +195,9 @@ export function moodBySleep(logs, minDays = 5) {
 }
 
 // ------------------------------------------------------------------- water
-/** Millilitres by hour of the day over the entries that carry a time. */
+/** Millilitres by hour of the day ("9 AM", or "09:00") over the entries that carry a time. */
 export function waterByHour(waterLogs, { from, to }) {
-  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, label: String(h).padStart(2, '0'), ml: 0 }))
+  const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, label: fmtClock(h * 60).replace(':00 ', ' '), ml: 0 }))
   for (const w of waterLogs) if (w.log_time && w.log_date >= from && w.log_date <= to) hours[Number(w.log_time.slice(0, 2))].ml += w.amount_ml
   return hours
 }
@@ -222,10 +222,10 @@ export function healthCalendar(logs, sessions, measure, settings) {
     levels.set(d, Math.max(1, Math.min(4, Math.ceil(fraction * 4))))
     titles.set(d, text)
   }
-  if (measure === 'sleep') for (const [d, t] of totals) put(d, t.total / goal, `${Math.floor(t.total / 60)}h ${t.total % 60}m sleep`)
+  if (measure === 'sleep') for (const [d, t] of totals) put(d, t.total / goal, `${fmtDuration(t.total)} sleep`)
   else
     for (const h of logs) {
-      if (measure === 'water' && h.water_ml > 0) put(h.log_date, h.water_ml / (settings.water_goal_ml || 3000), `${h.water_ml} ml`)
+      if (measure === 'water' && h.water_ml > 0) put(h.log_date, h.water_ml / (settings.water_goal_ml || 3000), fmtMl(h.water_ml))
       if (measure === 'mood' && h.mood != null) put(h.log_date, (h.mood - 1) / 4, `mood ${h.mood} of 5`)
       if (measure === 'energy' && h.energy_level != null) put(h.log_date, (h.energy_level - 1) / 4, `energy ${h.energy_level} of 5`)
     }
@@ -278,7 +278,7 @@ export function healthCandidates({ healthLogs }, { nowMs, tz, user }) {
     for (let m = toMin(r.water.from); m <= toMin(r.water.to); m += r.water.every) {
       const hhmm = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
       const next = at(hhmm) + r.water.every * 60_000
-      push(`water:${today}:${hhmm}`, 'Time for some water', at(hhmm), Math.min(next, end), goal > 0 ? `${log?.water_ml ?? 0} of ${goal} ml so far` : '')
+      push(`water:${today}:${hhmm}`, 'Time for some water', at(hhmm), Math.min(next, end), goal > 0 ? `${formatNumber(log?.water_ml ?? 0)} of ${fmtMl(goal)} so far` : '')
     }
   }
   if (r.winddown.on) push(`winddown:${today}`, 'Start winding down for the night', at(r.winddown.time))

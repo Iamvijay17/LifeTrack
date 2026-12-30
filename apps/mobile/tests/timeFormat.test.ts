@@ -3,8 +3,8 @@ import { clockAt, columnsOf, elapsedClock, fieldValue, hoursOf, mins } from '../
 
 describe('Time Audit formatting on the phone', () => {
   it('finds the wall-clock time a number of minutes into a local day', () => {
-    expect(clockAt('2026-12-16', 0, 'Asia/Kolkata')).toBe('00:00')
-    expect(clockAt('2026-12-16', 9 * 60 + 30, 'Asia/Kolkata')).toBe('09:30')
+    expect(clockAt('2026-12-16', 0, 'Asia/Kolkata')).toBe('12:00 AM')
+    expect(clockAt('2026-12-16', 9 * 60 + 30, 'Asia/Kolkata')).toBe('9:30 AM')
   })
   it('writes a missing figure as a dash, never as 0m', () => {
     expect(mins(null)).toBe('—')

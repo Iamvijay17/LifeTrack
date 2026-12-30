@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Animated, Easing, Pressable, RefreshControl, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { withAlpha, type ModuleName } from '@lifetrack/design-tokens'
-import { addDays, addMonths, fmtClock, fmtDay, fmtTimeOfDay, getDisplayPrefs, isValidDay, parseDay } from '@lifetrack/utils'
+import { addDays, addMonths, fmtClock, fmtDay, fmtTimeOfDay, isValidDay, parseDay, uses12Hour } from '@lifetrack/utils'
 import { useTheme } from '../providers/ThemeProvider'
 import { useSettings } from '../hooks/useSettings'
 import { Button, Txt } from './index'
@@ -290,7 +290,7 @@ export function TimeField({ label, value, onChange, error, clearable }: { label:
   const [open, setOpen] = useState(false)
   const [h, m] = (value || '09:00').split(':')
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
-  const hour = (v: string) => (getDisplayPrefs().time === '12h' ? fmtClock(Number(v) * 60).replace(':00', '') : v) // "6 PM" or "18"
+  const hour = (v: string) => (uses12Hour() ? fmtClock(Number(v) * 60).replace(':00', '') : v) // "6 PM" or "18"
   const grid = (items: string[], current: string, pick: (v: string) => void, name: string, text = (v: string) => v) => (
     <View style={{ gap: 6 }}>
       <Text style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{name}</Text>

@@ -471,7 +471,7 @@ export function ExplorePanel({ result, money, groupedMetrics, selected, onSelect
               <Chart height={260} summary={`${m.label} day by day, ${names[0]} against ${names[1]}: ${dailyRows.length} days lined up.`}>
                 <LineChart data={dailyRows}>
                   {grid()}
-                  {xAxis({ dataKey: 'label', minTickGap: 24 })}
+                  {xAxis({ dataKey: 'label' })}
                   {yAxis({ width: 52, tickFormatter: tick(m.kind) })}
                   {tooltip({
                     formatter: (v, n) => [fmt(v), n],

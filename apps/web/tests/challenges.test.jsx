@@ -245,7 +245,7 @@ describe('the Challenges page', () => {
     expect(screen.getByText('Check-ins per week')).toBeInTheDocument()
     expect(screen.getByText('3 check-ins on 3 different days in total.')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Calendar' }))
-    expect(screen.getByRole('button', { name: /11 November.*1 of 1 challenges done/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /11 November.*1 of 1 challenge done/ })).toBeInTheDocument()
   })
 
   it('lists built-in templates and starts the form from one', async () => {

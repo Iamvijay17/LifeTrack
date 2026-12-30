@@ -10,8 +10,8 @@ import { INSIGHT_NOTE, formatRecapValue, healthComparisons, insightGoals } from 
 import { averageWater, CALORIE_TOLERANCE, foodBucket } from '@lifetrack/core/nutritionReport'
 import { fmtGrams, fmtKcal, fmtMl } from '@lifetrack/core/nutrition'
 import { countingSets } from '@lifetrack/core/workoutSets'
-import { fmtDateTime, fmtDay, fmtDuration } from '@/lib/dates'
-import { pctText } from '@/lib/format'
+import { fmtDateTime, fmtDay, fmtDuration, fmtTimeOfDay } from '@/lib/dates'
+import { pctText, plural } from '@/lib/format'
 
 export const MODULES = [
   { id: 'summary', label: 'Overview & KPIs', hint: 'Headline numbers and daily score trend' },
@@ -90,10 +90,10 @@ T.summary = ({ report: r, money }) => {
       value: `${s.productivityScore}/100`,
       sub: `${s.scoredDays} of ${s.days} days scored`,
     },
-    s.studyHours > 0 && {
+    s.studyMinutes > 0 && {
       label: 'Study time',
-      value: `${num(s.studyHours)} h`,
-      sub: s.focusHours ? `${num(s.focusHours)} h focus` : undefined,
+      value: fmtDuration(s.studyMinutes),
+      sub: s.focusMinutes ? `${fmtDuration(s.focusMinutes)} focus` : undefined,
     },
     s.workouts > 0 && {
       label: 'Workouts',
@@ -101,7 +101,7 @@ T.summary = ({ report: r, money }) => {
       sub: s.fitnessConsistency != null ? `${pctText(s.fitnessConsistency)} of plan` : undefined,
     },
     s.habitRate != null && { label: 'Habit completion', value: pctText(s.habitRate) },
-    s.sleepAvgHours != null && { label: 'Average sleep', value: `${s.sleepAvgHours.toFixed(1)} h` },
+    s.sleepAvgHours != null && { label: 'Average sleep', value: fmtDuration(s.sleepAvgHours * 60) },
     (s.expensePaise > 0 || s.incomePaise > 0) && { label: 'Expenses', value: money(s.expensePaise), sub: `Income ${money(s.incomePaise)}` },
     s.goalsActive > 0 && {
       label: 'Active goals',
@@ -111,7 +111,7 @@ T.summary = ({ report: r, money }) => {
     s.applications > 0 && {
       label: 'Job applications',
       value: String(s.applications),
-      sub: `${s.interviews} interviews · ${s.offers} offers`,
+      sub: `${plural(s.interviews, 'interview')} · ${plural(s.offers, 'offer')}`,
     },
   ].filter(Boolean)
   if (!items.length && !r.daily.some((d) => d.score != null)) return []
@@ -216,7 +216,7 @@ T.learning = ({ data, from, last, settings }) => {
           .map((t) => ({
             label: `${t.topic.group_name} › ${t.topic.name}`,
             value: minutes ? t.minutes / minutes : 0,
-            text: `${fmtDuration(t.minutes)} · ${t.sessions} sessions`,
+            text: `${fmtDuration(t.minutes)} · ${plural(t.sessions, 'session')}`,
           })),
       },
     )
@@ -493,7 +493,7 @@ T.health = ({ data, from, last, today, settings }) => {
           label: 'Best / shortest night',
           value: `${fmtDuration(Math.max(...sleep.map((h) => h.sleep_minutes)))} / ${fmtDuration(Math.min(...sleep.map((h) => h.sleep_minutes)))}`,
         },
-        water.length > 0 && { label: 'Average water', value: `${num(averageWater(water, today), 0)} ml` },
+        water.length > 0 && { label: 'Average water', value: fmtMl(averageWater(water, today)) },
         steps.length > 0 && { label: 'Average steps', value: num(avg(steps.map((h) => h.steps)), 0) },
         energy.length > 0 && { label: 'Average energy', value: `${num(avg(energy.map((h) => h.energy_level)))}/5` },
         ...ratings,
@@ -526,7 +526,7 @@ T.health = ({ data, from, last, today, settings }) => {
     { today: last, days: diffDays(last, from) + 1, ...insightGoals(settings), stepsGoal: 0 },
   ).items
   if (together.length) {
-    const side = (item, s) => `${s.label}: ${formatRecapValue(item.kind, s.value)} (${s.days} days)`
+    const side = (item, s) => `${s.label}: ${formatRecapValue(item.kind, s.value)} (${plural(s.days, 'day')})`
     blocks.push(
       { type: 'heading', text: 'What happened together', level: 2 },
       {
@@ -557,10 +557,10 @@ T.health = ({ data, from, last, today, settings }) => {
       ],
       rows: any.map((h) => [
         D(h.log_date),
-        h.bedtime?.slice(0, 5) ?? DASH,
-        h.wake_time?.slice(0, 5) ?? DASH,
+        fmtTimeOfDay(h.bedtime) || DASH,
+        fmtTimeOfDay(h.wake_time) || DASH,
         h.sleep_minutes != null ? fmtDuration(h.sleep_minutes) : DASH,
-        h.water_ml ? `${num(h.water_ml, 0)} ml` : DASH,
+        h.water_ml ? fmtMl(h.water_ml) : DASH,
         h.steps ? num(h.steps, 0) : DASH,
         h.energy_level != null ? `${h.energy_level}/5` : DASH,
         h.weight_kg != null ? `${num(h.weight_kg)} kg` : DASH,
@@ -757,7 +757,14 @@ T.finance = ({ data, from, last, settings, money }) => {
           cap(t.payment_method),
           { text: `${sign[t.type]}${money(t.amount_paise)}`, color: t.type === 'income' ? '#047857' : undefined },
         ]),
-      totals: ['', '', '', `${tx.length} transactions`, '', `Net ${income - expense < 0 ? '−' : ''}${money(Math.abs(income - expense))}`],
+      totals: [
+        '',
+        '',
+        '',
+        plural(tx.length, 'transaction'),
+        '',
+        `Net ${income - expense < 0 ? '−' : ''}${money(Math.abs(income - expense))}`,
+      ],
     },
   )
   return blocks
@@ -938,7 +945,7 @@ T.calendar = ({ data, from, to, settings }) => {
       ],
       rows: items.map((i) => [
         fmtDay(i.date, 'EEE, d MMM yyyy'),
-        i.stamp ?? (i.time ? `${i.time}${i.end ? `–${i.end}` : ''}` : 'All day'),
+        i.stamp ?? (i.time ? `${fmtTimeOfDay(i.time)}${i.end ? `–${fmtTimeOfDay(i.end)}` : ''}` : 'All day'),
         i.title,
         i.kind,
         i.where || DASH,
@@ -956,7 +963,7 @@ T.daily = ({ report: r, money }) => {
     d.focusMinutes ||
     d.workout ||
     d.habitsDone ||
-    d.sleepHours != null ||
+    d.sleepMinutes != null ||
     d.kcal != null ||
     d.spentPaise
   if (!r.daily.some(active)) return []
@@ -985,7 +992,7 @@ T.daily = ({ report: r, money }) => {
         d.focusMinutes ? fmtDuration(d.focusMinutes) : DASH,
         d.workout ? 'Yes' : DASH,
         d.habitsDone || DASH,
-        d.sleepHours != null ? `${d.sleepHours} h` : DASH,
+        d.sleepMinutes != null ? fmtDuration(d.sleepMinutes) : DASH,
         d.spentPaise ? money(d.spentPaise) : DASH,
         num(d.kcal, 0),
       ]),

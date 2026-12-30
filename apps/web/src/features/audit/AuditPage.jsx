@@ -26,11 +26,13 @@ import { download, toCsv } from '@/services/csv'
 import { eraseAuditHistory, exportAuditEvents, listAuditEvents, platformAvailable, verifyAuditChain } from '@/services/platform'
 import { TypedConfirmDialog } from '@/components/shared/TypedConfirmDialog'
 import { logAudit } from '@/services/auditLog'
+import { clockInTz, dateStrInTz, fmtDay, fmtTimeOfDay } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { UnavailableState, stamp } from '@/features/developers/shared'
 import { RestoreDialog } from './RestoreDialog'
 
 const PAGE_SIZE = 25
-const dayKey = (iso) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const dayKey = (iso) => fmtDay(dateStrInTz(iso, deviceZone()), 'EEEE, d MMMM yyyy')
 
 function EventRow({ ev, open, onToggle, onRestore }) {
   const meta = AUDIT_ACTIONS[ev.action] ?? { label: ev.action, tone: 'neutral' }
@@ -49,8 +51,7 @@ function EventRow({ ev, open, onToggle, onRestore }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm">{describeEvent(ev)}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
-            {entityMeta(ev.entity).module} · {new Date(ev.occurred_at).toLocaleTimeString(undefined, { timeStyle: 'short' })} ·{' '}
-            {SOURCES[ev.source] ?? ev.source}
+            {entityMeta(ev.entity).module} · {fmtTimeOfDay(clockInTz(ev.occurred_at, deviceZone()))} · {SOURCES[ev.source] ?? ev.source}
           </span>
         </span>
         <ChevronDown

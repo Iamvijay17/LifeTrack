@@ -19,7 +19,7 @@ describe('the month-end trigger', () => {
   it('fires on the last day of every month, whatever its length', () => {
     for (const d of ['2026-01-31', '2026-02-28', '2026-04-30', '2028-02-29', '2026-12-31']) expect(slotTime('schedule_month_end', { time: '20:00' }, d), d).toBe('20:00')
     for (const d of ['2026-02-27', '2026-12-30', '2026-01-01']) expect(slotTime('schedule_month_end', { time: '20:00' }, d), d).toBeNull()
-    expect(triggerSummary('schedule_month_end', { time: '20:00' })).toBe('Last day of every month at 20:00')
+    expect(triggerSummary('schedule_month_end', { time: '20:00' })).toBe('Last day of every month at 8:00 PM')
   })
   it('claims its slot once, under a key naming the day', () => {
     const w = wf({ trigger: { kind: 'schedule_month_end', config: { time: '20:00' } }, actions: [{ kind: 'complete', config: {} }] })
@@ -92,7 +92,7 @@ describe('create the goals', () => {
     const s = step(planRun(spec(), occ, srcOf({ goals: [have] }), ctx()), 'create_goals')
     expect(s.effect.rows.map((r) => r.title)).toEqual(['Read 2026-12-14'])
     const all = step(planRun(spec({ titles: 'run 10 km' }), occ, srcOf({ goals: [have] }), ctx()), 'create_goals')
-    expect(all).toMatchObject({ status: 'skipped', detail: 'The weekly goals for 2026-12-14 already exist.' })
+    expect(all).toMatchObject({ status: 'skipped', detail: 'The weekly goals for 14 Dec already exist.' })
   })
   it('a monthly set spans the month, and an empty list does nothing', () => {
     const s = step(planRun(spec({ period: 'monthly', titles: 'Ship {{month.name}}' }), occ, srcOf(), ctx()), 'create_goals')
@@ -154,7 +154,7 @@ describe('summary reports', () => {
     expect(fmtValue('minutes', 90)).toBe('1h 30m')
     expect(fmtValue('rate', 0.256)).toBe('26%')
     expect(fmtValue('kg', 70.04)).toBe('70 kg')
-    expect(fmtValue('ml', 1999.6)).toBe('2000 ml')
+    expect(fmtValue('ml', 1999.6)).toBe('2,000 ml')
     expect(fmtValue('score', 4)).toBe('4 / 5')
     expect(fmtValue('count', 3.04)).toBe('3')
     expect(fmtValue('steps', 12345)).toBe('12,345')

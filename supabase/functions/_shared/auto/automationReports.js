@@ -3,7 +3,7 @@
 // holds (`src.raw`, keyed by table name) and returns a note title, a Markdown body and a one-line headline. It is built on the Then vs Now engine,
 // so a report and the Then vs Now page always agree, and it follows the same honesty rules: a figure with nothing recorded is left out
 // (never written as 0), and a report with no data at all is not written.
-import { addDays, fmtDay, fmtDuration, formatMoney, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
+import { addDays, fmtDay, fmtDuration, fmtMl, formatMoney, formatNumber, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
 import { reportDef } from './automation.js'
 import { buildThenNow, describeChange } from './thenNow.js'
 
@@ -17,8 +17,8 @@ export function fmtValue(kind, v, ctx = {}) {
     case 'money': return formatMoney(Math.round(v), ctx.currency ?? 'INR')
     case 'rate': return pct(v)
     case 'kg': return `${Math.round(v * 10) / 10} kg`
-    case 'ml': return `${Math.round(v)} ml`
-    case 'steps': return Math.round(v).toLocaleString('en-US')
+    case 'ml': return fmtMl(v)
+    case 'steps': return formatNumber(Math.round(v))
     case 'score': return `${v} / 5`
     default: return String(Math.round(v * 10) / 10)
   }

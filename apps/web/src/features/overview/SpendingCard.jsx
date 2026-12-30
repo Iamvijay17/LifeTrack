@@ -44,7 +44,7 @@ export function SpendingCard({ sum, money, recent = [], className }) {
         ) : (
           <p className="text-xs text-muted-foreground">Income {money(sum.income)} · set a budget in Finance to track usage.</p>
         )}
-        <FactGrid className="border-t border-border pt-3">
+        <FactGrid money className="border-t border-border pt-3">
           <Fact label="Income" value={money(sum.income)} tone={sum.income > 0 ? 'success' : undefined} />
           <Fact label="Expenses" value={money(sum.expense)} />
           <Fact
@@ -52,7 +52,6 @@ export function SpendingCard({ sum, money, recent = [], className }) {
             value={sum.remaining == null ? null : money(Math.abs(sum.remaining))}
             tone={sum.remaining != null && sum.remaining < 0 ? 'danger' : undefined}
             sub={sum.remaining == null ? 'no budget set' : undefined}
-            className="col-span-2 [@container(min-width:28rem)]:col-span-1"
           />
         </FactGrid>
         {recent.length > 0 && (

@@ -250,7 +250,7 @@ export function SoundCard() {
         <Switch label="Haptic feedback" checked={prefs.haptics} onChange={(on) => update({ haptics: on })} />
       </Row>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+        <p className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
           Sounds start after your first tap or key press on a page, as browsers require. They are built on your device, so nothing is
           downloaded. Animations follow your system&apos;s reduced-motion setting.
         </p>

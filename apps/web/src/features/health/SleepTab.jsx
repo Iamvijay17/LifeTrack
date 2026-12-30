@@ -122,7 +122,7 @@ export function SleepTab({ logs, today, goalMinutes }) {
             >
               <LineChart data={debt.rows}>
                 {grid()}
-                {xAxis({ dataKey: 'label', minTickGap: 16 })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis()}
                 {tooltip({ formatter: (v) => [fmtDuration(v), 'Debt'] })}
                 <Line type="monotone" dataKey="balance" stroke={C.mod} strokeWidth={2.5} dot={{ r: 2.5 }} connectNulls />

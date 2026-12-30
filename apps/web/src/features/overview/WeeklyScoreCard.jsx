@@ -5,11 +5,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/misc'
 import { TREND_RANGES, scoreTrend } from '@lifetrack/core/lifeScore'
 import { settledScores } from '@lifetrack/core/score'
-import { plural } from '@/lib/utils'
+import { cn, plural } from '@/lib/utils'
 
 const OPTIONS = TREND_RANGES.map((r) => ({ value: r.key, label: r.label }))
 const NAME = { daily: 'day', weekly: 'week', monthly: 'month' }
 const TICKS = [100, 50, 0]
+/** Every other day is labelled (14 would crowd), every week and month. A phone has room for every fourth day and every other week. */
+const labelled = (range, i) => (range === 'daily' ? i % 4 === 0 : range === 'weekly' ? i % 2 === 0 : true)
 // The same fill as the shared `G.mod` gradient, as CSS (an SVG gradient can't paint an HTML bar).
 const BAR_FILL = 'linear-gradient(rgb(var(--mod)), rgb(var(--mod-2) / 0.75))'
 
@@ -54,8 +56,10 @@ function ScoreBars({ series, avg, range, summary }) {
       </div>
       <div aria-hidden className="flex pl-9 pt-2">
         {series.map((x, i) => (
-          // Every other day is labelled (14 would crowd), every week and month.
-          <span key={x.key} className="min-w-0 flex-1 truncate text-center">
+          <span
+            key={x.key}
+            className={cn('flex min-w-0 flex-1 justify-center whitespace-nowrap', !labelled(range, i) && 'max-sm:invisible')}
+          >
             {range !== 'daily' || i % 2 === 0 ? x.label : ''}
           </span>
         ))}

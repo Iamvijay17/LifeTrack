@@ -510,6 +510,7 @@ export default function CalendarPage() {
             view={view}
             date={date}
             title={searching ? 'Search' : title}
+            shown={searching ? 'Search' : desktop ? title : rangeTitle(view, date, range, { short: true })}
             today={today}
             query={query}
             searchRef={searchRef}

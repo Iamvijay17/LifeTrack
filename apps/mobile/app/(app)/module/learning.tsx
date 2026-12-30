@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, fmtDuration } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, plural } from '@lifetrack/utils'
 import { goalProgress, isGoalOverdue, isStudyGoal, sessionName, studyOverview, topicRevision, topicTotals } from '@lifetrack/core/learning'
 import { store } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
@@ -123,7 +123,7 @@ export default function Learning() {
                   return (
                     <Card key={topic.id} onPress={() => setMenu({ kind: 'topic', item: topic })}>
                       <Text style={{ color: colors.foreground, fontWeight: '600' }}>{topic.name}</Text>
-                      <Txt variant="small" muted>{minutes > 0 ? fmtDuration(minutes) : 'No time logged'}{problems > 0 ? ` · ${problems} problems` : ''}</Txt>
+                      <Txt variant="small" muted>{minutes > 0 ? fmtDuration(minutes) : 'No time logged'}{problems > 0 ? ` · ${plural(problems, 'problem')}` : ''}</Txt>
                       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                         {due ? <Badge tone="warning">Revise today</Badge> : null}
                         {next && !due ? <Badge>Revise {fmtDay(next, 'd MMM')}</Badge> : null}
@@ -145,7 +145,7 @@ export default function Learning() {
                     <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '600', flex: 1 }}>{sessionName(s, data.goals, topics)}</Text>
                     <Text style={{ color: colors.foreground, fontVariant: ['tabular-nums'] }}>{fmtDuration(s.duration_seconds / 60)}</Text>
                   </View>
-                  <Txt variant="small" muted>{fmtDay(s.session_date)} · {s.source === 'timer' ? 'Timer' : 'Manual'}{s.problems_solved > 0 ? ` · ${s.problems_solved} problems` : ''}</Txt>
+                  <Txt variant="small" muted>{fmtDay(s.session_date)} · {s.source === 'timer' ? 'Timer' : 'Manual'}{s.problems_solved > 0 ? ` · ${plural(s.problems_solved, 'problem')}` : ''}</Txt>
                   {s.notes ? <Txt variant="small" muted>{s.notes}</Txt> : null}
                 </Card>
               </Pressable>
