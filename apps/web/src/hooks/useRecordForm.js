@@ -15,11 +15,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 export function useRecordForm({ schema, recordKey, version, valuesFor }) {
   const form = useForm({ resolver: zodResolver(schema), defaultValues: valuesFor() })
   const { reset } = form
-  const isDirty = form.formState.isDirty
   const latest = useRef(valuesFor)
   latest.current = valuesFor
-  const dirty = useRef(false)
-  dirty.current = isDirty
   const shown = useRef(recordKey)
   const running = useRef(false)
   const [ended, setEnded] = useState(0)
@@ -28,8 +25,8 @@ export function useRecordForm({ schema, recordKey, version, valuesFor }) {
     const switched = shown.current !== recordKey
     if (running.current && !switched) return
     shown.current = recordKey
-    if (switched || !dirty.current) reset(latest.current())
-    else reset(latest.current(), { keepDirtyValues: true })
+    // Never a full reset for the same record: it forgets the fields until the next render, and what is typed in that moment would be lost.
+    reset(latest.current(), { keepDirtyValues: !switched })
   }, [recordKey, version, ended, reset])
 
   const whileSaving = async (values, send) => {
