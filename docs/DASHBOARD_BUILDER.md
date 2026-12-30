@@ -10,7 +10,7 @@ summarises records, so removing one only removes the card.
 | --- | --- |
 | Rules: catalog, workspaces, layouts, templates, persistence format (pure, tested) | `packages/core/src/dashboardBuilder.js` |
 | Editing state: draft, Save/Cancel, conflict check, workspace switching | `apps/web/src/features/overview/builder/useDashboardBuilder.js` |
-| Grid (react-grid-layout), edit chrome, per-widget error boundary | `builder/DashboardGrid.jsx`, `builder/grid.css` |
+| Grid (react-grid-layout), edit chrome, per-widget error boundary | `builder/DashboardGrid.jsx`, `builder/grid.css`; the library itself comes on demand through `builder/gridLibrary.js` |
 | Widget library, widget settings, templates, workspace tabs, edit bar | `builder/WidgetLibrary.jsx`, `WidgetSettings.jsx`, `TemplatesDialog.jsx`, `WorkspaceBar.jsx`, `EditBar.jsx` |
 | Cards that had no dashboard card before (focus, notes, calendar, budget, transactions, interviews) | `features/overview/MoreCards.jsx` |
 | The page that feeds every card | `features/overview/OverviewPage.jsx` |

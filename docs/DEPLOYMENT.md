@@ -74,6 +74,7 @@ Then create the schedule in the SQL editor (not a migration, because it contains
 
 Vercel (configured): Root Directory `apps/web`, install `pnpm install --frozen-lockfile`, build `pnpm build`, output `dist`, set the two `VITE_` variables **before** building. Cloudflare Pages: same build,
 `public/_redirects` and `public/_headers` apply. Other hosts: replicate rewrites and headers from `vercel.json`. After publishing: open `/privacy`, `/terms`, a deep link such as `/finance`, and confirm `sw.js` is fresh.
+A tab that is already open downloads the new version in the background and changes over at a quiet moment (hidden, or untouched for a minute, with nothing typed in): see `apps/web/src/lib/newVersion.js`.
 
 ### Versioning (automatic)
 
