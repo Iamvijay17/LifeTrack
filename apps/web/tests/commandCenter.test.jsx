@@ -217,7 +217,7 @@ describe('module widgets', () => {
     expect(screen.getByText('100% of your 7h 30m goal')).toBeInTheDocument()
     expect(screen.getByText('2 of 3')).toBeInTheDocument()
     expect(screen.getByText('Very regular')).toBeInTheDocument()
-    expect(screen.getByText('3 of 7 nights logged')).toBeInTheDocument()
+    expect(screen.getByText('3 of 7 nights')).toBeInTheDocument()
   })
   it('Sleep: nothing recorded offers to log it', () => {
     wrap(<SleepCard snap={sleepSnapshot({ today: TODAY })} />)

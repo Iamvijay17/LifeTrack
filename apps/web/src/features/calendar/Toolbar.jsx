@@ -201,7 +201,7 @@ export function Toolbar({
           type="search"
           value={query}
           onChange={(e) => onQuery(e.target.value)}
-          placeholder="Search events and tasks"
+          placeholder="Search"
           aria-keyshortcuts="/"
           className="lt-field h-10 w-full pl-8 pr-8 md:h-9"
           data-testid="search"

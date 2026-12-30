@@ -28,12 +28,7 @@ export function JobsCard({ snap, tz, className }) {
             <FactGrid>
               <Fact label="Applications" value={snap.total} sub={snap.appliedThisWeek ? `${snap.appliedThisWeek} this week` : undefined} />
               <Fact label="In progress" value={snap.inProgress} />
-              <Fact
-                label="Interviews"
-                value={snap.interviewsScheduled}
-                sub="scheduled"
-                className="col-span-2 [@container(min-width:28rem)]:col-span-1"
-              />
+              <Fact label="Interviews" value={snap.interviewsScheduled} sub="scheduled" />
             </FactGrid>
             {next && (
               <Link

@@ -23,9 +23,21 @@ export function Fact({ label, value, sub, tone, className }) {
   )
 }
 
-/** A grid of Facts: two across, three once the widget is wide enough (it measures itself, so the widget's size setting is respected). */
-export const FactGrid = ({ className, ...p }) => (
-  <dl className={cn('grid grid-cols-2 gap-2 [@container(min-width:28rem)]:grid-cols-3', className)} {...p} />
+/**
+ * A grid of Facts: two across, three once the widget is wide enough (it measures itself, so the widget's size setting is respected). An odd last
+ * one fills its line. `money`: amounts need more room, so three across starts later.
+ */
+export const FactGrid = ({ className, money, ...p }) => (
+  <dl
+    className={cn(
+      'grid grid-cols-2 gap-2 [&>:last-child:nth-child(odd)]:col-span-2',
+      money
+        ? '[@container(min-width:28rem)]:grid-cols-3 [@container(min-width:28rem)]:[&>:last-child]:!col-span-1'
+        : '[@container(min-width:24rem)]:grid-cols-3 [@container(min-width:24rem)]:[&>:last-child]:!col-span-1',
+      className,
+    )}
+    {...p}
+  />
 )
 
 /** Small heading inside a widget. */

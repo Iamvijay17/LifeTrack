@@ -16,9 +16,13 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - Dates inside sentences are written like the others ("5 Nov 2026", no longer "2026-11-05").
 
 ### Fixed (web: small faults, found by looking at every page on a phone and a laptop)
+- **Text of the page showed through the header when you scrolled on a laptop.** The header is meant to be frosted glass, but the blur was lost when LifeTrack was built, in Chrome.
+- **Dashboard cards on a laptop were cut off at the bottom** (Job switch, Sleep & health): their figures stand three beside each other again and everything fits. Recent
+  activity scrolls inside its card and fades out where the list goes on.
 - **Calendar on a phone**: the day is no longer cut off ("Thursday, 31 D…"), and the button for a new event is beside the views instead of on a line of its own.
 - **Insights on a phone**: the comparison table fits the screen instead of having to be pushed sideways, and titles are no longer squeezed by the buttons beside them.
-- Charts leave out the dates that do not fit evenly (Mon, Wed, Fri), not wherever there was room. Mood and energy charts show every step from 1 to 5.
+- Charts leave out the dates that do not fit evenly (Mon, Wed, Fri), not wherever there was room. Mood and energy charts show every step from 1 to 5, and Insights writes
+  "2h" or "50%" beside its charts instead of a bare number.
 - Settings has buttons at the top that go to each part, on a phone and a tablet. In Navigation the names of the pages are written out.
 - Life Map: long titles stay inside their box.
 - Smart Recovery no longer writes a date twice, and its labels are not cut off. Data Export has the same space between all cards.

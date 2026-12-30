@@ -54,7 +54,7 @@ function Content({ notes, journal, today, settings, onCategory, onTag }) {
           >
             <BarChart data={d.trend}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}
               {tooltip()}
               <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
@@ -87,7 +87,7 @@ function Content({ notes, journal, today, settings, onCategory, onTag }) {
           >
             <LineChart data={d.trend}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: [1, 5], ticks: [1, 2, 3, 4, 5] })}
               {tooltip({ formatter: (v) => [`${v} / 5`, 'Mood'] })}
               <Line type="monotone" dataKey="mood" stroke={C.mod} strokeWidth={2.5} dot={{ r: 3 }} connectNulls />

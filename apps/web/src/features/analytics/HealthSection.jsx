@@ -22,7 +22,7 @@ export function HealthSection({ health: h }) {
         >
           <AreaChart data={h.sleepSeries}>
             {grid()}
-            {xAxis({ dataKey: 'label', minTickGap: 16 })}
+            {xAxis({ dataKey: 'label' })}
             {yAxis({ domain: [0, 10] })}
             {tooltip({ formatter: (v) => [`${v} h`, 'Sleep'] })}
             <Area type="monotone" dataKey="hours" stroke={C.mod} fill={C.mod} fillOpacity={0.14} strokeWidth={2.5} connectNulls />

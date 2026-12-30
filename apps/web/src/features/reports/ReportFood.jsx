@@ -95,7 +95,7 @@ function FoodChart({ title, rows, k, name, fmt, goal, empty }) {
         >
           <BarChart data={rows}>
             {grid()}
-            {xAxis({ dataKey: 'label', minTickGap: 16 })}
+            {xAxis({ dataKey: 'label' })}
             {yAxis({ width: 44 })}
             {tooltip({ formatter: (v) => [fmt(v), name] })}
             {goal && <ReferenceLine y={goal} stroke={C.success} strokeDasharray="4 4" ifOverflow="extendDomain" />}

@@ -3,7 +3,7 @@ import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart } from 'recharts'
 import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { Segmented } from '@/components/ui/misc'
 import { Reveal } from '@/components/motion/primitives'
-import { fmtDuration } from '@/lib/dates'
+import { fmtDay, fmtDuration } from '@/lib/dates'
 import { Delta, Panel, Metric } from './parts'
 import { formatValue } from './format'
 import { plural } from '@/lib/format'
@@ -80,8 +80,8 @@ export function TrendPanel({ series, money }) {
         {t?.area ? (
           <AreaChart data={rows}>
             {grid()}
-            {xAxis({ dataKey: 'label', minTickGap: 18 })}
-            {yAxis({ domain: [0, t.max ?? 'auto'], width: 40 })}
+            {xAxis({ dataKey: 'label' })}
+            {yAxis({ domain: [0, t.max ?? 'auto'], width: 40, unit: t.unit })}
             {tooltip({ formatter: (v) => [fmt(v), t.label] })}
             <Area
               type="monotone"
@@ -99,8 +99,8 @@ export function TrendPanel({ series, money }) {
         ) : (
           <BarChart data={rows}>
             {grid()}
-            {xAxis({ dataKey: 'label', minTickGap: 18 })}
-            {yAxis({ width: t.money ? 52 : 36, allowDecimals: !!t.unit })}
+            {xAxis({ dataKey: 'label' })}
+            {yAxis({ width: t.money ? 52 : 40, allowDecimals: !!t.unit, unit: t.unit })}
             {tooltip({ formatter: (v) => [fmt(v), t.label] })}
             <Bar dataKey="v" name={t.label} fill={C.mod} radius={[5, 5, 2, 2]} maxBarSize={36} />
           </BarChart>
@@ -225,7 +225,9 @@ export function ComparisonTable({ report, money }) {
                     <td className="py-1.5 text-right tabular-nums">
                       {formatValue(r.kind, r.cur, money)}
                       {/* A phone has no room for the third column: the earlier figure goes under the current one. */}
-                      <span className="block text-xs text-muted-foreground sm:hidden">was {formatValue(r.kind, r.prev, money)}</span>
+                      {r.prev != null && (
+                        <span className="block text-xs text-muted-foreground sm:hidden">was {formatValue(r.kind, r.prev, money)}</span>
+                      )}
                     </td>
                     <td className="hidden py-1.5 text-right tabular-nums text-muted-foreground sm:table-cell">
                       {formatValue(r.kind, r.prev, money)}
@@ -260,7 +262,7 @@ export function HistoryPanel({ history, money }) {
     ? history.map((m) => {
         const v = m.values[h.value]
         return {
-          label: m.label + (m.partial ? ' *' : ''),
+          label: fmtDay(`${m.month}-01`, 'MMM') + (m.partial ? ' *' : ''),
           partial: m.partial,
           v:
             v == null
@@ -301,7 +303,7 @@ export function HistoryPanel({ history, money }) {
         <BarChart data={rows}>
           {grid()}
           {xAxis({ dataKey: 'label' })}
-          {yAxis({ width: h?.kind === 'money' ? 52 : 38, ...(h?.kind === 'rate' ? { domain: [0, 100] } : {}) })}
+          {yAxis({ width: h?.kind === 'money' ? 52 : 40, unit: unit.trim(), ...(h?.kind === 'rate' && { domain: [0, 100] }) })}
           {tooltip({ formatter: (v) => [fmt(v), h.label] })}
           <Bar dataKey="v" name={h?.label} fill={C.mod} radius={[5, 5, 2, 2]} maxBarSize={44}>
             {rows.map((r) => (

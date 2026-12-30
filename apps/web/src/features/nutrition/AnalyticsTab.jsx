@@ -136,7 +136,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
           >
             <BarChart data={calorieData}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: monthly ? 4 : 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ width: 44 })}
               {tooltip({ formatter: (v) => [`${v} kcal`, view === 'weekly' ? 'Daily average' : 'Calories'] })}
               {goal > 0 && <ReferenceLine y={goal} stroke={C.success} strokeDasharray="4 4" />}
@@ -210,7 +210,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
             <Chart height={240} empty={!hasData} emptyText="No macros to chart yet." summary={`Macros in grams ${periodLabel}`}>
               <BarChart data={macroData}>
                 {grid()}
-                {xAxis({ dataKey: 'label', minTickGap: monthly ? 4 : 16 })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis({})}
                 {tooltip({ formatter: (v, name) => [`${v} g`, name] })}
                 <Bar dataKey="protein_g" name="Protein" stackId="m" fill={MACRO_COLOR.protein_g} />
@@ -254,7 +254,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
               summary={`Water in millilitres ${periodLabel}`}
             >
               <BarChart data={waterData}>
-                {xAxis({ dataKey: 'label', minTickGap: monthly ? 4 : 16 })}
+                {xAxis({ dataKey: 'label' })}
                 {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
                 {waterGoal > 0 && <ReferenceLine y={waterGoal} stroke={C.success} strokeDasharray="4 4" />}
                 <Bar dataKey="ml" fill={G.mod} radius={[6, 6, 2, 2]} />

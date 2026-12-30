@@ -161,19 +161,19 @@ export default function InsightsPage() {
         description="Trends, consistency and period-over-period comparisons from your own records."
         actions={
           <>
-            <Button variant="outline" onClick={exportPdf} disabled={!report.hasAnyData || future || pdf.busy}>
+            <Button variant="outline" className="max-sm:px-3" onClick={exportPdf} disabled={!report.hasAnyData || future || pdf.busy}>
               {pdf.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
               {pdf.busy ? `Building PDF ${Math.round(pdf.progress * 100)}%` : 'PDF'}
             </Button>
-            <Button variant="outline" onClick={exportCsv} disabled={!report.hasAnyData || future}>
+            <Button variant="outline" className="max-sm:px-3" onClick={exportCsv} disabled={!report.hasAnyData || future}>
               <FileSpreadsheet className="h-4 w-4" />
               CSV
             </Button>
-            <Button variant="outline" onClick={exportXlsx} disabled={!report.hasAnyData || future}>
+            <Button variant="outline" className="max-sm:px-3" onClick={exportXlsx} disabled={!report.hasAnyData || future}>
               <Sheet className="h-4 w-4" />
               Excel
             </Button>
-            <Button variant="outline" onClick={() => window.print()} disabled={!report.hasAnyData || future}>
+            <Button variant="outline" className="max-sm:px-3" onClick={() => window.print()} disabled={!report.hasAnyData || future}>
               <Printer className="h-4 w-4" />
               Print
             </Button>
@@ -213,7 +213,7 @@ export default function InsightsPage() {
             <Button variant="outline" size="icon" aria-label={`Previous ${period.kind}`} onClick={period.prev}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <span className="min-w-[8.5rem] text-center text-sm font-medium tabular-nums" aria-live="polite">
+            <span className="min-w-[7.25rem] text-center sm:min-w-[8.5rem] text-sm font-medium tabular-nums" aria-live="polite">
               {periodLabel(period.kind, period.range, fmtDay)}
             </span>
             <Button variant="outline" size="icon" aria-label={`Next ${period.kind}`} onClick={period.next} disabled={!period.canNext}>

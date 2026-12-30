@@ -24,7 +24,7 @@ export function ReportCharts({ report: r }) {
           >
             <AreaChart data={daily}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: [0, 100] })}
               {tooltip({ formatter: (v) => [v, 'Score'] })}
               <Area type="monotone" dataKey="score" stroke={C.mod} fill={G.modArea} strokeWidth={2.5} connectNulls />

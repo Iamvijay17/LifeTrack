@@ -19,6 +19,18 @@ test('mobile: every view fits the screen with no horizontal scroll', async ({ pa
   }
 })
 
+test('mobile: the date is written out, and New event is beside the views', async ({ page }) => {
+  for (const view of ['day', 'week', 'month']) {
+    await page.goto(`/calendar?view=${view}`)
+    const date = page.getByRole('button', { name: /Jump to a date/ })
+    await expect(date).toBeVisible()
+    expect(await date.locator('span').evaluate((e) => e.scrollWidth - e.clientWidth), `the date in ${view}`).toBeLessThanOrEqual(0)
+  }
+  const middle = async (l) => l.boundingBox().then((b) => b.y + b.height / 2)
+  const views = await middle(page.getByRole('tab', { name: 'Agenda' }))
+  expect(Math.abs(views - (await middle(page.getByRole('button', { name: 'New event' }))))).toBeLessThan(6)
+})
+
 test('mobile: month is compact, with a day schedule under it that opens on tap', async ({ page }) => {
   await page.goto('/calendar?view=month')
   await page.getByRole('button', { name: /^New/ }).first().click()

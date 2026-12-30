@@ -29,7 +29,7 @@ export function JobsSection({ jobs }) {
           >
             <BarChart data={jobs.chart}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}
               {tooltip()}
               <Bar dataKey="value" name="Applications" fill={C.mod} radius={[5, 5, 2, 2]} />

@@ -3,7 +3,6 @@ import { AnimatedValue, ease, m } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
 import { timeStrInTz, uses12Hour } from '@/lib/dates'
-import { plural } from '@/lib/utils'
 
 /** The clock ticks here and nowhere else, so a second passing re-renders only these few characters. */
 export function LiveClock({ tz }) {
@@ -52,7 +51,7 @@ export function DashboardHero({ greeting, date, tz, agenda, streak, weekAvg, edi
           )}
           <Chip>
             <Flame className={streak > 0 ? 'lt-flame h-3.5 w-3.5 text-warning' : 'h-3.5 w-3.5 text-muted-foreground'} aria-hidden />
-            {streak > 0 ? `${plural(streak, 'day')} streak` : 'Start a streak today'}
+            {streak > 0 ? `${streak}-day streak` : 'Start a streak today'}
           </Chip>
           {weekAvg != null && <Chip>Week average {weekAvg}</Chip>}
         </div>

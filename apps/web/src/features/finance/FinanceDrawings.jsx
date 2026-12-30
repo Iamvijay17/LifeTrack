@@ -7,7 +7,7 @@ export const TrendChart = ({ series, money }) => (
   <Plot>
     <ComposedChart data={series}>
       {grid()}
-      {xAxis({ dataKey: 'label', minTickGap: 8 })}
+      {xAxis({ dataKey: 'label' })}
       {yAxis({ tickFormatter: (v) => money(v, { compact: true }), width: 56 })}
       {tooltip({ formatter: (v) => money(v) })}
       <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />
@@ -32,7 +32,7 @@ export function SpreadChart({ spread, basis, noun, money }) {
         </BarChart>
       ) : (
         <AreaChart data={spread}>
-          {xAxis({ dataKey: 'label', minTickGap: 18 })}
+          {xAxis({ dataKey: 'label' })}
           {tooltip({ formatter: (v) => [money(Math.round(v * 100)), noun] })}
           <Area
             type="monotone"

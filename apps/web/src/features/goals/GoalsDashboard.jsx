@@ -79,7 +79,7 @@ export default function GoalsDashboard({ goals, milestones, sessions, today, set
           >
             <BarChart data={d.trend}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}
               {tooltip()}
               <Legend iconType="circle" wrapperStyle={{ fontSize: 11 }} />

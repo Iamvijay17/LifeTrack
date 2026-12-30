@@ -124,7 +124,7 @@ function Drinks({ logs, today }) {
               )}
             >
               <BarChart data={hours}>
-                {xAxis({ dataKey: 'label', minTickGap: 12 })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis()}
                 {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
                 <Bar dataKey="ml" fill={G.mod} radius={[4, 4, 0, 0]} />
@@ -160,7 +160,7 @@ export function WaterTab({ logs, today, goalMl }) {
           />
           <Chart height={170} empty={!chart.length} emptyText="No water logged yet." summary={seriesSummary('Water', chart, 'ml', ' ml')}>
             <BarChart data={chart}>
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis()}
               {tooltip({ formatter: (v) => [fmtMl(v), 'Water'] })}
               {goalMl > 0 && <ReferenceLine y={goalMl} stroke={C.success} strokeDasharray="4 4" />}

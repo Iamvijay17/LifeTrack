@@ -110,6 +110,13 @@ html[data-density='compact'] main :is(.py-3) {
   padding-bottom: 0.5rem;
 }
 
+/* How far a list that goes on fades out (.lt-more). Registered as a length so that it can be animated. */
+@property --lt-more {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* "Reduce motion" chosen in Settings behaves exactly like the operating system's setting. */
 html[data-motion='reduced'] *,
 html[data-motion='reduced'] ::before,
@@ -556,16 +563,32 @@ html[data-motion='reduced'] .lt-ambient {
       scale: 0.985;
     }
   }
+  /* A list with more in it than its box shows fades out at the bottom, until it is scrolled to its end. Where nothing is hidden the timeline is
+     inactive and nothing fades; a browser without scroll timelines shows the plain edge. */
+  @supports (animation-timeline: scroll()) {
+    .lt-more {
+      mask-image: linear-gradient(to top, transparent, black var(--lt-more));
+      animation: lt-more 1s linear;
+      animation-timeline: scroll(self);
+    }
+  }
+  @keyframes lt-more {
+    0%,
+    85% {
+      --lt-more: 2.5rem;
+    }
+    100% {
+      --lt-more: 0px;
+    }
+  }
   .lt-glass {
     background: rgb(var(--card) / 0.72);
     backdrop-filter: blur(14px) saturate(1.4);
-    -webkit-backdrop-filter: blur(14px) saturate(1.4);
   }
   /* The right-click menu: a small glass surface in the card colour, tinted violet at the edge. Small enough that blur stays cheap on phones. */
   .lt-ctx {
     background: rgb(var(--card) / 0.8);
     backdrop-filter: blur(18px) saturate(1.5);
-    -webkit-backdrop-filter: blur(18px) saturate(1.5);
     border: 1px solid rgb(var(--primary) / 0.22);
     box-shadow: var(--shadow-overlay);
   }
@@ -583,12 +606,11 @@ html[data-motion='reduced'] .lt-ambient {
     outline-offset: -2px;
   }
 
-  /* Blur is the costliest thing on a mid-range phone, so small screens get a near-solid surface instead. */
+  /* Blur is the costliest thing on a mid-range phone, so small screens get a solid surface instead. */
   @media (max-width: 767px) {
     .lt-glass {
-      background: rgb(var(--card) / 0.96);
+      background: rgb(var(--card));
       backdrop-filter: none;
-      -webkit-backdrop-filter: none;
     }
   }
 

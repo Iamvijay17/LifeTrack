@@ -85,7 +85,7 @@ export function ProgressTab({ logs, workouts, onLog }) {
           >
             <LineChart data={series}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 24 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: ['auto', 'auto'], width: 44 })}
               {tooltip({ formatter: (v) => [`${v} ${unit}`, METRICS.find((m) => m.value === metric).label] })}
               <Line

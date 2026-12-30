@@ -77,7 +77,7 @@ export function LearningTab({ report, money, locked }) {
               >
                 <BarChart data={c.series.rows}>
                   {grid()}
-                  {xAxis({ dataKey: 'label', minTickGap: 18 })}
+                  {xAxis({ dataKey: 'label' })}
                   {yAxis({ width: 36 })}
                   {tooltip({ formatter: (v, n) => [`${v} h`, n] })}
                   {legend()}
@@ -217,7 +217,7 @@ export function FitnessTab({ report, money, locked }) {
           >
             <ComposedChart data={c.series.rows}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ yAxisId: 'l', allowDecimals: false, width: 32 })}
               {yAxis({ yAxisId: 'r', orientation: 'right', width: 40 })}
               {tooltip({ formatter: (v, n) => [n === 'Minutes' ? fmtDuration(v) : v, n] })}
@@ -243,7 +243,7 @@ export function FitnessTab({ report, money, locked }) {
           >
             <LineChart data={weights}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: ['dataMin - 1', 'dataMax + 1'], width: 40 })}
               {tooltip({ formatter: (v) => [`${v} kg`, 'Weight'] })}
               <Line
@@ -287,7 +287,7 @@ export function FitnessTab({ report, money, locked }) {
             >
               <AreaChart data={c.series.rows}>
                 {grid()}
-                {xAxis({ dataKey: 'label', minTickGap: 18 })}
+                {xAxis({ dataKey: 'label' })}
                 {yAxis({ width: 32, domain: [0, 'auto'] })}
                 {tooltip({ formatter: (v) => [`${v} h`, 'Sleep'] })}
                 <Area
@@ -339,7 +339,7 @@ export function FoodTab({ report, money, locked }) {
       >
         <BarChart data={c.series.rows}>
           {grid()}
-          {xAxis({ dataKey: 'label', minTickGap: 18 })}
+          {xAxis({ dataKey: 'label' })}
           {yAxis({ width: 44 })}
           {tooltip({ formatter: (v) => [formatValue(unit, v), title] })}
           {line(goalValue)}
@@ -465,7 +465,7 @@ export function FinanceTab({ report, money, locked }) {
           >
             <BarChart data={rows}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ width: 52 })}
               {tooltip({ formatter: (v, n) => [money(Math.round(v * 100)), n] })}
               {legend()}
@@ -568,7 +568,7 @@ export function HabitsTab({ report, money }) {
           >
             <LineChart data={c.series.rows}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 18 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: [0, 100], width: 36 })}
               {tooltip({ formatter: (v, n) => [`${v}%`, n] })}
               {legend()}

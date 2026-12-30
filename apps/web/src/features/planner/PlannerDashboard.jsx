@@ -42,7 +42,7 @@ export default function PlannerDashboard({ tasks, today, settings, onOpenDay }) 
           >
             <BarChart data={d.trend}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}
               {tooltip({ formatter: (v) => [v, 'Completed'] })}
               <Bar dataKey="done" fill={G.mod} radius={[6, 6, 2, 2]} maxBarSize={36} />

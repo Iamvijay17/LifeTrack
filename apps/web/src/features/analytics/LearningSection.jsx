@@ -24,7 +24,7 @@ export function LearningSection({ learning: l }) {
           >
             <BarChart data={l.chart}>
               {grid()}
-              {xAxis({ dataKey: 'label', minTickGap: 16 })}
+              {xAxis({ dataKey: 'label' })}
               {yAxis()}
               {tooltip({ formatter: (v) => [`${v} h`, 'Studied'] })}
               <Bar dataKey="value" fill={C.mod} radius={[5, 5, 2, 2]} />

@@ -68,19 +68,14 @@ export function SleepCard({ snap, className }) {
               <Fact
                 label="Average"
                 value={snap.avgMinutes == null ? null : fmtDuration(snap.avgMinutes)}
-                sub={`${snap.nightsLogged} of 7 nights logged`}
+                sub={`${snap.nightsLogged} of 7 nights`}
               />
               <Fact
                 label="Met goal"
                 value={snap.nightsLogged ? `${snap.nightsMetGoal} of ${snap.nightsLogged}` : null}
                 sub="logged nights"
               />
-              <Fact
-                label="Consistency"
-                value={c.label}
-                sub={c.label ? `bedtime ±${c.spreadMinutes} min` : `${c.nights}/3 timed nights`}
-                className="col-span-2 [@container(min-width:28rem)]:col-span-1"
-              />
+              <Fact label="Consistency" value={c.label} sub={c.label ? `bedtime ±${c.spreadMinutes} min` : `${c.nights}/3 timed nights`} />
             </FactGrid>
           </>
         )}

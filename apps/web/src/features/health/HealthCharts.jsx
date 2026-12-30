@@ -92,7 +92,7 @@ export function HealthCharts({ logs, workouts, today, weekStartsOn, waterGoal, s
   const per = bucket === 'day' ? null : BUCKET_NOTE[bucket]
   const note = (m, text) => (summary[m].average == null ? per : `avg ${text(summary[m].average)}${per ? ' · weekly or monthly' : ''}`)
   const count = (key) => weightRows.filter((r) => r[key] != null).length
-  const x = xAxis({ dataKey: 'label', minTickGap: 12 })
+  const x = xAxis({ dataKey: 'label' })
 
   return (
     <div className="space-y-4 lg:col-span-3">

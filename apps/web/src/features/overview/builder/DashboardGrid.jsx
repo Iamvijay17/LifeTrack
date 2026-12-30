@@ -76,7 +76,7 @@ const Frame = memo(function Frame({ widget, name, editing, single, menu, onMove,
         <div
           style={fit ? { maxHeight: Math.max(fit, FIT_MAX) } : undefined}
           className={cn(
-            'overflow-y-auto overscroll-contain',
+            'overflow-y-auto overscroll-contain [container-type:inline-size]', // cards lay themselves out by their own width
             !fit && 'h-full min-h-0 rounded-xl [&>*]:min-h-full',
             editing && 'pointer-events-none select-none opacity-60',
           )}
