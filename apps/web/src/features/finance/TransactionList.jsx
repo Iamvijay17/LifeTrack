@@ -19,6 +19,7 @@ const TYPE_TONE = { income: 'success', expense: 'neutral', savings: 'primary' }
 const AMOUNT_CLASS = { income: 'text-success', expense: 'text-foreground', savings: 'text-mod-text' }
 const SIGN = { income: '+', expense: '−', savings: '' }
 const PAGE = 100
+export const LIST_ID = 'finance-transactions'
 const TYPE_ICON = {
   income: { icon: ArrowDownLeft, cls: 'bg-success/15 text-success' },
   expense: { icon: ArrowUpRight, cls: 'bg-muted text-muted-foreground' },
@@ -95,7 +96,7 @@ export function TransactionList({ rows, total, sort, onSort, withYear, money, on
   const heading = withYear ? 'EEE, d MMM yyyy' : 'EEE, d MMM'
 
   return (
-    <Card>
+    <Card id={LIST_ID} className="scroll-mt-20">
       <CardHeader className="flex-wrap">
         <div>
           <CardTitle>Transactions</CardTitle>

@@ -140,6 +140,14 @@ export function TourProvider({ children }) {
     setRun(null)
   }, [])
 
+  // An offer belongs to its page: it goes when the person moves on, instead of lying over the next one.
+  const offer = useRef(null)
+  useEffect(() => {
+    if (!offer.current || tourForRoute(pathname)?.key === offer.current.key) return
+    toast.dismiss(offer.current.id)
+    offer.current = null
+  }, [pathname])
+
   // Offer a module's tour once, when it is first opened — and only when onboarding is out of the way.
   useEffect(() => {
     const tour = tourForRoute(pathname)
@@ -147,7 +155,9 @@ export function TourProvider({ children }) {
     if (!tour || run || !['done', 'existing'].includes(s.status) || s.tours[tour.key] || s.offered[tour.key]) return
     const t = setTimeout(() => {
       updateOnboarding({ offered: { [tour.key]: true } })
+      offer.current = { key: tour.key, id: `tour-${tour.key}` }
       toast(`New to ${tour.label}?`, {
+        id: offer.current.id,
         description: 'A 30-second tour shows you around.',
         action: { label: 'Take the tour', onClick: () => start(tour.key) },
         duration: 9000,

@@ -5,16 +5,17 @@ import { quickLogsOf } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
 import { listTable, store } from '../../data/client'
 import { connection } from '../../data/connection'
-import { tableKey, type Row } from '../../data/queryStore'
+import { tableKey } from '../../data/queryStore'
 import { db } from '../../lib/supabase'
 import { useSettings } from '../../hooks/useSettings'
 import { useToday } from '../../hooks/useToday'
 import { quickLogs } from './index'
+import type { RowOf, TableName } from '../../data/rows'
 
 /** The table's rows once the app has been asked for them (also true when the request failed), loaded only while `enabled`. */
-function useRowsWhen(table: string, enabled: boolean) {
-  const q = useQuery({ queryKey: tableKey(table), queryFn: () => listTable(table) as Promise<Row[]>, enabled: enabled && !!db })
-  return { rows: (q.data ?? []) as any[], ready: q.isFetched }
+function useRowsWhen<T extends TableName>(table: T, enabled: boolean) {
+  const q = useQuery({ queryKey: tableKey(table), queryFn: () => listTable(table) as Promise<RowOf<T>[]>, enabled: enabled && !!db })
+  return { rows: q.data ?? [], ready: q.isFetched }
 }
 
 /**
@@ -25,11 +26,11 @@ export function QuickLogSync() {
   const { settings, row } = useSettings()
   const today = useToday()
   const android = Platform.OS === 'android'
-  const wanted = android && !!row && quickLogsOf(settings).some((i: any) => i.on)
+  const wanted = android && !!row && quickLogsOf(settings).some((i) => i.on)
   const water = useRowsWhen('water_logs', wanted)
   const health = useRowsWhen('health_logs', wanted)
   const ready = water.ready && health.ready
-  const healthLog = health.rows.find((h: any) => h.log_date === today) ?? null
+  const healthLog = health.rows.find((h) => h.log_date === today) ?? null
   const waterMl: number = waterDay(water.rows, healthLog, today).total
 
   const [visit, setVisit] = useState(0) // back on the screen: notifications may have been allowed in the phone's settings meanwhile

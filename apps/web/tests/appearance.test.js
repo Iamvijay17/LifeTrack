@@ -10,7 +10,18 @@ import {
   normalizeAppearance,
   readStoredAppearance,
 } from '@/lib/appearance'
-import { MAX_PINNED, NAV, arrangeNav, mobilePrimaryItems, moveNavItem } from '@/lib/nav'
+import {
+  MAX_ON_BAR,
+  MAX_PINNED,
+  NAV,
+  NAV_GROUPS,
+  CLOSED_BY_DEFAULT,
+  arrangeNav,
+  closedGroups,
+  mobilePrimaryItems,
+  moveNavItem,
+  toggleGroup,
+} from '@/lib/nav'
 
 const WHITE = [255, 255, 255]
 const BG = { light: [248, 248, 250], dark: [9, 9, 11] }
@@ -39,11 +50,12 @@ describe('appearance: validation', () => {
       font_size: 'large',
       density: 'compact',
       motion: 'reduced',
-      sidebar: { collapsed: true, pinned: ['/a', '/b', '/c', '/d', '/e', '/a'] },
+      sidebar: { collapsed: true, pinned: ['/a', '/b', '/c', '/d', '/e', '/f', '/g', '/h', '/i', '/a'] },
     })
     expect(p).toMatchObject({ accent: 'custom', custom_accent: '#FF8800', font_size: 'large', density: 'compact', motion: 'reduced' })
     expect(p.sidebar.collapsed).toBe(true)
-    expect(p.sidebar.pinned).toEqual(['/a', '/b', '/c', '/d'])
+    expect(p.sidebar.pinned).toEqual(['/a', '/b', '/c', '/d', '/e', '/f', '/g', '/h'])
+    expect(p.sidebar.pinned).toHaveLength(MAX_PINNED)
   })
 })
 
@@ -131,7 +143,19 @@ describe('navigation arrangement', () => {
   it('the phone bar uses favourites (up to four) or the standard four', () => {
     expect(mobilePrimaryItems({}).map((n) => n.to)).toEqual(['/', '/planner', '/habits', '/finance'])
     const five = NAV.slice(0, 6).map((n) => n.to)
-    expect(mobilePrimaryItems({ pinned: five })).toHaveLength(MAX_PINNED)
+    expect(mobilePrimaryItems({ pinned: five })).toHaveLength(MAX_ON_BAR)
+  })
+  it('groups start with the occasional pages closed, and the choice replaces that once made', () => {
+    const titles = NAV_GROUPS.map((g) => g.title)
+    expect(CLOSED_BY_DEFAULT.every((t) => titles.includes(t))).toBe(true)
+    const stored = (sidebar) => normalizeAppearance({ sidebar }).sidebar
+    expect(closedGroups(stored({}))).toEqual(CLOSED_BY_DEFAULT) // saved before groups could close
+    const opened = toggleGroup(stored({}), 'Growth')
+    expect(opened).toEqual(['Insights', 'System'])
+    expect(toggleGroup({ closed: opened }, 'Money')).toEqual(['Insights', 'System', 'Money'])
+    expect(closedGroups(stored({ closed: [] }))).toEqual([]) // everything opened is a choice too
+    expect(stored({ closed: ['Growth', 'Growth', 7] }).closed).toEqual(['Growth'])
+    expect(stored({ closed: 'Growth' }).closed).toBeNull()
   })
 })
 

@@ -21,10 +21,11 @@ import { Badge, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '
 import { CheckCircle, StrikeText } from '../../../src/ui/motion'
 import { Button, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
+import type { RowOf } from '../../../src/data/rows'
 
-const PRIORITY_TONE = { high: 'danger', medium: 'warning', low: 'neutral' } as const
+const PRIORITY_TONE = { urgent: 'danger', high: 'danger', medium: 'warning', low: 'neutral' } as const
 
-function TaskRow({ task, today, showDue, onMenu }: { task: any; today: string; showDue?: boolean; onMenu: (t: any) => void }) {
+function TaskRow({ task, today, showDue, onMenu }: { task: RowOf<'tasks'>; today: string; showDue?: boolean; onMenu: (t: RowOf<'tasks'>) => void }) {
   const { colors } = useTheme()
   const { done, inactive, overdue } = taskFlags(task, today)
   const [complete, completing] = useCompleteTask(today)
@@ -47,7 +48,7 @@ function TaskRow({ task, today, showDue, onMenu }: { task: any; today: string; s
         <StrikeText done={done || inactive} numberOfLines={2} style={{ color: done || inactive ? colors.mutedForeground : colors.foreground, fontSize: 16 }}>{task.title}</StrikeText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Badge tone="primary">{task.category}</Badge>
-          {task.priority !== 'medium' ? <Badge tone={PRIORITY_TONE[task.priority as keyof typeof PRIORITY_TONE]}>{task.priority}</Badge> : null}
+          {task.priority !== 'medium' ? <Badge tone={PRIORITY_TONE[task.priority]}>{task.priority}</Badge> : null}
           {task.status === 'in_progress' ? <Badge tone="warning">In progress</Badge> : null}
           {task.status === 'skipped' ? <Badge>Skipped</Badge> : null}
           {task.status === 'cancelled' ? <Badge>Cancelled</Badge> : null}
@@ -68,9 +69,9 @@ export default function Planner() {
   const { settings } = useSettings()
   const [view, setView] = useState<'day' | 'dashboard'>('day')
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('tasks')
-  const [form, setForm] = useState<{ open: boolean; task: any | null }>({ open: false, task: null })
-  const [menuTask, setMenuTask] = useState<any | null>(null)
-  const [setStatus] = useAction((t: any, s: string) => api.setTaskStatus(t, s, today))
+  const [form, setForm] = useState<{ open: boolean; task: RowOf<'tasks'> | null }>({ open: false, task: null })
+  const [menuTask, setMenuTask] = useState<RowOf<'tasks'> | null>(null)
+  const [setStatus] = useAction((t: RowOf<'tasks'>, s: RowOf<'tasks'>['status']) => api.setTaskStatus(t, s, today))
   const [moveToToday] = useMoveToToday(today)
   const [del] = useAction((id: string) => store.remove('tasks', id))
   useOpenRecord({ loading, unconfirmed, error, refetch }, { task: { rows: data.tasks, open: (r) => { setView('day'); goTo(r.due_date); setMenuTask(r) } } })
@@ -78,7 +79,7 @@ export default function Planner() {
   const asked = useLocalSearchParams<{ day?: string }>()?.day // the overdue row on Home asks for today
   useFocusEffect(useCallback(() => {
     if (asked === 'today') { setView('day'); setDate(null); router.setParams({ day: undefined } as never) }
-  }, [asked])) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [asked])) // eslint-disable-line react-hooks/exhaustive-deps -- only when it is asked, not when the router changes
 
   const sections = useMemo(() => {
     const g = groupTasksForDay(data.tasks, day, today)
@@ -102,8 +103,8 @@ export default function Planner() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       {/* One list for everything, heading included: fixed above it, the heading and a banner left a small screen only a third of its height for the tasks. */}
       <SectionList
-        sections={(ready && view === 'day' ? sections.list : []) as any}
-        keyExtractor={(t: any) => t.id}
+        sections={ready && view === 'day' ? sections.list : []}
+        keyExtractor={(t) => t.id}
         refreshControl={pullToRefresh(refreshing, refetch)}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32, flexGrow: 1 }}
@@ -118,10 +119,10 @@ export default function Planner() {
             {view === 'day' ? <DateNav date={day} today={today} onChange={goTo} pickTitle="Go to a date" /> : null}
           </View>
         )}
-        renderSectionHeader={({ section }: any) => (
+        renderSectionHeader={({ section }) => (
           <Text accessibilityRole="header" style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', marginTop: 16, letterSpacing: 0.5 }}>{section.title} · {section.data.length}</Text>
         )}
-        renderItem={({ item, section }: any) => <TaskRow task={item} today={today} showDue={section.showDue} onMenu={setMenuTask} />}
+        renderItem={({ item, section }) => <TaskRow task={item} today={today} showDue={section.showDue} onMenu={setMenuTask} />}
         ListEmptyComponent={(
           <DataGate loading={loading} error={error} onRetry={refetch}>
             {view === 'dashboard'

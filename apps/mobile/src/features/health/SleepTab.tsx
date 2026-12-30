@@ -15,26 +15,29 @@ import { ChipGroup, DateField, TimeField } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 import { isImportedSession } from '@lifetrack/core/healthImport'
 import { Facts } from './Facts'
+import type { RowOf } from '../../data/rows'
 
 const blank = (today: string) => ({ log_date: today, kind: 'nap', start_time: '', end_time: '', notes: '' })
 
 /** Sleep debt (an estimate) and every sleep besides the night's main one. */
-export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: string; goalMinutes: number }) {
+export function SleepTab({ logs, today, goalMinutes }: { logs: RowOf<'health_logs'>[]; today: string; goalMinutes: number }) {
   const { colors } = useTheme()
-  const { rows: sessions, error } = useTable<any>('sleep_sessions')
-  const [editing, setEditing] = useState<any>(null)
+  const { rows: sessions, error } = useTable('sleep_sessions')
+  const [editing, setEditing] = useState<RowOf<'sleep_sessions'> | 'new' | null>(null)
+  const edited = editing === 'new' ? null : editing
   const [form, setForm] = useState(blank(today))
-  const debt: any = sleepDebt(logs, sessions, { goalMinutes, today })
+  const debt = sleepDebt(logs, sessions, { goalMinutes, today })
+  const nights: { label: string; balance?: number }[] = debt.rows // a day with no sleep logged has no balance
   const duration = (m: number | null) => (m == null ? null : m === 0 ? 'None' : fmtDuration(m))
-  const points = debt.rows.filter((r: any) => r.balance != null).map((r: any) => ({ label: r.label, value: r.balance }))
-  const open = (s: any) => {
+  const points = nights.flatMap((r) => (r.balance != null ? [{ label: r.label, value: r.balance }] : []))
+  const open = (s: RowOf<'sleep_sessions'> | null) => {
     setForm(s ? { log_date: s.log_date, kind: s.kind, start_time: s.start_time.slice(0, 5), end_time: s.end_time.slice(0, 5), notes: s.notes ?? '' } : blank(today))
-    setEditing(s ?? {})
+    setEditing(s ?? 'new')
   }
   const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async (newId) => {
     let row
-    try { row = validateSession(form, { logs, sessions, id: editing.id }) } catch (e) { Alert.alert('Check the sleep', (e as Error).message); return }
-    await (editing.id ? api.saveEdit('sleep_sessions', sleepEdit(editing), row) : api.addRow('sleep_sessions', newId, row))
+    try { row = validateSession(form, { logs, sessions, id: edited?.id }) } catch (e) { Alert.alert('Check the sleep', (e as Error).message); return }
+    await (edited ? api.saveEdit('sleep_sessions', sleepEdit(edited), row) : api.addRow('sleep_sessions', newId, row))
     return true
   })
   const [remove] = useAction((id: string) => store.remove('sleep_sessions', id))
@@ -63,7 +66,7 @@ export function SleepTab({ logs, today, goalMinutes }: { logs: any[]; today: str
         ))}
         <Button title="Add sleep" onPress={() => open(null)} />
       </Card>
-      <Sheet visible={!!editing} title={editing?.id ? 'Edit sleep' : 'Add a nap or other sleep'} onClose={() => setEditing(null)} footer={<Button title="Save" loading={saving} onPress={save} />}>
+      <Sheet visible={!!editing} title={edited ? 'Edit sleep' : 'Add a nap or other sleep'} onClose={() => setEditing(null)} footer={<Button title="Save" loading={saving} onPress={save} />}>
         <Txt muted>The night’s main sleep stays in the daily log. Use the date this sleep ended.</Txt>
         <DateField label="Date" value={form.log_date} onChange={(log_date) => set({ log_date })} />
         <ChipGroup label="Type" value={form.kind} options={SESSION_KINDS} onChange={(kind) => set({ kind })} />

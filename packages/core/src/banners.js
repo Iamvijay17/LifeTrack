@@ -325,7 +325,7 @@ export const DEFAULT_POLICY = Object.freeze({
  *   10 over-limit              beyond the carousel size
  * Order: higher priority first, then louder severity, then the one that ends soonest, then the key (so the order never flickers).
  *
- * @returns {{ visible: object[], hidden: { key: string, reason: string }[] }}
+ * @returns {{ visible: NonNullable<ReturnType<typeof normalizeBanner>>[], hidden: { key: string, reason: string }[] }}
  */
 export function selectBanners(candidates, { nowMs, state = EMPTY_STATE, path = '', session = { shown: new Set() } }, policy = DEFAULT_POLICY) {
   const hidden = []

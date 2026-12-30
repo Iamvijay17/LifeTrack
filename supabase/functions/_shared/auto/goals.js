@@ -10,6 +10,10 @@ export const PERIODS = [{ value: 'daily', label: 'Daily' }, { value: 'weekly', l
  *  1. milestones (done / total) when it has any,
  *  2. logged study time against a minutes target (Learning goals),
  *  3. the manually-set percentage.
+ * @param {any} goal
+ * @param {any[]} [milestones]
+ * @param {any[]} [sessions]
+ * @returns {{ percent: number, source: string, done?: number, total?: number }}
  */
 export function goalPercent(goal, milestones = [], sessions = []) {
   const ms = milestones.filter((m) => m.goal_id === goal.id)
@@ -26,11 +30,20 @@ export const daysLeft = (goal, today) => (goal.due_date ? Math.round((new Date(g
 export const periodLabel = (p) => PERIODS.find((x) => x.value === p)?.label ?? p
 export const goalSourceLabel = (p) =>
   p.source === 'milestones' ? `${p.done}/${p.total} milestones` : p.source === 'study' ? 'Study time' : p.source === 'completed' ? 'Completed' : 'Manual progress'
+/** @template T @param {string} goalId @param {T[]} milestones @returns {T[]} */
 export const orderedMilestones = (goalId, milestones) =>
   milestones.filter((m) => m.goal_id === goalId).sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at))
 export const daysLeftLabel = (left) => (left < 0 ? `${-left}d overdue` : left === 0 ? 'Due today' : `${left}d left`)
 
-/** Rows (goal + computed progress) for the active/history list, filtered by tab and period and sorted by due date. */
+/**
+ * Rows (goal + computed progress) for the active/history list, filtered by tab and period and sorted by due date.
+ * @template G
+ * @param {G[]} goals
+ * @param {any[]} milestones
+ * @param {any[]} sessions
+ * @param {{ tab?: string, period?: string }} [opts]
+ * @returns {{ g: G, p: ReturnType<typeof goalPercent> }[]}
+ */
 export function goalList(goals, milestones, sessions, { tab = 'active', period = '' } = {}) {
   const rows = goals.map((g) => ({ g, p: goalPercent(g, milestones, sessions) }))
   return rows

@@ -19,48 +19,48 @@ import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Hero, ProgressRing } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
+import type { TopicTotal } from '../../../src/lib/coreTypes'
 
 type Tab = 'overview' | 'goals' | 'topics' | 'sessions'
+type Menu = { kind: 'goal'; item: RowOf<'goals'> } | { kind: 'topic'; item: RowOf<'learning_topics'> } | { kind: 'session'; item: RowOf<'study_sessions'> }
+
 export default function Learning() {
   const { colors } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('study_sessions', 'goals', 'learning_topics')
   const [tab, setTab] = useState<Tab>('overview')
-  const [goalForm, setGoalForm] = useState<{ open: boolean; goal: any | null }>({ open: false, goal: null })
-  const [sessForm, setSessForm] = useState<{ open: boolean; session: any | null }>({ open: false, session: null })
-  const [topicForm, setTopicForm] = useState<{ open: boolean; topic: any | null }>({ open: false, topic: null })
-  const [menu, setMenu] = useState<{ kind: 'goal' | 'topic' | 'session'; item: any } | null>(null)
+  const [goalForm, setGoalForm] = useState<{ open: boolean; goal: RowOf<'goals'> | null }>({ open: false, goal: null })
+  const [sessForm, setSessForm] = useState<{ open: boolean; session: RowOf<'study_sessions'> | null }>({ open: false, session: null })
+  const [topicForm, setTopicForm] = useState<{ open: boolean; topic: RowOf<'learning_topics'> | null }>({ open: false, topic: null })
+  const [menu, setMenu] = useState<Menu | null>(null)
   const [del] = useAction((table: string, id: string) => store.remove(table, id))
 
-  const topics = data.learning_topics.filter((t: any) => !t.archived)
+  const topics = data.learning_topics.filter((t) => !t.archived)
   const sessions = data.study_sessions
   useOpenRecord({ loading, unconfirmed, error, refetch }, {
     // One that is still running is the timer on the overview, not yet a session in the list.
     study: { rows: sessions, open: (s) => { if (s.status !== 'completed') { setTab('overview'); return } setTab('sessions'); setMenu({ kind: 'session', item: s }) } },
     topic: { rows: data.learning_topics, open: (t) => { setTab('topics'); setMenu({ kind: 'topic', item: t }) } },
   })
-  const studyGoals: any[] = useMemo(() => data.goals.filter(isStudyGoal), [data.goals])
+  const studyGoals = useMemo(() => data.goals.filter(isStudyGoal), [data.goals])
   const o = useMemo(() => studyOverview(sessions, data.goals, today, settings.week_starts_on), [sessions, data.goals, today, settings.week_starts_on])
-  const totals: any[] = useMemo(() => topicTotals(topics, sessions), [topics, sessions])
-  const groups = [...new Set(topics.map((t: any) => t.group_name))] as string[]
+  const totals = useMemo((): TopicTotal[] => topicTotals(topics, sessions), [topics, sessions])
+  const groups = [...new Set(topics.map((t) => t.group_name))] as string[]
   const target = settings.daily_study_target_minutes
   const weekData = o.week.map((w) => ({ label: fmtDay(w.d, 'EEE'), value: w.hours }))
 
-  const menuActions = menu ? ({
-    goal: [
+  const menuActions = !menu ? [] : menu.kind === 'goal' ? [
       { label: 'Edit', onPress: () => setGoalForm({ open: true, goal: menu.item }) },
       { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this goal?', 'Study sessions stay in your history.')) del('goals', menu.item.id) } },
-    ],
-    topic: [
+  ] : menu.kind === 'topic' ? [
       { label: 'Edit notes & revisions', onPress: () => setTopicForm({ open: true, topic: menu.item }) },
       { label: 'Delete', destructive: true, onPress: async () => { if (await confirm(`Delete ${menu.item.name}?`, 'Past sessions stay, but lose their topic link.')) del('learning_topics', menu.item.id) } },
-    ],
-    session: [
+  ] : [
       { label: 'Edit', onPress: () => setSessForm({ open: true, session: menu.item }) },
-      { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this session?', `${fmtDuration(menu.item.duration_seconds / 60)} of study time will be removed.`)) del('study_sessions', menu.item.id) } },
-    ],
-  })[menu.kind] : []
+      { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this session?', `${fmtDuration((menu.item.duration_seconds ?? 0) / 60)} of study time will be removed.`)) del('study_sessions', menu.item.id) } },
+  ]
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -84,7 +84,7 @@ export default function Learning() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <StatTile label="This week" value={fmtDuration(o.weekMin)} sub={`${o.activeDays} active days`} />
             <StatTile label="DSA problems" value={o.problems} sub="all time" />
-            <StatTile label="Active goals" value={studyGoals.filter((g: any) => g.status === 'active').length} sub={`${studyGoals.filter((g: any) => g.status === 'completed').length} completed`} />
+            <StatTile label="Active goals" value={studyGoals.filter((g) => g.status === 'active').length} sub={`${studyGoals.filter((g) => g.status === 'completed').length} completed`} />
           </View>
           <Segmented value={tab} onChange={setTab} options={[{ value: 'overview', label: 'Overview' }, { value: 'goals', label: 'Goals' }, { value: 'topics', label: 'Topics' }, { value: 'sessions', label: 'Sessions' }]} />
 
@@ -95,7 +95,7 @@ export default function Learning() {
 
           {tab === 'goals' ? (studyGoals.length === 0
             ? <EmptyState title="No goals yet" description="Set a target in hours, then log sessions against it to see real progress." action={{ label: 'Create a goal', onPress: () => setGoalForm({ open: true, goal: null }) }} />
-            : studyGoals.map((g: any) => {
+            : studyGoals.map((g) => {
               const p = goalProgress(g, sessions)
               const overdue = isGoalOverdue(g, today)
               return (
@@ -138,7 +138,7 @@ export default function Learning() {
 
           {tab === 'sessions' ? (o.history.length === 0
             ? <EmptyState title="No completed sessions yet" description="Use the timer or log a session manually. Running timers don't count until you save them." />
-            : o.history.slice(0, 100).map((s: any) => (
+            : o.history.slice(0, 100).map((s) => (
               <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Session actions: ${sessionName(s, data.goals, topics)}`} onPress={() => setMenu({ kind: 'session', item: s })}>
                 <Card>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -152,7 +152,7 @@ export default function Learning() {
             ))) : null}
         </DataGate>
       </ScrollView>
-      <ActionSheet visible={!!menu} title={menu?.kind === 'session' ? 'Session' : menu?.item?.title ?? menu?.item?.name ?? ''} onClose={() => setMenu(null)} actions={menuActions} />
+      <ActionSheet visible={!!menu} title={!menu ? '' : menu.kind === 'session' ? 'Session' : menu.kind === 'goal' ? menu.item.title : menu.item.name} onClose={() => setMenu(null)} actions={menuActions} />
       <LearningGoalForm visible={goalForm.open} goal={goalForm.goal} topics={topics} onClose={() => setGoalForm({ open: false, goal: null })} />
       <SessionForm visible={sessForm.open} session={sessForm.session} goals={data.goals} topics={topics} today={today} onClose={() => setSessForm({ open: false, session: null })} />
       <TopicForm visible={topicForm.open} topic={topicForm.topic} groups={groups} today={today} onClose={() => setTopicForm({ open: false, topic: null })} />

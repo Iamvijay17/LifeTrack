@@ -7,11 +7,12 @@ import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, DateField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
-export function GoalForm({ visible, goal, today, defaultPeriod = 'monthly', onClose }: { visible: boolean; goal: any | null; today: string; defaultPeriod?: 'daily' | 'weekly' | 'monthly' | 'yearly'; onClose: () => void }) {
+export function GoalForm({ visible, goal, today, defaultPeriod = 'monthly', onClose }: { visible: boolean; goal: RowOf<'goals'> | null; today: string; defaultPeriod?: 'daily' | 'weekly' | 'monthly' | 'yearly'; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(goalFormSchema, blankGoal(today, defaultPeriod))
   // Not again when the day changes while it is open: that would clear what has been typed.
-  useEffect(() => { if (visible) reset(goal ? goalToForm(goal) : blankGoal(today, defaultPeriod), goal) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(goal ? goalToForm(goal) : blankGoal(today, defaultPeriod), goal) }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return

@@ -211,6 +211,7 @@ export function createBaseApi(store) {
   }
 
   // ------------------------------------------------------------ study sessions
+  /** @param {{ goal_id?: string | null, topic_id?: string | null }} target @param {string} today */
   async function startStudy({ goal_id = null, topic_id = null }, today) {
     if (store.peek('study_sessions').some((s) => s.status === 'running')) throw new AppError('A study timer is already running.')
     try { return await store.insert('study_sessions', { status: 'running', source: 'timer', session_date: today, started_at: nowIso(), goal_id, topic_id }) }
@@ -591,6 +592,7 @@ export function createBaseApi(store) {
   /**
    * Raises one notification under a key that names what it is about and when. The key is unique per user, so with the app open on several devices
    * (or tabs) only the first insert wins. Resolves to the notification, or null if another device already raised it.
+   * @param {{ key: string, kind: string, title: string, body?: string, link?: string, priority?: string, dueAt?: string | null }} notice
    */
   async function raiseNotification({ key, kind, title, body = '', link = '', priority = 'normal', dueAt = null }) {
     try {
@@ -645,8 +647,8 @@ export function createBaseApi(store) {
    * Saves an edit to an event.
    * @param event the series row as the screen last saw it
    * @param values the edited fields of the OCCURRENCE being edited (starts_at/ends_at are that occurrence's times), plus the series `rrule`
-   * @param opts.scope 'all' | 'this' | 'following' (ignored for events that do not repeat)
-   * @param opts.occurrenceDate the local date the series generated for the edited occurrence
+   * @param {{ scope?: string, occurrenceDate?: string | null }} [opts] scope: 'all' | 'this' | 'following' (ignored for events that do not repeat);
+   *   occurrenceDate: the local date the series generated for the edited occurrence
    */
   async function saveCalendarEvent(event, values, { scope = 'all', occurrenceDate = null } = {}) {
     await Promise.all([store.load('calendar_events'), store.load('calendar_event_exceptions')])
@@ -710,7 +712,11 @@ export function createBaseApi(store) {
     return created
   }
 
-  /** Deletes an event, one occurrence of it, or it and everything after. Cancelling one occurrence keeps an override row so it stays gone. */
+  /**
+   * Deletes an event, one occurrence of it, or it and everything after. Cancelling one occurrence keeps an override row so it stays gone.
+   * @param event the series row
+   * @param {{ scope?: string, occurrenceDate?: string | null }} [opts]
+   */
   async function deleteCalendarEvent(event, { scope = 'all', occurrenceDate = null } = {}) {
     await Promise.all([store.load('calendar_events'), store.load('calendar_event_exceptions')])
     event = store.peek('calendar_events').find((e) => e.id === event.id)

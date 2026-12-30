@@ -10,6 +10,8 @@ import { dateStrInTz, timeStrInTz } from '@lifetrack/utils'
 import { createQueryStore, tableKey, type DbAdapter, type Row } from '../../data/queryStore'
 import { isMissingTable } from '../../data/missingTables'
 import { WATER_STEP_ML, WIDGET_TABLES, applyAction, buildSnapshot, settingsOf, type WidgetAction, type WidgetRows, type WidgetSnapshot } from './snapshot'
+import type { Api } from '../../data/apiTypes'
+import type { RowOf, TableName } from '../../data/rows'
 
 /** A short line at the bottom of the widget. */
 export type WidgetNote = 'saving' | 'offline' | 'offline-not-saved' | 'unconfirmed' | 'failed' | 'new-day'
@@ -61,7 +63,7 @@ export function createWidgetService(d: WidgetDeps) {
   // The widget's own rows, apart from the app's cache: that one is emptied when the app locks or the user changes, which must not look like "nothing planned".
   const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity, networkMode: 'always' } } })
   const store = createQueryStore(d.db, qc)
-  const api = createApi(store as never)
+  const api: Api = createApi(store as never)
 
   /** Changes when the widget is blanked: work started before that must not draw or keep anything afterwards. */
   let epoch = 0
@@ -124,13 +126,13 @@ export function createWidgetService(d: WidgetDeps) {
     await showLast(mine, (await readStored(null))?.snapshot ?? null, note)
   }
 
-  const loadTable = async (t: string, maxAgeMs: number): Promise<any[]> => {
-    try { return await qc.fetchQuery({ queryKey: tableKey(t), queryFn: () => d.db.list(t), staleTime: maxAgeMs }) }
+  const loadTable = async <T extends TableName>(t: T, maxAgeMs: number): Promise<RowOf<T>[]> => {
+    try { return (await qc.fetchQuery({ queryKey: tableKey(t), queryFn: () => d.db.list(t), staleTime: maxAgeMs })) as RowOf<T>[] }
     catch (e) { if (isMissingTable(e)) return []; throw e } // a database that is behind on migrations: the feature is simply empty
   }
   const collect = async (userId: string, maxAgeMs: number): Promise<Stored> => {
     const rows = await withTimeout(Promise.all(WIDGET_TABLES.map((t) => loadTable(t, maxAgeMs))), wait.load)
-    return { userId, at: now(), snapshot: buildSnapshot(Object.fromEntries(WIDGET_TABLES.map((t, i) => [t, rows[i]])) as WidgetRows, now()) }
+    return { userId, at: now(), snapshot: buildSnapshot(Object.fromEntries(WIDGET_TABLES.map((t, i) => [t, rows[i]])) as unknown as WidgetRows, now()) }
   }
   /** Download (or reuse rows younger than `maxAgeMs`), draw and keep. Falls back to the last snapshot when the server cannot be reached. */
   const update = async (mine: number, userId: string, maxAgeMs: number, last: WidgetSnapshot | null, note: WidgetNote | null = null) => {
@@ -169,7 +171,7 @@ export function createWidgetService(d: WidgetDeps) {
 
   /** Saves one tap through the same operations the screens use. Returns the tables that changed (none when it was already so), or 'new-day'. */
   const write = async (a: WidgetAction): Promise<string[] | 'new-day'> => {
-    const tz = settingsOf(await loadTable('user_settings', ROWS_MAX_AGE_MS)).timezone as string
+    const tz = settingsOf(await loadTable('user_settings', ROWS_MAX_AGE_MS)).timezone
     const today = dateStrInTz(now(), tz)
     if (a.type === 'water') {
       // The table must be loaded for the new entry to be added to it.
@@ -183,16 +185,16 @@ export function createWidgetService(d: WidgetDeps) {
       return ['water_logs', 'health_logs']
     }
     if (a.kind === 'task') {
-      const task: any = (await loadTable('tasks', 0)).find((t) => t.id === a.id)
+      const task = (await loadTable('tasks', 0)).find((t) => t.id === a.id)
       const open = task?.status === 'pending' || task?.status === 'in_progress'
       if (!task || (a.done ? !open : task.status !== 'done')) return [] // already so, or removed or cancelled elsewhere
       await api.setTaskStatus(task, a.done ? 'done' : 'pending', today)
       return ['tasks']
     }
     if (a.date !== today) return 'new-day' // the widget still showed yesterday: a check-in must not land on the wrong day
-    const log: any = (await loadTable('habit_logs', 0)).find((l) => l.habit_id === a.id && l.log_date === today)
+    const log = (await loadTable('habit_logs', 0)).find((l) => l.habit_id === a.id && l.log_date === today)
     if (a.done === (log?.status === 'done') || (!a.done && !log)) return []
-    if (!a.done && log.status !== 'done') return []
+    if (!a.done && log?.status !== 'done') return []
     await api.setHabitStatus(a.id, today, a.done ? 'done' : null)
     return ['habit_logs']
   }

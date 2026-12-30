@@ -5,6 +5,7 @@ import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { HealthConnectRunner } from '../src/features/healthconnect/HealthConnectRunner'
 import { HealthConnectCard, ImportedNote } from '../src/features/healthconnect/parts'
 import HealthConnectScreen from '../app/(app)/module/health-connect'
+import { rowOf } from '../tests/rows'
 
 // What the person sees and can do in each state of the connection. The syncing itself is tested in tests/healthConnect.test.ts.
 const mockHc = {
@@ -133,7 +134,7 @@ describe('the way in from Sleep & Health and Settings', () => {
     expect(mockHc.status).not.toHaveBeenCalled()
   })
   it('names the imported values of a day', async () => {
-    await show(<ImportedNote log={{ steps: 500, imported: { steps: 500 }, weight_kg: 70 }} />)
+    await show(<ImportedNote log={rowOf('health_logs', { steps: 500, imported: { steps: 500 }, weight_kg: 70 })} />)
     screen.getByText('Steps from Health Connect')
   })
 })

@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { getDisplayPrefs, setDisplayPrefs } from '@lifetrack/utils'
 import { firstMetric, progressView } from '../src/features/fitness/exerciseProgressView'
+import { rowOf } from './rows'
 
 const workouts = [
-  { id: 'w1', status: 'completed', workout_date: '2026-11-01' },
-  { id: 'w2', status: 'completed', workout_date: '2026-11-08' },
-  { id: 'w3', status: 'skipped', workout_date: '2026-11-15' },
+  rowOf('workouts', { id: 'w1', status: 'completed', workout_date: '2026-11-01' }),
+  rowOf('workouts', { id: 'w2', status: 'completed', workout_date: '2026-11-08' }),
+  rowOf('workouts', { id: 'w3', status: 'skipped', workout_date: '2026-11-15' }),
 ]
-const set = (workout_id: string, exercise_name: string, reps: number, weight_kg: string) => ({ workout_id, exercise_name, reps, weight_kg })
+const set = (workout_id: string, exercise_name: string, reps: number, weight_kg: string) => // a numeric column can come as text
+  rowOf('exercise_logs', { workout_id, exercise_name, reps, weight_kg: weight_kg as unknown as number })
 const logs = [
   set('w2', 'Bench', 8, '62.5'), set('w1', 'Bench', 10, '60'), set('w1', 'Bench', 12, '50'), set('w3', 'Bench', 1, '200'),
   set('w1', 'Pull-up', 8, '0'), set('w2', 'Pull-up', 10, '0'),

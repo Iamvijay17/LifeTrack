@@ -16,6 +16,7 @@ test('demo mode shows sample data, never mixes it with real data, and exit resto
   await expect(page.getByText('My real task')).toHaveCount(0)
 
   // Delete-account is unavailable while the demo runs.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'System' }).click() // the group starts closed
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('button', { name: /Delete account/ })).toBeDisabled()
 

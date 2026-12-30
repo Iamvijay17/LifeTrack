@@ -5,6 +5,8 @@ import { COPY_VERSION, createFirstLoad, createSavedCopy, refusedByServer, sameRo
 import { createDownloads } from '../src/data/downloads'
 import { createQueryStore, tableKey, type DbAdapter, type Row } from '../src/data/queryStore'
 import { createNotificationActions } from '../src/features/notifications/actions'
+import type { Api } from '../src/data/apiTypes'
+import { rowOf } from './rows'
 
 // A phone: files and a key store that outlive the app's process. `open()` is the app being started on it.
 const { subtle } = webcrypto
@@ -373,14 +375,14 @@ describe('writes made on a saved copy', () => {
     expect(store.shown('tasks')).toHaveLength(2)
   })
   it('a notification that could not be dismissed is put back on the copy, with the reason', async () => {
-    const n = { id: 'n', title: 'Pay rent', read_at: null, dismissed_at: null, snoozed_until: null }
+    const n = rowOf('notifications', { id: 'n', title: 'Pay rent' })
     await saveOnce(p, 'notifications', [n])
     const saved = start(p)
     await ask(saved, 'notifications')
     const store = createQueryStore({ list: () => new Promise(() => {}) } as unknown as DbAdapter, new QueryClient(), saved)
     const fail = vi.fn()
     let refuse: (e: Error) => void = () => {}
-    const api = { dismissNotification: () => new Promise((_, reject) => { refuse = reject }) }
+    const api = { dismissNotification: () => new Promise((_, reject) => { refuse = reject }) } as unknown as Api
     const done = createNotificationActions({ api, store: store as any, when: String, say: vi.fn(), fail }).dismiss(n)
     expect(store.shown('notifications')[0]!.dismissed_at).toBeTruthy()
     refuse(new Error('No connection'))

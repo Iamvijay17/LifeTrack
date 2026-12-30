@@ -43,10 +43,36 @@ test("phone: a form's buttons stay on screen, and its calendar is fully visible"
 test('phone: finance filters are collapsed until asked for', async ({ page }) => {
   await register(page)
   await page.goto('/finance')
-  await expect(page.getByRole('button', { name: 'Type' })).toBeHidden()
+  const types = page.getByRole('button', { name: /^Types:/ })
+  await expect(page.getByText('Budget left')).toBeInViewport() // the figures are what the first screen shows
+  await expect(types).toHaveCount(0)
   await page.getByRole('button', { name: /Filters/ }).click()
-  await expect(page.getByLabel('Type')).toBeVisible()
+  await expect(types).toBeVisible()
   expect(await overflow(page)).toBeLessThanOrEqual(1)
+})
+
+test('phone: the daily pages keep their main button beside the title, and habits come before the statistics', async ({ page }) => {
+  await register(page)
+  for (const [path, button] of [
+    ['/planner', 'New task'],
+    ['/habits', 'New habit'],
+    ['/finance', 'Add'],
+    ['/health', 'Log water'],
+    ['/nutrition', 'Log food'],
+  ]) {
+    await page.goto(path)
+    const title = await page.getByRole('heading', { level: 1 }).boundingBox()
+    const action = await page.locator('main').getByRole('button', { name: button, exact: true }).first().boundingBox()
+    expect(action.y, path).toBeLessThan(title.y + title.height)
+    expect(action.x, path).toBeGreaterThanOrEqual(title.x + title.width)
+  }
+  await page.goto('/habits')
+  await page.getByRole('button', { name: 'New habit' }).click()
+  await page.getByRole('dialog').getByLabel('Name').fill('Stretch')
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+  const row = await page.getByRole('listitem').filter({ hasText: 'Stretch' }).first().boundingBox()
+  const streak = await page.getByText('Best current streak').boundingBox()
+  expect(row.y).toBeLessThan(streak.y)
 })
 
 test('phone: touch targets for the main task actions are at least 40px', async ({ page }) => {

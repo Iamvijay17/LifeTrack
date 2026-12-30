@@ -9,12 +9,13 @@ import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { Chip, ChipGroup, DateField } from '../../ui/controls'
 import { Button, Field } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
-export function HabitForm({ visible, habit, today, onClose }: { visible: boolean; habit: any | null; today: string; onClose: () => void }) {
+export function HabitForm({ visible, habit, today, onClose }: { visible: boolean; habit: RowOf<'habits'> | null; today: string; onClose: () => void }) {
   const { colors } = useTheme()
   const { values, errors, set, reset, validate, edit } = useZodForm(habitFormSchema, blankHabit(today, HABIT_COLORS[0]))
   // Not again when the day changes while it is open: that would clear what has been typed.
-  useEffect(() => { if (visible) reset(habit ? habitToForm(habit) : blankHabit(today, HABIT_COLORS[0]), habit) }, [visible, habit?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(habit ? habitToForm(habit) : blankHabit(today, HABIT_COLORS[0]), habit) }, [visible, habit?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
 
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()

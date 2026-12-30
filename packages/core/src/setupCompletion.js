@@ -134,8 +134,10 @@ export const skipKey = (sectionKey, fieldKey) => `${sectionKey}_${fieldKey}`
 /**
  * Where the person stands. `snapshot`: { displayName, settings, goals, healthLogs }. `state` supplies the skips. `closed` lists the modules the person
  * has locked right now: a section that needs a locked module's data is left out entirely (its data cannot be read, so "missing" would be a guess).
- * @returns {{ sections: object[], percent: number, doneCount: number, total: number, open: object[], complete: boolean }}
- *   `open` lists the sections that still have a field to ask about: not done and not skipped.
+ * In the result, `open` lists the sections that still have a field to ask about: not done and not skipped.
+ * @param {any} snapshot
+ * @param {any} state
+ * @param {{ closed?: string[] }} [opts]
  */
 export function completionOf(snapshot, state, { closed = [] } = {}) {
   const sections = SETUP_SECTIONS.filter((sec) => !(sec.tables ?? []).some((t) => tableClosed(closed, t))).map((sec) => {
@@ -173,7 +175,11 @@ export function completionOf(snapshot, state, { closed = [] } = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------- the form
-/** The fields to put in a section's form: only those still missing (not done), whether or not they were skipped, so a skipped one can be taken up again. */
+/** The fields to put in a section's form: only those still missing (not done), whether or not they were skipped, so a skipped one can be taken up again.
+ * @param {any} snapshot
+ * @param {string} sectionKey
+ * @param {{ includeSkipped?: boolean, state?: any }} [opts]
+ */
 export function formFields(snapshot, sectionKey, { includeSkipped = true, state } = {}) {
   const sec = sectionOf(sectionKey)
   if (!sec) return []
@@ -237,7 +243,8 @@ export function planSave(sectionKey, clean, { settings, today }) {
  *   one section open   a missing-information banner naming the exact fields, which opens that section's form
  *   several open       ONE profile-completion banner ("3 steps left") that opens the checklist, so setup never stacks banners
  * Nothing is offered while the guided setup is open, or for a brand-new account (the guided setup is about to ask the same things).
- * `ctx`: { onboardingStatus, accountAgeMs }.
+ * @param {Pick<ReturnType<typeof completionOf>, 'open' | 'percent'>} completion
+ * @param {{ onboardingStatus?: string | null, accountAgeMs?: number }} [ctx]
  */
 export function setupBanners(completion, { onboardingStatus, accountAgeMs = Infinity } = {}) {
   if (onboardingStatus === 'in_progress' || accountAgeMs < DAY_MS) return []

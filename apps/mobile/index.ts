@@ -4,6 +4,7 @@ import 'expo-router/entry'
 import { Platform } from 'react-native'
 
 if (Platform.OS === 'android') {
+  /* eslint-disable @typescript-eslint/no-require-imports -- only on Android, so not as an import */
   require('./src/features/widget/register')
   require('./src/features/quicklog/task')
 }

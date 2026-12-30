@@ -47,13 +47,19 @@ export const DEFAULT_APPEARANCE = Object.freeze({
   motion: 'system',
   date_format: 'auto',
   time_format: 'auto',
-  sidebar: Object.freeze({ collapsed: false, order: Object.freeze([]), pinned: Object.freeze([]) }),
+  sidebar: Object.freeze({ collapsed: false, order: Object.freeze([]), pinned: Object.freeze([]), closed: null }),
 })
+
+/** How many favourites can lead the sidebar. */
+export const MAX_PINNED = 8
 
 const HEX = /^#[0-9a-f]{6}$/i
 const oneOf = (list, v, fallback) => (list.some((o) => (o.value ?? o.key) === v) ? v : fallback)
 const paths = (v) =>
   Array.isArray(v) ? [...new Set(v.filter((p) => typeof p === 'string' && p.startsWith('/') && p.length < 60))].slice(0, 40) : []
+
+// Closed sidebar groups by title; null = never chosen, so the defaults of lib/nav.js apply (an empty list means everything is open).
+const titles = (v) => (Array.isArray(v) ? [...new Set(v.filter((t) => typeof t === 'string' && t.length < 40))].slice(0, 20) : null)
 
 /** Anything stored (older versions, hand-edited, another device) becomes a complete, valid preference object. */
 export function normalizeAppearance(raw) {
@@ -67,7 +73,12 @@ export function normalizeAppearance(raw) {
     motion: oneOf(MOTIONS, r.motion, 'system'),
     date_format: oneOf(DATE_FORMATS, r.date_format, 'auto'),
     time_format: oneOf(TIME_FORMATS, r.time_format, 'auto'),
-    sidebar: { collapsed: sb.collapsed === true, order: paths(sb.order), pinned: paths(sb.pinned).slice(0, 4) },
+    sidebar: {
+      collapsed: sb.collapsed === true,
+      order: paths(sb.order),
+      pinned: paths(sb.pinned).slice(0, MAX_PINNED),
+      closed: titles(sb.closed),
+    },
   }
 }
 

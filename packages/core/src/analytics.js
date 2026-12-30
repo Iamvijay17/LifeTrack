@@ -46,6 +46,8 @@ export function resolveRange(preset, custom, today, weekStartsOn = 1) {
 /**
  * Every number on the Analytics screen for [from, to]. `d` = { studySessions, goals, applications, history, interviews, workouts,
  * healthLogs, transactions, habits, habitLogs }. Empty ranges stay empty (nulls / zeros), nothing is invented.
+ * @param {any} d
+ * @param {{ from: string, to: string, upto: string, today: string, weekStartsOn?: number, workoutPlan?: any }} range
  */
 export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, workoutPlan = {} }) {
   const w = weekStartsOn

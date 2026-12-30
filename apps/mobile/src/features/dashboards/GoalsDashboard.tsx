@@ -7,11 +7,13 @@ import { BarChart } from '../../ui/charts'
 import { Badge, ProgressBar } from '../../ui/controls'
 import { Card, Txt } from '../../ui'
 import { BarList, RangePicker, inWords } from './parts'
+import type { RowOf } from '../../data/rows'
+import type { Settings } from '../../hooks/useSettings'
 
 const PACE_TONE = { overdue: 'danger', behind: 'warning', on_track: 'success', undated: 'neutral' } as const
 
 /** Which goals need attention, and what has been finished lately. */
-export function GoalsDashboard({ goals, milestones, sessions, today, settings }: { goals: any[]; milestones: any[]; sessions: any[]; today: string; settings: any }) {
+export function GoalsDashboard({ goals, milestones, sessions, today, settings }: { goals: RowOf<'goals'>[]; milestones: RowOf<'milestones'>[]; sessions: RowOf<'study_sessions'>[]; today: string; settings: Settings }) {
   const { colors } = useTheme()
   const [days, setDays] = useState(30)
   const d = useMemo(() => goalsDashboard(goals, milestones, sessions, { today, tz: settings.timezone, weekStartsOn: settings.week_starts_on, days }), [goals, milestones, sessions, today, settings.timezone, settings.week_starts_on, days])

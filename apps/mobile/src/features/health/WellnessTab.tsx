@@ -14,44 +14,47 @@ import { Chip, ChipGroup, DateNav, Segmented } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 import { Facts } from './Facts'
 import { Rating } from './SleepDetails'
+import type { RowOf } from '../../data/rows'
+import type { Settings } from '../../hooks/useSettings'
+import type { WellnessForm, WellnessPoint } from '../../lib/coreTypes'
 
 /** Mood, energy, stress, motivation and wellbeing: a quick check-in, trends, comparisons and a calendar. */
-export function WellnessTab({ logs, today, settings }: { logs: any[]; today: string; settings: any }) {
+export function WellnessTab({ logs, today, settings }: { logs: RowOf<'health_logs'>[]; today: string; settings: Settings }) {
   const { colors } = useTheme()
   const [day, setDate, keepDay] = useFormDay(today)
   const log = logs.find((h) => h.log_date === day)
-  const [form, setForm] = useState<any>(() => wellnessToForm(log))
+  const [form, setForm] = useState<WellnessForm>(() => wellnessToForm(log))
   const baseline = useRef(form)
   const shownDay = useRef(day)
   // A different day replaces the form; a change to this one (water added, another device) keeps what has been picked and not saved.
   useEffect(() => {
-    const next: any = wellnessToForm(log)
+    const next: WellnessForm = wellnessToForm(log)
     const before = baseline.current
     const switched = shownDay.current !== day
     baseline.current = next
     shownDay.current = day
-    setForm((f: any) => (switched ? next : keepTouched(f, before, next)))
-  }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps
+    setForm((f) => (switched ? next : (keepTouched(f, before, next) as WellnessForm)))
+  }, [day, log?.id, log?.updated_at]) // eslint-disable-line react-hooks/exhaustive-deps -- the row itself is new on every load; these say whether it is another day or was changed
   // After every render: a save makes the form clean by moving the baseline, which is not state.
   useEffect(() => { keepDay(!sameValue(form, baseline.current)) })
   const [by, setBy] = useState<'week' | 'month'>('week')
   const [measure, setMeasure] = useState('mood')
-  const { rows: sessions } = useTable<any>('sleep_sessions')
+  const { rows: sessions } = useTable('sleep_sessions')
   const [save, saving] = useAction(async () => {
     await api.saveHealth(day, wellnessPayload(form, log), wellnessPayload(wellnessToForm(log), log))
     if (shownDay.current === day) baseline.current = form
   })
-  const series: any[] = wellnessSeries(logs, { today, by, periods: 12, weekStartsOn: settings.week_starts_on })
-  const consistency: any = energyConsistency(logs, { today })
-  const bySleep: any = moodBySleep(logs)
-  const calendar: any = healthCalendar(logs, sessions, measure, settings)
-  const set = (key: string, value: unknown) => setForm((f: any) => ({ ...f, [key]: value }))
+  const series: WellnessPoint[] = wellnessSeries(logs, { today, by, periods: 12, weekStartsOn: settings.week_starts_on })
+  const consistency = energyConsistency(logs, { today })
+  const bySleep = moodBySleep(logs)
+  const calendar = healthCalendar(logs, sessions, measure, settings)
+  const set = (key: string, value: string | string[]) => setForm((f) => ({ ...f, [key]: value }) as WellnessForm)
   return (
     <View style={{ gap: 14 }}>
       <Card>
         <Txt variant="heading">Daily check-in</Txt>
         <DateNav date={day} today={today} onChange={setDate} />
-        {WELLNESS_FIELDS.map((f: any) => <Rating key={f.key} label={f.label} hint={f.hint} value={form[f.key]} onChange={(v) => set(f.key, v)} />)}
+        {WELLNESS_FIELDS.map((f) => <Rating key={f.key} label={f.label} hint={f.hint} value={form[f.key] as string} onChange={(v) => set(f.key, v)} />)}
         <Text style={{ color: colors.foreground, fontWeight: '500', marginTop: 8 }}>Tags</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 6 }}>
           {MOOD_TAGS.map((t: string) => <Chip key={t} label={t} selected={form.mood_tags.includes(t)} onPress={() => set('mood_tags', form.mood_tags.includes(t) ? form.mood_tags.filter((x: string) => x !== t) : [...form.mood_tags, t])} />)}
@@ -62,7 +65,7 @@ export function WellnessTab({ logs, today, settings }: { logs: any[]; today: str
       <Card>
         <Txt variant="heading">Trends (1–5)</Txt>
         <Segmented value={by} onChange={setBy} options={[{ value: 'week', label: 'Weekly' }, { value: 'month', label: 'Monthly' }]} />
-        {WELLNESS_FIELDS.map((f: any) => {
+        {WELLNESS_FIELDS.map((f) => {
           const points = series.filter((r) => r[f.key] != null).map((r) => ({ label: r.label, value: r[f.key] as number }))
           return (
             <View key={f.key} style={{ marginTop: 8 }}>
@@ -77,7 +80,7 @@ export function WellnessTab({ logs, today, settings }: { logs: any[]; today: str
         <Txt variant="heading">Mood and energy by sleep length</Txt>
         {!bySleep.enough ? <Txt muted>Needs five days with both sleep and a mood or energy rating ({bySleep.days} so far).</Txt> : (
           <>
-            {bySleep.bands.map((b: any) => <Txt key={b.label}>{b.label} · {b.days} day{b.days === 1 ? '' : 's'} · mood {b.mood ?? '—'} · energy {b.energy ?? '—'}</Txt>)}
+            {bySleep.bands.map((b) => <Txt key={b.label}>{b.label} · {b.days} day{b.days === 1 ? '' : 's'} · mood {b.mood ?? '—'} · energy {b.energy ?? '—'}</Txt>)}
             <Txt variant="small" muted>These show what happened together, not what caused what.</Txt>
           </>
         )}

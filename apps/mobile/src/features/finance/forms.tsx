@@ -11,6 +11,7 @@ import { useZodForm } from '../../hooks/useZodForm'
 import { Sheet } from '../../ui/Sheet'
 import { Chip, ChipGroup, DateField, Segmented } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
 type TxType = 'expense' | 'income' | 'savings'
 
@@ -36,12 +37,12 @@ function CategoryPicker({ type, value, onChange }: { type: TxType; value: string
   </>)
 }
 
-export function TransactionForm({ visible, txn, defaultType, today, onClose }: { visible: boolean; txn: any | null; defaultType: TxType; today: string; onClose: () => void }) {
+export function TransactionForm({ visible, txn, defaultType, today, onClose }: { visible: boolean; txn: RowOf<'transactions'> | null; defaultType: TxType; today: string; onClose: () => void }) {
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
   const { values, errors, set, reset, validate, edit } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
   // Not again when the day changes while it is open: that would clear what has been typed.
-  useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
@@ -63,12 +64,12 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
 }
 
 /** `bill` is the Bills view's wording of the same form: always an expense, starting in `category`. */
-export function RecurringRuleForm({ visible, rule, today, onClose, bill = false, category }: { visible: boolean; rule: any | null; today: string; onClose: () => void; bill?: boolean; category?: string }) {
+export function RecurringRuleForm({ visible, rule, today, onClose, bill = false, category }: { visible: boolean; rule: RowOf<'recurring_rules'> | null; today: string; onClose: () => void; bill?: boolean; category?: string }) {
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
   const blank = () => blankRecurringRule(category ?? first('expense'), today)
-  const { values, errors, set, reset, validate, edit } = useZodForm(recurringRuleFormSchema, blank())
-  useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { values, errors, set, reset, validate, edit } = useZodForm<typeof recurringRuleFormSchema, RowOf<'recurring_rules'>>(recurringRuleFormSchema, blank())
+  useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
@@ -93,7 +94,7 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   )
 }
 
-export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; goal: any | null; onClose: () => void }) {
+export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; goal: RowOf<'savings_goals'> | null; onClose: () => void }) {
   const { values, errors, set, reset, validate, edit } = useZodForm(savingsGoalFormSchema, blankSavingsGoal())
   // The values the sheet opened with: an unchanged "saved so far" is left out of the update, so money another device added meanwhile stays.
   const opened = useRef<ReturnType<typeof savingsGoalToForm> | null>(null)
@@ -101,7 +102,7 @@ export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; 
     if (!visible) return
     opened.current = goal ? savingsGoalToForm(goal) : null
     reset(opened.current ?? blankSavingsGoal(), goal)
-  }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, goal?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
     if (!v) return
@@ -125,7 +126,7 @@ export function AmountSheet({ visible, title, description, label, initial = '', 
   const [opened, setOpened] = useState(initial)
   const [error, setError] = useState('')
   // Filled when it opens. `initial` may change while it is open (a budget set on another device): what is being typed stays.
-  useEffect(() => { if (visible) { setV(initial); setOpened(initial); setError('') } }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) { setV(initial); setOpened(initial); setError('') } }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [submit, pending] = useSheetSave(visible, onClose, async () => {
     let paise: number
     try { paise = parseAmountOrThrow(v, errorText, { allowZero }) } catch (e) { setError((e as Error).message); return }

@@ -49,7 +49,7 @@ const stored = [
 ]
 
 const onClose = jest.fn()
-const form = (props: any = {}) => wrap(<WorkoutForm visible workout={null} sets={[]} routines={[props.from ?? routine]} library={[]} today={TODAY} date={TODAY} routineId="r1" onClose={onClose} {...props} />)
+const form = (props: any = {}) => wrap(<WorkoutForm visible workout={null} sets={[]} routines={[props.from ?? routine]} library={[]} date={TODAY} routineId="r1" onClose={onClose} {...props} />)
 /** Everything drawn for exercise `n`, counted from 1. */
 const card = (n: number) => within(screen.getAllByTestId('exercise')[n - 1])
 const names = () => screen.getAllByLabelText('Name').map((x) => x.props.value).slice(-screen.getAllByTestId('exercise').length)

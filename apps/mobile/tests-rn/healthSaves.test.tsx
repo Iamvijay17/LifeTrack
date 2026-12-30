@@ -17,6 +17,7 @@ import { InsightsTab } from '../src/features/health/InsightsTab'
 import { RemindersTab } from '../src/features/health/RemindersTab'
 import { WaterSheet } from '../src/features/health/WaterSheet'
 import { WellnessTab } from '../src/features/health/WellnessTab'
+import { rowOf } from '../tests/rows'
 
 afterEach(endClean)
 
@@ -62,7 +63,7 @@ describe('the daily health log', () => {
 })
 
 describe('the daily check-in', () => {
-  const mood = (rows: any[]) => <WellnessTab logs={rows} today={TODAY} settings={{ water_goal_ml: 3000, week_starts_on: 1 }} />
+  const mood = (rows: any[]) => <WellnessTab logs={rows} today={TODAY} settings={rowOf('user_settings', { water_goal_ml: 3000, week_starts_on: 1 })} />
   it('a mood does not put back the notes and energy saved elsewhere', async () => {
     await open({ health_logs: [LOG] }, 'health_logs', mood, 'Notes')
     elsewhere('health_logs', { notes: 'From the web', energy_level: 5 })

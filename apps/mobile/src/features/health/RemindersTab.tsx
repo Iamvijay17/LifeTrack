@@ -16,20 +16,21 @@ const ITEMS = [
   ['weighin', 'Weekly weigh-in', 'Skipped if that day already has a weight.'],
 ] as const
 
+type Reminders = ReturnType<typeof healthReminders>
 /** Health reminders. All off until switched on; quiet hours and the Health switch live in the notification settings. */
 export function RemindersTab() {
   const { colors } = useTheme()
   const { settings, save } = useSettings()
-  const [draft, setDraft] = useState<any>(null)
-  const r: any = draft ?? healthReminders(settings)
-  const [before, setBefore] = useState<any>(null) // what the draft started from: only what differs from it is saved
-  const set = (name: string, patch: object) => { if (!draft) setBefore(r); setDraft({ ...r, [name]: { ...r[name], ...patch } }) }
+  const [draft, setDraft] = useState<Reminders | null>(null)
+  const r: Reminders = draft ?? healthReminders(settings)
+  const [before, setBefore] = useState<Reminders | null>(null) // what the draft started from: only what differs from it is saved
+  const set = (name: keyof Reminders, patch: object) => { if (!draft) setBefore(r); setDraft({ ...r, [name]: { ...r[name], ...patch } }) }
   const [submit, saving] = useAction(async () => {
     const problem = healthRemindersProblem(r)
     if (problem) throw new Error(problem)
     await save({ habit_prefs: { ...settings.habit_prefs, health_reminders: r } }, { ...settings, habit_prefs: { ...settings.habit_prefs, health_reminders: before ?? r } })
     setBefore(r)
-    setDraft((d: any) => (d === r ? null : d)) // a change made meanwhile stays, to be saved next
+    setDraft((d) => (d === r ? null : d)) // a change made meanwhile stays, to be saved next
   })
   return (
     <Card>

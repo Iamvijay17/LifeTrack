@@ -16,6 +16,7 @@ import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { Card, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
 
 type Tab = 'routines' | 'history' | 'add'
 const TONE: Record<string, 'success' | 'danger' | 'neutral' | 'primary'> = { completed: 'success', failed: 'danger', skipped: 'neutral', running: 'primary', pending: 'neutral' }
@@ -31,23 +32,23 @@ export default function Routines() {
   const { settings } = useSettings()
   const { data, loading, refreshing, error, refetch } = useTables('automation_workflows', 'automation_executions')
   const [tab, setTab] = useState<Tab>('routines')
-  const [menu, setMenu] = useState<any | null>(null)
-  const [toggle] = useAction((w: any, on: boolean) => api.setWorkflowEnabled(w, on))
+  const [menu, setMenu] = useState<RowOf<'automation_workflows'> | { run: RowOf<'automation_executions'> } | null>(null)
+  const [toggle] = useAction((w: RowOf<'automation_workflows'>, on: boolean) => api.setWorkflowEnabled(w, on))
   const [pause] = useAction((paused: boolean) => api.setAutomationsPaused(paused))
   const [del] = useAction((id: string) => store.remove('automation_workflows', id))
   const [retry] = useAction((id: string) => api.retryExecution(id, { today, nowMs: Date.now() }))
   const [add] = useAction(async (key: string) => {
-    const seed: any = fromTemplate(key)
+    const seed = fromTemplate(key)!
     await api.saveWorkflow(null, { name: seed.name, description: seed.description, graph: seed.graph, template_key: key, ...(seed.notify_on ? { notify_on: seed.notify_on } : {}) })
     setTab('routines')
   })
 
-  const workflows: any[] = useMemo(() => [...data.automation_workflows].sort((a: any, b: any) => b.updated_at.localeCompare(a.updated_at)), [data.automation_workflows])
-  const runs: any[] = useMemo(() => [...data.automation_executions].sort((a: any, b: any) => b.created_at.localeCompare(a.created_at)).slice(0, 40), [data.automation_executions])
-  const lastRun = useMemo(() => { const m = new Map<string, any>(); for (const e of runs) if (e.workflow_id && !m.has(e.workflow_id)) m.set(e.workflow_id, e); return m }, [runs])
-  const lastServer = (data.automation_executions as any[]).find((e) => e.source === 'server')
+  const workflows = useMemo(() => [...data.automation_workflows].sort((a, b) => b.updated_at.localeCompare(a.updated_at)), [data.automation_workflows])
+  const runs = useMemo(() => [...data.automation_executions].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 40), [data.automation_executions])
+  const lastRun = useMemo(() => { const m = new Map<string, RowOf<'automation_executions'>>(); for (const e of runs) if (e.workflow_id && !m.has(e.workflow_id)) m.set(e.workflow_id, e); return m }, [runs])
+  const lastServer = data.automation_executions.find((e) => e.source === 'server')
   const paused = !!settings.automation_prefs?.paused
-  const routineTemplates = (TEMPLATES as any[]).filter((t) => t.group === 'Routines')
+  const routineTemplates = TEMPLATES.filter((t) => t.group === 'Routines')
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
@@ -117,7 +118,7 @@ export default function Routines() {
           </>) : null}
         </DataGate>
       </ScrollView>
-      <ActionSheet visible={!!menu} title={menu?.run ? 'Failed run' : (menu?.name ?? '')} onClose={() => setMenu(null)} actions={menu ? (menu.run ? [
+      <ActionSheet visible={!!menu} title={!menu ? '' : 'run' in menu ? 'Failed run' : menu.name} onClose={() => setMenu(null)} actions={menu ? ('run' in menu ? [
         { label: 'Retry from the failed step', onPress: () => retry(menu.run.id) },
       ] : [
         { label: menu.enabled ? 'Switch off' : 'Switch on', hidden: !menu.enabled && validateWorkflow(menu).errors.length > 0, onPress: () => toggle(menu, !menu.enabled) },

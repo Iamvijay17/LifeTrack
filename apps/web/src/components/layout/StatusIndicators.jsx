@@ -43,7 +43,7 @@ export function SyncPill() {
   const cfg = {
     offline: {
       icon: <CloudOff className="h-3.5 w-3.5" />,
-      text: n ? `Offline · ${n} saved` : 'Offline',
+      text: s.unwritten ? `Offline · saving ${s.unwritten}` : n ? `Offline · ${n} saved` : 'Offline',
       cls: 'text-warning border-warning/40 bg-warning/10',
     },
     attention: {

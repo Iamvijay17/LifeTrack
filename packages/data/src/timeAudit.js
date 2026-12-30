@@ -99,6 +99,8 @@ export function createTimeAuditApi(store) {
   /**
    * Stops a running timer. It ends now, but never inside the next entry (logged by hand while it ran) and never after 24 hours. A timer that
    * ran for no time at all (stopped in the same second) is removed instead of saved as an empty block; the result is then null.
+   * @param {any} entry
+   * @param {{ nowMs?: number, note?: string, category?: string, custom_category_id?: string | null }} [opts]
    * @returns {Promise<any | null>} the finished entry
    */
   async function stopTimer(entry, { nowMs = Date.now(), note, category, custom_category_id } = {}) {

@@ -6,10 +6,11 @@ import { fmtDay } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { CheckCircle, StrikeText } from '../../ui/motion'
 import { Button, Card, Txt } from '../../ui'
+import type { CalendarItem, CalendarPrefs } from '../../lib/coreTypes'
 
 export const KIND_LABEL: Record<string, string> = { task: 'Task', event: 'Event', interview: 'Interview', reminder: 'Reminder', deadline: 'Deadline' }
 
-function ItemRow({ item, prefs, onOpen, onToggle }: { item: any; prefs: any; onOpen: (i: any) => void; onToggle: (i: any) => void }) {
+function ItemRow({ item, prefs, onOpen, onToggle }: { item: CalendarItem; prefs: CalendarPrefs; onOpen: (i: CalendarItem) => void; onToggle: (i: CalendarItem) => void }) {
   const { colors } = useTheme()
   const when = timeText(item, prefs)
   const states = [item.overdue && 'overdue', item.done && 'done', item.recurring && 'repeats'].filter(Boolean)
@@ -33,8 +34,8 @@ function ItemRow({ item, prefs, onOpen, onToggle }: { item: any; prefs: any; onO
 }
 
 /** Everything on one day: all-day items and tasks without a time first, then the rest in order. */
-export function DayList({ date, items, today, prefs, onOpen, onToggle, onCreate }: { date: string; items: any[]; today: string; prefs: any; onOpen: (i: any) => void; onToggle: (i: any) => void; onCreate: () => void }) {
-  const on: any[] = itemsOnDate(items, date)
+export function DayList({ date, items, today, prefs, onOpen, onToggle, onCreate }: { date: string; items: CalendarItem[]; today: string; prefs: CalendarPrefs; onOpen: (i: CalendarItem) => void; onToggle: (i: CalendarItem) => void; onCreate: () => void }) {
+  const on: CalendarItem[] = itemsOnDate(items, date)
   const list = [...on.filter(isLaneItem), ...on.filter((i) => !isLaneItem(i))]
   const label = dayLabel(date, today)
   return (

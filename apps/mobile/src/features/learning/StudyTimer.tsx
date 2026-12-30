@@ -10,8 +10,9 @@ import { Sheet } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
 import { SelectField, type SelectOption } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
+import type { RowOf } from '../../data/rows'
 
-export function studyTargetOptions(goals: any[], topics: any[]): SelectOption[] {
+export function studyTargetOptions(goals: RowOf<'goals'>[], topics: RowOf<'learning_topics'>[]): SelectOption[] {
   const out: SelectOption[] = [{ value: '', label: 'No specific goal / topic' }]
   for (const g of goals.filter((x) => x.status === 'active')) out.push({ value: `g:${g.id}`, label: g.title, group: 'Goals' })
   for (const t of topics.filter((x) => !x.archived)) out.push({ value: `t:${t.id}`, label: t.name, group: t.group_name })
@@ -19,17 +20,17 @@ export function studyTargetOptions(goals: any[], topics: any[]): SelectOption[] 
 }
 
 /** Study timer backed by the database (one running timer per user, visible on every device). */
-export function StudyTimer({ running, goals, topics, today }: { running: any | null; goals: any[]; topics: any[]; today: string }) {
+export function StudyTimer({ running, goals, topics, today }: { running: RowOf<'study_sessions'> | null; goals: RowOf<'goals'>[]; topics: RowOf<'learning_topics'>[]; today: string }) {
   const { colors } = useTheme()
   const now = useNow(1000, !!running)
   const [target, setTarget] = useState('')
   const [stopOpen, setStopOpen] = useState(false)
   const [form, setForm] = useState({ minutes: '', problems: '0', notes: '' })
   const [start, starting] = useAction(() => api.startStudy(parseStudyTarget(target, goals), today))
-  const [discard] = useAction(() => api.discardStudy(running))
+  const [discard] = useAction(() => api.discardStudy(running!))
   const [stop, stopping] = useAction(async () => {
     const mins = Number(form.minutes)
-    await api.stopStudy(running, { minutes: Number.isFinite(mins) ? mins : undefined, problems_solved: Math.max(0, Math.floor(Number(form.problems) || 0)), notes: form.notes })
+    await api.stopStudy(running!, { minutes: Number.isFinite(mins) ? mins : undefined, problems_solved: Math.max(0, Math.floor(Number(form.problems) || 0)), notes: form.notes })
     setStopOpen(false)
   })
 

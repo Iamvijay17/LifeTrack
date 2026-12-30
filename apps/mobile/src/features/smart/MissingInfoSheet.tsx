@@ -12,6 +12,8 @@ import { applySetupOps } from './actions'
 import { showSmartToast } from './SmartToast'
 import { bannerActions, closeSmartModal, pushLocalBanner, useOverlaySlot, useSmartModal } from './state'
 import { useSetup } from './useSetup'
+import type { Settings } from '../../hooks/useSettings'
+import type { SetupField, SetupOp } from './types'
 
 /**
  * Asks for exactly the details that are missing in one area of setup, and nothing else. The fields are decided when the sheet opens and then held
@@ -33,7 +35,7 @@ function MissingInfoForm({ sectionKey }: { sectionKey: string }) {
   const setup = useSetup()
   const today = useToday()
   const section = sectionOf(sectionKey)!
-  const [fields, setFields] = useState<any[]>([])
+  const [fields, setFields] = useState<SetupField[]>([])
   const [values, setValues] = useState<Record<string, string>>({})
   const [errors, setErrors] = useState<Record<string, string>>({})
   const frozen = useRef<string | null>(null)
@@ -42,7 +44,7 @@ function MissingInfoForm({ sectionKey }: { sectionKey: string }) {
   useEffect(() => {
     if (!granted) { frozen.current = null; return }
     if (frozen.current || !setup.ready) return
-    const list = (formFields as (...a: unknown[]) => any[])(setup.snapshot, section.key, { state: setup.state })
+    const list = formFields(setup.snapshot, section.key, { state: setup.state })
     frozen.current = section.key
     if (!list.length) {
       showSmartToast({ id: `done:${section.key}`, tone: 'success', title: `${section.label} is already complete` })
@@ -57,10 +59,10 @@ function MissingInfoForm({ sectionKey }: { sectionKey: string }) {
     const { ok, errors: found, clean } = validateSection(section.key, values, keys, setup.snapshot.settings?.habit_prefs?.routine)
     if (!ok) { setErrors(found as Record<string, string>); return }
     setErrors({})
-    const ops = planSave(section.key, clean, { settings: setup.snapshot.settings, today })
+    const ops = planSave(section.key, clean, { settings: setup.snapshot.settings, today }) as SetupOp[]
     await applySetupOps(ops, setup.snapshot.settings, newId)
     // What was typed is now the answer, so any earlier "don't ask again" for these fields no longer applies.
-    const wasSkipped = keys.map((k) => skipKey(section.key, k)).filter((k) => (setup.state.skipped as any)[k]?.on)
+    const wasSkipped = keys.map((k) => skipKey(section.key, k)).filter((k) => setup.state.skipped[k]?.on)
     if (wasSkipped.length) bannerActions.skip(wasSkipped, false)
     const after = completionOf({ ...setup.snapshot, ...afterSnapshot(setup.snapshot, ops, today) }, setup.state, { closed: setup.closed })
     if (after.complete) {
@@ -92,11 +94,11 @@ function MissingInfoForm({ sectionKey }: { sectionKey: string }) {
 }
 
 /** The snapshot as it is once the writes are in, for the "what is left" message. The live data layer is the real source; this only lets the message be right in the same instant. */
-function afterSnapshot(snapshot: any, ops: any[], today: string) {
-  const next: Record<string, unknown> = {}
+function afterSnapshot(snapshot: ReturnType<typeof useSetup>['snapshot'], ops: SetupOp[], today: string) {
+  const next: { displayName?: string; settings?: Settings; healthLogs?: object[]; goals?: object[] } = {}
   for (const op of ops) {
     if (op.auth === 'display_name') next.displayName = op.value
-    else if (op.table === 'user_settings') next.settings = { ...snapshot.settings, ...((next.settings as object) ?? {}), ...op.row }
+    else if (op.table === 'user_settings') next.settings = { ...snapshot.settings, ...next.settings, ...op.row }
     else if (op.table === 'health_logs') next.healthLogs = [...snapshot.healthLogs, { log_date: today, weight_kg: op.row.weight_kg }]
     else if (op.table === 'goals') next.goals = [...snapshot.goals, op.row]
   }

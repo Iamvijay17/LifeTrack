@@ -17,7 +17,7 @@ import { NotificationPreferences } from '../../../src/features/notifications/Not
 import { HistoryTab, InboxTab } from '../../../src/features/notifications/NotificationViews'
 import { SnoozeSheet } from '../../../src/features/notifications/SnoozeSheet'
 import { PRIORITY_TONE } from '../../../src/features/notifications/NotificationCard'
-import { targetOf } from '../../../src/features/notifications/actions'
+import { targetOf, type Notice } from '../../../src/features/notifications/actions'
 import { useNotificationCenter } from '../../../src/features/notifications/useNotificationCenter'
 import { BannerPreferencesCard } from '../../../src/features/smart/BannerPreferencesCard'
 import { QuickLogCard } from '../../../src/features/quicklog/QuickLogCard'
@@ -27,6 +27,7 @@ import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Txt } from '../../../src/ui'
+import type { RowOf } from '../../../src/data/rows'
 
 type Tab = 'inbox' | 'history' | 'reminders' | 'prefs'
 export default function Notifications() {
@@ -37,18 +38,18 @@ export default function Notifications() {
   const { tz, settings, prefs, when, actions, update, setCategory } = useNotificationCenter()
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('notifications', 'reminders')
   const [tab, setTab] = useState<Tab>('inbox')
-  const [form, setForm] = useState<{ open: boolean; reminder: any | null }>({ open: false, reminder: null })
-  const [menu, setMenu] = useState<any | null>(null) // the reminder whose menu is open
-  const [snoozing, setSnoozing] = useState<any | null>(null)
+  const [form, setForm] = useState<{ open: boolean; reminder: RowOf<'reminders'> | null }>({ open: false, reminder: null })
+  const [menu, setMenu] = useState<RowOf<'reminders'> | null>(null) // the reminder whose menu is open
+  const [snoozing, setSnoozing] = useState<Notice | null>(null)
   const [delR] = useAction((id: string) => store.remove('reminders', id))
-  const [toggle] = useAction((r: any) => api.toggleReminder(r))
+  const [toggle] = useAction((r: RowOf<'reminders'>) => api.toggleReminder(r))
   useOpenRecord({ loading, unconfirmed, error, refetch }, { reminder: { rows: data.reminders, open: (r) => { setTab('reminders'); setMenu(r) } } })
 
   const unread = countUnread(data.notifications, now)
-  const reminders: any[] = sortReminders(data.reminders)
+  const reminders = sortReminders(data.reminders)
   const nowTime = timeStrInTz(new Date(now), tz)
   const newReminder = () => setForm({ open: true, reminder: null })
-  const open = useCallback((n: any) => {
+  const open = useCallback((n: Notice) => {
     if (!isSnoozed(n, Date.now())) actions.read(n) // a snoozed one stays unread, so it is noticed when it comes back
     const target = targetOf(n)
     if (target) router.push(target as never)

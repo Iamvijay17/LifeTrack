@@ -27,15 +27,22 @@ export const round = (v, dp = 1) => {
   return Math.round(num(v) * f + Math.sign(num(v)) * 1e-9) / f
 }
 export const emptyNutrition = () => ({ kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0 })
+/** @returns {{ kcal: number, protein_g: number, carbs_g: number, fat_g: number, fiber_g: number }} */
 export const pickNutrition = (o) => Object.fromEntries(NUTRIENTS.map((k) => [k, num(o?.[k])]))
 
-/** Nutrition of `quantity` servings, where `per` is the nutrition of ONE serving and `factor` the serving size relative to the base serving. */
+/**
+ * Nutrition of `quantity` servings, where `per` is the nutrition of ONE serving and `factor` the serving size relative to the base serving.
+ * @returns {{ kcal: number, protein_g: number, carbs_g: number, fat_g: number, fiber_g: number }}
+ */
 export function scaleNutrition(per, quantity = 1, factor = 1) {
   const m = num(quantity) * num(factor)
   return Object.fromEntries(NUTRIENTS.map((k) => [k, round(num(per?.[k]) * m)]))
 }
 
-/** Adds up rows' nutrition. Sums tenths as integers, so a day made of 0.1s is exactly right. */
+/**
+ * Adds up rows' nutrition. Sums tenths as integers, so a day made of 0.1s is exactly right.
+ * @returns {{ kcal: number, protein_g: number, carbs_g: number, fat_g: number, fiber_g: number }}
+ */
 export function sumNutrition(rows) {
   const tenths = Object.fromEntries(NUTRIENTS.map((k) => [k, 0]))
   for (const r of rows) for (const k of NUTRIENTS) tenths[k] += Math.round(num(r?.[k]) * 10)
@@ -191,7 +198,10 @@ export function customServing(food, amount) {
   return { label: `${round(a, 1)} ${unit}`, factor: round(a / g, 4), custom: true }
 }
 
-/** Nutrition of ONE base serving, with a preparation variant applied if one is chosen. */
+/**
+ * Nutrition of ONE base serving, with a preparation variant applied if one is chosen.
+ * @returns {{ kcal: number, protein_g: number, carbs_g: number, fat_g: number, fiber_g: number }}
+ */
 export function foodNutrition(food, variantLabel = '') {
   const variant = variantLabel ? food.variants.find((v) => v.label === variantLabel) : null
   return pickNutrition(variant ?? food)
@@ -205,7 +215,11 @@ export function entryName(name, variant = '') {
   return `${name.slice(0, ENTRY_NAME_MAX - suffix.length - 1).trimEnd()}…${suffix}`
 }
 
-/** What the "add a food" form starts from after picking a food: per-serving nutrition for the chosen variant and serving size. */
+/**
+ * What the "add a food" form starts from after picking a food: per-serving nutrition for the chosen variant and serving size.
+ * @param {any} food
+ * @param {{ variant?: string, serving?: { label: string, factor: number } | null, quantity?: number, meal: string, date: string, time?: string }} entry
+ */
 export function entryDraftFromFood(food, { variant = '', serving = null, quantity = 1, meal, date, time = '' }) {
   const option = serving ?? { label: food.serving_label, factor: 1 }
   const per = scaleNutrition(foodNutrition(food, variant), 1, option.factor)
@@ -243,7 +257,10 @@ export function entryRow(draft) {
   }
 }
 
-/** A stored entry back to per-serving values (what the edit form shows and rescales). */
+/**
+ * A stored entry back to per-serving values (what the edit form shows and rescales).
+ * @returns {{ kcal: number, protein_g: number, carbs_g: number, fat_g: number, fiber_g: number }}
+ */
 export function perServing(entry) {
   const q = num(entry.quantity) || 1
   return Object.fromEntries(NUTRIENTS.map((k) => [k, round(num(entry[k]) / q, 2)]))
@@ -529,7 +546,13 @@ export function waterDay(waterLogs, healthLog, date) {
 // (water typed into the daily log, or added while the drinks were locked) stays, and so does the total of a day with no drinks.
 export const drinksTotal = (waterLogs, date) => waterLogs.reduce((a, w) => (w.log_date === date ? a + num(w.amount_ml) : a), 0)
 
-/** The health logs as Health and Nutrition show them (the same number as waterDay). A day with drinks but no daily log gets a water-only row. */
+/**
+ * The health logs as Health and Nutrition show them (the same number as waterDay). A day with drinks but no daily log gets a water-only row.
+ * @template T
+ * @param {T[]} healthLogs
+ * @param {any[]} waterLogs
+ * @returns {T[]}
+ */
 export function healthLogsWithDrinks(healthLogs, waterLogs) {
   const drinks = new Map()
   for (const w of waterLogs) drinks.set(w.log_date, (drinks.get(w.log_date) ?? 0) + num(w.amount_ml))
@@ -572,7 +595,11 @@ export function dailySeries(logs, from, to) {
 
 const avg = (values) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null)
 
-/** Average per LOGGED day (a day with nothing logged is unknown, not zero, so it must not drag the average down). */
+/**
+ * Average per LOGGED day (a day with nothing logged is unknown, not zero, so it must not drag the average down).
+ * @param {any[]} series
+ * @returns {{ loggedDays: number, days: number, kcal: number | null, protein_g: number | null, carbs_g: number | null, fat_g: number | null, fiber_g: number | null }}
+ */
 export function averages(series) {
   const days = series.filter((p) => p.logged)
   const out = { loggedDays: days.length, days: series.length }
@@ -632,7 +659,13 @@ export function topFoods(logs, from, to, limit = 8) {
   return [...map.values()].sort((a, b) => b.count - a.count || b.kcal - a.kcal).slice(0, limit)
 }
 
-/** Everything the analytics page shows for one range. */
+/**
+ * Everything the analytics page shows for one range.
+ * @param {any[]} logs
+ * @param {string} from
+ * @param {string} to
+ * @param {{ kcal?: number | null }} [goals]
+ */
 export function analyze(logs, from, to, goals = {}) {
   const series = dailySeries(logs, from, to)
   const a = averages(series)

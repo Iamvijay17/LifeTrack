@@ -4,12 +4,13 @@ import { itemsOnDate } from '@lifetrack/core/calendar'
 import { fmtDay } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { useAccent } from '../../ui/accent'
+import type { CalendarItem } from '../../lib/coreTypes'
 
 const DOTS = 3
 const count = (n: number) => (n === 0 ? 'nothing scheduled' : `${n} item${n === 1 ? '' : 's'}`)
 
 /** One month of whole weeks. Each day shows up to three coloured dots; `days` comes from viewRange(), so the week starts where the user chose. */
-export const MonthGrid = memo(function MonthGrid({ days, month, items, today, selected, onSelect }: { days: string[]; month: string; items: any[]; today: string; selected: string; onSelect: (d: string) => void }) {
+export const MonthGrid = memo(function MonthGrid({ days, month, items, today, selected, onSelect }: { days: string[]; month: string; items: CalendarItem[]; today: string; selected: string; onSelect: (d: string) => void }) {
   const { colors } = useTheme()
   const accent = useAccent()
   const weeks = Array.from({ length: days.length / 7 }, (_, i) => days.slice(i * 7, i * 7 + 7))
@@ -22,7 +23,7 @@ export const MonthGrid = memo(function MonthGrid({ days, month, items, today, se
       {weeks.map((week) => (
         <View key={week[0]} style={{ flexDirection: 'row' }}>
           {week.map((d) => {
-            const list: any[] = itemsOnDate(items, d)
+            const list: CalendarItem[] = itemsOnDate(items, d)
             const on = d === selected
             const isToday = d === today
             return (

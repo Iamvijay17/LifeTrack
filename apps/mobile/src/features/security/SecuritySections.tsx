@@ -134,7 +134,7 @@ export function BiometricSection() {
       await deviceKeys.reconcile(userId, list) // a key removed elsewhere (or marked unusable here) is tidied away on both sides
       await sec.refreshBiometrics()
     } catch (e) { setKeys([]); setError(toAppError(e).message) }
-  }, [api, deviceKeys, userId]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [api, deviceKeys, userId]) // eslint-disable-line react-hooks/exhaustive-deps -- `sec` is new on every render; only its functions are used, which these decide
   useEffect(() => { if (ready) void load() }, [ready, load])
 
   const [enroll, enrolling] = useAction(async () => {

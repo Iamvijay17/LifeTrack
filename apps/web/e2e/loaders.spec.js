@@ -67,6 +67,7 @@ test.describe('branded loading system', () => {
     await page.goto('/settings')
     await page.getByRole('tab', { name: 'Light' }).click()
     await slow(page, '**/assets/AnalyticsPage-*.js', 2000)
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Insights' }).click() // the group starts closed
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Analytics' }).click()
     await expect(page.getByTestId('page-loader')).toContainText('Preparing your insights...')
     await page.waitForTimeout(700)

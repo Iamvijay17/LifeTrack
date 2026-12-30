@@ -40,6 +40,8 @@ export function releaseNotes(entries = RELEASE_NOTES) {
  *   ctx      { appVersion, platform, accountAgeMs, onboardingStatus }
  * Never shown to a brand-new account (everything is new to them), while the guided setup is open, or for a version the app does not contain yet.
  * An account that has never seen any release notes sees only the newest entry, not the whole history.
+ * @param {any} state
+ * @param {{ appVersion?: string, platform?: string, accountAgeMs?: number, onboardingStatus?: string | null }} [ctx]
  */
 export function pendingRelease(state, { appVersion, platform, accountAgeMs = Infinity, onboardingStatus } = {}, entries = RELEASE_NOTES) {
   if (!appVersion || onboardingStatus === 'in_progress' || accountAgeMs < DAY_MS) return null

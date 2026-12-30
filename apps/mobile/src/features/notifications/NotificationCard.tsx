@@ -6,7 +6,7 @@ import { useTheme } from '../../providers/ThemeProvider'
 import { Badge } from '../../ui/controls'
 import { PressableScale } from '../../ui/motion'
 import { Card, Txt } from '../../ui'
-import { targetOf, type NotificationActions } from './actions'
+import { targetOf, type Notice, type NotificationActions } from './actions'
 
 export const PRIORITY_TONE = { low: 'neutral', normal: 'neutral', high: 'warning', urgent: 'danger' } as const
 type Priority = keyof typeof PRIORITY_TONE
@@ -23,8 +23,8 @@ function Act({ label, name, onPress, danger }: { label: string; name: string; on
 
 /** One notification, the same in every view. Its state decides the buttons: snooze or dismiss what is in the inbox, bring back or delete the rest. */
 export const NotificationCard = memo(function NotificationCard({ n, now, when, actions, onOpen, onSnooze, onDelete }: {
-  n: any; now: number; when: (ms: number, nowMs?: number) => string; actions: NotificationActions
-  onOpen: (n: any) => void; onSnooze: (n: any) => void; onDelete: (n: any) => void
+  n: Notice; now: number; when: (ms: number, nowMs?: number) => string; actions: NotificationActions
+  onOpen: (n: Notice) => void; onSnooze: (n: Notice) => void; onDelete: (n: Notice) => void
 }) {
   const { colors } = useTheme()
   const unread = isUnread(n, now)
@@ -32,8 +32,8 @@ export const NotificationCard = memo(function NotificationCard({ n, now, when, a
   const dismissed = isDismissed(n)
   const priority = normalizePriority(n.priority) as Priority
   const loud = priority === 'high' || priority === 'urgent'
-  const time = snoozed ? `Returns ${when(Date.parse(n.snoozed_until), now)}` : relTime(new Date(arrivedMs(n, now)).toISOString(), now)
-  const missed = isMissed(n) ? `Missed · was due ${when(Date.parse(n.due_at), now)}` : null
+  const time = snoozed ? `Returns ${when(Date.parse(n.snoozed_until!), now)}` : relTime(new Date(arrivedMs(n, now)).toISOString(), now)
+  const missed = isMissed(n) ? `Missed · was due ${when(Date.parse(n.due_at!), now)}` : null
   const target = targetOf(n)
   return (
     <Card>

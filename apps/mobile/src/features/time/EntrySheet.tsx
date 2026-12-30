@@ -10,21 +10,24 @@ import { Sheet } from '../../ui/Sheet'
 import { DateField, SelectField, TimeField } from '../../ui/controls'
 import { Button, Field, Txt } from '../../ui'
 import { clock, columnsOf, fieldValue, mins } from './format'
+import type { RowOf } from '../../data/rows'
 
 type Clash = { message: string; fit: { start_at: string; end_at: string } | null; form: Form }
+/** What saveTimeEntry fails with; the last two only when the time is taken. */
+type Failure = Partial<{ name: string; code: string; message: string; overlaps: object[]; fit: Clash['fit'] }>
 type Form = { date: string; startTime: string; endTime: string; category: string; note: string }
 
 /**
  * Add or edit a block of time. A clash with another entry is explained in place; when part of the block is free the person can choose to
  * shorten it to that time. Nothing else is ever changed behind their back. `range` prefills a gap from the day list.
  */
-export function EntrySheet({ visible, entry, range, date, options, tz, onClose }: { visible: boolean; entry: any | null; range: { start_at: string; end_at: string } | null; date: string; options: { value: string; label: string }[]; tz: string; onClose: () => void }) {
+export function EntrySheet({ visible, entry, range, date, options, tz, onClose }: { visible: boolean; entry: RowOf<'time_entries'> | null; range: { start_at: string; end_at: string } | null; date: string; options: { value: string; label: string }[]; tz: string; onClose: () => void }) {
   const { colors } = useTheme()
   const running = !!entry && !entry.end_at
   const [form, setForm] = useState<Form>({ date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
   const [clash, setClash] = useState<Clash | null>(null)
   const [problem, setProblem] = useState('')
-  const [opened, setOpened] = useState<{ entry: any; form: Form } | null>(null) // the entry and the fields as they were when the sheet was filled
+  const [opened, setOpened] = useState<{ entry: RowOf<'time_entries'>; form: Form } | null>(null) // the entry and the fields as they were when the sheet was filled
   useEffect(() => {
     if (!visible) return
     setClash(null)
@@ -42,7 +45,7 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
       const todayHere = localParts({ start_at: new Date(end).toISOString() }, tz).date === date
       setForm(todayHere ? { date: localParts({ start_at: new Date(end - 3_600_000).toISOString() }, tz).date, startTime: clock(end - 3_600_000, tz), endTime: clock(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
     }
-  }, [visible, entry?.id, range?.start_at, date]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [visible, entry?.id, range?.start_at, date]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
   // Asked of the times that would be saved: an untouched block under a minute long shows the same start and end but does not cross midnight.
   const shown = running ? null : timesFromForm(entry ?? range, form, tz)
@@ -59,11 +62,12 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
     if (!row) { setProblem('Check the date and the times.'); return }
     const before = from && formBaseline(from.entry, () => toRow(from.form))
     try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now(), before }) }
-    catch (e: any) {
-      if (!still()) throw e // closed meanwhile: said here, nobody would see it
-      if (e?.code === '23P01' && e.overlaps) { setClash({ message: e.message, fit: e.fit, form: f }); return }
-      if (e?.name === 'AppError' && !e.code) { setProblem(e.message); return }
-      throw e
+    catch (error) {
+      const e = error as Failure
+      if (!still()) throw error // closed meanwhile: said here, nobody would see it
+      if (e?.code === '23P01' && e.overlaps) { setClash({ message: e.message ?? '', fit: e.fit ?? null, form: f }); return }
+      if (e?.name === 'AppError' && !e.code) { setProblem(e.message ?? ''); return }
+      throw error
     }
     return true
   })

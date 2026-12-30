@@ -2,8 +2,10 @@ import { dismissPatch, readPatch, restorePatch, snoozePatch, unreadPatch, valida
 import { dayLabel } from '@lifetrack/core/calendarView'
 import { fmtClock, localDayMinutes } from '@lifetrack/utils'
 import { webLinkToRoute } from '../../lib/deepLinks'
+import type { Api } from '../../data/apiTypes'
+import type { RowOf } from '../../data/rows'
 
-type Row = { id: string; [k: string]: any }
+export type Notice = RowOf<'notifications'>
 
 /** "Today, 6:00 PM", "Tomorrow, 8:00 AM", "Mon, 16 Nov, 8:00 AM": an instant in the person's timezone and clock. */
 export function whenText(ms: number, tz: string, nowMs = Date.now(), hour12 = true) {
@@ -18,9 +20,9 @@ export function targetOf(n: { link?: string | null }): string | null {
 }
 
 interface Deps {
-  api: any
+  api: Pick<Api, 'restoreNotification' | 'markNotificationRead' | 'markNotificationUnread' | 'dismissNotification' | 'dismissNotifications' | 'snoozeNotification' | 'deleteNotifications' | 'markAllRead'>
   /** `shown`, not `peek`: until the server has answered, what is on screen is the copy saved on this phone, and a failed change is put back there too. */
-  store: { shown(table: string): Row[]; patch(table: string, rows: Row[]): unknown }
+  store: { shown(table: 'notifications'): Notice[]; patch(table: 'notifications', rows: Notice[]): unknown }
   when: (ms: number) => string
   say: (toast: { id: string; title: string; description?: string; action?: { label: string; onPress: () => void } }) => void
   fail: (error: unknown) => void
@@ -32,7 +34,7 @@ interface Deps {
  */
 export function createNotificationActions({ api, store, when, say, fail }: Deps) {
   const current = (id: string) => store.shown('notifications').find((r) => r.id === id)
-  const attempt = async (n: Row, patch: Record<string, unknown>, call: () => Promise<unknown>) => {
+  const attempt = async (n: Notice, patch: Partial<Notice>, call: () => Promise<unknown>) => {
     const before = current(n.id) ?? n
     store.patch('notifications', [{ ...before, ...patch }])
     try {
@@ -40,7 +42,7 @@ export function createNotificationActions({ api, store, when, say, fail }: Deps)
       return true
     } catch (e) {
       const now = current(n.id) // it may have been deleted on another device meanwhile: then there is nothing to put back
-      if (now) store.patch('notifications', [{ ...now, ...Object.fromEntries(Object.keys(patch).map((k) => [k, before[k] ?? null])) }])
+      if (now) store.patch('notifications', [{ ...now, ...Object.fromEntries((Object.keys(patch) as (keyof Notice)[]).map((k) => [k, before[k] ?? null])) }])
       fail(e)
       return false
     }
@@ -48,19 +50,19 @@ export function createNotificationActions({ api, store, when, say, fail }: Deps)
   const several = async (run: () => Promise<unknown>) => {
     try { await run(); return true } catch (e) { fail(e); return false }
   }
-  const restore = (n: Row) => attempt(n, restorePatch(), () => api.restoreNotification(n))
+  const restore = (n: Notice) => attempt(n, restorePatch(), () => api.restoreNotification(n))
   const undo = (onPress: () => void) => ({ label: 'Undo', onPress })
 
   return {
     restore,
-    read: async (n: Row) => (n.read_at ? true : attempt(n, readPatch(Date.now()), () => api.markNotificationRead(n))),
-    unread: async (n: Row) => (n.read_at ? attempt(n, unreadPatch(), () => api.markNotificationUnread(n)) : true),
-    async dismiss(n: Row) {
+    read: async (n: Notice) => (n.read_at ? true : attempt(n, readPatch(Date.now()), () => api.markNotificationRead(n))),
+    unread: async (n: Notice) => (n.read_at ? attempt(n, unreadPatch(), () => api.markNotificationUnread(n)) : true),
+    async dismiss(n: Notice) {
       const saved = await attempt(n, dismissPatch(n, Date.now()), () => api.dismissNotification(n))
       if (saved) say({ id: `dismiss:${n.id}`, title: 'Dismissed', description: n.title, action: undo(() => { restore(n) }) })
       return saved
     },
-    async snooze(n: Row, untilMs: number) {
+    async snooze(n: Notice, untilMs: number) {
       const problem = validateSnooze(untilMs, Date.now())
       if (problem) { fail(new Error(problem)); return false }
       const saved = await attempt(n, snoozePatch(untilMs), () => api.snoozeNotification(n, untilMs))
@@ -68,13 +70,13 @@ export function createNotificationActions({ api, store, when, say, fail }: Deps)
       return saved
     },
     readAll: () => several(() => api.markAllRead()),
-    async dismissAll(rows: Row[]) {
+    async dismissAll(rows: Notice[]) {
       const saved = await several(() => api.dismissNotifications(rows))
       if (saved) say({ id: `dismiss-all:${rows.map((r) => r.id).join()}`, title: `Read notifications dismissed (${rows.length})`, action: undo(() => { several(() => Promise.all(rows.map((r) => api.restoreNotification(r)))) }) })
       return saved
     },
     /** Deletes for good (from the history). */
-    remove: (rows: Row[]) => several(() => api.deleteNotifications(rows.map((r) => r.id))),
+    remove: (rows: Notice[]) => several(() => api.deleteNotifications(rows.map((r) => r.id))),
   }
 }
 export type NotificationActions = ReturnType<typeof createNotificationActions>

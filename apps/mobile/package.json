@@ -1,6 +1,6 @@
 {
   "name": "@lifetrack/mobile",
-  "version": "2.9.62",
+  "version": "2.9.65",
   "private": true,
   "main": "index.ts",
   "scripts": {
@@ -8,6 +8,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
     "test": "vitest run --passWithNoTests && pnpm test:rn",
     "test:rn": "jest --config jest.config.js",
     "export": "expo export --platform android --platform ios",

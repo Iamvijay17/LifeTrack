@@ -31,8 +31,10 @@ import { Accent } from '../../../src/ui/accent'
 import { AnimatedNumber, CheckCircle, FadeIn, Hero, IconTile, PressableScale, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
+import type { Agenda, AgendaItem, DashboardData } from '../../../src/lib/coreTypes'
+import type { ModuleName } from '@lifetrack/design-tokens'
 
-const QUICK_LOOK: Record<string, { icon: IconName; module: any }> = {
+const QUICK_LOOK: Record<string, { icon: IconName; module: ModuleName }> = {
   task: { icon: 'checkbox-outline', module: 'planner' },
   study: { icon: 'book-outline', module: 'learning' },
   workout: { icon: 'barbell-outline', module: 'fitness' },
@@ -41,8 +43,8 @@ const QUICK_LOOK: Record<string, { icon: IconName; module: any }> = {
   habit: { icon: 'checkmark-done-outline', module: 'habits' },
   application: { icon: 'briefcase-outline', module: 'jobs' },
 }
-const AGENDA_MODULE: Record<string, any> = { event: 'planner', task: 'planner', habit: 'habits', workout: 'fitness', interview: 'jobs', reminder: 'notifications', revision: 'learning', followup: 'jobs', bill: 'finance' }
-const ACTIVITY_MODULE: Record<string, any> = { task: 'planner', study: 'learning', workout: 'fitness', money: 'finance', job: 'jobs', habit: 'habits' }
+const AGENDA_MODULE: Record<AgendaItem['kind'], ModuleName> = { event: 'planner', task: 'planner', habit: 'habits', workout: 'fitness', interview: 'jobs', reminder: 'notifications', revision: 'learning', followup: 'jobs', bill: 'finance' }
+const ACTIVITY_MODULE: Record<DashboardData['activity'][number]['kind'], ModuleName> = { task: 'planner', study: 'learning', workout: 'fitness', money: 'finance', job: 'jobs', habit: 'habits' }
 
 /** Ticks here and nowhere else, so a second passing re-renders only these few characters. */
 function LiveClock({ tz, color }: { tz: string; color: string }) {
@@ -62,12 +64,12 @@ const AGENDA_ICON: Record<string, IconName> = { event: 'calendar-outline', task:
 const GUIDE_ROUTE: Record<string, string> = { habit: '/habits', goal: '/module/goals', health: '/module/health' }
 const GUIDE_QUICK: Record<string, string> = { task: 'task', money: 'expense' }
 
-type AgendaProps = { agenda: any; nowTime: string; money: (p: number) => string; onToggle: (i: any) => void; onOpen: (i: any) => void }
+type AgendaProps = { agenda: Agenda; nowTime: string; money: (p: number) => string; onToggle: (i: AgendaItem) => void; onOpen: (i: AgendaItem) => void }
 /** One ordered list of the whole day: a time rail first, then "Anytime", then what is done. */
 function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) {
   const { colors } = useTheme()
   const next = nextTimed(agenda, nowTime)
-  const row = (i: any) => {
+  const row = (i: AgendaItem) => {
     const completable = i.kind === 'task' || i.kind === 'habit'
     const time = fmtTimeOfDay(i.time)
     return (
@@ -134,7 +136,7 @@ function Dashboard() {
   const healthLogs = useHealthLogs(data.health_logs)
   const [complete] = useCompleteTask(today)
   // Ticking a row in Today: tasks and habits can be completed (and un-ticked) in place.
-  const [toggleAgenda] = useAction(async (i: any) => {
+  const [toggleAgenda] = useAction(async (i: AgendaItem) => {
     if (i.kind === 'task') return i.done ? api.setTaskStatus(await store.current('tasks', i.source), 'pending', today) : complete(i.source)
     return api.setHabitStatus(i.refId, today, i.done ? null : 'done')
   })
@@ -144,7 +146,7 @@ function Dashboard() {
 
   // While the tables are still arriving the page shows its skeleton, so the score, streaks and agenda (a pass over every row of ~20 tables) are not worked
   // out on every partial arrival: that was one full recompute per table landing, on the phone's slow CPU. They run once, when everything is here.
-  const d: any = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null, events, exceptions }, { settings, today }), [loading, data, healthLogs, recurringRules, foodLogs, nutritionSettings, events, exceptions, settings, today])
+  const d = useMemo(() => dashboardData(loading ? NO_DATA : { tasks: data.tasks, studySessions: data.study_sessions, workouts: data.workouts, healthLogs, transactions: data.transactions, applications: data.job_applications, history: data.application_history, interviews: data.interview_events, goals: data.goals, milestones: data.milestones, habits: data.habits, habitLogs: data.habit_logs, budgets: data.budgets, reminders: data.reminders, recurringRules, routines: data.routines, topics: data.learning_topics, foodLogs, nutritionSettings: nutritionSettings[0] ?? null, events, exceptions }, { settings, today }) as unknown as DashboardData, [loading, data, healthLogs, recurringRules, foodLogs, nutritionSettings, events, exceptions, settings, today])
   // A brand-new account sees the guide rather than rows of zeros; everything appears after the first real entry.
   const fresh = isWidgetOn(settings.dashboard_widgets, 'getting_started') && isBrandNew(data.tasks, data.habits, data.goals, data.transactions, data.health_logs, data.study_sessions, data.workouts, data.job_applications, events)
   const on = (k: string) => isWidgetOn(settings.dashboard_widgets, k) && !(fresh && WIDGETS_NEEDING_DATA.includes(k))
@@ -157,7 +159,7 @@ function Dashboard() {
   useEffect(() => {
     if (lastRemaining.current != null && lastRemaining.current > 0 && remaining === 0 && d.agenda.total > 0) confetti.fire()
     lastRemaining.current = remaining
-  }, [remaining]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [remaining]) // eslint-disable-line react-hooks/exhaustive-deps -- as it happens: only a change of the count
   const order: string[] = widgetOrder(settings.dashboard_widgets)
   const [reorder] = useAction((next: string[]) => save({ dashboard_widgets: { ...settings.dashboard_widgets, order: next } }))
   const move = (key: string, by: number) => {
@@ -169,7 +171,7 @@ function Dashboard() {
     next.splice(to, 0, key)
     reorder(next)
   }
-  const labelOf = (key: string) => WIDGETS.find((w: any) => w.key === key)?.label ?? key
+  const labelOf = (key: string) => WIDGETS.find((w) => w.key === key)?.label ?? key
 
   const sections: Record<string, ReactNode> = {
     getting_started: on('getting_started') && !d.gettingStarted.complete ? (
@@ -180,7 +182,7 @@ function Dashboard() {
                   <Ionicons name="close" size={20} color={colors.mutedForeground} />
                 </Pressable>
               </View>
-              {d.gettingStarted.steps.map((s: any) => (
+              {d.gettingStarted.steps.map((s) => (
                 <Pressable key={s.key} disabled={s.done} accessibilityRole="button" accessibilityState={{ disabled: s.done, checked: s.done }} accessibilityLabel={s.label}
                   onPress={() => (GUIDE_ROUTE[s.key] ? router.navigate(GUIDE_ROUTE[s.key] as never) : quick.open(GUIDE_QUICK[s.key] as never))}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 }}>
@@ -190,7 +192,7 @@ function Dashboard() {
               ))}
             </Card>
           ) : null,
-    today: on('today') ? <TodayAgenda agenda={d.agenda} nowTime={timeStrInTz(new Date(), settings.timezone).slice(0, 5)} money={money} onToggle={toggleAgenda} onOpen={(i: any) => router.navigate(itemRoute(i, today) as never)} /> : null,
+    today: on('today') ? <TodayAgenda agenda={d.agenda} nowTime={timeStrInTz(new Date(), settings.timezone).slice(0, 5)} money={money} onToggle={toggleAgenda} onOpen={(i: AgendaItem) => router.navigate(itemRoute(i, today) as never)} /> : null,
     score: on('score') ? <ScoreCard result={d.score} weekAvg={d.weekAvg} /> : null,
     progress: on('progress') ? (
             <Card>
@@ -201,7 +203,7 @@ function Dashboard() {
                   <Txt variant="small" muted>{d.progress.total ? `${Number(d.progress.done.toFixed(1))} of ${d.progress.total} planned activities` : 'Nothing planned yet — add a task or habit to start.'}</Txt>
                 </View>
               </View>
-              {d.progress.items.map((i: any) => (
+              {d.progress.items.map((i) => (
                 <View key={i.key} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 3 }}>
                   <Text style={{ width: 64, color: colors.mutedForeground, fontSize: 12 }}>{i.label}</Text>
                   <View style={{ flex: 1 }}><ProgressBar value={(i.done / i.total) * 100} color={i.done >= i.total ? colors.success : undefined} label={i.label} /></View>
@@ -219,7 +221,7 @@ function Dashboard() {
               <Txt variant="small" muted>{d.openToday} pending · {d.doneTodayTasks} completed today</Txt>
               {d.topTasks.length === 0
                 ? <View style={{ alignItems: 'center', gap: 8, paddingVertical: 8 }}><Txt muted>{d.hasTasksToday ? 'All priorities done' : 'No tasks for today.'}</Txt><Button title="Add task" variant="ghost" onPress={() => quick.open('task')} /></View>
-                : d.topTasks.map((t: any) => (
+                : d.topTasks.map((t) => (
                   <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 48 }}>
                     <Accent module="planner"><CheckCircle done={false} onPress={() => complete(t)} label={`Complete ${t.title}`} size={24} /></Accent>
                     <Text numberOfLines={1} style={{ color: colors.foreground, flex: 1, fontSize: 16 }}>{t.title}</Text>
@@ -233,7 +235,7 @@ function Dashboard() {
                 <Txt variant="heading">Upcoming</Txt>
                 <Txt variant="small" muted>next 7 days</Txt>
               </View>
-              {d.upcoming.items.length === 0 ? <Txt muted>Nothing due. Interviews, deadlines and reminders will show up here.</Txt> : d.upcoming.items.map((u: any) => (
+              {d.upcoming.items.length === 0 ? <Txt muted>Nothing due. Interviews, deadlines and reminders will show up here.</Txt> : d.upcoming.items.map((u) => (
                 <Pressable key={u.id} accessibilityRole="link" onPress={() => router.navigate(itemRoute(u, today) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                   <Ionicons name={UPCOMING_ICON[u.kind]} size={18} color={u.overdue ? colors.danger : colors.mutedForeground} />
                   <Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{u.title}</Text>
@@ -262,7 +264,7 @@ function Dashboard() {
                 <Txt variant="heading">Goal progress</Txt>
                 <Pressable accessibilityRole="link" onPress={() => router.push('/module/goals')} hitSlop={8}><Text style={{ color: colors.secondary }}>All goals</Text></Pressable>
               </View>
-              {d.activeGoals.length === 0 ? <Txt muted>No active goals yet.</Txt> : d.activeGoals.map(({ g, p }: any) => (
+              {d.activeGoals.length === 0 ? <Txt muted>No active goals yet.</Txt> : d.activeGoals.map(({ g, p }) => (
                 <View key={g.id} style={{ gap: 4, paddingVertical: 4 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{g.title}</Text><Txt variant="small" muted>{p.percent}%</Txt></View>
                   <ProgressBar value={p.percent} color={p.percent >= 100 ? colors.success : undefined} label={g.title} />
@@ -280,7 +282,7 @@ function Dashboard() {
                 <AnimatedNumber value={money(d.month.expense)} style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }} />
                 {d.month.budget > 0 ? <Txt variant="small" muted>of {money(d.month.budget)} budget</Txt> : null}
               </View>
-              {d.month.budgetUsed != null ? (<>
+              {d.month.budgetUsed != null && d.month.remaining != null ? (<>
                 <ProgressBar value={Math.min(100, d.month.budgetUsed * 100)} color={d.month.budgetUsed > 1 ? colors.danger : d.month.budgetUsed > 0.8 ? colors.warning : colors.success} label="Budget used" />
                 <Txt variant="small" muted>{Math.round(d.month.budgetUsed * 100)}% used · {d.month.remaining >= 0 ? `${money(d.month.remaining)} left` : `${money(-d.month.remaining)} over`}</Txt>
               </>) : <Txt variant="small" muted>Income {money(d.month.income)} · set a budget in Finance to track usage.</Txt>}
@@ -294,9 +296,9 @@ function Dashboard() {
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <AnimatedNumber value={`${Math.round(d.nutrition.totals.kcal).toLocaleString('en-IN')} kcal`} style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }} />
-                {d.nutrition.hasCalorieGoal ? <Txt variant="small" muted>of {d.nutrition.goals.kcal.toLocaleString('en-IN')} kcal</Txt> : null}
+                {d.nutrition.goals.kcal ? <Txt variant="small" muted>of {d.nutrition.goals.kcal.toLocaleString('en-IN')} kcal</Txt> : null}
               </View>
-              {d.nutrition.hasCalorieGoal ? (<>
+              {d.nutrition.percent != null && d.nutrition.remaining != null ? (<>
                 <ProgressBar value={Math.min(100, d.nutrition.percent)} color={d.nutrition.remaining < 0 ? colors.danger : colors.primary} label="Calories today" />
                 <Txt variant="small" muted>{Math.round(d.nutrition.percent)}% of target · {d.nutrition.remaining >= 0 ? `${Math.round(d.nutrition.remaining)} kcal left` : `${Math.round(-d.nutrition.remaining)} kcal over`}</Txt>
               </>) : <Txt variant="small" muted>{d.nutrition.logged ? `${d.nutrition.count} ${d.nutrition.count === 1 ? 'entry' : 'entries'} logged.` : 'Nothing logged yet.'} Set a calorie target in Nutrition to track it.</Txt>}
@@ -306,13 +308,13 @@ function Dashboard() {
     weekly: on('weekly') ? (
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt variant="heading">This week&apos;s score</Txt><Txt variant="small" muted>{d.streak > 0 ? `${d.streak}-day active streak` : 'Start a streak today'}</Txt></View>
-              <BarChart data={d.weekScores.map((x: any) => ({ label: x.label, value: x.score }))} maxValue={100} summary={`Daily score this week: ${d.weekScores.map((x: any) => `${x.label} ${x.score ?? 'none'}`).join(', ')}`} />
+              <BarChart data={d.weekScores.map((x) => ({ label: x.label, value: x.score }))} maxValue={100} summary={`Daily score this week: ${d.weekScores.map((x) => `${x.label} ${x.score ?? 'none'}`).join(', ')}`} />
             </Card>
           ) : null,
     activity: on('activity') ? (
             <Card>
               <Txt variant="heading">Recent activity</Txt>
-              {d.activity.length === 0 ? <Txt muted>Your activity will show up here.</Txt> : d.activity.map((a: any, i: number) => (
+              {d.activity.length === 0 ? <Txt muted>Your activity will show up here.</Txt> : d.activity.map((a, i) => (
                 <View key={i} style={{ flexDirection: 'row', gap: 10, paddingVertical: 4, alignItems: 'center' }}>
                   <IconTile name={KIND_ICON[a.kind]} size={26} soft module={ACTIVITY_MODULE[a.kind]} />
                   <Text numberOfLines={2} style={{ color: colors.foreground, flex: 1 }}>{a.text}</Text>
@@ -325,7 +327,7 @@ function Dashboard() {
             <View style={{ gap: 8 }}>
               <Txt variant="small" muted style={{ fontSize: 11, fontWeight: '600', letterSpacing: 0.8 }}>QUICK ACTIONS</Txt>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {QUICK_KINDS.map((q: any) => (
+                {QUICK_KINDS.map((q) => (
                   <PressableScale key={q.kind} accessibilityRole="button" accessibilityLabel={q.label} onPress={() => quick.open(q.kind)}
                     style={{ flexBasis: '47%', flexGrow: 1, minHeight: 60, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 }}>
                     <IconTile name={QUICK_LOOK[q.kind].icon} size={36} module={QUICK_LOOK[q.kind].module} />

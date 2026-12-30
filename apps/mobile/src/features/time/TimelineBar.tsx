@@ -1,12 +1,13 @@
 import { Pressable, Text, View } from 'react-native'
 import { useTheme } from '../../providers/ThemeProvider'
 import { clockAt, mins } from './format'
+import type { TimeDay } from '../../lib/coreTypes'
 
 /**
  * The 24 hours of one day as a bar. Logged blocks wear their category colour; time nobody logged is an outlined, dashed gap, so it can never be
  * mistaken for a block; the rest of today is empty. `day` is a daySummary().
  */
-export function TimelineBar({ day, tz, isToday, onEdit }: { day: any; tz: string; isToday: boolean; onEdit: (id: string) => void }) {
+export function TimelineBar({ day, tz, isToday, onEdit }: { day: TimeDay; tz: string; isToday: boolean; onEdit: (id: string) => void }) {
   const { colors, radius } = useTheme()
   const total = day.dayMinutes as number
   const pct = (m: number) => `${(m / total) * 100}%` as `${number}%`
@@ -14,7 +15,7 @@ export function TimelineBar({ day, tz, isToday, onEdit }: { day: any; tz: string
     <View>
       <View accessibilityRole="summary" accessibilityLabel="24-hour timeline. Coloured blocks are logged time; dashed gaps are not logged." testID="time-timeline"
         style={{ height: 52, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.muted, overflow: 'hidden' }}>
-        {day.segments.map((s: any, i: number) => {
+        {day.segments.map((s, i) => {
           const pos = { position: 'absolute' as const, top: 0, bottom: 0, left: pct(s.startMin), width: pct(s.minutes) }
           if (s.kind === 'untracked') return <View key={i} testID="time-gap" importantForAccessibility="no" style={[pos, { borderLeftWidth: 1, borderRightWidth: 1, borderStyle: 'dashed', borderColor: colors.border, backgroundColor: colors.surface2 }]} />
           if (s.kind === 'upcoming') return null

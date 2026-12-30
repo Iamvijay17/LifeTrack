@@ -57,6 +57,9 @@ export function validateSession(form, { logs = [], sessions = [], id = null } = 
 /**
  * The same overlap rule from the other side: the daily log's night against the naps and other sleep already saved, so one sleep is not counted twice.
  * Only new or changed times are checked, so a day that already overlaps can still have its other fields saved. Throws a readable Error.
+ * @param {{ log_date: string, bedtime: string | null, wake_time: string | null }} night
+ * @param {any[]} sessions
+ * @param {any} [stored]
  */
 export function validateMainSleep({ log_date, bedtime, wake_time }, sessions = [], stored = null) {
   if (!bedtime || !wake_time) return

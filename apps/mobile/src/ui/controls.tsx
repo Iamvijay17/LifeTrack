@@ -48,7 +48,7 @@ export function ProgressBar({ value, color, label }: { value: number; color?: st
   const accent = useAccent()
   const pct = Math.max(0, Math.min(100, value))
   const v = useRef(new Animated.Value(0)).current
-  useEffect(() => { Animated.timing(v, { toValue: pct / 100, duration: 700, easing: BAR_EASE, useNativeDriver: true }).start() }, [pct]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { Animated.timing(v, { toValue: pct / 100, duration: 700, easing: BAR_EASE, useNativeDriver: true }).start() }, [pct, v])
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityValue={{ min: 0, max: 100, now: Math.round(pct) }} style={{ height: 6, borderRadius: 3, backgroundColor: colors.muted, overflow: 'hidden' }}>
       <Animated.View style={{ width: '100%', height: 6, borderRadius: 3, backgroundColor: color ?? accent.from, transformOrigin: 'left', transform: [{ scaleX: v }] }} />
@@ -145,7 +145,7 @@ function CalendarSheet({ visible, title, value, today = ymd(new Date()), onClose
   const weekStart = Number(settings.week_starts_on) === 0 ? 0 : 1
   const base = isValidDay(value) ? parseDay(value) : new Date()
   const [view, setView] = useState({ y: base.getFullYear(), m: base.getMonth() })
-  useEffect(() => { if (visible) setView({ y: base.getFullYear(), m: base.getMonth() }) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (visible) setView({ y: base.getFullYear(), m: base.getMonth() }) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps -- the month is chosen on opening only, so paging through months is not undone
   const shift = (dm: number) => setView((v) => { const d = new Date(v.y, v.m + dm, 1); return { y: d.getFullYear(), m: d.getMonth() } })
   const lead = (new Date(view.y, view.m, 1).getDay() - weekStart + 7) % 7
   const days = new Date(view.y, view.m + 1, 0).getDate()
@@ -223,7 +223,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
   const index = Math.max(0, options.findIndex((o) => o.value === value))
   const slot = width / Math.max(1, options.length)
   const x = useRef(new Animated.Value(index)).current
-  useEffect(() => { Animated.spring(x, { toValue: index, stiffness: 420, damping: 32, mass: 0.8, useNativeDriver: true }).start() }, [index]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { Animated.spring(x, { toValue: index, stiffness: 420, damping: 32, mass: 0.8, useNativeDriver: true }).start() }, [index, x])
   return (
     <View accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width - 6)} style={{ flexDirection: 'row', backgroundColor: colors.muted, borderRadius: radius.lg, padding: 3 }}>
       {width > 0 ? (

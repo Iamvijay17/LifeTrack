@@ -20,7 +20,7 @@ export function PeriodNav({ period, resolved, onChange }) {
           <ChevronLeft className="h-4 w-4" />
         </Button>
       )}
-      <span className="min-w-32 text-center text-sm font-medium" aria-live="polite" data-testid="period-label">
+      <span className="min-w-[6.75rem] text-center sm:min-w-32 text-sm font-medium" aria-live="polite" data-testid="period-label">
         {resolved.label}
       </span>
       {resolved.canShift && (
@@ -33,14 +33,14 @@ export function PeriodNav({ period, resolved, onChange }) {
           This month
         </Button>
       )}
-      <div className="ml-auto flex flex-wrap items-center gap-2">
+      <div className="ml-auto flex min-w-28 flex-wrap items-center gap-2 max-sm:flex-1">
         {period.preset === 'custom' && (
           <>
             <Input type="date" aria-label="From date" className="w-40" value={resolved.from} onChange={setDay('from')} />
             <Input type="date" aria-label="To date" className="w-40" value={resolved.to} onChange={setDay('to')} />
           </>
         )}
-        <div className="w-40">
+        <div className="w-full sm:w-40">
           <Select aria-label="Date range" value={period.preset} onChange={choose}>
             {PERIOD_PRESETS.map((p) => (
               <option key={p.value} value={p.value}>

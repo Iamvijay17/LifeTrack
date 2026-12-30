@@ -5,13 +5,14 @@ import { fmtClock, getDisplayPrefs, setDisplayPrefs, timeToMinutes, type DateSty
 // fmtTimeOfDay read it from a plain variable, so this file also tells the screens that are already drawn when it changes.
 
 const pick = <T extends string>(allowed: readonly T[], v: unknown): T | 'auto' => (allowed.includes(v as T) ? (v as T) : 'auto')
+type Styled = { appearance_prefs?: Record<string, unknown> | null }
 /** The account's choice. Anything unknown is 'auto': each screen's own wording, and the 24-hour clock. */
-export const displayPrefsOf = (settings: Record<string, any>): { date: DateStyle; time: TimeStyle } => ({
+export const displayPrefsOf = (settings: Styled): { date: DateStyle; time: TimeStyle } => ({
   date: pick(['dmy', 'mdy', 'ymd'] as const, settings.appearance_prefs?.date_format),
   time: pick(['12h', '24h'] as const, settings.appearance_prefs?.time_format),
 })
 /** A stored time in an account's own style, for code that runs without the app (the home screen widget). */
-export const timeFor = (settings: Record<string, any>, t: string) => fmtClock(timeToMinutes(t)!, displayPrefsOf(settings).time === '12h')
+export const timeFor = (settings: Styled, t: string) => fmtClock(timeToMinutes(t)!, displayPrefsOf(settings).time === '12h')
 
 let version = 0
 let copies = new WeakMap<object, unknown[]>()

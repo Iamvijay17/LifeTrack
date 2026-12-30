@@ -6,10 +6,10 @@ import { useTheme } from '../providers/ThemeProvider'
 /** Renders the shared Markdown AST with native Text. Only http(s)/mailto links are tappable; nothing is interpreted as HTML. */
 export function Markdown({ source }: { source: string }) {
   const { colors, radius } = useTheme()
-  const blocks = parseBlocks(source) as any[]
+  const blocks = parseBlocks(source)
   const inline = (text: string, base: object = {}) => (
     <Text style={[{ color: colors.foreground, fontSize: 15, lineHeight: 22 }, base]}>
-      {tokenizeInline(text).map((t: any, i: number) =>
+      {tokenizeInline(text).map((t, i) =>
         t.type === 'bold' ? <Text key={i} style={{ fontWeight: '700' }}>{t.text}</Text>
         : t.type === 'italic' ? <Text key={i} style={{ fontStyle: 'italic' }}>{t.text}</Text>
         : t.type === 'code' ? <Text key={i} style={{ fontFamily: 'Courier', backgroundColor: colors.muted }}>{t.text}</Text>
@@ -28,7 +28,7 @@ export function Markdown({ source }: { source: string }) {
         if (b.type === 'hr') return <View key={i} style={{ height: 1, backgroundColor: colors.border }} />
         return (
           <View key={i} style={{ gap: 4 }}>
-            {b.items.map((it: any, j: number) => (
+            {b.items.map((it, j) => (
               <View key={j} style={{ flexDirection: 'row', gap: 8 }} accessible accessibilityLabel={it.checked != null ? `${it.checked ? 'Done' : 'Not done'}: ${it.text}` : undefined}>
                 <Text style={{ color: colors.mutedForeground, width: 20, textAlign: 'right' }}>{it.checked != null ? (it.checked ? '☑' : '☐') : b.type === 'ol' ? `${j + 1}.` : '•'}</Text>
                 <View style={{ flex: 1 }}>{inline(it.text, it.checked ? { color: colors.mutedForeground } : {})}</View>
