@@ -13,6 +13,11 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - When a part of the app could not be downloaded, reloading without a connection removed the copy on your device, and LifeTrack did not open any more. The copy stays now.
 - **A change to the look made just before the page was closed or loaded again was undone on the next visit** (accent, text size, spacing, motion, the sidebar). It is kept now, and sent then.
 
+### Fixed (web: Settings, the daily health log, the mood check-in, the journal)
+- **When a change from another device, or from another card, came in while you were typing, Save could stay grey**, although your text was still in the field. In the
+  same moment a press on Save could also do nothing at all, and what was said about a wrong value disappeared. None of this happens now, and a letter typed right as a
+  save ends is kept too.
+
 ### Fixed (web: Automation Studio)
 - **What you typed while a new workflow was being saved for the first time was thrown away**, the open step closed and the page jumped to its top. Now you can go on working while it is saved.
 
