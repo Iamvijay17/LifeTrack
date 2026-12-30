@@ -183,6 +183,6 @@ Device checks (not covered by the automated tests, which fake the download, the 
 - [ ] Replace the APK in the bucket with a different file of the same size (without changing `latest.json`): the app says the file did not match, deletes it and never opens the installer.
 - [ ] An APK signed with a different key: Android refuses with "App not installed"; the app's data is untouched.
 - [ ] Automatic check: with the switch on, the first start of the day shows "Update available" on the More row; with the switch off nothing is requested.
-- [ ] CI: merge a change under `apps/mobile`; after `Version bump`, `Android release` builds and uploads. Merge a docs-only change: it finishes in about a minute with "no app change".
+- [ ] CI: merge a change under `apps/mobile`; after `CI` passes, `Android release` builds and uploads. Merge a docs-only change: it finishes in about a minute with "no app change".
 
 Not included on purpose: store submission (`eas submit`) and over-the-air updates. `runtimeVersion` uses the `appVersion` policy so OTA can be added later without changing the native fingerprint rules; until `expo-updates` is installed (a native change that needs a new build), every release goes through a store build.
