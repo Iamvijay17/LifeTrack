@@ -53,10 +53,10 @@ function TransactionRow({ t, money, date, onEdit, onDuplicate, onDelete, ctxProp
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">{t.note || t.category}</p>
-        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <Badge tone={TYPE_TONE[t.type]}>{t.category}</Badge>
-          {date && <span>· {date}</span>}
-          {t.payment_method && t.payment_method !== 'Other' && <span>· {t.payment_method}</span>}
+          {date && <span>{date}</span>}
+          {t.payment_method && t.payment_method !== 'Other' && <span>{t.payment_method}</span>}
           {t.recurring_date && (
             <span className="inline-flex items-center gap-1">
               <Repeat className="h-3 w-3" aria-hidden />

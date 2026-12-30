@@ -10,7 +10,7 @@
 //   * "Better" and "worse" belong to the metric: lower spending and fewer missed habits are better, lower savings is worse, and a metric
 //     where neither direction is right (weight, tracked hours) is only ever "changed".
 //   * A period still in progress is compared with the same number of days of the one before it, and says so (`partial`).
-import { addDays, addMonths, compareText, dateStrInTz, DEFAULT_TZ, diffDays, eachDay, fmtDuration, formatNumber, monthEnd, monthStart } from '@lifetrack/utils'
+import { addDays, addMonths, compareText, dateStrInTz, DEFAULT_TZ, diffDays, eachDay, fmtDay, fmtDuration, formatNumber, monthEnd, monthStart } from '@lifetrack/utils'
 import { cleanInsightsData, compareValue, comparisonRanges, firstDates, periodFor, periodMetrics, normalizeRange } from './insights.js'
 import { categoryIndex, rangeSummary } from './timeAudit.js'
 
@@ -203,7 +203,7 @@ function compareOne(def, cur, prev, ranges, first) {
   if (c.verdict === 'unavailable') {
     const f = first[groupDef(def.group)?.first]
     if (f == null) reason = 'Nothing recorded yet.'
-    else if (b == null && f > ranges.previous.upto) reason = `Nothing recorded before ${f}, so there is nothing to compare with.`
+    else if (b == null && f > ranges.previous.upto) reason = `Nothing recorded before ${fmtDay(f, 'd MMM yyyy')}, so there is nothing to compare with.`
     else reason = 'Not enough records in this period.'
     if (b != null && a == null) reason = 'Not enough records in this period.'
   }

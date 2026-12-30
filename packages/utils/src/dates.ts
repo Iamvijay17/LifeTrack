@@ -100,11 +100,13 @@ export const parseDay = (s: string): Date => {
 export type DateStyle = 'auto' | 'dmy' | 'mdy' | 'ymd'
 export type TimeStyle = 'auto' | '12h' | '24h'
 let displayPrefs: { date: DateStyle; time: TimeStyle } = { date: 'auto', time: 'auto' }
-/** The app sets these from the person's preferences. 'auto' keeps each screen's own wording ("Tue, 24 Nov"). */
+/** The app sets these from the person's preferences. 'auto' keeps each screen's own wording for dates ("Tue, 24 Nov") and is the 12-hour clock for times. */
 export const setDisplayPrefs = (p: { date?: DateStyle; time?: TimeStyle }): void => {
   displayPrefs = { date: p.date ?? displayPrefs.date, time: p.time ?? displayPrefs.time }
 }
 export const getDisplayPrefs = () => displayPrefs
+/** Whether times are written "7:00 PM" (or "19:00"). */
+export const uses12Hour = (): boolean => displayPrefs.time !== '24h'
 
 /**
  * Rewrites the day-and-month part of a date-fns pattern into the chosen numeric style ("d MMM yyyy" → "dd/MM/yyyy"). Weekday, month-only and
@@ -123,15 +125,10 @@ export function localizeDatePattern(pattern: string, style: DateStyle): string {
 
 export const fmtDay = (s: string | null | undefined, pattern = 'EEE, d MMM'): string =>
   s ? format(parseDay(s), localizeDatePattern(pattern, displayPrefs.date)) : ''
-const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>()
-export const fmtDateTime = (iso: string, tz: string = DEFAULT_TZ): string => {
-  const hour12 = displayPrefs.time === 'auto' ? undefined : displayPrefs.time === '12h'
-  const locale = { auto: 'en-IN', dmy: 'en-GB', mdy: 'en-US', ymd: 'sv-SE' }[displayPrefs.date]
-  const day = displayPrefs.date === 'auto' ? ({ day: 'numeric', month: 'short' } as const) : ({ day: '2-digit', month: '2-digit' } as const)
-  const key = `${tz}|${displayPrefs.date}|${displayPrefs.time}`
-  let f = dateTimeFormatters.get(key)
-  if (!f) dateTimeFormatters.set(key, (f = new Intl.DateTimeFormat(locale, { timeZone: tz, ...day, hour: 'numeric', minute: '2-digit', hour12 })))
-  return f.format(new Date(iso))
+/** An instant in `tz`, "2 Jan, 3:00 PM": its day (in `pattern`) and its time, both the way the person chose. */
+export const fmtDateTime = (input: Date | string | number, tz: string = DEFAULT_TZ, pattern = 'd MMM'): string => {
+  const { date, minutes } = localDayMinutes(input, tz)
+  return `${fmtDay(date, pattern)}, ${fmtClock(minutes)}`
 }
 
 // ---- time-of-day helpers
@@ -250,12 +247,11 @@ export const fmtTimeOfDay = (t: string | null | undefined): string => {
   return mins == null ? '' : fmtClock(mins)
 }
 
-/** A clock time for display: "9:30 AM" (12-hour) or "09:30" (24-hour). `mins` is minutes since midnight. */
-export function fmtClock(mins: number, hour12?: boolean): string {
-  const use12 = hour12 ?? displayPrefs.time === '12h'
+/** A clock time for display: "9:30 AM" or, for a person who chose the 24-hour clock, "09:30". `mins` is minutes since midnight. */
+export function fmtClock(mins: number, hour12: boolean = uses12Hour()): string {
   const m = ((Math.round(mins) % 1440) + 1440) % 1440
   const h = Math.floor(m / 60)
   const mm = String(m % 60).padStart(2, '0')
-  if (!use12) return `${String(h).padStart(2, '0')}:${mm}`
+  if (!hour12) return `${String(h).padStart(2, '0')}:${mm}`
   return `${h % 12 === 0 ? 12 : h % 12}:${mm} ${h < 12 ? 'AM' : 'PM'}`
 }

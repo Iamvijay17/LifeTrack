@@ -1,6 +1,6 @@
 // Days, offsets, formatters and comparers are worked out once and kept. These hold that nothing an answer says depends on that.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, clockInTz, compareNames, compareText, dateStrInTz, diffDays, formatNumber, groupBy, isValidDay, startOfWeek, weekday, zonedToMs } from '../src'
+import { addDays, clockInTz, compareNames, compareText, dateStrInTz, diffDays, fmtMl, formatNumber, groupBy, isValidDay, startOfWeek, weekday, zonedToMs } from '../src'
 
 let seed = 7
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -73,14 +73,26 @@ describe('clockInTz', () => {
   })
 })
 
+describe('fmtMl', () => {
+  it('writes millilitres with separators, and nothing recorded as 0', () => {
+    expect([2400, 249.6, 0, null, undefined].map(fmtMl)).toEqual(['2,400 ml', '250 ml', '0 ml', '0 ml', '0 ml'])
+  })
+})
+
 describe('formatNumber', () => {
   it('writes what toLocaleString writes', () => {
-    for (const n of [0, -0, 7, 1234.5678, 125000, -98765.4, 1e9]) {
+    for (const n of [0, 7, 1234.5678, 125000, -98765.4, 1e9]) {
       expect(formatNumber(n)).toBe(n.toLocaleString('en-IN'))
       expect(formatNumber(n, { maximumFractionDigits: 1 })).toBe(n.toLocaleString('en-IN', { maximumFractionDigits: 1 }))
       expect(formatNumber(n, { useGrouping: false }, 'en-US')).toBe(n.toLocaleString('en-US', { useGrouping: false }))
     }
     expect(formatNumber(125000)).toBe('1,25,000')
+  })
+  it('groups a whole number itself, exactly as Intl would', () => {
+    const intl = new Intl.NumberFormat('en-IN')
+    const at = [1, 9, 10, 99, 100, 999, 1000, 9999, 10000, 99999, 100000, 999999, 1e6, 9999999, 1e7, 123456789, 1e12, Number.MAX_SAFE_INTEGER]
+    for (const n of [...at, ...at.map((x) => -x), ...Array.from({ length: 500 }, (_, i) => i * 7919 - 1e6)]) expect(formatNumber(n)).toBe(intl.format(n))
+    expect(formatNumber(-0)).toBe('0') // Intl writes "-0"
   })
 })
 

@@ -5,12 +5,13 @@ import { StatCard } from '@/components/shared/StatCard'
 import { Progress } from '@/components/ui/misc'
 import { fmtDuration } from '@/lib/dates'
 import { Block, EmptyNote, Panel } from './Layout'
+import { plural } from '@/lib/format'
 
 export function LearningSection({ learning: l }) {
   return (
     <Block icon={BookOpen} module="learning" title="Career & learning">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Study hours" value={fmtDuration(l.minutes)} sub={`${l.sessionCount} sessions`} />
+        <StatCard label="Study hours" value={fmtDuration(l.minutes)} sub={plural(l.sessionCount, 'session')} />
         <StatCard label="DSA problems solved" value={l.problems} />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

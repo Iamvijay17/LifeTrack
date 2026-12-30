@@ -212,7 +212,7 @@ describe('a new record whose answer got lost, saved again', () => {
   it('a nap is there once, as it was saved last', async () => {
     await open({}, null, () => <SleepTab logs={[]} today={TODAY} goalMinutes={480} />)
     await tap('Add sleep')
-    for (const [time, hour] of [['Fell asleep: not set', '13'], ['Woke up: not set', '14']] as const) { await tap(time); await tap(hour); await tap('Done') }
+    for (const [time, hour] of [['Fell asleep: not set', '1 PM'], ['Woke up: not set', '2 PM']] as const) { await tap(time); await tap(hour); await tap('Done') }
     loseAnswer()
     await tap('Save')
     await toldItFailed()

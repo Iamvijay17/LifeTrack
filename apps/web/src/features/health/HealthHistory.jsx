@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { useToday } from '@/hooks/useToday'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Select } from '@/components/ui/form'
-import { fmtDay, fmtDuration } from '@/lib/dates'
+import { fmtDay, fmtDuration, fmtMl } from '@/lib/dates'
 import { plural } from '@/lib/format'
 
 /** One day's values in display order. Nothing logged means nothing shown, never a zero. */
@@ -16,7 +16,7 @@ export const logFacts = (h) =>
   [
     h.sleep_minutes != null && { icon: Moon, label: 'Sleep', text: fmtDuration(h.sleep_minutes) },
     h.sleep_quality && { icon: Star, label: 'Sleep quality', text: sleepQualityLabel(h.sleep_quality) },
-    h.water_ml > 0 && { icon: Droplets, label: 'Water', text: `${h.water_ml} ml` },
+    h.water_ml > 0 && { icon: Droplets, label: 'Water', text: fmtMl(h.water_ml) },
     h.steps > 0 && { icon: Footprints, label: 'Steps', text: h.steps.toLocaleString('en-IN') },
     h.energy_level && { icon: Zap, label: 'Energy', text: `${h.energy_level}/5` },
     h.weight_kg != null && { icon: Scale, label: 'Weight', text: `${h.weight_kg} kg` },

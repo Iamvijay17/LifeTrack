@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Field, Select, Switch } from '@/components/ui/form'
 import { Badge } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
+import { dateStrInTz, fmtDay } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { auth } from '@/services/auth'
 import { isDevMode } from '@/services/db'
 import { security } from '@/services/security'
@@ -49,9 +51,7 @@ export function AppLockCard() {
   if (!st) return null
 
   const done = (r) => ({ ok: !!r.ok, message: r.ok ? undefined : explainPinResult(r), restart: r.reason === 'wrong_pin' })
-  const since = st.pinSetAt
-    ? new Date(st.pinSetAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-    : null
+  const since = st.pinSetAt ? fmtDay(dateStrInTz(st.pinSetAt, deviceZone()), 'd MMM yyyy') : null
 
   return (
     <SettingsSection

@@ -23,7 +23,7 @@ describe('cardio → steps estimate', () => {
     const p = dailyProgress({ date: D, workouts: [W({ cardio_minutes: 40 })], settings: { steps_goal: 8000 } })
     const s = p.items.find((i) => i.key === 'steps')
     expect(s.done).toBeCloseTo(0.5)
-    expect(s.detail).toBe('4000/8000')
+    expect(s.detail).toBe('4,000/8,000')
     expect(s.note).toMatch(/4,000 steps estimated from cardio/)
   })
 })

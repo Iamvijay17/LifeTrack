@@ -8,6 +8,7 @@ import { ShowMore } from '@/components/shared/ShowMore'
 import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { sessionName } from '@/domain/learning'
 import { fmtDay, fmtDuration } from '@/lib/dates'
+import { plural } from '@/lib/format'
 
 /** `history` is completed sessions, newest first. */
 export function SessionsTab({ history, goals, topics, onCreate, onEdit, rowProps }) {
@@ -38,7 +39,7 @@ export function SessionsTab({ history, goals, topics, onCreate, onEdit, rowProps
               <p className="truncate text-sm font-medium">{sessionName(s, goals, topics)}</p>
               <p className="text-xs text-muted-foreground">
                 {fmtDay(s.session_date)} · {s.source === 'timer' ? 'Timer' : 'Manual'}
-                {s.problems_solved > 0 && ` · ${s.problems_solved} problems`}
+                {s.problems_solved > 0 && ` · ${plural(s.problems_solved, 'problem')}`}
               </p>
               {s.notes && <p className="mt-0.5 truncate text-xs text-muted-foreground">{s.notes}</p>}
             </div>

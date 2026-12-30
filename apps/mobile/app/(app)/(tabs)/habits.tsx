@@ -125,8 +125,8 @@ export default function Habits() {
               </View>
             </Hero>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              <StatTile label="Best current streak" value={summary.bestCurrent} sub="days / weeks" />
-              <StatTile label="Longest streak" value={summary.longest} sub="across all habits" />
+              <StatTile label="Best current streak" value={summary.bestCurrent.text} sub={summary.bestCurrent.habit?.name ?? 'across all habits'} />
+              <StatTile label="Longest streak" value={summary.longest.text} sub={summary.longest.habit?.name ?? 'across all habits'} />
               <StatTile label="30-day completion" value={pctText(summary.avg30)} progress={summary.avg30 == null ? null : summary.avg30 * 100} />
             </View>
             <DateNav date={day} today={today} onChange={setDate} />

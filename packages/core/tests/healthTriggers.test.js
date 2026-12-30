@@ -21,7 +21,7 @@ describe('health triggers', () => {
       expect(privateTablesFor(wf(trigger))).toEqual(['health_logs'])
     }
     expect(validateWorkflow(wf({ kind: 'sleep_short', config: { hours: '' } })).ok).toBe(false)
-    expect(triggerSummary('water_below', { time: '18:00' })).toBe('Water is under your goal at 18:00')
+    expect(triggerSummary('water_below', { time: '18:00' })).toBe('Water is under your goal at 6:00 PM')
   })
 
   it('starts once a day for a short night, including a logged zero', () => {
@@ -54,7 +54,7 @@ describe('health triggers', () => {
   it('hands the figures to the actions', () => {
     const w = wf(water, [{ kind: 'create_task', config: { title: '{{water.left}} ml left of {{water.target}}' } }])
     const src = { healthLogs: [log({ water_ml: 900 })], waterGoal: 3000 }
-    expect(planRun(w, findOccurrences(w, src, ctx())[0], src, ctx()).steps[1].effect.row.title).toBe('2100 ml left of 3000')
+    expect(planRun(w, findOccurrences(w, src, ctx())[0], src, ctx()).steps[1].effect.row.title).toBe('2,100 ml left of 3,000')
     const s = wf(short, [{ kind: 'create_reminder', config: { title: 'Slept {{sleep.hours}} h', due: 'today', time: '21:00' } }])
     const night = { healthLogs: [log({ sleep_minutes: 330 })] }
     expect(planRun(s, findOccurrences(s, night, ctx())[0], night, ctx()).steps[1].effect.row.title).toBe('Slept 5.5 h')

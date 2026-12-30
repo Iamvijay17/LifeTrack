@@ -2,7 +2,7 @@ import { Bar, BarChart, Line, LineChart } from 'recharts'
 import { Briefcase } from 'lucide-react'
 import { Chart, C, grid, tooltip, xAxis, yAxis, seriesSummary } from '@/components/shared/charts'
 import { StatCard } from '@/components/shared/StatCard'
-import { pctText } from '@/lib/format'
+import { pctText, plural } from '@/lib/format'
 import { Block, Panel } from './Layout'
 
 export function JobsSection({ jobs }) {
@@ -16,7 +16,7 @@ export function JobsSection({ jobs }) {
         <StatCard
           label="Interview conversion"
           value={pctText(f.conversion)}
-          sub={f.applied ? `${f.interviews}/${f.applied} applications` : 'no applications'}
+          sub={f.applied ? `${f.interviews}/${plural(f.applied, 'application')}` : 'no applications'}
         />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

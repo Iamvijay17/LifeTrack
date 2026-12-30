@@ -2,14 +2,14 @@ import { Flame, SlidersHorizontal } from 'lucide-react'
 import { AnimatedValue, ease, m } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { useNow } from '@/hooks/useNow'
-import { getDisplayPrefs, timeStrInTz } from '@/lib/dates'
+import { timeStrInTz, uses12Hour } from '@/lib/dates'
 import { plural } from '@/lib/utils'
 
 /** The clock ticks here and nowhere else, so a second passing re-renders only these few characters. */
 export function LiveClock({ tz }) {
   const now = useNow(1000)
   const [h24, min] = timeStrInTz(new Date(now), tz).split(':')
-  const hour12 = getDisplayPrefs().time === '12h'
+  const hour12 = uses12Hour()
   const h = hour12 ? String(Number(h24) % 12 || 12) : h24
   const period = hour12 ? (Number(h24) < 12 ? 'AM' : 'PM') : null
   return (

@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native'
-import { fmtDay } from '@lifetrack/utils'
+import { fmtDay, plural } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { ProgressBar } from '../../ui/controls'
 import { Button, Card, Txt } from '../../ui'
@@ -36,7 +36,7 @@ export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }
   return (
     <Card>
       <Txt variant="heading">Filtered results</Txt>
-      <Txt variant="small" muted>{s.count} of {total} transactions · {periodLabel}</Txt>
+      <Txt variant="small" muted>{s.count} of {plural(total, 'transaction')} · {periodLabel}</Txt>
       {s.count === 0 ? <Txt muted>No transactions match these filters.</Txt> : (<>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {row('Expenses', money(s.expense))}

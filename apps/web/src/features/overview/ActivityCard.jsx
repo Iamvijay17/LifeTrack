@@ -1,5 +1,7 @@
 import { Activity, BookOpen, Briefcase, CheckCircle2, Dumbbell, Moon, Repeat, Wallet } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { fmtDateTime } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { relativeTime } from '@/lib/format'
 
 const ICONS = { task: CheckCircle2, study: BookOpen, workout: Dumbbell, money: Wallet, job: Briefcase, habit: Repeat, sleep: Moon }
@@ -33,7 +35,7 @@ export function ActivityCard({ items, className }) {
                     <span className="block truncate">{a.text}</span>
                     <span className="block text-[11px] text-muted-foreground">
                       <span className="font-medium text-mod-text">{CATEGORY[a.kind]}</span> ·{' '}
-                      <time dateTime={a.at} title={new Date(a.at).toLocaleString()}>
+                      <time dateTime={a.at} title={fmtDateTime(a.at, deviceZone(), 'd MMM yyyy')}>
                         {relativeTime(a.at)}
                       </time>
                     </span>

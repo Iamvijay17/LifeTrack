@@ -17,7 +17,7 @@ import {
 } from '@/domain/consistency'
 import { setHabitStatus, recoverHabitDay } from '@/services/api'
 import { fmtDay } from '@/lib/dates'
-import { pctText } from '@/lib/format'
+import { pctText, plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /** How each kind of day looks, and what it is called in the legend. Colour is never the only signal: the cell's label and the legend say it too. */
@@ -156,8 +156,12 @@ function MonthGrid({ habit, logs, month, today, weekStartsOn }) {
 function Records({ rec, unit }) {
   const items = [
     ['Longest streak', rec.longestStreak ? `${rec.longestStreak}${unit}` : '—'],
-    ['Best week', rec.bestWeek ? `${rec.bestWeek.count} check-ins` : '—', rec.bestWeek && `week of ${fmtDay(rec.bestWeek.start, 'd MMM')}`],
-    ['Best month', rec.bestMonth ? `${rec.bestMonth.count} check-ins` : '—', rec.bestMonth && monthTitle(rec.bestMonth.month)],
+    [
+      'Best week',
+      rec.bestWeek ? plural(rec.bestWeek.count, 'check-in') : '—',
+      rec.bestWeek && `week of ${fmtDay(rec.bestWeek.start, 'd MMM')}`,
+    ],
+    ['Best month', rec.bestMonth ? plural(rec.bestMonth.count, 'check-in') : '—', rec.bestMonth && monthTitle(rec.bestMonth.month)],
     ['All-time check-ins', String(rec.totalDone), rec.firstDone && `since ${fmtDay(rec.firstDone, 'd MMM yyyy')}`],
   ]
   return (
@@ -218,7 +222,7 @@ export function ConsistencyView({ stats, habits, logs, today, weekStartsOn }) {
             <Progress value={(week.rate ?? 0) * 100} label={`${habit.name} this week`} />
             <p className="text-sm">
               {week.unit === 'week'
-                ? `${week.done} of ${week.expected} check-ins this week.`
+                ? `${week.done} of ${plural(week.expected, 'check-in')} this week.`
                 : week.expected
                   ? `${week.done} of ${week.expected} expected days${week.neutral.length ? `. Not counted: ${week.neutral.join(', ')}.` : '.'}`
                   : 'No days expected yet this week.'}

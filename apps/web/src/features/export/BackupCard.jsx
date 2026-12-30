@@ -7,6 +7,8 @@ import { Dialog } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
 import { useToday } from '@/hooks/useToday'
+import { fmtDateTime } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { AppError } from '@/services/errors'
 import { logAudit } from '@/services/auditLog'
 import { analyzeBackup, buildExport, importBackup, MAX_BACKUP_BYTES, parseBackup, summarizeBackup } from '@/services/backup'
@@ -15,7 +17,7 @@ import { download } from '@/services/csv'
 // When the backup was made, as the person reads it; a hand-edited or missing date says so instead of "Invalid Date".
 const exportedAt = (v) => {
   const d = v ? new Date(v) : null
-  return d && Number.isFinite(d.getTime()) ? `exported ${d.toLocaleString()}` : 'export date unknown'
+  return d && Number.isFinite(d.getTime()) ? `exported ${fmtDateTime(d, deviceZone(), 'd MMM yyyy')}` : 'export date unknown'
 }
 
 /** Full JSON backup, and restore (a merge by id: restoring never deletes anything that already exists). */

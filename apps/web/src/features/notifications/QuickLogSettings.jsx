@@ -29,6 +29,7 @@ import { SettingsSection } from '@/components/shared/SettingsSection'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Switch } from '@/components/ui/form'
 import { useSettings } from '@/hooks/useSettings'
+import { fmtTimeOfDay } from '@/lib/dates'
 import { toAppError } from '@/services/errors'
 import { cn } from '@/lib/utils'
 
@@ -277,8 +278,8 @@ function Editor({ initial, isNew, saving, onCancel, onSave, onDelete }) {
         <div className="space-y-2">
           <div className="flex flex-wrap gap-2">
             {item.schedule.times.map((time) => (
-              <Chip key={time} on aria-label={`Remove ${time}`} onClick={() => setItem(removeTime(item, time))}>
-                {time} ✕
+              <Chip key={time} on aria-label={`Remove ${fmtTimeOfDay(time)}`} onClick={() => setItem(removeTime(item, time))}>
+                {fmtTimeOfDay(time)} ✕
               </Chip>
             ))}
           </div>

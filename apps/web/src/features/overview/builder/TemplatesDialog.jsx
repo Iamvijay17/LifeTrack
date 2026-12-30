@@ -6,6 +6,7 @@ import { Field, Input } from '@/components/ui/form'
 import { Badge } from '@/components/ui/misc'
 import { MAX_NAME, allBuiltinTemplates, instantiateTemplate, widgetDef } from '@lifetrack/core/dashboardBuilder'
 import { useConfirm } from '@/components/shared/Confirm'
+import { plural } from '@/lib/format'
 
 /** The template laid out as it would be on the large grid: blocks in their real proportions, named. */
 function Preview({ tpl }) {
@@ -74,7 +75,7 @@ export function TemplatesDialog({ open, onOpenChange, workspace, templates, onAp
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-semibold">{tpl.name}</h3>
-                  <p className="text-xs text-muted-foreground">{tpl.description ?? `${tpl.widgets.length} widgets`}</p>
+                  <p className="text-xs text-muted-foreground">{tpl.description ?? plural(tpl.widgets.length, 'widget')}</p>
                 </div>
                 {!tpl.builtin && <Badge>Yours</Badge>}
               </div>

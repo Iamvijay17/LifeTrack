@@ -44,6 +44,3 @@ export function WidgetEmpty({ children, to, cta }) {
     </div>
   )
 }
-
-/** Hours with one decimal: 210 minutes -> "3.5 h". */
-export const hoursText = (minutes) => `${Math.round(minutes / 6) / 10} h`

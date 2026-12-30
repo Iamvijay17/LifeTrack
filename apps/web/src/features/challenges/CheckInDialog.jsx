@@ -4,7 +4,7 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Textarea } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
-import { fmtDay } from '@/lib/dates'
+import { fmtDay, formatNumber } from '@/lib/dates'
 import { MAX_EVIDENCE, checkinProblem, cleanEvidence, effectiveCheckins } from '@/domain/challenges'
 import { celebrate } from '@/lib/celebrate'
 import { toast } from 'sonner'
@@ -96,8 +96,8 @@ export function CheckInDialog({ open, onOpenChange, card, habitLogs, checkins, t
           error={existing ? problem : undefined}
           hint={
             c.kind === 'daily'
-              ? `The day counts once it reaches ${c.target.toLocaleString()}${unit}.`
-              : `Adds to your total towards ${c.target.toLocaleString()}${unit}.`
+              ? `The day counts once it reaches ${formatNumber(c.target)}${unit}.`
+              : `Adds to your total towards ${formatNumber(c.target)}${unit}.`
           }
         >
           <Input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />

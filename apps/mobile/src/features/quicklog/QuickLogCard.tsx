@@ -5,6 +5,7 @@ import {
   removeValue, setSkip, summary, toggleDay, upsertItem, validateQuickLog, valueLabel,
 } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
+import { fmtTimeOfDay } from '@lifetrack/utils'
 import { store } from '../../data/client'
 import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
@@ -153,7 +154,7 @@ function Editor({ initial, isNew, saving, canTest, onClose, onSave, onDelete, on
       </>) : (
         <View style={{ gap: 8 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {item.schedule.times.map((time: string) => <Chip key={time} label={`${time} ✕`} selected onPress={() => setItem(removeTime(item, time))} />)}
+            {item.schedule.times.map((time: string) => <Chip key={time} label={`${fmtTimeOfDay(time)} ✕`} selected onPress={() => setItem(removeTime(item, time))} />)}
           </View>
           <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
             <TimeField label="Add a time" value={newTime} onChange={setNewTime} />

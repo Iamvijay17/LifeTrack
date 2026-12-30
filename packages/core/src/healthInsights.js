@@ -2,7 +2,7 @@
 // own days, and the opt-in weekly recap reminder. Pure: no React, no Supabase.
 // A value that was not logged is "not available" (null), never zero. Comparisons say what happened together; they never claim a cause and they
 // never give medical advice.
-import { addDays, compareText, dateStrInTz, eachDay, fmtDuration, formatNumber, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, eachDay, fmtClock, fmtDuration, fmtMl, fmtTimeOfDay, formatNumber, weekday, zonedToMs } from '@lifetrack/utils'
 import { stepsForDay } from './fitness'
 import { circularTimeStats, sleepGoalOf } from './sleep'
 
@@ -100,10 +100,10 @@ export function healthRecap({ logs, workouts = [] }, { today, days = 7, sleepGoa
 export function formatRecapValue(kind, value, days) {
   if (value == null) return 'Not available'
   if (kind === 'minutes') return fmtDuration(value)
-  if (kind === 'clock') return value
+  if (kind === 'clock') return fmtTimeOfDay(value)
   if (kind === 'share') return `${value} of ${days}`
   if (kind === 'rating') return `${value} / 5`
-  if (kind === 'ml') return `${value} ml`
+  if (kind === 'ml') return fmtMl(value)
   if (kind === 'kg') return `${value} kg`
   return formatNumber(value)
 }
@@ -116,7 +116,7 @@ export function formatRecapChange(row) {
   const size = Math.abs(diff)
   if (kind === 'clock') return `${fmtDuration(size)} ${diff > 0 ? 'later' : 'earlier'} than before`
   if (kind === 'minutes') return `${fmtDuration(size)} ${diff > 0 ? 'more' : 'less'} than before`
-  const amount = kind === 'ml' ? `${size} ml` : kind === 'kg' ? `${size} kg` : kind === 'steps' ? formatNumber(size) : String(size)
+  const amount = kind === 'ml' ? fmtMl(size) : kind === 'kg' ? `${size} kg` : kind === 'steps' ? formatNumber(size) : String(size)
   return `${amount} ${diff > 0 ? 'higher' : 'lower'} than before`
 }
 
@@ -157,7 +157,7 @@ export function healthNotices({ logs }, { today, sleepGoal, waterGoal = 0 }) {
     if (a != null && b != null) {
       const shift = clockDiff(clock(b), clock(a))
       if (Math.abs(shift) >= LATE_SHIFT_MINUTES)
-        out.push({ key: 'bedtime', tone: 'info', text: `Bedtime averaged ${clock(a)} this week, ${fmtDuration(Math.abs(shift))} ${shift > 0 ? 'later' : 'earlier'} than the three weeks before.` })
+        out.push({ key: 'bedtime', tone: 'info', text: `Bedtime averaged ${fmtClock(a)} this week, ${fmtDuration(Math.abs(shift))} ${shift > 0 ? 'later' : 'earlier'} than the three weeks before.` })
     }
   }
 
@@ -166,7 +166,7 @@ export function healthNotices({ logs }, { today, sleepGoal, waterGoal = 0 }) {
     const water = window(-7, -1).map((h) => h.water_ml).filter((v) => v > 0)
     if (water.length >= 4) {
       const below = water.filter((v) => v < waterGoal).length
-      if (below >= 4) out.push({ key: 'water', tone: 'info', text: `Logged water was below your ${waterGoal} ml goal on ${below} of the last ${water.length} logged days before today.` })
+      if (below >= 4) out.push({ key: 'water', tone: 'info', text: `Logged water was below your ${fmtMl(waterGoal)} goal on ${below} of the last ${water.length} logged days before today.` })
       else if (water.length - below >= 5) out.push({ key: 'water-met', tone: 'good', text: `You reached your water goal on ${water.length - below} of the last ${water.length} logged days before today.` })
     }
   }
@@ -226,7 +226,7 @@ function factors({ byDate, workouts, today, sleepGoal, waterGoal, stepsGoal, log
   if (usual != null)
     list.push({
       id: 'late-bed', title: 'Later bedtime', outcomes: ['sleep', 'quality', 'energy'],
-      a: `nights you went to bed more than 30 minutes after your usual ${clock(usual)}`, b: 'other nights', labels: ['Later than usual', 'Usual or earlier'],
+      a: `nights you went to bed more than 30 minutes after your usual ${fmtClock(usual)}`, b: 'other nights', labels: ['Later than usual', 'Usual or earlier'],
       side: (h) => (h?.bedtime ? clockDiff(clock(usual), h.bedtime.slice(0, 5)) > 30 : null),
     })
 

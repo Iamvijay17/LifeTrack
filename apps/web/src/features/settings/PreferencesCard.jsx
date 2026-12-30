@@ -7,7 +7,7 @@ import { Field, Input, Select } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useRecordForm } from '@/hooks/useRecordForm'
 import { useSettings } from '@/hooks/useSettings'
-import { TIMEZONES, todayStr } from '@/lib/dates'
+import { TIMEZONES, fmtDay, todayStr } from '@/lib/dates'
 import { CURRENCIES, parseMoney, paiseToInput } from '@/lib/money'
 import { MAX_SLEEP_GOAL_MINUTES, MIN_SLEEP_GOAL_MINUTES, sleepGoalOf } from '@lifetrack/core/sleep'
 
@@ -91,7 +91,11 @@ export function PreferencesCard() {
     >
       <form onSubmit={handleSubmit(submit)} noValidate className="space-y-5">
         <FieldGroup title="Region & calendar">
-          <Field label="Timezone" error={errors.timezone?.message} hint={`Today there: ${todayStr(settings.timezone)}`}>
+          <Field
+            label="Timezone"
+            error={errors.timezone?.message}
+            hint={`Today there: ${fmtDay(todayStr(settings.timezone), 'EEE, d MMM yyyy')}`}
+          >
             <Select {...register('timezone')}>
               {timezones.map((t) => (
                 <option key={t}>{t}</option>

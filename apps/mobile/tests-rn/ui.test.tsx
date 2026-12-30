@@ -99,14 +99,19 @@ describe('ChipGroup', () => {
 
 describe('TimeField', () => {
   afterEach(() => setDisplayPrefs({ time: 'auto' }))
-  it('is written on the 12-hour clock when chosen, and still gives a 24-hour value', async () => {
-    setDisplayPrefs({ time: '12h' })
+  it('is written on the 12-hour clock, and still gives a 24-hour value', async () => {
     const onChange = jest.fn()
     await wrap(<TimeField label="Start" value="18:05" onChange={onChange} />)
     await fireEvent.press(screen.getByRole('button', { name: 'Start: 6:05 PM' }))
     expect(screen.getByRole('button', { name: '6 PM' })).toBeSelected()
     await fireEvent.press(screen.getByRole('button', { name: '12 AM' }))
     expect(onChange).toHaveBeenCalledWith('00:05')
+  })
+  it('is written on the 24-hour clock when chosen', async () => {
+    setDisplayPrefs({ time: '24h' })
+    await wrap(<TimeField label="Start" value="18:05" onChange={jest.fn()} />)
+    await fireEvent.press(screen.getByRole('button', { name: 'Start: 18:05' }))
+    expect(screen.getByRole('button', { name: '18' })).toBeSelected()
   })
 })
 

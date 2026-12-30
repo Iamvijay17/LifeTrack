@@ -4,7 +4,7 @@ import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis }
 import { AnimatedValue, Reveal } from '@/components/motion/primitives'
 import { CALORIE_TOLERANCE, loggedDaysText } from '@lifetrack/core/nutritionReport'
 import { fmtDuration } from '@/lib/dates'
-import { pctText } from '@/lib/format'
+import { pctText, plural } from '@/lib/format'
 import { formatValue } from './format'
 import { BarList, Metric, ModuleEmpty, Panel } from './parts'
 
@@ -36,7 +36,7 @@ export function LearningTab({ report, money, locked }) {
       ) : (
         <>
           <Grid>
-            <M report={report} k="studyMinutes" label="Study time" money={money} module="learning" sub={`${l.sessions} sessions`} />
+            <M report={report} k="studyMinutes" label="Study time" money={money} module="learning" sub={plural(l.sessions, 'session')} />
             <M
               report={report}
               k="learnConsistency"
@@ -200,7 +200,7 @@ export function FitnessTab({ report, money, locked }) {
           label="Training volume"
           money={money}
           module="fitness"
-          sub={f.sets ? `${f.sets} sets` : 'no sets logged'}
+          sub={f.sets ? plural(f.sets, 'set') : 'no sets logged'}
         />
       </Grid>
       <Two>
@@ -272,7 +272,7 @@ export function FitnessTab({ report, money, locked }) {
           title="Sleep"
           hint={
             h
-              ? `${h.nightsLogged} nights logged${h.sleepAvgMinutes == null ? '' : ` · ${fmtDuration(h.sleepAvgMinutes)} average`}`
+              ? `${plural(h.nightsLogged, 'night')} logged${h.sleepAvgMinutes == null ? '' : ` · ${fmtDuration(h.sleepAvgMinutes)} average`}`
               : 'No sleep logged'
           }
         >
@@ -432,7 +432,7 @@ export function FinanceTab({ report, money, locked }) {
   return (
     <Reveal className="space-y-4">
       <Grid>
-        <M report={report} k="income" label="Income" money={money} module="finance" sub={`${f.transactions} transactions`} />
+        <M report={report} k="income" label="Income" money={money} module="finance" sub={plural(f.transactions, 'transaction')} />
         <M
           report={report}
           k="expense"

@@ -64,7 +64,7 @@ describe('upcomingItems', () => {
   it('labels due dates in plain words', () => {
     const fmt = (d) => `<${d}>`
     expect(dueLabel({ date: TODAY }, TODAY, fmt)).toBe('Today')
-    expect(dueLabel({ date: '2026-11-03', time: '15:00' }, TODAY, fmt)).toBe('Tomorrow, 15:00')
+    expect(dueLabel({ date: '2026-11-03', time: '15:00' }, TODAY, fmt)).toBe('Tomorrow, 3:00 PM')
     expect(dueLabel({ date: '2026-11-05' }, TODAY, fmt)).toBe('<2026-11-05>')
     expect(dueLabel({ date: '2026-11-01', overdue: true, kind: 'followup' }, TODAY, fmt)).toBe('Overdue · <2026-11-01>')
     expect(dueLabel({ date: '2026-11-01', overdue: true, kind: 'overdue' }, TODAY, fmt)).toBe('Overdue')

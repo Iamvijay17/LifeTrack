@@ -14,7 +14,7 @@ describe('Recovery SettingsDialog', () => {
     const { rerender } = render(ui({}))
     await pickTime(user, screen.getByLabelText('Day starts'), '08:00')
     rerender(ui({})) // a refresh: the same settings, a new object
-    expect(screen.getByLabelText('Day starts')).toHaveTextContent(/8:00|08:00/)
+    expect(screen.getByLabelText('Day starts')).toHaveTextContent('8:00 AM')
     await user.click(screen.getByRole('button', { name: 'Save' }))
     expect(update).toHaveBeenCalledWith(expect.objectContaining({ recovery_work_start: '08:00' }))
   })
@@ -23,6 +23,6 @@ describe('Recovery SettingsDialog', () => {
       <SettingsDialog open={false} onOpenChange={() => {}} prefs={{ recovery_work_start: '07:00' }} update={async () => {}} />,
     )
     rerender(<SettingsDialog open onOpenChange={() => {}} prefs={{ recovery_work_start: '07:00' }} update={async () => {}} />)
-    expect(screen.getByLabelText('Day starts')).toHaveTextContent(/7:00|07:00/)
+    expect(screen.getByLabelText('Day starts')).toHaveTextContent('7:00 AM')
   })
 })

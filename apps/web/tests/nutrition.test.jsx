@@ -133,7 +133,7 @@ describe('MealSection', () => {
     const h = { onAdd: vi.fn(), onEdit: vi.fn(), onDuplicate: vi.fn(), onDelete: vi.fn() }
     const user = userEvent.setup()
     render(<MealSection meal={meal} {...h} />)
-    expect(screen.getByText('2 × 1 idli (40 g) · 08:15')).toBeInTheDocument()
+    expect(screen.getByText('2 × 1 idli (40 g) · 8:15 AM')).toBeInTheDocument()
     expect(screen.getByText('116')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add food to Breakfast' }))
     expect(h.onAdd).toHaveBeenCalledWith('breakfast')

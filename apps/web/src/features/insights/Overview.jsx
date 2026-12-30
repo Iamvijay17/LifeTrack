@@ -6,6 +6,7 @@ import { Reveal } from '@/components/motion/primitives'
 import { fmtDuration } from '@/lib/dates'
 import { Delta, Panel, Metric } from './parts'
 import { formatValue } from './format'
+import { plural } from '@/lib/format'
 
 const TREND = [
   { value: 'studyHours', label: 'Study', unit: 'h', area: false },
@@ -26,7 +27,7 @@ export function Headline({ report, money }) {
   const c = report.current
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-      {tile('studyMinutes', 'Study time', 'learning', c.learning ? `${c.learning.sessions} sessions` : 'not tracked yet')}
+      {tile('studyMinutes', 'Study time', 'learning', c.learning ? plural(c.learning.sessions, 'session') : 'not tracked yet')}
       {tile('workouts', 'Workouts', 'fitness', c.fitness ? `${fmtDuration(c.fitness.minutes)} trained` : 'not tracked yet')}
       {tile('expense', 'Spent', 'finance', c.finance ? `${formatValue('money', c.finance.income, money)} income` : 'not tracked yet')}
       {tile('habitRate', 'Habit completion', 'habits', c.habits ? `${c.habits.done} of ${c.habits.expected} done` : 'not tracked yet')}
@@ -124,7 +125,7 @@ export function TimePanel({ time }) {
       <Panel title="Time distribution" hint="Study and focus are logged separately and can overlap.">
         <div className="flex flex-wrap items-center gap-6">
           <div
-            className="h-44 w-44 shrink-0"
+            className="mx-auto h-44 w-44 shrink-0"
             role="img"
             aria-label={`Time by activity: ${parts.map((p) => `${p.label} ${fmtDuration(p.minutes)}`).join(', ')}.`}
           >
@@ -194,12 +195,12 @@ export function ComparisonTable({ report, money }) {
       }
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[30rem] text-sm">
+        <table className="w-full text-sm sm:min-w-[30rem]">
           <thead>
             <tr className="text-left text-xs text-muted-foreground">
               <th className="pb-2 font-medium">Metric</th>
               <th className="pb-2 text-right font-medium">This period</th>
-              <th className="pb-2 text-right font-medium">Previous</th>
+              <th className="hidden pb-2 text-right font-medium sm:table-cell">Previous</th>
               <th className="pb-2 text-right font-medium">Change</th>
             </tr>
           </thead>
@@ -218,12 +219,18 @@ export function ComparisonTable({ report, money }) {
                 .filter((r) => r.group === g)
                 .map((r) => (
                   <tr key={r.key}>
-                    <th scope="row" className="py-1.5 text-left font-normal">
+                    <th scope="row" className="py-1.5 pr-2 text-left font-normal">
                       {r.label}
                     </th>
-                    <td className="py-1.5 text-right tabular-nums">{formatValue(r.kind, r.cur, money)}</td>
-                    <td className="py-1.5 text-right tabular-nums text-muted-foreground">{formatValue(r.kind, r.prev, money)}</td>
-                    <td className="py-1.5 text-right">
+                    <td className="py-1.5 text-right tabular-nums">
+                      {formatValue(r.kind, r.cur, money)}
+                      {/* A phone has no room for the third column: the earlier figure goes under the current one. */}
+                      <span className="block text-xs text-muted-foreground sm:hidden">was {formatValue(r.kind, r.prev, money)}</span>
+                    </td>
+                    <td className="hidden py-1.5 text-right tabular-nums text-muted-foreground sm:table-cell">
+                      {formatValue(r.kind, r.prev, money)}
+                    </td>
+                    <td className="py-1.5 pl-2 text-right">
                       <Delta row={r} money={money} />
                     </td>
                   </tr>
@@ -313,10 +320,8 @@ export function Overview({ report, money }) {
       <Headline report={report} money={money} />
       <TrendPanel series={report.current.series} money={money} />
       <TimePanel time={report.current.time} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <ComparisonTable report={report} money={money} />
-        <HistoryPanel history={report.history} money={money} />
-      </div>
+      <HistoryPanel history={report.history} money={money} />
+      <ComparisonTable report={report} money={money} />
     </Reveal>
   )
 }

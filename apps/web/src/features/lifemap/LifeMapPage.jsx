@@ -17,6 +17,7 @@ import { MapCanvas } from './MapCanvas'
 import { MapToolbar } from './MapToolbar'
 import { NodeDialog } from './NodeDialog'
 import { useViewport } from './useViewport'
+import { plural } from '@/lib/format'
 
 const FILTERS = { query: '', category: '', hideDone: false, kinds: null, tasks: 'linked', focus: null }
 
@@ -178,7 +179,7 @@ export default function LifeMapPage() {
               counts={counts}
             />
             <p className="text-xs text-muted-foreground" aria-live="polite">
-              {summary.nodes} items · {summary.links} connections · {summary.done} done
+              {plural(summary.nodes, 'item')} · {plural(summary.links, 'connection')} · {summary.done} done
               {summary.unlinked > 0 && ` · ${summary.unlinked} not connected yet`}
               {focused && (
                 <>

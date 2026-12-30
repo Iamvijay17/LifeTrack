@@ -7,12 +7,14 @@ import { heatmapCounts } from '@/domain/habits'
 import { addDays, eachDay, startOfWeek } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 
-/** The streak numbers. In the overview's grid on wide screens; below the check-ins on a phone. */
+const whose = (streak) => <span className="block truncate">{streak.habit?.name ?? 'across all habits'}</span>
+
+/** The streak numbers, each with the habit it belongs to. In the overview's grid on wide screens; below the check-ins on a phone. */
 export function HabitsNumbers({ bestCurrent, longest, avg30 }) {
   return (
     <>
-      <StatCard icon={Flame} label="Best current streak" value={bestCurrent} sub="days / weeks" />
-      <StatCard icon={Trophy} label="Longest streak" value={longest} sub="across all habits" />
+      <StatCard icon={Flame} label="Best current streak" value={bestCurrent.text} sub={whose(bestCurrent)} />
+      <StatCard icon={Trophy} label="Longest streak" value={longest.text} sub={whose(longest)} />
       <StatCard
         icon={Percent}
         label="30-day completion"

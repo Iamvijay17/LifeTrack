@@ -1,6 +1,7 @@
 import { FileText } from 'lucide-react'
 import { StatCard } from '@/components/shared/StatCard'
-import { pctText } from '@/lib/format'
+import { fmtDuration } from '@/lib/dates'
+import { pctText, plural } from '@/lib/format'
 
 /** The headline numbers. `s` is buildReport().summary. */
 export function ReportSummary({ s, money }) {
@@ -10,20 +11,24 @@ export function ReportSummary({ s, money }) {
         icon={FileText}
         label="Productivity score"
         value={s.productivityScore ?? '—'}
-        sub={`${s.scoredDays} scored day${s.scoredDays === 1 ? '' : 's'}`}
+        sub={plural(s.scoredDays, 'scored day')}
         progress={s.productivityScore}
       />
-      <StatCard label="Study" value={`${s.studyHours} h`} sub={`${s.focusHours} h focus`} />
-      <StatCard label="Fitness consistency" value={pctText(s.fitnessConsistency)} sub={`${s.workouts} workouts`} />
+      <StatCard label="Study" value={fmtDuration(s.studyMinutes)} sub={`${fmtDuration(s.focusMinutes)} focus`} />
+      <StatCard label="Fitness consistency" value={pctText(s.fitnessConsistency)} sub={plural(s.workouts, 'workout')} />
       <StatCard label="Habit completion" value={pctText(s.habitRate)} />
-      <StatCard label="Avg sleep" value={s.sleepAvgHours == null ? '—' : `${s.sleepAvgHours.toFixed(1)} h`} />
+      <StatCard label="Avg sleep" value={fmtDuration(s.sleepAvgHours == null ? null : s.sleepAvgHours * 60)} />
       <StatCard label="Expenses" value={money(s.expensePaise)} sub={`Income ${money(s.incomePaise)}`} />
       <StatCard
         label="Goals"
         value={`${s.goalsActive} active`}
         sub={s.goalAvgProgress == null ? undefined : `${s.goalAvgProgress}% average progress`}
       />
-      <StatCard label="Job applications" value={s.applications} sub={`${s.interviews} interviews · ${s.offers} offers`} />
+      <StatCard
+        label="Job applications"
+        value={s.applications}
+        sub={`${plural(s.interviews, 'interview')} · ${plural(s.offers, 'offer')}`}
+      />
     </div>
   )
 }

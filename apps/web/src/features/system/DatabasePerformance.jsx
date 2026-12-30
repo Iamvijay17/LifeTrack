@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button'
 import { Badge, Segmented } from '@/components/ui/misc'
 import { Chart, grid, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { useLoad } from '@/hooks/useLoad'
+import { fmtDateTime } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { formatBytes, overviewFindings, perfStatus, queryFindings } from '@lifetrack/core/dbPerformance'
 import { dbCacheStats, dbOverviewCached, dbQueryReportCached } from '@/services/platform'
 import { ago } from '@/features/developers/shared'
@@ -104,7 +106,7 @@ function QueryTable({ rows }) {
 
 function Trends({ trend }) {
   const rows = trend.map((t) => ({
-    label: new Date(t.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    label: fmtDateTime(t.at, deviceZone()),
     hit: t.cache_hit_ratio == null ? null : Number((t.cache_hit_ratio * 100).toFixed(2)),
     latency: t.latency_ms,
     connections: t.connections,

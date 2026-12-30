@@ -7,6 +7,7 @@
 //   edge  = { id, from, to }
 // A run walks the graph from the trigger. A condition that is not met stops that branch. Every action that is advertised here is implemented by
 // the engine; anything that is not is simply not in the catalogue.
+import { fmtDay, fmtMl, fmtTimeOfDay } from '@lifetrack/utils'
 
 export const LIMITS = {
   maxNodes: 30,
@@ -308,9 +309,9 @@ export function validateWorkflow(workflow) {
 
 /** Short, human description of a trigger. */
 export function triggerSummary(kind, c = {}) {
-  const t = c.time ? ` at ${c.time}` : ''
+  const t = c.time ? ` at ${fmtTimeOfDay(c.time)}` : ''
   switch (kind) {
-    case 'schedule_once': return `On ${c.date ?? '…'}${t}`
+    case 'schedule_once': return `On ${c.date ? fmtDay(c.date, 'd MMM yyyy') : '…'}${t}`
     case 'schedule_daily': return `Every day${t}`
     case 'schedule_weekdays': return `Every ${(c.days ?? []).slice().sort().map((d) => WEEKDAYS_SHORT[d]).join(', ') || '…'}${t}`
     case 'schedule_weekly': return `Every ${WEEKDAYS[c.day] ?? '…'}${t}`
@@ -323,7 +324,7 @@ export function triggerSummary(kind, c = {}) {
     case 'habit_streak': return `A habit reaches a ${c.length ?? '…'}-day streak`
     case 'goal_progress': return `A goal reaches ${c.percent ?? '…'}%`
     case 'sleep_short': return `Last night’s sleep was under ${c.hours ?? '…'} h`
-    case 'water_below': return `Water is under ${c.target_ml ? `${c.target_ml} ml` : 'your goal'} at ${c.time ?? '…'}`
+    case 'water_below': return `Water is under ${c.target_ml ? fmtMl(c.target_ml) : 'your goal'} at ${fmtTimeOfDay(c.time) || '…'}`
     case 'goal_deadline': return `A goal deadline is ${c.days_before ?? '…'} day(s) away`
     case 'calendar_event_soon': return `${c.minutes_before ?? '…'} min before a calendar event`
     default: return triggerDef(kind)?.label ?? kind

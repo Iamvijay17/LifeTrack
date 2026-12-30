@@ -185,7 +185,7 @@ export default function InsightsPage() {
         as PDF, Excel or CSV.
       </FirstUseHint>
 
-      <div className="mb-2 flex flex-wrap items-center gap-3 print:hidden">
+      <div className="mb-3 flex flex-wrap items-center gap-3 print:hidden">
         <Segmented aria-label="Report period" value={period.kind} onChange={period.setKind} options={KINDS} />
         {period.kind === 'custom' ? (
           <div className="flex items-center gap-2">
@@ -226,8 +226,6 @@ export default function InsightsPage() {
             )}
           </div>
         )}
-      </div>
-      <div className="mb-3">
         <SavedReports
           kind={period.kind}
           custom={period.custom}

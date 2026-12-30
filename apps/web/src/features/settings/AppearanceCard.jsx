@@ -148,10 +148,10 @@ export function AppearanceCard() {
           options={DATE_FORMATS}
         />
       </Row>
-      <Row title="Time format" desc="12-hour or 24-hour clock in times and reminders.">
+      <Row title="Time format" desc="The clock used everywhere, in the calendar and reminders too.">
         <Segmented
           aria-label="Time format"
-          value={prefs.time_format}
+          value={prefs.time_format === '24h' ? '24h' : '12h'}
           onChange={(time_format) => setAppearance({ time_format })}
           options={TIME_FORMATS}
         />

@@ -5,9 +5,10 @@ import { applyDisplayPrefs, displayPrefsOf, redated } from '../src/lib/displayPr
 afterAll(() => setDisplayPrefs({ date: 'auto', time: 'auto' }))
 
 describe('the date and time format saved on the account', () => {
-  it('is read from appearance_prefs; anything unknown is auto', () => {
+  it('is read from appearance_prefs; an unknown date style is auto, an unknown clock the 12-hour one', () => {
     expect(displayPrefsOf({ appearance_prefs: { date_format: 'ymd', time_format: '12h' } })).toEqual({ date: 'ymd', time: '12h' })
-    for (const appearance_prefs of [undefined, null, {}, { date_format: 'bogus', time_format: 5 }]) expect(displayPrefsOf({ appearance_prefs })).toEqual({ date: 'auto', time: 'auto' })
+    for (const appearance_prefs of [undefined, null, {}, { date_format: 'bogus', time_format: 5 }]) expect(displayPrefsOf({ appearance_prefs })).toEqual({ date: 'auto', time: '12h' })
+    expect(displayPrefsOf({ appearance_prefs: {}, calendar_prefs: { time_format: '24h' } }).time).toBe('24h') // chosen in the calendar, when it had a clock of its own
   })
   it('gives rows a new array once per change, and the same one until the next', () => {
     const rows = [{ id: 'a' }]

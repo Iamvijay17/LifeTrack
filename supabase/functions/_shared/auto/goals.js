@@ -1,5 +1,5 @@
 // GENERATED from packages/core/src/goals.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
-import { compareText } from '@lifetrack/utils'
+import { compareText, plural } from '@lifetrack/utils'
 import { goalMinutes } from './learning.js'
 
 export const GOAL_CATEGORIES = ['Learning', 'Career', 'Fitness', 'Health', 'Finance', 'Personal']
@@ -30,7 +30,7 @@ export const daysLeft = (goal, today) => (goal.due_date ? Math.round((new Date(g
 // ---- presentation helpers shared by the Goals screens
 export const periodLabel = (p) => PERIODS.find((x) => x.value === p)?.label ?? p
 export const goalSourceLabel = (p) =>
-  p.source === 'milestones' ? `${p.done}/${p.total} milestones` : p.source === 'study' ? 'Study time' : p.source === 'completed' ? 'Completed' : 'Manual progress'
+  p.source === 'milestones' ? `${p.done}/${plural(p.total, 'milestone')}` : p.source === 'study' ? 'Study time' : p.source === 'completed' ? 'Completed' : 'Manual progress'
 /** @type {<T>(ms: T[]) => T[]} */
 export const sortMilestones = (ms) => [...ms].sort((/** @type {any} */ a, /** @type {any} */ b) => a.position - b.position || compareText(a.created_at, b.created_at))
 /** Position for a new milestone: after the highest existing one (so deletions never cause duplicate positions). */

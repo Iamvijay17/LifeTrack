@@ -103,7 +103,7 @@ describe('quick-log settings on the web', () => {
     const user = userEvent.setup()
     render(<QuickLogSettings />)
     expect(screen.getByText('Water?')).toBeInTheDocument()
-    expect(screen.getByText(/Every 60 min, 09:00 to 21:00 · \+250 ml, \+500 ml/)).toBeInTheDocument()
+    expect(screen.getByText(/Every 60 min, 9:00 AM to 9:00 PM · \+250 ml, \+500 ml/)).toBeInTheDocument()
     await user.click(screen.getByRole('switch', { name: 'Water? on' }))
     expect(saved().find((i) => i.id === 'wtr001').on).toBe(true)
     expect(saved().find((i) => i.id === 'slp001').on).toBe(true)

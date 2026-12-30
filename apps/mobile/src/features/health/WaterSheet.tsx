@@ -3,7 +3,7 @@ import { View } from 'react-native'
 import { WATER_PRESETS, isValidCustomWater } from '@lifetrack/core/health'
 import { lastWaterEntry } from '@lifetrack/core/healthTracking'
 import { drinksTotal } from '@lifetrack/core/nutrition'
-import { timeStrInTz } from '@lifetrack/utils'
+import { fmtMl, timeStrInTz } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
@@ -42,16 +42,16 @@ export function WaterSheet({ visible, onClose, date, current, goal }: { visible:
   const addCustom = async () => { if (canAddCustom && await add(Math.floor(n))) setCustom((now) => (now === custom ? '' : now)) } // the next amount may be typed by now
   return (
     <Sheet visible={visible} title="Log water" onClose={onClose}>
-      <Txt muted>{total} ml{goal ? ` of ${goal} ml` : ''} today</Txt>
+      <Txt muted>{fmtMl(total)}{goal ? ` of ${fmtMl(goal)}` : ''} today</Txt>
       {goal > 0 ? <ProgressBar value={(total / goal) * 100} label="Water progress" /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {WATER_PRESETS.map((ml: number) => <View key={ml} style={{ minWidth: '45%', flexGrow: 1 }}><Button title={`+${ml} ml`} variant="ghost" disabled={pending} onPress={() => add(ml)} /></View>)}
+        {WATER_PRESETS.map((ml: number) => <View key={ml} style={{ minWidth: '45%', flexGrow: 1 }}><Button title={`+${fmtMl(ml)}`} variant="ghost" disabled={pending} onPress={() => add(ml)} /></View>)}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <View style={{ flex: 1 }}><Field label="Custom amount (ml)" value={custom} onChangeText={setCustom} keyboardType="number-pad" maxLength={4} returnKeyType="done" onSubmitEditing={addCustom} /></View>
         <Button title="Add" disabled={!canAddCustom} onPress={addCustom} />
       </View>
-      {undoAmount != null ? <Button title={`Undo last ${undoAmount} ml`} variant="ghost" disabled={pending} onPress={() => undo()} /> : null}
+      {undoAmount != null ? <Button title={`Undo last ${fmtMl(undoAmount)}`} variant="ghost" disabled={pending} onPress={() => undo()} /> : null}
     </Sheet>
   )
 }

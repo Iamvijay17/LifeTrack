@@ -152,7 +152,7 @@ describe('module widgets', () => {
       targetMinutes: 120,
     })
     const { unmount } = wrap(<LearningCard snap={snap} />)
-    expect(screen.getByText('3.5 h')).toBeInTheDocument()
+    expect(screen.getByText('3h 30m')).toBeInTheDocument()
     expect(screen.getByText('1h 30m of 2h')).toBeInTheDocument()
     expect(screen.getByText('AWS exam')).toBeInTheDocument()
     expect(screen.getByText('React')).toBeInTheDocument()

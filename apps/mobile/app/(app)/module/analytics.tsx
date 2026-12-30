@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { addDays, fmtDay, fmtDuration, formatMoney } from '@lifetrack/utils'
+import { addDays, fmtDay, fmtDuration, fmtMl, formatMoney, plural } from '@lifetrack/utils'
 import { ANALYTICS_PRESETS, analyticsRange, pctText, resolveRange } from '@lifetrack/core/analytics'
 import { salaryProgression } from '@lifetrack/core/jobs'
 import { useTables } from '../../../src/hooks/useTables'
@@ -56,7 +56,7 @@ export default function Analytics() {
         <Txt variant="small" muted>{fmtDay(from, 'd MMM yyyy')} – {fmtDay(to, 'd MMM yyyy')}</Txt>
         <DataGate loading={loading} error={error} onRetry={refetch}>
           <Block title="Career & learning">
-            <Tiles><StatTile label="Study hours" value={fmtDuration(a.studyMinutes)} sub={`${a.studySessionCount} sessions`} /><StatTile label="DSA problems solved" value={a.problems} /></Tiles>
+            <Tiles><StatTile label="Study hours" value={fmtDuration(a.studyMinutes)} sub={plural(a.studySessionCount, 'session')} /><StatTile label="DSA problems solved" value={a.problems} /></Tiles>
             <Panel title={`Study hours per ${a.study.unit}`}>{a.studyMinutes === 0 ? <Empty text="No completed study sessions in this range." /> : <BarChart data={bars(a.study, 100)} unit="h" summary={`Study hours per ${a.study.unit}, total ${fmtDuration(a.studyMinutes)}`} />}</Panel>
             <Panel title="Learning goals">{a.goalRows.length === 0 ? <Empty text="No learning goals yet." /> : a.goalRows.map(({ g, p }) => (
               <View key={g.id} style={{ gap: 4, paddingVertical: 4 }}>
@@ -68,7 +68,7 @@ export default function Analytics() {
           <Block title="Job search">
             <Tiles>
               <StatTile label="Applications" value={a.jobs.applied} /><StatTile label="Interviews" value={a.jobs.interviews} /><StatTile label="Rejections" value={a.jobs.rejections} />
-              <StatTile label="Interview conversion" value={pctText(a.jobs.conversion)} sub={a.jobs.applied ? `${a.jobs.interviews}/${a.jobs.applied} applications` : 'no applications'} />
+              <StatTile label="Interview conversion" value={pctText(a.jobs.conversion)} sub={a.jobs.applied ? `${a.jobs.interviews}/${plural(a.jobs.applied, 'application')}` : 'no applications'} />
             </Tiles>
             <Panel title={`Applications per ${a.jobBuckets.unit}`}>{a.apps.length === 0 ? <Empty text="No applications with an applied date in this range." /> : <BarChart data={bars(a.jobBuckets)} color={colors.secondary} summary={`Applications per ${a.jobBuckets.unit}, total ${a.apps.length}`} />}</Panel>
             <Panel title="Package progression (LPA)">{salary.length === 0 ? <Empty text="No packages recorded in this range." /> : <LineChart data={salary} unit="L" summary={`Package progression, latest ${salary.at(-1)!.value} LPA`} />}</Panel>
@@ -86,7 +86,7 @@ export default function Analytics() {
           <Block title="Sleep & health">
             <Tiles>
               <StatTile label="Average sleep" value={a.sleepAvg == null ? '—' : fmtDuration(a.sleepAvg)} />
-              <StatTile label="Average water" value={a.waterAvg == null ? '—' : `${Math.round(a.waterAvg)} ml`} />
+              <StatTile label="Average water" value={a.waterAvg == null ? '—' : fmtMl(a.waterAvg)} />
               <StatTile label="Average steps" value={a.stepsAvg == null ? '—' : Math.round(a.stepsAvg).toLocaleString('en-IN')} />
             </Tiles>
             <Panel title="Sleep (hours)">{a.sleepSeries.every((x) => x.hours == null) ? <Empty text="No sleep logged in this range." /> : <BarChart data={a.sleepSeries.map((x) => ({ label: x.label, value: x.hours ?? null }))} unit="h" refLine={8} maxValue={10} color={colors.secondary} summary={`Average sleep ${a.sleepAvg == null ? 'none' : fmtDuration(a.sleepAvg)}`} />}</Panel>

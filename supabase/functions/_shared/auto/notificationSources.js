@@ -6,6 +6,7 @@
 // Each source is one notification per day (a digest) or per event, never one per row, so a long task list is a single "5 tasks due today".
 import { addDays, dateStrInTz, fmtClock, fmtDay, formatMoney, localDayMinutes, monthEnd, monthKey, monthStart, weekday, zonedToMs } from '@lifetrack/utils'
 import { todayAgenda } from './agenda.js'
+import { clockOf } from './clock.js'
 import { isBill } from './bills.js'
 import { budgetAlert, budgetForMonth, categoryBudgets, summarize } from './finance.js'
 import { overdueLine } from './overdueLine.js'
@@ -51,7 +52,7 @@ const names = (list, max = 3) => list.slice(0, max).join(' · ') + (list.length 
  * @param d    raw rows, named as todayAgenda names them: { tasks, habits, habitLogs, habitPauses, workouts, routines, interviews, applications, topics,
  *             recurringRules, goals, milestones, transactions, budgets }. Anything missing counts as empty (no pauses: habits count as never paused).
  *             `logData` ({ transactions, food, health }, each rows or null) feeds the "not logged today" nudge; null means locked or not loaded.
- * @param ctx  { nowMs, tz, settings: notificationSettings(), prefs: notification_prefs, user: { week_starts_on, workout_plan, monthly_budget_paise, currency } }
+ * @param ctx  { nowMs, tz, settings: notificationSettings(), prefs: notification_prefs, user: { week_starts_on, workout_plan, monthly_budget_paise, currency, appearance_prefs, calendar_prefs } }
  * @returns candidates: { key, kind, priority, title, body, link, dueMs, expiresMs }. One is due when dueMs <= now < expiresMs (see dueCandidates).
  */
 export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {} }) {
@@ -143,13 +144,13 @@ export function sourceCandidates(d, { nowMs, tz, settings, prefs = {}, user = {}
       const start = Date.parse(e.scheduled_at)
       if (start <= nowMs || start - lead > nowMs + 86_400_000) continue // already begun, or more than a day away
       const when = localDayMinutes(start, tz)
-      const day = when.date === today ? 'today' : when.date === tomorrow ? 'tomorrow' : when.date
+      const day = when.date === today ? 'today' : when.date === tomorrow ? 'tomorrow' : fmtDay(when.date, 'd MMM')
       push({
         key: `src:interview:${e.id}:${settings.lead_minutes}`,
         kind: 'job',
         priority: 'high',
         title: `Interview: ${[company(e.application_id), e.round_name].filter(Boolean).join(' · ') || 'scheduled'}`,
-        body: `Starts ${day} at ${fmtClock(when.minutes, true)}`,
+        body: `Starts ${day} at ${fmtClock(when.minutes, clockOf(user) === '12h')}`,
         link: '/jobs',
         dueMs: start - lead,
         expiresMs: start,

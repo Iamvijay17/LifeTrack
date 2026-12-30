@@ -31,11 +31,11 @@ describe('AdjustDialog', () => {
     const user = userEvent.setup()
     const { rerender } = render(<AdjustDialog {...props({ date: '2026-12-16', start: '09:30', end: '10:30' })} />)
     await pickTime(user, screen.getByLabelText('Start time'), '16:30')
-    expect(screen.getByLabelText('Start time')).toHaveTextContent(/4:30|16:30/)
+    expect(screen.getByLabelText('Start time')).toHaveTextContent('4:30 PM')
     // the same values in a new object, and then a genuinely different suggestion time (the clock moved on)
     rerender(<AdjustDialog {...props({ date: '2026-12-16', start: '09:30', end: '10:30' })} />)
     rerender(<AdjustDialog {...props({ date: '2026-12-16', start: '09:45', end: '10:45' })} />)
-    expect(within(screen.getByRole('dialog')).getByLabelText('Start time')).toHaveTextContent(/4:30|16:30/)
+    expect(within(screen.getByRole('dialog')).getByLabelText('Start time')).toHaveTextContent('4:30 PM')
   })
   it('starts again from the suggestion when it is opened again, and for another task', () => {
     const { rerender } = render(<AdjustDialog {...props({ date: '2026-12-16', start: '09:30', end: '10:30' })} />)
@@ -47,9 +47,9 @@ describe('AdjustDialog', () => {
         )}
       />,
     )
-    expect(screen.getByLabelText('Start time')).toHaveTextContent(/11:00|11:00 AM/)
+    expect(screen.getByLabelText('Start time')).toHaveTextContent('11:00 AM')
     rerender(<AdjustDialog {...props({ date: '2026-12-16', start: '13:00', end: '14:00' }, { open: false })} />)
     rerender(<AdjustDialog {...props({ date: '2026-12-16', start: '13:00', end: '14:00' })} />)
-    expect(screen.getByLabelText('Start time')).toHaveTextContent(/1:00|13:00/)
+    expect(screen.getByLabelText('Start time')).toHaveTextContent('1:00 PM')
   })
 })

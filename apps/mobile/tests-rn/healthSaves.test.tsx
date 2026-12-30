@@ -119,6 +119,6 @@ it('water: an amount typed while the last one is being saved stays', async () =>
   server.during = () => screen.getByLabelText('Custom amount (ml)').props.onChangeText('450')
   await tap('Add')
   await waitFor(() => expect(server.rows.water_logs).toHaveLength(1))
-  await screen.findByText('300 ml of 3000 ml today')
+  await screen.findByText('300 ml of 3,000 ml today')
   expect(value('Custom amount (ml)')).toBe('450')
 })

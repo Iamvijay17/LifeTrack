@@ -79,7 +79,7 @@ describe('honest comparison', () => {
   it('treats a module with nothing recorded before the period as unavailable, not zero', () => {
     const onlyNow = buildThenNow(raw({ transactions: [tx('x', '2026-11-05', 'expense', 100)] }), opts('month'))
     expect(get(onlyNow, 'expense')).toMatchObject({ cur: 100, prev: null, verdict: 'unavailable', pct: null })
-    expect(get(onlyNow, 'expense').reason).toMatch(/Nothing recorded before 2026-11-05/)
+    expect(get(onlyNow, 'expense').reason).toMatch(/Nothing recorded before 5 Nov 2026/)
     expect(get(onlyNow, 'workouts').reason).toBe('Nothing recorded yet.')
   })
   it('a module that exists but has no records in a period is unavailable for that period, with its own reason', () => {

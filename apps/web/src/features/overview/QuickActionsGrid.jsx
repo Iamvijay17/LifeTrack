@@ -3,7 +3,7 @@ import { QUICK } from '@/features/quick/QuickActions'
 export function QuickActionsGrid({ onOpen }) {
   return (
     <section>
-      <h2 className="lt-eyebrow mb-2.5">Quick actions</h2>
+      <h2 className="lt-eyebrow mb-2.5 px-1">Quick actions</h2>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
         {QUICK.map(({ kind, label, icon: Icon, module }) => (
           <button

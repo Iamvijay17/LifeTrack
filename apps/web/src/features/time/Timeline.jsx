@@ -1,6 +1,7 @@
 import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
+import { fmtClock } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { clockAt, mins, segmentRange } from './format'
 
@@ -63,7 +64,7 @@ export function Timeline({ day, tz, isToday, byId, onEdit }) {
             className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full"
             style={{ left: `${(h / 24) * 100}%` }}
           >
-            {String(h % 24).padStart(2, '0')}:00
+            {fmtClock(h * 60)}
           </span>
         ))}
       </div>

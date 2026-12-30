@@ -2,6 +2,7 @@ import { Area, AreaChart, Bar, BarChart } from 'recharts'
 import { Chart, C, grid, tooltip, xAxis, yAxis, seriesSummary, G } from '@/components/shared/charts'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { fmtDay } from '@/lib/dates'
+import { plural } from '@/lib/format'
 
 /** Daily score over the range, and the weekly (or, for long ranges, monthly) average. */
 export function ReportCharts({ report: r }) {
@@ -46,7 +47,7 @@ export function ReportCharts({ report: r }) {
               {grid()}
               {xAxis({ dataKey: 'label' })}
               {yAxis({ domain: [0, 100] })}
-              {tooltip({ formatter: (v, _n, p) => [`${v} (${p.payload.days} days)`, 'Average score'] })}
+              {tooltip({ formatter: (v, _n, p) => [`${v} (${plural(p.payload.days, 'day')})`, 'Average score'] })}
               <Bar dataKey="score" fill={G.mod} radius={[6, 6, 2, 2]} />
             </BarChart>
           </Chart>

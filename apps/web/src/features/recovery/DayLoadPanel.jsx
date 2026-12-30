@@ -1,6 +1,7 @@
 import { Flame } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { m, spring } from '@/components/motion/primitives'
+import { isRelativeLabel } from '@/features/calendar/format'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { hours, when } from './format'
@@ -37,7 +38,7 @@ export function DayLoadPanel({ days, after, today }) {
             >
               <div className="min-w-0">
                 <p className={cn('truncate font-medium', d.date === today && 'text-mod-text')}>{when(d.date, today)}</p>
-                <p className="text-[10px] text-muted-foreground">{fmtDay(d.date, 'd MMM')}</p>
+                {isRelativeLabel(when(d.date, today)) && <p className="text-[10px] text-muted-foreground">{fmtDay(d.date, 'd MMM')}</p>}
               </div>
               <div
                 className="relative h-3 rounded-full bg-muted/60"

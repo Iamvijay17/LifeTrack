@@ -1,8 +1,8 @@
 // How the calendar shows its items: labels, visible ranges and the user's calendar settings. Pure, shared by web and mobile.
 import { addDays, addMonths, diffDays, fmtClock, fmtDay, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
+import { clockOf } from './clock'
 
 export const DEFAULT_CALENDAR_PREFS = {
-  time_format: '12h',
   default_view: null, // null: Week on a computer, Day on a phone
   default_duration: 60,
   default_alert: null, // minutes before, or null for none
@@ -10,10 +10,11 @@ export const DEFAULT_CALENDAR_PREFS = {
   browser_notifications: false,
 }
 
-/** The stored settings over the defaults, plus the week start and timezone chosen for the whole app. */
+/** The stored settings over the defaults, plus the clock, the week start and the timezone chosen for the whole app. */
 export const calendarPrefs = (settings) => ({
   ...DEFAULT_CALENDAR_PREFS,
   ...settings.calendar_prefs,
+  time_format: clockOf(settings),
   week_starts_on: Number(settings.week_starts_on) === 0 ? 0 : 1,
   timezone: settings.timezone,
 })
@@ -78,12 +79,13 @@ export function stepDate(view, date, dir) {
   return addDays(date, 7 * dir)
 }
 
-export function rangeTitle(view, date, range) {
-  if (view === 'month') return fmtDay(date, 'MMMM yyyy')
-  if (view === 'day') return fmtDay(date, 'EEEE, d MMMM yyyy')
+export function rangeTitle(view, date, range, { short = false } = {}) {
+  if (view === 'month') return fmtDay(date, short ? 'MMM yyyy' : 'MMMM yyyy')
+  if (view === 'day') return fmtDay(date, short ? 'EEE, d MMM' : 'EEEE, d MMMM yyyy')
   if (view === 'agenda') return 'Agenda'
   const a = range.from
   const b = range.to
+  if (short) return `${fmtDay(a, a.slice(0, 7) === b.slice(0, 7) ? 'd' : 'd MMM')} – ${fmtDay(b, 'd MMM')}`
   return a.slice(0, 7) === b.slice(0, 7)
     ? `${fmtDay(a, 'd')} – ${fmtDay(b, 'd MMMM yyyy')}`
     : a.slice(0, 4) === b.slice(0, 4)

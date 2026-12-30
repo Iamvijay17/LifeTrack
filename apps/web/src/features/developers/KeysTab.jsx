@@ -15,6 +15,7 @@ import { useAction } from '@/hooks/useAction'
 import { API_SCOPES } from '@lifetrack/core/platformApi'
 import { apiUsage, createApiKey, listApiKeys, revokeApiKey, updateApiKey } from '@/services/platform'
 import { SecretDialog, ago, stamp } from './shared'
+import { plural } from '@/lib/format'
 
 const EXPIRY = [
   { value: '30', label: '30 days' },
@@ -180,7 +181,8 @@ function Usage() {
                     {r.method} {r.path}
                   </code>
                   <span className="text-muted-foreground">
-                    {r.requests} requests{r.errors ? ` · ${r.errors} errors` : ''}
+                    {plural(r.requests, 'request')}
+                    {r.errors ? ` · ${plural(r.errors, 'error')}` : ''}
                   </span>
                 </li>
               ))}

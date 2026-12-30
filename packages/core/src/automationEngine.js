@@ -5,7 +5,7 @@
 // Why "occurrences with keys" instead of watching for changes: the app only runs while it is open, and many devices may be open. Every
 // occurrence has a stable key ("this task, completed at this moment", "this slot of this schedule"); the executor claims the key in the
 // database first (unique), so one thing starts one run, however many devices or restarts see it.
-import { addDays, compareText, dateStrInTz, diffDays, fmtDay, fmtDuration, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, diffDays, fmtDateTime, fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, formatNumber, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
 import { goalPercent } from './goals'
 import { expandEvent } from './calendarRecurrence'
 import { isScheduled, streaks } from './streaks'
@@ -72,6 +72,9 @@ export function nextSlot(kind, c, { tz, nowMs }) {
 
 // -------------------------------------------------------------------------------------------- occurrences
 const occ = (key, subject, label, at) => ({ key, subject, label, at })
+const shortDay = (date) => fmtDay(date, 'd MMM')
+/** "16 Nov, 9:00 AM": the time a schedule was for. */
+const slotText = (date, time) => [shortDay(date), fmtTimeOfDay(time)].filter(Boolean).join(', ')
 
 /** Streak length and the day the current run began (so a streak is announced once, not every day). */
 function streakInfo(habit, logs, today, weekStartsOn) {
@@ -114,7 +117,7 @@ export function findOccurrences(workflow, src, ctx) {
 
   if (isScheduleTrigger(t.kind)) {
     const slot = dueSlot(t.kind, c, { tz, nowMs, activatedMs })
-    if (slot) out.push(occ(`slot:${slot.date}@${slot.time}`, { type: 'schedule', date: slot.date, time: slot.time }, `${slot.date} ${slot.time}`, slot.at))
+    if (slot) out.push(occ(`slot:${slot.date}@${slot.time}`, { type: 'schedule', date: slot.date, time: slot.time }, slotText(slot.date, slot.time), slot.at))
     return out
   }
 
@@ -201,7 +204,7 @@ export function findOccurrences(workflow, src, ctx) {
       const at = zonedToMs(today, c.time, tz)
       if (!(at <= nowMs && at >= activatedMs)) break // not yet time today, or switched on after it
       const water = waterSubject(healthOn(src, today), c, src)
-      if (water && water.ml < water.target) out.push(occ(`water_below:${today}@${c.time}`, water, `${water.ml} of ${water.target} ml`, nowMs))
+      if (water && water.ml < water.target) out.push(occ(`water_below:${today}@${c.time}`, water, `${formatNumber(water.ml)} of ${fmtMl(water.target)}`, nowMs))
       break
     }
     case 'reminder_due':
@@ -348,8 +351,8 @@ export function variablesFor(subject, src, ctx) {
   if (subject?.type === 'goal' && r) v.goal = { title: r.title, progress: subject.progress }
   if (subject?.type === 'reminder' && r) v.reminder = { title: r.title }
   if (subject?.type === 'sleep') v.sleep = { duration: fmtDuration(subject.minutes), hours: Math.round((subject.minutes / 60) * 10) / 10 }
-  if (subject?.type === 'water') v.water = { ml: subject.ml, target: subject.target, left: Math.max(0, subject.target - subject.ml) }
-  if (subject?.type === 'event') v.event = { title: subject.title, time: new Date(subject.startMs).toISOString() }
+  if (subject?.type === 'water') v.water = { ml: formatNumber(subject.ml), target: formatNumber(subject.target), left: formatNumber(Math.max(0, subject.target - subject.ml)) }
+  if (subject?.type === 'event') v.event = { title: subject.title, time: fmtDateTime(subject.startMs, ctx.tz) }
   return v
 }
 export const render = (text, vars) =>
@@ -386,7 +389,7 @@ function planAction(node, subject, src, ctx, runKey) {
       const title = text(c.title, 200)
       if (!title) return { status: 'skipped', detail: 'The task title came out empty.' }
       const due = dueDate(c.due ?? 'today', c.days, today)
-      return { status: 'planned', detail: `Create task "${title}"${due ? ` due ${due}` : ''}`, effect: { op: 'insert', table: 'tasks', row: { title, notes: text(c.notes, 2000), category: c.category || 'Personal', priority: c.priority || 'medium', due_date: due, status: 'pending' } } }
+      return { status: 'planned', detail: `Create task "${title}"${due ? ` due ${shortDay(due)}` : ''}`, effect: { op: 'insert', table: 'tasks', row: { title, notes: text(c.notes, 2000), category: c.category || 'Personal', priority: c.priority || 'medium', due_date: due, status: 'pending' } } }
     }
     case 'update_task': {
       const t = subject?.row
@@ -397,14 +400,14 @@ function planAction(node, subject, src, ctx, runKey) {
       if (c.note) patch.notes = cut(`${t.notes ? `${t.notes}\n` : ''}${text(c.note, 300)}`, 4000)
       const status = c.status && c.status !== t.status ? c.status : null
       if (!Object.keys(patch).length && !status) return { status: 'skipped', detail: `"${t.title}" is already up to date.` }
-      const parts = [...Object.entries(patch).filter(([k]) => k !== 'notes').map(([k, v]) => `${k.replace('_', ' ')} → ${v}`), ...(patch.notes ? ['add a note'] : []), ...(status ? [`status → ${status}`] : [])]
+      const parts = [...Object.entries(patch).filter(([k]) => k !== 'notes').map(([k, v]) => `${k.replace('_', ' ')} → ${k === 'due_date' ? shortDay(v) : v}`), ...(patch.notes ? ['add a note'] : []), ...(status ? [`status → ${status}`] : [])]
       return { status: 'planned', detail: `Update "${t.title}": ${parts.join(', ')}`, effect: { op: 'update_task', id: t.id, patch, ...(status ? { status } : {}) } }
     }
     case 'create_reminder': {
       const title = text(c.title, 160)
       if (!title) return { status: 'skipped', detail: 'The reminder title came out empty.' }
       const date = dueDate(c.due ?? 'today', c.days, today)
-      return { status: 'planned', detail: `Create reminder "${title}" on ${date} at ${c.time}`, effect: { op: 'insert', table: 'reminders', row: { title, body: text(c.body, 500), kind: 'custom', remind_date: date, remind_time: c.time, repeat: 'none', active: true } } }
+      return { status: 'planned', detail: `Create reminder "${title}" on ${shortDay(date)} at ${fmtTimeOfDay(c.time)}`, effect: { op: 'insert', table: 'reminders', row: { title, body: text(c.body, 500), kind: 'custom', remind_date: date, remind_time: c.time, repeat: 'none', active: true } } }
     }
     case 'update_goal_progress': {
       const g = wishedGoal(c, subject, src)
@@ -445,9 +448,9 @@ function planAction(node, subject, src, ctx, runKey) {
       const titles = [...new Set(goalLines(c.titles).slice(0, MAX_GOALS_AT_ONCE).map((l) => text(l, 120)).filter(Boolean))]
       const fresh = titles.filter((t) => !have.includes(t.toLowerCase()))
       if (!titles.length) return { status: 'skipped', detail: 'There are no goal titles to create.' }
-      if (!fresh.length) return { status: 'skipped', detail: `The ${period} goals for ${from} already exist.` }
+      if (!fresh.length) return { status: 'skipped', detail: `The ${period} goals for ${shortDay(from)} already exist.` }
       const rows = fresh.map((title) => ({ title, category: c.category || 'Personal', period, start_date: from, due_date: to, status: 'active', manual_progress: 0, target_minutes: 0, notes: '' }))
-      return { status: 'planned', detail: `Create ${rows.length} ${period} goal${rows.length === 1 ? '' : 's'} (${from} to ${to}): ${fresh.join(', ')}`.slice(0, 480), effect: { op: 'insert_many', table: 'goals', rows, match: ['title', 'period', 'start_date'] } }
+      return { status: 'planned', detail: `Create ${rows.length} ${period} goal${rows.length === 1 ? '' : 's'} (${shortDay(from)} to ${shortDay(to)}): ${fresh.join(', ')}`.slice(0, 480), effect: { op: 'insert_many', table: 'goals', rows, match: ['title', 'period', 'start_date'] } }
     }
     case 'generate_report': {
       const def = reportDef(c.report)
@@ -546,7 +549,7 @@ export function sampleOccurrence(workflow, src, ctx, pickId) {
   const now = ctx.nowMs
   const pick = (rows) => (rows ?? []).find((r) => r.id === pickId)
   switch (def.subject) {
-    case 'schedule': return { key: 'test', subject: { type: 'schedule', date: ctx.today, time: t.config?.time ?? '09:00' }, label: `${ctx.today} ${t.config?.time ?? ''}`.trim(), at: now }
+    case 'schedule': return { key: 'test', subject: { type: 'schedule', date: ctx.today, time: t.config?.time ?? '09:00' }, label: slotText(ctx.today, t.config?.time), at: now }
     case 'task': {
       const row = pick(src.tasks) ?? (src.tasks ?? []).find((k) => isOpen(k)) ?? { id: 'sample', title: 'Sample task', status: t.kind === 'task_completed' ? 'done' : 'pending', priority: 'high', category: 'Personal', due_date: ctx.today, notes: '' }
       return { key: 'test', subject: { type: 'task', row }, label: row.title, at: now, synthetic: row.id === 'sample' }
@@ -574,7 +577,7 @@ export function sampleOccurrence(workflow, src, ctx, pickId) {
       const real = waterSubject(healthOn(src, ctx.today), t.config ?? {}, src)
       const target = Number(t.config?.target_ml || src.waterGoal) || 2000
       const subject = real ?? { type: 'water', row: { id: 'sample', log_date: ctx.today }, ml: Math.round(target / 2), target }
-      return { key: 'test', subject, label: `${real ? '' : 'Sample: '}${subject.ml} of ${subject.target} ml`, at: now, synthetic: !real }
+      return { key: 'test', subject, label: `${real ? '' : 'Sample: '}${formatNumber(subject.ml)} of ${fmtMl(subject.target)}`, at: now, synthetic: !real }
     }
     case 'event': return { key: 'test', subject: { type: 'event', row: { id: 'sample' }, title: 'Sample event', startMs: now + 30 * 60_000 }, label: 'Sample: event', at: now, synthetic: true }
     default: return null

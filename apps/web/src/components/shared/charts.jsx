@@ -13,7 +13,10 @@ for (const series of [Bar, Line, Area, Pie]) {
 }
 
 const tick = { fill: 'var(--c-axis)', fontSize: 11 }
-export const xAxis = (p = {}) => <XAxis tick={tick} tickLine={false} axisLine={false} tickMargin={8} {...p} />
+/** Labels that do not all fit are left out evenly (every 2nd, every 3rd), so a week reads Mon, Wed, Fri and never Mon, Tue, Fri. */
+export const xAxis = (p = {}) => (
+  <XAxis tick={tick} tickLine={false} axisLine={false} tickMargin={8} interval="equidistantPreserveStart" {...p} />
+)
 export const yAxis = (p = {}) => <YAxis tick={tick} tickLine={false} axisLine={false} width={36} {...p} />
 export const grid = () => <CartesianGrid stroke="var(--c-grid)" strokeDasharray="3 5" vertical={false} />
 export const tooltip = (p = {}) => (

@@ -30,7 +30,7 @@ describe('catalogue and templates', () => {
   it('every trigger and action has a label, and summaries never throw', () => {
     for (const t of TRIGGERS) { expect(t.label).toBeTruthy(); expect(triggerSummary(t.kind, {})).toBeTruthy() }
     for (const a of ACTIONS) { expect(a.label).toBeTruthy(); expect(actionSummary(a.kind, {})).toBeTruthy() }
-    expect(triggerSummary('schedule_weekdays', { days: [3, 1], time: '09:00' })).toBe('Every Mon, Wed at 09:00')
+    expect(triggerSummary('schedule_weekdays', { days: [3, 1], time: '09:00' })).toBe('Every Mon, Wed at 9:00 AM')
     expect(triggerSummary('goal_progress', { percent: 50 })).toBe('A goal reaches 50%')
     expect(triggerSummary('nope')).toBe('nope')
     expect(actionSummary('update_goal_progress', { mode: 'set', value: 80 })).toBe('Set 80% progress')

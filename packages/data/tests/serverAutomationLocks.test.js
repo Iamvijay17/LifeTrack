@@ -120,7 +120,7 @@ describe('health triggers and the Health lock', () => {
       automation_workflows: [wfRow(A, water)],
     })
     await runAll({ db, nowMs: NOW })
-    expect(db.tables.tasks.map((t) => t.title)).toEqual(['1600 ml left'])
+    expect(db.tables.tasks.map((t) => t.title)).toEqual(['1,600 ml left'])
   })
 
   it('leaves the routine unclaimed while Health is locked, even with Journal & notes locked too', async () => {

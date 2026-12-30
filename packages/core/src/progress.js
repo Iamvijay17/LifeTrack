@@ -1,4 +1,4 @@
-import { weekday, dateStrInTz } from '@lifetrack/utils'
+import { weekday, dateStrInTz, fmtMl, formatNumber } from '@lifetrack/utils'
 import { isScheduled } from './streaks'
 import { addedCardioSteps, stepsForDay } from './fitness'
 import { countedMinutes, isStudying } from './learning'
@@ -70,7 +70,7 @@ export function dailyProgress({
       label: 'Water',
       done: Math.min(1, ml / settings.water_goal_ml),
       total: 1,
-      detail: `${ml}/${settings.water_goal_ml} ml`,
+      detail: `${formatNumber(ml)}/${fmtMl(settings.water_goal_ml)}`,
     })
   }
   if ((settings.steps_goal ?? 0) > 0) {
@@ -81,8 +81,8 @@ export function dailyProgress({
       label: 'Steps',
       done: Math.min(1, steps / settings.steps_goal),
       total: 1,
-      detail: `${steps}/${settings.steps_goal}`,
-      ...(fromCardio > 0 && { note: `Includes ~${fromCardio.toLocaleString('en-IN')} steps estimated from cardio` }),
+      detail: `${formatNumber(steps)}/${formatNumber(settings.steps_goal)}`,
+      ...(fromCardio > 0 && { note: `Includes ~${formatNumber(fromCardio)} steps estimated from cardio` }),
     })
   }
 

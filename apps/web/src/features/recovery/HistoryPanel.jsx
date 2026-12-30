@@ -18,7 +18,7 @@ export function HistoryPanel({ rows, tasks, ctx, onUndo, onRestore, busyId }) {
   }
   return (
     <Card>
-      <CardHeader className="flex-row items-center gap-2">
+      <CardHeader className="justify-start">
         <History className="h-4 w-4 text-muted-foreground" aria-hidden />
         <CardTitle className="text-sm">History</CardTitle>
       </CardHeader>

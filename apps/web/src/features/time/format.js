@@ -1,8 +1,10 @@
 import { dayWindow } from '@lifetrack/core/timeAudit'
-import { clockInTz, fmtDuration } from '@/lib/dates'
+import { clockInTz, fmtDuration, fmtTimeOfDay } from '@/lib/dates'
 
+/** The time of an instant in `tz`, as the person writes times. */
+export const timeOf = (instant, tz) => fmtTimeOfDay(clockInTz(instant, tz))
 /** The wall-clock time `minutes` after the start of a local day (right on a daylight-saving day too). */
-export const clockAt = (date, minutes, tz) => clockInTz(dayWindow(date, tz).from + minutes * 60_000, tz)
+export const clockAt = (date, minutes, tz) => timeOf(dayWindow(date, tz).from + minutes * 60_000, tz)
 
 /** The exact instants of an unlogged gap, for prefilling the entry form. (Rounded minutes would land a moment inside the entry beside it.) */
 export const segmentRange = (seg) => ({ start_at: new Date(seg.fromMs).toISOString(), end_at: new Date(seg.toMs).toISOString() })

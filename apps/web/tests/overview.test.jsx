@@ -59,7 +59,7 @@ describe('TodayStats', () => {
     expect(screen.getByText('1/3')).toBeInTheDocument()
     expect(screen.getByText('500 ml')).toBeInTheDocument()
     expect(screen.getByText('12,345')).toBeInTheDocument()
-    expect(screen.getByText('goal 2000')).toBeInTheDocument()
+    expect(screen.getByText('goal 2,000 ml')).toBeInTheDocument()
     expect(screen.getByText('₹123')).toBeInTheDocument()
     expect(screen.getByText('Planned')).toBeInTheDocument()
     expect(screen.getByText('last night')).toBeInTheDocument()

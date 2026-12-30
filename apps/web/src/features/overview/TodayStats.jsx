@@ -2,7 +2,7 @@ import { BookOpen, Briefcase, Check, Droplets, Dumbbell, Footprints, Moon, Walle
 import { StatCard } from '@/components/shared/StatCard'
 import { SparkBars, SparkDots } from '@/components/shared/chartParts'
 import { percentOfGoal } from '@/domain/health'
-import { fmtDuration } from '@/lib/dates'
+import { fmtDuration, fmtMl } from '@/lib/dates'
 import { LockedStat } from '@/features/security/ModuleUnlock'
 
 const spark = (values) => (values?.some((v) => v) ? <SparkBars values={values} highlight={values.length - 1} className="h-6" /> : null)
@@ -61,8 +61,8 @@ export function TodayStats({ h, settings, money, activeApplications, trends = {}
           icon={Droplets}
           module="health"
           label="Water"
-          value={`${water} ml`}
-          sub={settings.water_goal_ml ? `goal ${settings.water_goal_ml}` : undefined}
+          value={fmtMl(water)}
+          sub={settings.water_goal_ml ? `goal ${fmtMl(settings.water_goal_ml)}` : undefined}
           progress={percentOfGoal(water, settings.water_goal_ml)}
           to="/health"
         />

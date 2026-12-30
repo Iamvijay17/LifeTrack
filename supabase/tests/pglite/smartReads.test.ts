@@ -205,7 +205,7 @@ describe('the whole job on the real tables', () => {
       expect.stringMatching(/^src:interview:[0-9a-f-]{36}:60$/), `src:revision:${D}`, `src:tasks-overdue:${D}`, `src:tasks-today:${D}`, `src:workout:${D}`,
     ])
     const { rows } = await ctx.q(`select body from notifications where dedupe_key = $1`, [`src:health:water:${D}:11:00`])
-    expect(rows[0].body).toBe('500 of 3000 ml so far')
+    expect(rows[0].body).toBe('500 of 3,000 ml so far')
   })
   it('an open app is refused every one of them, also after it was read or dismissed', async () => {
     await ctx.asUser(A, (q) => q(`update notifications set read_at = now(), dismissed_at = now() where dedupe_key like 'src:tasks%'`))

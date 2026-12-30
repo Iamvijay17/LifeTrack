@@ -147,7 +147,7 @@ test.describe('notifications', () => {
     await expect(page.getByText(/can’t start and end/)).toBeHidden()
     await page.reload()
     await expect(page.getByRole('switch', { name: 'Quiet hours' })).toHaveAttribute('aria-checked', 'true')
-    await expect(page.getByLabel('Until')).toContainText('06:30')
+    await expect(page.getByLabel('Until')).toContainText('6:30 AM')
   })
 })
 
@@ -248,7 +248,7 @@ test.describe('browser notifications', () => {
     await page.getByRole('switch', { name: 'Quiet hours' }).click()
     await pickTime(page.getByLabel('From'), '00:00')
     await pickTime(page.getByLabel('Until'), '23:55') // quiet nearly all day, whenever this runs
-    await expect(page.getByLabel('Until')).toContainText('23:55')
+    await expect(page.getByLabel('Until')).toContainText('11:55 PM')
 
     await pastReminder(page, 'Quiet one')
     await pastReminder(page, 'Break through', { priority: 'urgent' })

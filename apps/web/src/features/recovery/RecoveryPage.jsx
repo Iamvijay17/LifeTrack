@@ -33,7 +33,7 @@ const toChange = (s, placement, manual) => ({
 
 function Stat({ icon: Icon, label, value, tone }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-xl border border-border/70 bg-card/50 px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-3.5 sm:py-3">
+    <div className="flex flex-col items-start gap-2 rounded-xl border border-border/70 bg-card/50 px-2.5 py-2.5 sm:flex-row sm:items-center sm:gap-3 sm:px-3.5 sm:py-3">
       <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${tone ?? 'bg-mod/15 text-mod-text'}`}>
         <Icon className="h-4 w-4" aria-hidden />
       </span>
@@ -41,7 +41,7 @@ function Stat({ icon: Icon, label, value, tone }) {
         <p className="text-xl font-semibold leading-none tracking-tight tabular-nums">
           <AnimatedValue value={value} />
         </p>
-        <p className="mt-1 truncate text-xs text-muted-foreground">{label}</p>
+        <p className="mt-1 text-xs leading-tight text-muted-foreground">{label}</p>
       </div>
     </div>
   )

@@ -3,7 +3,7 @@ import { StatCard } from '@/components/shared/StatCard'
 import { Card } from '@/components/ui/card'
 import { AnimatedValue, ProgressRing, ease, m } from '@/components/motion/primitives'
 import { percentOfGoal } from '@/domain/health'
-import { fmtDuration } from '@/lib/dates'
+import { fmtDuration, fmtMl } from '@/lib/dates'
 import { plural } from '@/lib/format'
 
 // Fixed spots rather than random ones, so the sky is the same every time and never reflows.
@@ -117,9 +117,9 @@ function WaterCard({ water, goal }) {
           </span>
         </div>
         <div className="lt-stat-value mt-1.5 text-[1.625rem] leading-tight">
-          <AnimatedValue value={`${water} ml`} />
+          <AnimatedValue value={fmtMl(water)} />
         </div>
-        {goal ? <div className="mt-0.5 text-xs text-muted-foreground">{`goal ${goal} ml`}</div> : null}
+        {goal ? <div className="mt-0.5 text-xs text-muted-foreground">{`goal ${fmtMl(goal)}`}</div> : null}
       </div>
     </Card>
   )

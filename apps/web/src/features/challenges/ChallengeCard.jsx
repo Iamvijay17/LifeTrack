@@ -9,7 +9,10 @@ import { PaceBadge, ProgressRing, ProgressTimeline, STATUS_LABEL } from './visua
 
 /** Words for where a challenge is in time. */
 function timeText(c, p) {
-  if (p.phase === 'upcoming') return `Starts in ${diffDays(c.start_date, p.today ?? c.start_date)} days`
+  if (p.phase === 'upcoming') {
+    const days = diffDays(c.start_date, p.today ?? c.start_date)
+    return days === 1 ? 'Starts tomorrow' : `Starts in ${days} days`
+  }
   if (p.phase === 'ended') return 'Ended: finishing up'
   return p.daysLeft === 0 ? 'Last day' : `${p.daysLeft} day${p.daysLeft === 1 ? '' : 's'} left`
 }

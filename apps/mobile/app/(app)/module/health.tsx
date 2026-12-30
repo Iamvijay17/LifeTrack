@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocalSearchParams } from 'expo-router'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, fmtDuration, sleepMinutes } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, sleepMinutes } from '@lifetrack/utils'
 import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
@@ -141,7 +141,7 @@ export default function Health() {
             goalHours={sleepGoal / 60}
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-            <StatTile label="Water today" value={`${h.todayLog?.water_ml ?? 0} ml`} sub={settings.water_goal_ml ? `goal ${settings.water_goal_ml} ml` : undefined} progress={settings.water_goal_ml ? ((h.todayLog?.water_ml ?? 0) / settings.water_goal_ml) * 100 : null} />
+            <StatTile label="Water today" value={fmtMl(h.todayLog?.water_ml)} sub={settings.water_goal_ml ? `goal ${fmtMl(settings.water_goal_ml)}` : undefined} progress={settings.water_goal_ml ? ((h.todayLog?.water_ml ?? 0) / settings.water_goal_ml) * 100 : null} />
             <StatTile label="Steps today" value={stepsToday.toLocaleString('en-IN')} sub={settings.steps_goal ? `goal ${settings.steps_goal.toLocaleString('en-IN')}${cardio > 0 ? ` · incl. ~${cardio.toLocaleString('en-IN')} cardio` : ''}` : undefined} progress={settings.steps_goal ? (stepsToday / settings.steps_goal) * 100 : null} />
             <StatTile label="Latest weight" value={h.latestWeight != null ? `${h.latestWeight} kg` : '—'} sub={h.weightChange != null ? `${signedKg(h.weightChange)} since first log` : undefined} />
           </View>
@@ -180,8 +180,8 @@ export default function Health() {
             facts={[
               ['Goal', fmtDuration(sleepGoal)],
               ['Met goal', consistency.nightsLogged ? `${consistency.nightsMetGoal} of ${consistency.nightsLogged}` : null],
-              ['Usual bedtime', consistency.avgBedtime],
-              ['Usual wake-up', consistency.avgWake],
+              ['Usual bedtime', fmtTimeOfDay(consistency.avgBedtime)],
+              ['Usual wake-up', fmtTimeOfDay(consistency.avgWake)],
               ['Regularity', consistency.label],
               ['Consistency score', consistency.score != null ? `${consistency.score} / 100` : null],
               ['Avg energy', energy != null ? `${energy} / 5` : null],

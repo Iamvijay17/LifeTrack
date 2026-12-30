@@ -117,11 +117,15 @@ export function FiltersMenu({ filters }) {
   )
 }
 
-/** The calendar's controls: where you are (Today, back, forward, jump to a date), which view, search, filters and settings. */
+/**
+ * The calendar's controls: where you are (Today, back, forward, jump to a date), which view, search, filters and settings. Two rows on a wide screen
+ * (`basis-full` is the break between them), three on a phone, where New sits beside the views. `shown` is the title as it fits the screen.
+ */
 export function Toolbar({
   view,
   date,
   title,
+  shown,
   today,
   query,
   searchRef,
@@ -141,101 +145,101 @@ export function Toolbar({
 }) {
   const searchId = useId()
   return (
-    <div className="space-y-2.5 border-b border-border p-2.5 md:p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onToday}
-            disabled={date === today && view !== 'agenda'}
-            data-testid="today-button"
-            aria-keyshortcuts="t"
-          >
-            Today
-          </Button>
-          {!hideNav && (
-            <>
-              <Button variant="ghost" size="icon-sm" aria-label="Previous" onClick={() => onStep(-1)} data-testid="prev">
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="icon-sm" aria-label="Next" onClick={() => onStep(1)} data-testid="next">
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </>
-          )}
-        </div>
-        <div className="min-w-0 flex-1 basis-32 md:flex-none">
-          <DatePicker
-            id="cal-jump"
-            value={date}
-            display={title}
-            clearable={false}
-            onChange={(e) => e.target.value && onJump(e.target.value)}
-            aria-label={`${title}. Jump to a date`}
-            className="h-10 w-full min-w-[9rem] border-transparent bg-transparent text-[15px] font-semibold hover:bg-muted md:h-9 md:w-auto md:max-w-[22rem]"
-          />
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <Button size="sm" onClick={() => onCreate()} aria-keyshortcuts="n" aria-label="New event">
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">New</span>
-          </Button>
-        </div>
+    <div className="flex flex-wrap items-center gap-2 border-b border-border p-2.5 md:gap-y-[5px] md:p-3">
+      <div className="flex items-center gap-1">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onToday}
+          disabled={date === today && view !== 'agenda'}
+          data-testid="today-button"
+          aria-keyshortcuts="t"
+        >
+          Today
+        </Button>
+        {!hideNav && (
+          <>
+            <Button variant="ghost" size="icon-sm" aria-label="Previous" onClick={() => onStep(-1)} data-testid="prev">
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Next" onClick={() => onStep(1)} data-testid="next">
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </>
+        )}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Segmented value={view} onChange={onView} options={VIEWS.map((v) => ({ value: v.value, label: v.label }))} className="order-1" />
-        <div className="relative order-3 min-w-0 flex-1 basis-40 md:order-2 md:max-w-xs">
-          <label htmlFor={searchId} className="sr-only">
-            Search events and tasks
-          </label>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <input
-            id={searchId}
-            ref={searchRef}
-            type="search"
-            value={query}
-            onChange={(e) => onQuery(e.target.value)}
-            placeholder="Search events and tasks"
-            aria-keyshortcuts="/"
-            className="lt-field h-10 w-full pl-8 pr-8 md:h-9"
-            data-testid="search"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => onQuery('')}
-              className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-        <div className="order-2 ml-auto flex items-center gap-1.5 md:order-3">
-          <FiltersMenu filters={filters} />
-          <Button
-            variant={trayOpen ? 'secondary' : 'outline'}
-            size="sm"
-            aria-pressed={trayOpen}
-            onClick={onToggleTray}
-            data-testid="tray-toggle"
+      <div className="min-w-0 flex-1 basis-32 md:flex-none">
+        <DatePicker
+          id="cal-jump"
+          value={date}
+          display={shown}
+          clearable={false}
+          onChange={(e) => e.target.value && onJump(e.target.value)}
+          aria-label={`${title}. Jump to a date`}
+          className="h-10 w-full border-transparent bg-transparent text-[15px] font-semibold hover:bg-muted md:h-9 md:w-auto md:min-w-[9rem] md:max-w-[22rem]"
+        />
+      </div>
+      <Button size="sm" className="order-2 ml-auto md:order-none" onClick={() => onCreate()} aria-keyshortcuts="n" aria-label="New event">
+        <Plus className="h-4 w-4" />
+        <span className="hidden sm:inline">New</span>
+      </Button>
+      <div aria-hidden className="hidden basis-full md:block" />
+      <Segmented
+        value={view}
+        onChange={onView}
+        options={VIEWS.map((v) => ({ value: v.value, label: v.label }))}
+        className="order-1 md:order-none"
+      />
+      <div className="relative order-4 min-w-0 flex-1 basis-40 md:order-none md:max-w-xs">
+        <label htmlFor={searchId} className="sr-only">
+          Search events and tasks
+        </label>
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <input
+          id={searchId}
+          ref={searchRef}
+          type="search"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+          placeholder="Search events and tasks"
+          aria-keyshortcuts="/"
+          className="lt-field h-10 w-full pl-8 pr-8 md:h-9"
+          data-testid="search"
+        />
+        {query && (
+          <button
+            type="button"
+            aria-label="Clear search"
+            onClick={() => onQuery('')}
+            className="absolute right-1.5 top-1/2 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
           >
-            <Inbox className="h-4 w-4" />
-            <span className="hidden xl:inline">Unscheduled</span>
-            {trayCount > 0 && (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1 text-[11px] font-semibold tabular-nums">
-                {trayCount}
-              </span>
-            )}
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Calendar settings" onClick={onSettings} data-testid="settings-button">
-            <Settings2 className="h-4 w-4" />
-          </Button>
-          <Button variant="ghost" size="icon-sm" className="hidden md:inline-flex" aria-label="Keyboard shortcuts" onClick={onShortcuts}>
-            <Keyboard className="h-4 w-4" />
-          </Button>
-        </div>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+      <div className="order-3 flex items-center gap-1.5 md:order-none md:ml-auto">
+        <FiltersMenu filters={filters} />
+        <Button
+          variant={trayOpen ? 'secondary' : 'outline'}
+          size="sm"
+          aria-pressed={trayOpen}
+          onClick={onToggleTray}
+          data-testid="tray-toggle"
+        >
+          <Inbox className="h-4 w-4" />
+          <span className="hidden xl:inline">Unscheduled</span>
+          {trayCount > 0 && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1 text-[11px] font-semibold tabular-nums">
+              {trayCount}
+            </span>
+          )}
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Calendar settings" onClick={onSettings} data-testid="settings-button">
+          <Settings2 className="h-4 w-4" />
+        </Button>
+        <Button variant="ghost" size="icon-sm" className="hidden md:inline-flex" aria-label="Keyboard shortcuts" onClick={onShortcuts}>
+          <Keyboard className="h-4 w-4" />
+        </Button>
       </div>
     </div>
   )

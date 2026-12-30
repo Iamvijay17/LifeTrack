@@ -1,3 +1,12 @@
+/** The time zone this device is set to, or undefined when it does not say. */
+export const deviceZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone
+  } catch {
+    return undefined
+  }
+}
+
 /** A readable name for a browser / device from its user-agent string, e.g. "Chrome on macOS". Best effort; never throws. */
 export function describeDevice(ua = '') {
   const s = String(ua)

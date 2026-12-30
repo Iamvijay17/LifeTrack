@@ -49,7 +49,7 @@ export function WeeklyPlan({ weekDays, today, plan, routines, workouts, complete
                   ))}
                 </Select>
               </div>
-              <div className="w-14 shrink-0 text-right sm:w-20">
+              <div className="shrink-0 text-right empty:hidden sm:w-20 sm:empty:block">
                 {done ? <Badge tone="success">Done</Badge> : off ? <Badge>{off.status === 'rest' ? 'Rest' : 'Skipped'}</Badge> : null}
               </div>
             </div>

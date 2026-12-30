@@ -39,7 +39,7 @@ export function SettingsDialog({ open, onOpenChange, prefs, update }) {
   const [save, pending] = useAction(
     async (values) => {
       await update({
-        time_format: values.time_format,
+        ...(values.time_format !== prefs.time_format && { time_format: values.time_format }),
         week_starts_on: values.week_starts_on,
         default_view: values.default_view || null,
         default_duration: values.default_duration,
@@ -65,7 +65,7 @@ export function SettingsDialog({ open, onOpenChange, prefs, update }) {
       submitLabel="Save settings"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Time format">
+        <Field label="Time format" hint="Also used by the rest of LifeTrack.">
           <Select {...register('time_format')}>
             <option value="12h">12-hour (9:30 AM)</option>
             <option value="24h">24-hour (09:30)</option>

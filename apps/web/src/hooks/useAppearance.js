@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
+import { clockOf } from '@lifetrack/core/clock'
 import { mergeJson } from '@lifetrack/core/offlineSync'
 import { applyAppearance, normalizeAppearance, readStoredAppearance } from '@/lib/appearance'
 import { getUserId } from '@/services/session'
@@ -91,6 +92,8 @@ export function useAppearanceSync() {
   const current = useAppearance()
   const theme = useResolvedTheme()
   const remote = settings.appearance_prefs
+  // The calendar used to have a clock of its own. A 24-hour one chosen there is the whole app's until one is chosen in Appearance.
+  const clock = clockOf(settings)
 
   useEffect(() => {
     applyAppearance(current, theme === 'dark')
@@ -98,29 +101,24 @@ export function useAppearanceSync() {
 
   useEffect(() => {
     if (!row) return
-    const json = JSON.stringify(remote ?? {})
+    const json = JSON.stringify([remote ?? {}, clock])
     if (json === lastRemote) return
-    const empty = !remote || Object.keys(remote).length === 0
     if (lastRemote === null && left && left.user !== getUserId()) base = prefs // what was left unsent is somebody else's
     lastRemote = json
-    if (empty) {
-      // A first sign-in on this account: a look chosen on this device before now is kept and sent up.
-      if (!same(prefs, normalizeAppearance({}))) {
-        base = normalizeAppearance({})
-        sendSoon(0)
-      }
-      return
-    }
+    // A first sign-in on this account: a look chosen on this device before now is kept and sent up.
+    const first = !remote || Object.keys(remote).length === 0
+    if (first) base = normalizeAppearance({})
     // A change made here that the account does not have yet stays; everything else follows the account.
-    const account = normalizeAppearance(remote)
+    const account = normalizeAppearance(clock === '24h' ? { ...remote, time_format: clock } : remote)
     const next = normalizeAppearance(mergeJson(base, prefs, account).value)
     base = account
     known = account
     if (!same(next, prefs)) {
       prefs = next
+      applyAppearance(prefs, dark()) // before the pages are drawn again: the date and time format is read while they are
       emit()
     }
     if (same(next, account)) keepNote(null)
-    else sendSoon(500)
-  }, [row, remote])
+    else sendSoon(first ? 0 : 500)
+  }, [row, remote, clock])
 }

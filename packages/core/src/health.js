@@ -1,5 +1,5 @@
 // Sleep & health presentation logic shared by web and mobile.
-import { addDays, compareText, eachDay, fmtDay, fmtDuration, formatNumber, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch } from '@lifetrack/utils'
+import { addDays, compareText, eachDay, fmtDay, fmtDuration, fmtMl, formatNumber, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch } from '@lifetrack/utils'
 import { sleepMinutes } from './sleep'
 
 export const WATER_PRESETS = [150, 250, 500, 1000]
@@ -58,7 +58,7 @@ export function healthSummary(logs, today) {
 export const signedKg = (n) => `${n > 0 ? '+' : ''}${n.toFixed(1)} kg`
 /** One-line summary of a day's log for the history list. */
 export const historyLine = (h) =>
-  [h.sleep_minutes != null && `Sleep ${fmtDuration(h.sleep_minutes)}`, h.water_ml > 0 && `Water ${h.water_ml} ml`, h.steps > 0 && `${formatNumber(h.steps)} steps`, h.energy_level && `Energy ${h.energy_level}/5`, h.weight_kg != null && `${h.weight_kg} kg`].filter(Boolean).join('  ·  ')
+  [h.sleep_minutes != null && `Sleep ${fmtDuration(h.sleep_minutes)}`, h.water_ml > 0 && `Water ${fmtMl(h.water_ml)}`, h.steps > 0 && `${formatNumber(h.steps)} steps`, h.energy_level && `Energy ${h.energy_level}/5`, h.weight_kg != null && `${h.weight_kg} kg`].filter(Boolean).join('  ·  ')
 
 // ---- the web's daily form <-> record (the phone's is in @lifetrack/schemas)
 /** A stored health log (or null for a day with none) -> the daily-log form's text values. */

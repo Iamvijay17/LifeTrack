@@ -12,7 +12,7 @@ import { saveTimeEntry } from '@/services/timeAuditApi'
 import { AppError } from '@/services/errors'
 import { toast } from 'sonner'
 import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
-import { columnsOf, fieldValue, mins } from './format'
+import { columnsOf, fieldValue, mins, timeOf } from './format'
 
 const schema = z.object({
   date: requiredDay(),
@@ -153,7 +153,7 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
           </p>
           {clash.fit ? (
             <Button size="sm" variant="outline" loading={pending} onClick={() => save(clash.values, true)}>
-              Shorten to the free time ({clockInTz(Date.parse(clash.fit.start_at), tz)}–{clockInTz(Date.parse(clash.fit.end_at), tz)},{' '}
+              Shorten to the free time ({timeOf(clash.fit.start_at, tz)}–{timeOf(clash.fit.end_at, tz)},{' '}
               {mins((Date.parse(clash.fit.end_at) - Date.parse(clash.fit.start_at)) / 60_000)})
             </Button>
           ) : (

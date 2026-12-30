@@ -7,6 +7,22 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Changed (web and phone: one clock, one way to write amounts)
+- **Times look the same everywhere.** Half of LifeTrack wrote "7:00 PM" and the other half "19:00": some pages, the time pickers, the phone's home screen widget, bedtimes and
+  notifications did not follow your setting. Now all of them do. It is 12-hour unless you choose the 24-hour clock, and the calendar's own setting is the same one.
+- Amounts have separators everywhere ("2,400 of 3,000 ml"), and sleep, study and focus are always hours and minutes ("7h 30m", before also "7.5 h").
+- One of something is written as one: "1 problem", no longer "1 problems".
+- **A habit streak says what it counts and whose it is**: "3 weeks · Run". Before it was a bare number over "days / weeks", and 11 days counted for more than 3 weeks.
+- Dates inside sentences are written like the others ("5 Nov 2026", no longer "2026-11-05").
+
+### Fixed (web: small faults, found by looking at every page on a phone and a laptop)
+- **Calendar on a phone**: the day is no longer cut off ("Thursday, 31 D…"), and the button for a new event is beside the views instead of on a line of its own.
+- **Insights on a phone**: the comparison table fits the screen instead of having to be pushed sideways, and titles are no longer squeezed by the buttons beside them.
+- Charts leave out the dates that do not fit evenly (Mon, Wed, Fri), not wherever there was room. Mood and energy charts show every step from 1 to 5.
+- Settings has buttons at the top that go to each part, on a phone and a tablet. In Navigation the names of the pages are written out.
+- Life Map: long titles stay inside their box.
+- Smart Recovery no longer writes a date twice, and its labels are not cut off. Data Export has the same space between all cards.
+
 ### Fixed (web: a new version threw away what you were typing)
 - **An update no longer loads the page again under your hands.** After a release, LifeTrack reloaded itself some seconds after you opened it, and a half-written note was gone.
   Now it waits until the tab is out of sight or has not been touched for a minute, and never while a form is open, something is typed in or a change is not saved yet.

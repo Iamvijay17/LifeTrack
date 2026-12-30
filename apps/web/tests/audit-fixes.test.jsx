@@ -309,7 +309,7 @@ describe('UpcomingCard', () => {
       </MemoryRouter>,
     )
     expect(screen.getByRole('link', { name: /2 overdue tasks/ })).toHaveAttribute('href', '/planner')
-    expect(screen.getByRole('link', { name: /Acme · HR.*Tomorrow, 15:00/ })).toHaveAttribute('href', '/jobs?app=a1')
+    expect(screen.getByRole('link', { name: /Acme · HR.*Tomorrow, 3:00 PM/ })).toHaveAttribute('href', '/jobs?app=a1')
     expect(screen.getByText('and 2 more')).toBeInTheDocument()
   })
   it('says when nothing is due', () => {

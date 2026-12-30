@@ -2,7 +2,7 @@ import { GraduationCap } from 'lucide-react'
 import { Badge, Progress } from '@/components/ui/misc'
 import { Card, CardContent, CardHeader, CardLink, CardTitle } from '@/components/ui/card'
 import { fmtDuration } from '@/lib/dates'
-import { Fact, FactGrid, Subhead, WidgetEmpty, hoursText } from './parts'
+import { Fact, FactGrid, Subhead, WidgetEmpty } from './parts'
 
 /** Career & learning. `snap` is learningSnapshot(). */
 export function LearningCard({ snap, className }) {
@@ -23,7 +23,7 @@ export function LearningCard({ snap, className }) {
         ) : (
           <>
             <FactGrid>
-              <Fact label="Total learning" value={hoursText(snap.totalMinutes)} sub="all time" />
+              <Fact label="Total learning" value={fmtDuration(snap.totalMinutes)} sub="all time" />
               <Fact label="This week" value={fmtDuration(snap.weekMinutes)} />
               <Fact label="Goals in progress" value={snap.courses.length} className="col-span-2 [@container(min-width:28rem)]:col-span-1" />
             </FactGrid>

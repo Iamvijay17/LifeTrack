@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { compareNames, fmtDay, formatMoney, monthStart, paiseToInput } from '@lifetrack/utils'
+import { compareNames, fmtDay, formatMoney, monthStart, paiseToInput, plural } from '@lifetrack/utils'
 import { chartPalette } from '@lifetrack/design-tokens'
 import { isBill } from '@lifetrack/core/bills'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
@@ -156,7 +156,7 @@ export default function Finance() {
           <Hero>
             <Txt variant="small" muted>Expenses</Txt>
             <AnimatedNumber value={money(sum.expense)} style={{ color: colors.foreground, fontSize: 34, fontWeight: '700', letterSpacing: -1 }} />
-            <Txt variant="small" muted>{filtered.filter((t) => t.type === 'expense').length} transactions{expenseChange?.percent != null && resolved.previous ? ` · ${expenseChange.diff > 0 ? '▲' : '▼'} ${Math.abs(expenseChange.percent)}% vs ${fmtDay(resolved.previous.from, 'd MMM')} – ${fmtDay(resolved.previous.to, 'd MMM')}` : ''}</Txt>
+            <Txt variant="small" muted>{plural(filtered.filter((t) => t.type === 'expense').length, 'transaction')}{expenseChange?.percent != null && resolved.previous ? ` · ${expenseChange.diff > 0 ? '▲' : '▼'} ${Math.abs(expenseChange.percent)}% vs ${fmtDay(resolved.previous.from, 'd MMM')} – ${fmtDay(resolved.previous.to, 'd MMM')}` : ''}</Txt>
             <View style={{ flexDirection: 'row', gap: 16, marginTop: 12 }}>
               <View style={{ flex: 1 }}>
                 <Txt variant="small" muted>Income</Txt>
@@ -247,7 +247,7 @@ export default function Finance() {
 
           <Card>
             <Txt variant="heading">Transactions</Txt>
-            <Txt variant="small" muted>{filtered.length === periodTx.length ? `${periodTx.length} transactions` : `${filtered.length} of ${periodTx.length} transactions`}</Txt>
+            <Txt variant="small" muted>{filtered.length === periodTx.length ? plural(periodTx.length, 'transaction') : `${filtered.length} of ${plural(periodTx.length, 'transaction')}`}</Txt>
             {periodTx.length === 0 ? <EmptyState title="No transactions for these dates" description="Log expenses as they happen — it takes a few seconds." action={{ label: 'Add a transaction', onPress: () => setTxForm({ open: true, txn: null, type: 'expense' }) }} />
               : filtered.length === 0 ? <Txt muted style={{ textAlign: 'center' }}>No transactions match these filters.</Txt>
               : (<>

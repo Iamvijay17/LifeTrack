@@ -13,19 +13,12 @@ import { useSettings } from '@/hooks/useSettings'
 import { applyTheme } from '@/hooks/useTheme'
 import { ACCENTS } from '@/lib/appearance'
 import { TIMEZONES } from '@/lib/dates'
+import { deviceZone } from '@/lib/device'
 import { parseMoney } from '@/lib/money'
 import { MAX_FAVOURITES, MODULE_CHOICES, STEPS, answeredSteps, normalizeAnswers, planApply, progressOf } from '@/lib/onboarding'
 import { cn } from '@/lib/utils'
 import { auth } from '@/services/auth'
 import { startTour } from '@/features/tour/start'
-
-const deviceZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone
-  } catch {
-    return undefined
-  }
-}
 
 function Pick({ on, onClick, title, hint, disabled }) {
   return (

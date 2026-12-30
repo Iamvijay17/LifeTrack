@@ -3,7 +3,7 @@
 // it asks, which days) on the web or the phone; it is saved with the account (`user_settings.habit_prefs.quick_logs`), so both show the same list.
 // This file holds the shared rules and nothing else: defaults, validation, editing, the amounts to offer, when the next reminders fire, what a tap
 // means and what it writes. Pure, so the web editor and the phone's scheduler run the same code.
-import { addDays, compareText, dateStrInTz, formatNumber, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, fmtMl, fmtTimeOfDay, weekday, zonedToMs } from '@lifetrack/utils'
 import { categoryEnabled, inQuietHours, notificationSettings } from './notifications'
 
 // ------------------------------------------------------------------- types
@@ -46,7 +46,7 @@ export function valueOk(type, v) {
 }
 /** The text on a button, and in the confirmation. */
 export function valueLabel(type, v) {
-  if (type === 'water') return `+${v} ml`
+  if (type === 'water') return `+${fmtMl(v)}`
   if (type === 'mood') return `${MOOD_WORDS[v] ?? 'Mood'} (${v})`
   if (type === 'sleep') return `${v} h`
   return String(v)
@@ -182,10 +182,10 @@ export const changeType = (item, type) => (item.type === type ? item : { ...defa
 /** Replace the item with this id (or add it when it is new), keeping the order. */
 export const upsertItem = (items, item) => (items.some((i) => i.id === item.id) ? items.map((i) => (i.id === item.id ? item : i)) : [...items, item].slice(0, MAX_ITEMS))
 export const removeItem = (items, id) => items.filter((i) => i.id !== id)
-/** One line for the list: "Every 60 min, 09:00 to 21:00 · +250 ml, +500 ml". */
+/** One line for the list: "Every 60 min, 9:00 AM to 9:00 PM · +250 ml, +500 ml". */
 export function summary(item) {
   const s = item.schedule
-  const when = s.mode === 'times' ? s.times.join(', ') : `Every ${s.every} min, ${s.from} to ${s.to}`
+  const when = s.mode === 'times' ? s.times.map(fmtTimeOfDay).join(', ') : `Every ${s.every} min, ${fmtTimeOfDay(s.from)} to ${fmtTimeOfDay(s.to)}`
   const days = item.days.length === 7 ? '' : ` · ${item.days.map((d) => WEEKDAY_LABELS[d]).join(' ')}`
   const buttons = item.type === 'water' && item.auto ? 'your usual amounts' : item.values.map((v) => valueLabel(item.type, v)).join(', ')
   return `${when}${days} · ${buttons}`
@@ -302,7 +302,6 @@ export const quickActions = (type, values, skip = true) => [
   ...values.map((v) => ({ identifier: actionId(type, v), buttonTitle: valueLabel(type, v), options: { opensAppToForeground: false } })),
   ...(skip ? [{ identifier: SKIP_ACTION, buttonTitle: 'Skip', options: { opensAppToForeground: false } }] : []),
 ]
-export const fmtMl = (ml) => `${formatNumber(Math.round(ml))} ml`
 
 /** What the reminder says. It is written ahead of time, so it carries no running total (that would be out of date by the time it shows). */
 export function notificationContent(item, { values, goalMl = 0 }) {

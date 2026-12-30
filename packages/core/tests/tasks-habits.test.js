@@ -51,9 +51,17 @@ describe('habit stats', () => {
     const s = habitSummary(stats, TODAY)
     expect(s.total).toBe(1)
     expect(s.doneToday).toBe(1)
-    expect(s.bestCurrent).toBe(3)
+    expect(s.bestCurrent).toMatchObject({ count: 3, text: '3 days', habit: stats[0].habit })
     expect(habitSummary(stats, '2026-11-02').avg30).toBeGreaterThan(0)
     expect(habitSummary([], TODAY).avg30).toBeNull()
+  })
+  it('names the longest streak with its unit, by the time it covers', () => {
+    const of = (name, current, longest, unit) => ({ habit: { name, archived_at: null }, logs: [], current, longest, unit, rate30: null })
+    const s = habitSummary([of('Read', 11, 20, 'd'), of('Run', 3, 2, 'wk')], TODAY)
+    expect([s.bestCurrent.text, s.bestCurrent.habit.name]).toEqual(['3 weeks', 'Run']) // 21 days
+    expect([s.longest.text, s.longest.habit.name]).toEqual(['20 days', 'Read'])
+    expect(habitSummary([of('Read', 1, 1, 'd')], TODAY).longest.text).toBe('1 day')
+    expect(habitSummary([of('Read', 0, 0, 'd')], TODAY).bestCurrent).toMatchObject({ count: 0, text: '0 days', habit: null })
   })
   it('builds heatmap levels (done days 4, missed scheduled days 0, unscheduled absent)', () => {
     const { levels, titles } = habitHeatmap(habitSummary(stats, TODAY).active, 'all', TODAY)

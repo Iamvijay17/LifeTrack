@@ -44,7 +44,8 @@ Nothing is duplicated: a task made in the calendar is a Planner task, and comple
 - `calendar_event_exceptions`: one row per changed or cancelled occurrence, **unique `(event_id, occurrence_date)`**. `occurrence_date` is the local date the series
   generated, so it never changes when the occurrence is moved. Null columns inherit from the series.
 - `user_settings.calendar_prefs` (JSON: `time_format`, `default_view`, `default_duration`, `default_alert`, `show_weekends`, `browser_notifications`).
-  The week start is the app-wide `week_starts_on`. `notifications.kind` gains `event`.
+  The week start is the app-wide `week_starts_on`, and so is the clock: the calendar's settings show and change `appearance_prefs.time_format`. The `time_format` here is only read
+  when nothing was chosen there (`clockOf` in `packages/core/src/clock.js`). `notifications.kind` gains `event`.
 - RLS `owner_all`, Realtime, `set_updated_at` and indexes follow the other tables.
 
 **Timezones and daylight saving.** Items are stored as instants plus the zone they were planned in, and recurrence runs on the *wall clock* in that zone, so a 09:00
@@ -104,8 +105,8 @@ table is loaded and expanded on the device (paged 1000 rows at a time, fine for 
 day, and everything on the chosen day under it. There is no hour grid: a day list reads better on a narrow screen, and dragging is a poor fit for one hand.
 
 - **Same rules as web.** Items, repeat rules, the three scopes (**this**, **this and following**, **all**), validation and saving are the shared code above. New events and
-  tasks have the same fields, including alerts, colour, category, priority, location, notes and the linked record. Default length, default alert and 12/24-hour format come
-  from the web's Calendar settings.
+  tasks have the same fields, including alerts, colour, category, priority, location, notes and the linked record. Default length and default alert come from the web's
+  Calendar settings, the 12 or 24-hour clock from Settings.
 - **What is listed**: tasks with a date, events, interviews, reminders, goals, milestones, follow-ups, bills and revisions. Challenge days are web only (no phone screen).
   Tasks and events are edited here; the rest open their own screen.
 - **Home**: today's events are in the Today list and the next ones in Upcoming. They are not work to finish, so they are never in "n of m done", progress or the score.

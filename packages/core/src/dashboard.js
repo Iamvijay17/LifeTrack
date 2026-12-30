@@ -1,5 +1,5 @@
 // Everything the Dashboard shows, computed from raw table rows. Shared by web and mobile so both render identical numbers.
-import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
+import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, weekday, plural } from '@lifetrack/utils'
 import { habitStats } from './habits'
 import { activeDates, dailyProgress } from './progress'
 import { addedCardioSteps, gymStatus, planValue, stepsForDay } from './fitness'
@@ -160,7 +160,7 @@ export function recentActivity(
   for (const t of tasks) if (t.status === 'done' && t.completed_at) pass(t.completed_at, 'task', () => `Completed “${t.title}”`)
   for (const s of sessions)
     if (s.status === 'completed' && s.ended_at)
-      pass(s.ended_at, 'study', () => `Studied ${fmtDuration(s.duration_seconds / 60)}${s.problems_solved ? ` · ${s.problems_solved} problems` : ''}`)
+      pass(s.ended_at, 'study', () => `Studied ${fmtDuration(s.duration_seconds / 60)}${s.problems_solved ? ` · ${plural(s.problems_solved, 'problem')}` : ''}`)
   for (const x of workouts) if (x.status === 'completed') pass(x.created_at, 'workout', () => `Workout: ${x.name}`)
   for (const t of transactions)
     pass(

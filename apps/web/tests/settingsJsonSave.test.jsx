@@ -265,6 +265,19 @@ describe('look and onboarding progress', () => {
     r.unmount()
     await r.sy.stop()
   })
+  it('look: a 24-hour clock chosen in the calendar, when it had one of its own, is the clock of the whole app', async () => {
+    write({ calendar_prefs: { time_format: '24h' }, appearance_prefs: {}, onboarding_state: { status: 'done', at: 1 } })
+    const p = await load()
+    const { fmtTimeOfDay } = await import('@/lib/dates')
+    await p.settle()
+    expect([p.now.look.time_format, fmtTimeOfDay('19:00')]).toEqual(['24h', '19:00'])
+    expect(net.row.appearance_prefs).toEqual({}) // nothing is written for it
+    p.act(() => p.a.setAppearance({ time_format: '12h' }))
+    await p.settle()
+    expect([p.now.look.time_format, fmtTimeOfDay('19:00'), net.row.appearance_prefs.time_format]).toEqual(['12h', '7:00 PM', '12h'])
+    p.unmount()
+    await p.sy.stop()
+  })
   it('onboarding: a tour finished on another device stays finished', async () => {
     write({ appearance_prefs: { accent: 'violet' }, onboarding_state: { status: 'done', at: 1, tours: {} } })
     const p = await load()

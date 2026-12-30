@@ -8,14 +8,26 @@ export const pct = (n: number, d: number): number => (d ? Math.round((n / d) * 1
 /** "1 session" / "3 sessions". */
 export const plural = (n: number, s: string, p: string = s + 's'): string => `${n} ${n === 1 ? s : p}`
 
+/** A whole number in Indian groups, "12,34,567": what Intl writes for it, without the call to the phone's system (a year of days needs thousands of them). */
+function groupWhole(n: number): string {
+  const digits = String(Math.abs(n))
+  let out = digits.slice(-3)
+  for (let rest = digits.slice(0, -3); rest; rest = rest.slice(0, -2)) out = `${rest.slice(-2)},${out}`
+  return n < 0 ? `-${out}` : out
+}
+
 const numberFormatters = new Map<string, Intl.NumberFormat>()
 /** `n.toLocaleString(locale, options)`, with one formatter for each way of writing a number. toLocaleString makes a new one every time, and that is slow on the phone. */
-export function formatNumber(n: number, options: Intl.NumberFormatOptions = {}, locale = 'en-IN'): string {
-  const key = locale + JSON.stringify(options)
+export function formatNumber(n: number, options?: Intl.NumberFormatOptions, locale = 'en-IN'): string {
+  if (!options && locale === 'en-IN' && Number.isSafeInteger(n)) return groupWhole(n)
+  const key = locale + JSON.stringify(options ?? {})
   let f = numberFormatters.get(key)
   if (!f) numberFormatters.set(key, (f = new Intl.NumberFormat(locale, options)))
   return f.format(n)
 }
+
+/** Millilitres the way every screen writes them: "2,400 ml". Nothing recorded is "0 ml". */
+export const fmtMl = (ml: number | null | undefined): string => `${formatNumber(Math.round(Number(ml) || 0))} ml`
 
 // ---- Count-up numbers: shared by the web and native animated values, so both count the same way and land on exactly the same text.
 export type CountPart = string | { value: number; decimals: number; grouped: boolean; fixed: boolean; raw: string }
