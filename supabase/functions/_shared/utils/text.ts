@@ -8,6 +8,15 @@ export const pct = (n: number, d: number): number => (d ? Math.round((n / d) * 1
 /** "1 session" / "3 sessions". */
 export const plural = (n: number, s: string, p: string = s + 's'): string => `${n} ${n === 1 ? s : p}`
 
+const numberFormatters = new Map<string, Intl.NumberFormat>()
+/** `n.toLocaleString(locale, options)`, with one formatter for each way of writing a number. toLocaleString makes a new one every time, and that is slow on the phone. */
+export function formatNumber(n: number, options: Intl.NumberFormatOptions = {}, locale = 'en-IN'): string {
+  const key = locale + JSON.stringify(options)
+  let f = numberFormatters.get(key)
+  if (!f) numberFormatters.set(key, (f = new Intl.NumberFormat(locale, options)))
+  return f.format(n)
+}
+
 // ---- Count-up numbers: shared by the web and native animated values, so both count the same way and land on exactly the same text.
 export type CountPart = string | { value: number; decimals: number; grouped: boolean; fixed: boolean; raw: string }
 
@@ -37,7 +46,7 @@ export function drawCountable(parts: CountPart[], from: CountPart[] | null, t: n
       if (part.fixed) return part.raw
       const start = starts?.[n]?.value ?? 0
       const value = start + (part.value - start) * t
-      return value.toLocaleString(part.grouped ? 'en-IN' : 'en-US', { minimumFractionDigits: part.decimals, maximumFractionDigits: part.decimals, useGrouping: part.grouped })
+      return formatNumber(value, { minimumFractionDigits: part.decimals, maximumFractionDigits: part.decimals, useGrouping: part.grouped }, part.grouped ? 'en-IN' : 'en-US')
     })
     .join('')
 }

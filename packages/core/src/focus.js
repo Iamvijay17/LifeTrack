@@ -1,4 +1,4 @@
-import { addDays, eachDay } from '@lifetrack/utils'
+import { addDays, compareText, eachDay } from '@lifetrack/utils'
 
 export const PRESETS = [
   { minutes: 25, label: '25 min' },
@@ -57,4 +57,4 @@ export function sessionTitle(s, tasks, topics) {
   return { what: what || 'Focus', note: s.label && s.label !== what ? s.label : null }
 }
 
-export const newestFirst = (sessions) => [...sessions].sort((a, b) => b.started_at.localeCompare(a.started_at))
+export const newestFirst = (sessions) => [...sessions].sort((a, b) => compareText(b.started_at, a.started_at))

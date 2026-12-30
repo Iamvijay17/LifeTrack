@@ -1,7 +1,7 @@
 // GENERATED from packages/core/src/financeAnalytics.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
 // Finance periods, filters, statistics and category budgets: the one place web and mobile get these numbers from. Pure, no I/O.
 // Amounts are integer paise throughout; averages are rounded to a whole paisa.
-import { addDays, addMonths, diffDays, eachDay, fmtDay, monthEnd, monthKey, monthStart, startOfWeek } from '@lifetrack/utils'
+import { addDays, addMonths, compareNames, compareText, diffDays, eachDay, fmtDay, monthEnd, monthKey, monthStart, startOfWeek } from '@lifetrack/utils'
 
 // ------------------------------------------------------------------ periods
 export const PERIOD_PRESETS = [
@@ -195,14 +195,14 @@ export function activeFilterCount(f = {}) {
   ].filter(Boolean).length
 }
 
-const byNewest = (a, b) => (b.txn_date + b.created_at).localeCompare(a.txn_date + a.created_at)
+const byNewest = (a, b) => compareText(b.txn_date + b.created_at, a.txn_date + a.created_at)
 const COMPARE = {
   newest: byNewest,
   oldest: (a, b) => byNewest(b, a),
   highest: (a, b) => b.amount_paise - a.amount_paise || byNewest(a, b),
   lowest: (a, b) => a.amount_paise - b.amount_paise || byNewest(a, b),
-  category_az: (a, b) => a.category.localeCompare(b.category) || byNewest(a, b),
-  category_za: (a, b) => b.category.localeCompare(a.category) || byNewest(a, b),
+  category_az: (a, b) => compareNames(a.category, b.category) || byNewest(a, b),
+  category_za: (a, b) => compareNames(b.category, a.category) || byNewest(a, b),
 }
 
 export const sortTransactions = (rows, sort = 'newest') => [...rows].sort(COMPARE[sort] ?? byNewest)
@@ -259,7 +259,7 @@ function groups(rows, keyOf) {
     total += t.amount_paise
     m.set(key, g)
   }
-  return [...m.values()].map((g) => ({ ...g, share: total ? g.paise / total : 0 })).sort((a, b) => b.paise - a.paise || a.key.localeCompare(b.key))
+  return [...m.values()].map((g) => ({ ...g, share: total ? g.paise / total : 0 })).sort((a, b) => b.paise - a.paise || compareNames(a.key, b.key))
 }
 
 /**
@@ -372,7 +372,7 @@ export function categoryBudgets(budgets = [], transactions = [], month) {
         level: used > 1 ? 'danger' : used >= 0.8 ? 'warning' : 'ok',
       }
     })
-    .sort((a, b) => b.used - a.used || a.category.localeCompare(b.category))
+    .sort((a, b) => b.used - a.used || compareNames(a.category, b.category))
 }
 
 /** Last month's category budgets that `month` does not have yet, as rows ready to save. */

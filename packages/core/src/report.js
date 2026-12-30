@@ -1,7 +1,7 @@
 // Report builder: pure functions over already-loaded records. No AI, no estimation — only sums, counts and averages.
-import { addDays, eachDay, monthStart, weekday } from '@lifetrack/utils'
+import { addDays, eachDay, groupBy, monthStart, weekday } from '@lifetrack/utils'
 import { countedMinutes } from './learning'
-import { dailyScore, averageScore } from './score'
+import { averageScore, scoresByDay } from './score'
 import { completion, countsBy } from './streaks'
 import { funnel } from './jobs'
 import { goalPercent } from './goals'
@@ -29,7 +29,6 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
   const last = to > today ? today : to
   const first = firstActivityDate(d)
   const days = from <= last ? eachDay(from, last) : []
-  const scoreDays = first ? days.filter((x) => x >= first) : []
   // Food is reported next to the score, never in it. null = no food logged by the end of the period (or the module is locked).
   const food = foodPeriod({
     foodLogs: d.food_logs,
@@ -42,34 +41,42 @@ export function buildReport(d, from, to, { today, settings, weekStartsOn = 1 }) 
   })
   const foodByDay = new Map((food?.daily ?? []).map((x) => [x.date, x]))
 
+  const scoreFor = scoresByDay({
+    tasks: d.tasks,
+    habits: d.habits,
+    habitLogs: d.habit_logs,
+    sessions: d.study_sessions,
+    workouts: d.workouts,
+    healthLogs: d.health_logs,
+    applications: d.job_applications,
+    interviews: d.interview_events,
+    settings,
+    tz,
+  })
+  // The rows of every day, sorted out once: a year's report would otherwise read the whole history for each of its days.
+  const on = {
+    tasks: groupBy(d.tasks, (t) => t.due_date),
+    study: groupBy(d.study_sessions, (s) => s.session_date),
+    focus: groupBy(d.focus_sessions, (s) => s.session_date),
+    workouts: groupBy(d.workouts, (w) => w.workout_date),
+    habitLogs: groupBy(d.habit_logs, (l) => l.log_date),
+    health: groupBy(d.health_logs, (h) => h.log_date),
+    transactions: groupBy(d.transactions, (t) => t.txn_date),
+  }
   const daily = days.map((date) => {
-    const sc = scoreDays.includes(date)
-      ? dailyScore({
-          date,
-          tasks: d.tasks,
-          habits: d.habits,
-          habitLogs: d.habit_logs,
-          sessions: d.study_sessions,
-          workouts: d.workouts,
-          health: d.health_logs.find((h) => h.log_date === date) ?? null,
-          applications: d.job_applications,
-          interviews: d.interview_events,
-          settings,
-          tz,
-        })
-      : null
-    const h = d.health_logs.find((x) => x.log_date === date)
+    const of = (table) => on[table].get(date) ?? []
+    const [h] = of('health')
     return {
       date,
-      score: sc?.score ?? null,
-      tasksDone: d.tasks.filter((t) => t.due_date === date && t.status === 'done').length,
-      tasksPlanned: d.tasks.filter((t) => t.due_date === date && t.status !== 'cancelled' && t.status !== 'skipped').length,
-      studyMinutes: Math.round(countedMinutes(d.study_sessions.filter((s) => s.session_date === date))),
-      focusMinutes: Math.round(focusMinutes(d.focus_sessions.filter((s) => s.session_date === date))),
-      workout: d.workouts.some((w) => w.workout_date === date && w.status === 'completed'),
-      habitsDone: d.habit_logs.filter((l) => l.log_date === date && l.status === 'done').length,
+      score: first && date >= first ? scoreFor(date).score : null,
+      tasksDone: of('tasks').filter((t) => t.status === 'done').length,
+      tasksPlanned: of('tasks').filter((t) => t.status !== 'cancelled' && t.status !== 'skipped').length,
+      studyMinutes: Math.round(countedMinutes(of('study'))),
+      focusMinutes: Math.round(focusMinutes(of('focus'))),
+      workout: of('workouts').some((w) => w.status === 'completed'),
+      habitsDone: of('habitLogs').filter((l) => l.status === 'done').length,
       sleepHours: h?.sleep_minutes != null ? Math.round((h.sleep_minutes / 60) * 10) / 10 : null,
-      spentPaise: d.transactions.filter((t) => t.type === 'expense' && t.txn_date === date).reduce((a, t) => a + t.amount_paise, 0),
+      spentPaise: of('transactions').filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount_paise, 0),
       kcal: foodByDay.get(date)?.kcal ?? null,
       protein: foodByDay.get(date)?.protein ?? null,
       waterMl: foodByDay.get(date)?.waterMl ?? null,

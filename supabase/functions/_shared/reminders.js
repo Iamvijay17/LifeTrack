@@ -1,5 +1,5 @@
 // GENERATED from packages/core/src/reminders.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
-import { addDays, addMonths, monthEnd, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, addMonths, compareText, monthEnd, weekday, zonedToMs } from '@lifetrack/utils'
 
 export const REMINDER_KINDS = [
   { value: 'task', label: 'Task' },
@@ -113,12 +113,12 @@ export const kindLabel = (kind) => REMINDER_KINDS.find((k) => k.value === kind)?
 export const repeatLabel = (repeat) => REPEATS.find((r) => r.value === repeat)?.label
 /** A kind is enabled unless the user explicitly turned it off. */
 export const prefEnabled = (prefs, kind) => prefs?.[kind] !== false
-export const sortInbox = (notifications) => [...notifications].sort((a, b) => b.created_at.localeCompare(a.created_at))
+export const sortInbox = (notifications) => [...notifications].sort((a, b) => compareText(b.created_at, a.created_at))
 /**
  * Active reminders first, then by next date/time.
  * @template T @param {T[]} reminders @returns {T[]}
  */
-export const sortReminders = (reminders) => [...reminders].sort((a, b) => Number(b.active) - Number(a.active) || (a.remind_date + a.remind_time).localeCompare(b.remind_date + b.remind_time))
+export const sortReminders = (reminders) => [...reminders].sort((a, b) => Number(b.active) - Number(a.active) || compareText(a.remind_date + a.remind_time, b.remind_date + b.remind_time))
 
 /** A kind is on unless the user explicitly turned it off (alias kept for the web app). */
 export const isKindEnabled = prefEnabled

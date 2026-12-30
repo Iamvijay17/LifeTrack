@@ -1,6 +1,6 @@
 // The numbers behind the Planner, Goals and Notes dashboards. Pure logic shared by web and mobile, so both show the same figures.
 // A share or an average with nothing to measure is null (shown as a dash), never zero.
-import { DEFAULT_TZ, addDays, dateStrInTz, diffDays, eachDay, fmtDay, startOfWeek } from '@lifetrack/utils'
+import { addDays, compareNames, compareText, dateStrInTz, DEFAULT_TZ, diffDays, eachDay, fmtDay, startOfWeek } from '@lifetrack/utils'
 import { goalPercent, isOverdue } from './goals'
 import { JOURNAL_MOODS } from './notes'
 import { isInactive, isOpen } from './tasks'
@@ -33,7 +33,7 @@ const countIn = (dates, b) => dates.filter((d) => within(d, b.from, b.to)).lengt
 function tally(names) {
   const counts = new Map()
   for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1)
-  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || compareNames(a.name, b.name))
 }
 
 // ---------------------------------------------------------------- planner
@@ -118,8 +118,8 @@ export function goalsDashboard(goals, milestones, sessions, { today, tz = DEFAUL
     .sort(
       (a, b) =>
         PACE_ORDER[a.pace.status] - PACE_ORDER[b.pace.status] ||
-        (a.goal.due_date ?? '9999').localeCompare(b.goal.due_date ?? '9999') ||
-        a.goal.title.localeCompare(b.goal.title),
+        compareText(a.goal.due_date ?? '9999', b.goal.due_date ?? '9999') ||
+        compareNames(a.goal.title, b.goal.title),
     )
   const milestoneDates = milestones.filter((m) => m.done).map((m) => dayOf(m.completed_at, tz))
   const goalDates = goals.filter((g) => g.status === 'completed').map((g) => dayOf(g.completed_at, tz))
@@ -145,7 +145,7 @@ export function goalsDashboard(goals, milestones, sessions, { today, tz = DEFAUL
     }),
     nextMilestones: milestones
       .filter((m) => !m.done && m.due_date && activeById.has(m.goal_id))
-      .sort((a, b) => a.due_date.localeCompare(b.due_date))
+      .sort((a, b) => compareText(a.due_date, b.due_date))
       .slice(0, 6)
       .map((m) => ({ id: m.id, title: m.title, due_date: m.due_date, goal: activeById.get(m.goal_id).title, overdue: m.due_date < today })),
   }

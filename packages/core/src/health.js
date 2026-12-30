@@ -1,5 +1,5 @@
 // Sleep & health presentation logic shared by web and mobile.
-import { addDays, eachDay, fmtDay, fmtDuration, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch } from '@lifetrack/utils'
+import { addDays, compareText, eachDay, fmtDay, fmtDuration, formatNumber, sleepDetailsToForm, sleepDetailsToPayload, sleepMinutesPatch } from '@lifetrack/utils'
 import { sleepMinutes } from './sleep'
 
 export const WATER_PRESETS = [150, 250, 500, 1000]
@@ -22,7 +22,7 @@ export function averageSleep(week) {
 
 /** Body weight from the daily logs: first, latest, change since the first log, and the last `limit` points for the chart. */
 export function weightSeries(logs, limit = 40) {
-  const weights = logs.filter((h) => h.weight_kg != null).sort((a, b) => a.log_date.localeCompare(b.log_date))
+  const weights = logs.filter((h) => h.weight_kg != null).sort((a, b) => compareText(a.log_date, b.log_date))
   const first = weights[0] ?? null
   const latest = weights.at(-1) ?? null
   return {
@@ -37,7 +37,7 @@ export function weightSeries(logs, limit = 40) {
 export const percentOfGoal = (value, goal) => (goal > 0 ? ((value ?? 0) / goal) * 100 : null)
 
 /** Newest logs first. */
-export const recentLogs = (logs, count = 14) => [...logs].sort((a, b) => b.log_date.localeCompare(a.log_date)).slice(0, count)
+export const recentLogs = (logs, count = 14) => [...logs].sort((a, b) => compareText(b.log_date, a.log_date)).slice(0, count)
 
 export function healthSummary(logs, today) {
   const week = healthWeek(logs, today)
@@ -58,7 +58,7 @@ export function healthSummary(logs, today) {
 export const signedKg = (n) => `${n > 0 ? '+' : ''}${n.toFixed(1)} kg`
 /** One-line summary of a day's log for the history list. */
 export const historyLine = (h) =>
-  [h.sleep_minutes != null && `Sleep ${fmtDuration(h.sleep_minutes)}`, h.water_ml > 0 && `Water ${h.water_ml} ml`, h.steps > 0 && `${h.steps.toLocaleString('en-IN')} steps`, h.energy_level && `Energy ${h.energy_level}/5`, h.weight_kg != null && `${h.weight_kg} kg`].filter(Boolean).join('  ·  ')
+  [h.sleep_minutes != null && `Sleep ${fmtDuration(h.sleep_minutes)}`, h.water_ml > 0 && `Water ${h.water_ml} ml`, h.steps > 0 && `${formatNumber(h.steps)} steps`, h.energy_level && `Energy ${h.energy_level}/5`, h.weight_kg != null && `${h.weight_kg} kg`].filter(Boolean).join('  ·  ')
 
 // ---- the web's daily form <-> record (the phone's is in @lifetrack/schemas)
 /** A stored health log (or null for a day with none) -> the daily-log form's text values. */

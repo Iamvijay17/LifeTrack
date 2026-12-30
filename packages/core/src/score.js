@@ -6,8 +6,8 @@
 //  2. The score is the weighted average of the APPLICABLE categories only — their weights are re-normalised, so a rest
 //     day, a day with no job-search plan, or missing sleep data is never counted as a zero.
 //  3. null (shown as "—") means nothing at all was applicable; a number is never invented.
-import { addDays, dateStrInTz, weekday } from '@lifetrack/utils'
-import { countedMinutes, isStudying } from './learning'
+import { addDays, dateStrInTz, eachDay, groupBy, weekday } from '@lifetrack/utils'
+import { countedMinutes, isStudying, STUDY_LOOKBACK_DAYS } from './learning'
 import { habitDay } from './progress'
 import { stepsForDay } from './fitness'
 import { DEFAULT_SLEEP_GOAL_MINUTES, sleepGoalOf } from './sleep'
@@ -140,6 +140,45 @@ export function dailyScore({
 }
 
 const dateOf = (iso, tz) => dateStrInTz(iso, tz || undefined)
+
+/**
+ * dailyScore() for any day of the same rows: returns `(date) => result`. The rows are put into days once and a day is worked out once, so a month of scores
+ * is one pass over the history, not thirty.
+ * @param {{ tasks?: any[], habits?: any[], habitLogs?: any[], sessions?: any[], workouts?: any[], healthLogs?: any[], applications?: any[], interviews?: any[], settings?: any, tz?: string }} rows
+ */
+export function scoresByDay({ tasks = [], habits = [], habitLogs = [], sessions = [], workouts = [], healthLogs = [], applications = [], interviews = [], settings = {}, tz } = {}) {
+  const on = {
+    tasks: groupBy(tasks, (t) => t.due_date),
+    habitLogs: groupBy(habitLogs, (l) => l.log_date),
+    sessions: groupBy(sessions, (s) => s.session_date),
+    workouts: groupBy(workouts, (w) => w.workout_date),
+    health: groupBy(healthLogs, (h) => h.log_date),
+    applications: groupBy(applications, (a) => a.applied_date),
+    interviews: groupBy(interviews, (e) => (e.scheduled_at ? dateOf(e.scheduled_at, tz) : null)),
+  }
+  const known = new Map()
+  return (date) => {
+    if (!known.has(date))
+      known.set(
+        date,
+        dailyScore({
+          date,
+          tasks: on.tasks.get(date),
+          habits,
+          habitLogs: on.habitLogs.get(date),
+          // The study target counts for somebody who studied lately, so the days before belong to the question (isStudying).
+          sessions: eachDay(addDays(date, -STUDY_LOOKBACK_DAYS), date).flatMap((d) => on.sessions.get(d) ?? []),
+          workouts: on.workouts.get(date),
+          health: on.health.get(date)?.[0] ?? null,
+          applications: on.applications.get(date),
+          interviews: on.interviews.get(date),
+          settings,
+          tz,
+        }),
+      )
+    return known.get(date)
+  }
+}
 
 /**
  * The rows ({ date, score }) an average is made of: scored days that are over. Today is still open, so averaging it in would count

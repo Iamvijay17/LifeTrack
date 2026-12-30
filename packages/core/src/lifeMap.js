@@ -9,6 +9,7 @@
 //
 // Direction: a link reads "from contributes to to" (a habit feeds a goal, a task feeds a milestone, a milestone feeds its goal). Progress
 // flows the same way: an outcome shows how much of what feeds it is done.
+import { compareNames } from '@lifetrack/utils'
 import { goalPercent } from './goals'
 
 export const NODE_W = 184
@@ -243,7 +244,7 @@ export function autoLayout(nodes, edges, { gapX = 90, gapY = 26 } = {}) {
       const near = (into.get(n.key) ?? []).map((k) => pos.get(k)?.y).filter((y) => y != null)
       return near.length ? near.reduce((a, b) => a + b, 0) / near.length : Infinity
     }
-    list.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title))
+    list.sort((a, b) => rank(a) - rank(b) || compareNames(a.title, b.title))
     list.forEach((n, i) => pos.set(n.key, { x: c * stepX, y: i * stepY }))
     height = Math.max(height, list.length * stepY)
   }
@@ -251,7 +252,7 @@ export function autoLayout(nodes, edges, { gapX = 90, gapY = 26 } = {}) {
   let row = 0
   const top = connected.length ? height + 40 : 0
   for (const kind of KINDS) {
-    const list = nodes.filter((n) => !connected.includes(n) && n.kind === kind).sort((a, b) => a.title.localeCompare(b.title))
+    const list = nodes.filter((n) => !connected.includes(n) && n.kind === kind).sort((a, b) => compareNames(a.title, b.title))
     if (!list.length) continue
     list.forEach((n, i) => pos.set(n.key, { x: (i % 6) * stepX, y: top + (row + Math.floor(i / 6)) * stepY }))
     row += Math.ceil(list.length / 6)

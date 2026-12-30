@@ -6,7 +6,7 @@
 // Why "occurrences with keys" instead of watching for changes: the app only runs while it is open, and many devices may be open. Every
 // occurrence has a stable key ("this task, completed at this moment", "this slot of this schedule"); the executor claims the key in the
 // database first (unique), so one thing starts one run, however many devices or restarts see it.
-import { addDays, dateStrInTz, diffDays, fmtDay, fmtDuration, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, diffDays, fmtDay, fmtDuration, localDayMinutes, monthEnd, monthStart, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
 import { goalPercent } from './goals.js'
 import { expandEvent } from './calendarRecurrence.js'
 import { isScheduled, streaks } from './streaks.js'
@@ -463,7 +463,7 @@ function planAction(node, subject, src, ctx, runKey) {
       const open = (src.tasks ?? []).filter((t) => isOpen(t) && t.due_date && (c.scope === 'today' ? t.due_date === today : t.due_date <= today))
       if (!open.length) return { status: 'skipped', detail: 'No unfinished tasks.' }
       const late = open.filter((t) => t.due_date < today).length
-      const shown = open.sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 5).map((t) => t.title)
+      const shown = open.sort((a, b) => compareText(a.due_date, b.due_date)).slice(0, 5).map((t) => t.title)
       const title = `${open.length} unfinished task${open.length === 1 ? '' : 's'}${late ? ` (${late} overdue)` : ''}`
       return { status: 'planned', detail: `Notify: ${title}`, effect: { op: 'notify', key: `auto:${runKey}:${node.id}`, title, body: cut(`${shown.join(', ')}${open.length > shown.length ? ` and ${open.length - shown.length} more` : ''}`, 500), priority: late ? 'high' : 'normal', link: '/planner' } }
     }

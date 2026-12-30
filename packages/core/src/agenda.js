@@ -1,8 +1,8 @@
 // The Today agenda: everything that belongs to one day, across modules, in the order a person would do it.
 // Pure: takes raw table rows. Shared by web and mobile so both show the same list.
-import { dateStrInTz, minutesToTime, timeStrInTz, weekday } from '@lifetrack/utils'
+import { compareText, dateStrInTz, minutesToTime, timeStrInTz, weekday } from '@lifetrack/utils'
 import { expandEvent } from './calendarRecurrence'
-import { habitStats } from './habits'
+import { habitsToday } from './habits'
 import { byPriority, isOpen } from './tasks'
 import { ruleTitle } from './recurring'
 
@@ -33,7 +33,7 @@ export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }
     for (const o of expandEvent(e, d.exceptions ?? [], today, today))
       put({ id: `event-${o.key}`, kind: 'event', title: o.title, time: o.allDay || o.date !== today ? undefined : minutesToTime(o.startMin), done: false, refId: o.eventId })
 
-  for (const s of habitStats(d.habits ?? [], d.habitLogs ?? [], today, weekStartsOn)) {
+  for (const s of habitsToday(d.habits ?? [], d.habitLogs ?? [], today, weekStartsOn)) {
     if (s.habit.archived_at) continue
     const isDone = s.today?.status === 'done'
     if (s.today && !isDone) continue // skipped or rest day: off the plan
@@ -77,7 +77,7 @@ export function todayAgenda(d, { today, tz, weekStartsOn = 1, workoutPlan = {} }
 
   const rank = (i) => KIND_ORDER.indexOf(i.kind)
   // Reminders carry a time but not always; one without a time is an anytime item like the rest.
-  const withTime = timed.filter((i) => i.time).sort((a, b) => a.time.localeCompare(b.time))
+  const withTime = timed.filter((i) => i.time).sort((a, b) => compareText(a.time, b.time))
   anytime.sort((a, b) => rank(a) - rank(b)) // stable: tasks keep their priority order
   const total = [...withTime, ...anytime, ...done].filter((i) => i.kind !== 'event').length
   return { timed: withTime, anytime, done, total, doneCount: done.length }
@@ -100,7 +100,7 @@ export function todayList(d, opts) {
     ...(d.reminders ?? [])
       .filter((r) => r.active && r.remind_date < today)
       .map((r) => ({ id: r.id, kind: 'reminder', title: r.title, done: false, refId: r.id, date: r.remind_date, source: r })),
-  ].sort((a, b) => a.date.localeCompare(b.date)) // stable: same-day tasks stay ahead of reminders
+  ].sort((a, b) => compareText(a.date, b.date)) // stable: same-day tasks stay ahead of reminders
   const finished = late.filter((t) => t.status === 'done' && t.completed_at && dateStrInTz(t.completed_at, tz) === today).map(task)
   return {
     ...agenda,

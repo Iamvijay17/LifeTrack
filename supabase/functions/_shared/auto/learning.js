@@ -1,5 +1,5 @@
 // GENERATED from packages/core/src/learning.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
-import { addDays, eachDay, isValidDay, startOfWeek } from '@lifetrack/utils'
+import { addDays, compareText, eachDay, isValidDay, startOfWeek } from '@lifetrack/utils'
 /** Only COMPLETED sessions count. Running timers and discarded sessions never contribute study time. */
 export const counted = (sessions) => sessions.filter((s) => s.status === 'completed')
 export const sessionMinutes = (s) => (s.status === 'completed' ? (s.duration_seconds ?? 0) / 60 : 0)
@@ -41,7 +41,7 @@ const hoursOn = (completed, d) => Math.round((countedMinutes(completed.filter((s
 /** Hours studied on each of `days`, labelled for the weekly chart. */
 export const weekSeries = (completed, days, label) => days.map((d) => ({ d, label: label(d), hours: hoursOn(completed, d) }))
 /** Completed sessions, newest first. */
-export const sessionHistory = (completed) => [...completed].sort((a, b) => (b.session_date + b.created_at).localeCompare(a.session_date + a.created_at))
+export const sessionHistory = (completed) => [...completed].sort((a, b) => compareText(b.session_date + b.created_at, a.session_date + a.created_at))
 /** Distinct topic group names, in first-seen order. */
 export const topicGroups = (topics) => [...new Set(topics.map((t) => t.group_name))]
 

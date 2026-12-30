@@ -1,4 +1,5 @@
 // Personal records and per-exercise progress. Computed from logged sets (nothing extra is stored), so editing a workout corrects them.
+import { compareNames, compareText } from '@lifetrack/utils'
 import { countingSets } from './workoutSets'
 
 /** Sets of completed workouts, oldest first, each with its workout date. Warm-ups and sets with no reps never count. */
@@ -7,7 +8,7 @@ function countedSets(logs, workouts) {
   return countingSets(logs)
     .filter((l) => dates.has(l.workout_id) && Number(l.reps) > 0)
     .map((l) => ({ name: l.exercise_name, reps: Number(l.reps), weight: Number(l.weight_kg) || 0, date: dates.get(l.workout_id) }))
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => compareText(a.date, b.date))
 }
 
 /** A heavier set beats a lighter one; at the same weight more reps win (so bodyweight exercises get a record too). */
@@ -27,7 +28,7 @@ export function personalRecords(logs, workouts) {
   }
   return [...best.values()]
     .map(({ sessions, ...r }) => ({ ...r, sessions: sessions.size }))
-    .sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name))
+    .sort((a, b) => compareText(b.date, a.date) || compareNames(a.name, b.name))
 }
 
 /** One point per training day for an exercise: its heaviest set, its top reps and total volume. */

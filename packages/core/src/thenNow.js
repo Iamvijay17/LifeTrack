@@ -9,7 +9,7 @@
 //   * "Better" and "worse" belong to the metric: lower spending and fewer missed habits are better, lower savings is worse, and a metric
 //     where neither direction is right (weight, tracked hours) is only ever "changed".
 //   * A period still in progress is compared with the same number of days of the one before it, and says so (`partial`).
-import { addDays, addMonths, dateStrInTz, DEFAULT_TZ, diffDays, eachDay, fmtDuration, monthEnd, monthStart } from '@lifetrack/utils'
+import { addDays, addMonths, compareText, dateStrInTz, DEFAULT_TZ, diffDays, eachDay, fmtDuration, formatNumber, monthEnd, monthStart } from '@lifetrack/utils'
 import { cleanInsightsData, compareValue, comparisonRanges, firstDates, periodFor, periodMetrics, normalizeRange } from './insights'
 import { categoryIndex, rangeSummary } from './timeAudit'
 
@@ -155,7 +155,7 @@ export function periodExtras(data, extra, range, m, ctx) {
   const inR = (d) => d != null && d >= range.from && d <= to
   const days = to < range.from ? 0 : diffDays(to, range.from) + 1
   const health = data.health_logs.filter((h) => inR(h.log_date))
-  const weights = health.filter((h) => h.weight_kg != null).sort((a, b) => a.log_date.localeCompare(b.log_date)).map((h) => Number(h.weight_kg))
+  const weights = health.filter((h) => h.weight_kg != null).sort((a, b) => compareText(a.log_date, b.log_date)).map((h) => Number(h.weight_kg))
   const nights = health.filter((h) => h.sleep_minutes != null).map((h) => h.sleep_minutes)
   const energy = health.filter((h) => h.energy_level != null).map((h) => h.energy_level)
   const topics = new Set(data.study_sessions.filter((s) => inR(s.session_date) && s.topic_id).map((s) => s.topic_id))
@@ -342,7 +342,7 @@ export function describeChange(m, fmt) {
   return { text: `${m.diff > 0 ? '+' : '−'}${Math.round(Math.abs(m.pct) * 100)}%`, tone }
 }
 
-const num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 1 })
+const num = (n) => formatNumber(Number(n), { maximumFractionDigits: 1 })
 
 /**
  * One value, written for people (web and phone share it). `null` is always an em dash: "no data" is never shown as 0.

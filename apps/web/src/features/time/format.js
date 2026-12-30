@@ -1,12 +1,8 @@
 import { dayWindow } from '@lifetrack/core/timeAudit'
-import { fmtDuration } from '@/lib/dates'
-
-/** "09:30" in the person's time zone. */
-export const clock = (ms, tz) =>
-  new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms))
+import { clockInTz, fmtDuration } from '@/lib/dates'
 
 /** The wall-clock time `minutes` after the start of a local day (right on a daylight-saving day too). */
-export const clockAt = (date, minutes, tz) => clock(dayWindow(date, tz).from + minutes * 60_000, tz)
+export const clockAt = (date, minutes, tz) => clockInTz(dayWindow(date, tz).from + minutes * 60_000, tz)
 
 /** The exact instants of an unlogged gap, for prefilling the entry form. (Rounded minutes would land a moment inside the entry beside it.) */
 export const segmentRange = (seg) => ({ start_at: new Date(seg.fromMs).toISOString(), end_at: new Date(seg.toMs).toISOString() })

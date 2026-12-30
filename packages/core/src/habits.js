@@ -1,5 +1,5 @@
 // Habit presentation logic shared by web and mobile (streak maths lives in ./streaks).
-import { addDays, eachDay } from '@lifetrack/utils'
+import { addDays, eachDay, groupBy } from '@lifetrack/utils'
 import { streaks, completion, isDueToday, isScheduled, withPauses } from './streaks'
 
 export const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -11,19 +11,28 @@ export const pctText = (r) => (r == null ? '—' : `${Math.round(r * 100)}%`)
 export const levelFor = (ratio) => (ratio <= 0 ? 0 : ratio <= 0.25 ? 1 : ratio <= 0.5 ? 2 : ratio < 1 ? 3 : 4)
 
 /**
- * Per-habit stats: streaks, 30-day and overall completion, today's log, and whether it is still due. `habitPauses`: the habit_pauses rows, unless the
+ * What today asks of each habit: { habit, logs, today, due } with today's check-in (or null) and whether it is still due. For a list to tick off: the streaks
+ * below read every day of a habit's life, this only looks at today (and at this week, for "3 times a week").
+ */
+export function habitsToday(habits, habitLogs, today, weekStartsOn = 1) {
+  const byHabit = groupBy(habitLogs, (l) => l.habit_id)
+  return habits.map((h) => {
+    const logs = byHabit.get(h.id) ?? []
+    return { habit: h, logs, today: logs.find((l) => l.log_date === today) ?? null, due: isDueToday(h, logs, today, weekStartsOn) }
+  })
+}
+
+/**
+ * Per-habit stats: habitsToday() plus the streaks, and 30-day and overall completion. `habitPauses`: the habit_pauses rows, unless the
  * habits carry them already (withPauses). Without them a paused day counts as missed.
  */
 export function habitStats(habits, habitLogs, today, weekStartsOn = 1, habitPauses = undefined) {
-  const byHabit = new Map()
-  for (const l of habitLogs) { const a = byHabit.get(l.habit_id) ?? []; a.push(l); byHabit.set(l.habit_id, a) }
-  return withPauses(habits, habitPauses).map((h) => {
-    const logs = byHabit.get(h.id) ?? []
-    const s = streaks(h, logs, today, weekStartsOn)
-    const c30 = completion(h, logs, addDays(today, -29), today, today, weekStartsOn)
-    const all = completion(h, logs, h.start_date, today, today, weekStartsOn)
-    return { habit: h, logs, ...s, rate30: c30.rate, rateAll: all.rate, today: logs.find((l) => l.log_date === today) ?? null, due: isDueToday(h, logs, today, weekStartsOn) }
-  })
+  return habitsToday(withPauses(habits, habitPauses), habitLogs, today, weekStartsOn).map((s) => ({
+    ...s,
+    ...streaks(s.habit, s.logs, today, weekStartsOn),
+    rate30: completion(s.habit, s.logs, addDays(today, -29), today, today, weekStartsOn).rate,
+    rateAll: completion(s.habit, s.logs, s.habit.start_date, today, today, weekStartsOn).rate,
+  }))
 }
 
 /** Headline numbers for the Habits screen. `stats` comes from habitStats. */
@@ -47,13 +56,13 @@ export function habitSummary(stats, day) {
  */
 export function heatmapCounts(stats, from, to) {
   const out = new Map()
+  const rows = stats.map((s) => ({ habit: s.habit, statusOn: new Map(s.logs.map((l) => [l.log_date, l.status])) }))
   for (const d of eachDay(from, to)) {
     let done = 0, planned = 0
-    for (const s of stats) {
-      const l = s.logs.find((x) => x.log_date === d)
-      if (l?.status === 'skipped' || l?.status === 'rest') continue
-      const scheduled = s.habit.frequency === 'weekly' ? l?.status === 'done' : isScheduled(s.habit, d)
-      if (l?.status === 'done') { done++; planned++ } else if (scheduled) planned++
+    for (const { habit, statusOn } of rows) {
+      const status = statusOn.get(d)
+      if (status === 'skipped' || status === 'rest') continue
+      if (status === 'done') { done++; planned++ } else if (habit.frequency !== 'weekly' && isScheduled(habit, d)) planned++
     }
     if (planned) out.set(d, { done, planned })
   }

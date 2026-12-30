@@ -27,6 +27,7 @@ module.exports = [
       '@typescript-eslint/no-explicit-any': 'error', // the shapes of the tables are in src/data/rows.ts
       'no-console': ['error', { allow: ['warn', 'error'] }],
       eqeqeq: ['error', 'always', { null: 'ignore' }],
+      'no-restricted-properties': ['error', { property: 'localeCompare', message: 'The phone builds a new comparer in Java for every pair. Use compareText (dates, times, ids) or compareNames (names) from @lifetrack/utils.' }],
     },
   },
   {

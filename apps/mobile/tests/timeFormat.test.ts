@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { clock, clockAt, columnsOf, elapsedClock, fieldValue, hoursOf, mins } from '../src/features/time/format'
+import { clockAt, columnsOf, elapsedClock, fieldValue, hoursOf, mins } from '../src/features/time/format'
 
 describe('Time Audit formatting on the phone', () => {
-  it('shows a clock time in the person’s own time zone', () => {
-    const ms = Date.parse('2026-12-16T04:00:00Z')
-    expect(clock(ms, 'Asia/Kolkata')).toBe('09:30')
-    expect(clock(ms, 'UTC')).toBe('04:00')
-  })
   it('finds the wall-clock time a number of minutes into a local day', () => {
     expect(clockAt('2026-12-16', 0, 'Asia/Kolkata')).toBe('00:00')
     expect(clockAt('2026-12-16', 9 * 60 + 30, 'Asia/Kolkata')).toBe('09:30')

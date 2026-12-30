@@ -1,4 +1,4 @@
-import { addDays, dateStrInTz, diffDays, eachDay, fmtDay, inRange, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, diffDays, eachDay, fmtDay, inRange, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
 import { goalPercent } from './goals'
 import { counted, countedMinutes, goalProgress, isStudyGoal, problemsSolved } from './learning'
 import { funnel, salaryProgression } from './jobs'
@@ -63,7 +63,7 @@ export function analyticsRange(d, { from, to, upto, today, weekStartsOn = 1, wor
   const plannedDays = days.filter((day) => { const p = workoutPlan[String(weekday(day))]; return p && p !== 'rest' && countsBy(day, today, trained.has(day)) })
   const hit = plannedDays.filter((day) => trained.has(day))
   const wBuckets = bucketize(done, (x) => x.workout_date, () => 1, from, to, w)
-  const weights = d.healthLogs.filter((h) => h.weight_kg != null && inRange(h.log_date, from, to)).sort((x, y) => x.log_date.localeCompare(y.log_date)).map((h) => ({ label: fmtDay(h.log_date, 'd MMM'), kg: Number(h.weight_kg) }))
+  const weights = d.healthLogs.filter((h) => h.weight_kg != null && inRange(h.log_date, from, to)).sort((x, y) => compareText(x.log_date, y.log_date)).map((h) => ({ label: fmtDay(h.log_date, 'd MMM'), kg: Number(h.weight_kg) }))
   const hl = d.healthLogs.filter((h) => inRange(h.log_date, from, to))
   const withSleep = hl.filter((h) => h.sleep_minutes != null)
   const sleepB = bucketize(withSleep, (h) => h.log_date, (h) => h.sleep_minutes / 60, from, to, w)

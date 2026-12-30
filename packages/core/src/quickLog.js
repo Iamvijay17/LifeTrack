@@ -3,7 +3,7 @@
 // it asks, which days) on the web or the phone; it is saved with the account (`user_settings.habit_prefs.quick_logs`), so both show the same list.
 // This file holds the shared rules and nothing else: defaults, validation, editing, the amounts to offer, when the next reminders fire, what a tap
 // means and what it writes. Pure, so the web editor and the phone's scheduler run the same code.
-import { addDays, dateStrInTz, weekday, zonedToMs } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, formatNumber, weekday, zonedToMs } from '@lifetrack/utils'
 import { categoryEnabled, inQuietHours, notificationSettings } from './notifications'
 
 // ------------------------------------------------------------------- types
@@ -216,7 +216,7 @@ export function suggestAmounts(waterLogs, { today, goalMl = 0, totalMl = 0, coun
     if (when > s.last) s.last = when
     seen.set(ml, s)
   }
-  const ranked = [...seen.values()].sort((a, b) => b.n - a.n || b.last.localeCompare(a.last) || a.ml - b.ml).map((s) => s.ml)
+  const ranked = [...seen.values()].sort((a, b) => b.n - a.n || compareText(b.last, a.last) || a.ml - b.ml).map((s) => s.ml)
   const remaining = goalMl > 0 ? goalMl - totalMl : Infinity
   const cap = remaining > 0 && remaining < Infinity ? Math.max(AMOUNT_STEP, ceilStep(remaining)) : Infinity
   const pick = []
@@ -288,7 +288,7 @@ export function planAll({ nowMs, tz, user, items = quickLogsOf(user), context = 
     const done = doneToday(item.type, { goalMl: user?.water_goal_ml ?? 0, ...context })
     for (const atMs of planItemSlots({ nowMs, tz, item, user, done })) all.push({ itemId: item.id, type: item.type, atMs })
   }
-  return all.sort((a, b) => a.atMs - b.atMs || a.itemId.localeCompare(b.itemId)).slice(0, max)
+  return all.sort((a, b) => a.atMs - b.atMs || compareText(a.itemId, b.itemId)).slice(0, max)
 }
 
 // ------------------------------------------------------ the notification
@@ -302,7 +302,7 @@ export const quickActions = (type, values, skip = true) => [
   ...values.map((v) => ({ identifier: actionId(type, v), buttonTitle: valueLabel(type, v), options: { opensAppToForeground: false } })),
   ...(skip ? [{ identifier: SKIP_ACTION, buttonTitle: 'Skip', options: { opensAppToForeground: false } }] : []),
 ]
-export const fmtMl = (ml) => `${Math.round(ml).toLocaleString('en-IN')} ml`
+export const fmtMl = (ml) => `${formatNumber(Math.round(ml))} ml`
 
 /** What the reminder says. It is written ahead of time, so it carries no running total (that would be out of date by the time it shows). */
 export function notificationContent(item, { values, goalMl = 0 }) {

@@ -5,12 +5,25 @@ import { format } from 'date-fns'
 
 export const DEFAULT_TZ = 'Asia/Kolkata'
 const DAY = 86400000
+const WEEK = 7 * DAY
 
-const utc = (s: string): number => {
-  const [y, m, d] = s.split('-').map(Number)
-  return Date.UTC(y, m - 1, d)
+// A habit's streak walks through every day since the habit began, several times over, and so do the charts: the same few thousand days are asked for again and
+// again. Taking a day apart and putting it back together is far slower than looking it up, most of all on a phone, so each day is worked out once and kept.
+const KEPT_DAYS = 20_000 // over fifty years: only text that is not from this app could ever reach it, and then the lists simply start again
+const kept = <K, V>(map: Map<K, V>, key: K, value: V): V => {
+  if (map.size >= KEPT_DAYS) map.clear()
+  map.set(key, value)
+  return value
 }
-const fromUtc = (ms: number): string => new Date(ms).toISOString().slice(0, 10)
+const startOf = new Map<string, number>()
+const utc = (s: string): number => {
+  const known = startOf.get(s)
+  if (known !== undefined) return known
+  const [y, m, d] = s.split('-').map(Number)
+  return kept(startOf, s, Date.UTC(y, m - 1, d))
+}
+const dayAt = new Map<number, string>()
+const fromUtc = (ms: number): string => dayAt.get(ms) ?? kept(dayAt, ms, new Date(ms).toISOString().slice(0, 10))
 
 // Building an Intl.DateTimeFormat is slow (~10x a format call); streak/score code calls this once per record, so reuse one per timezone.
 const dayFormatters = new Map<string, Intl.DateTimeFormat>()
@@ -20,8 +33,22 @@ const dayFormatter = (tz: string): Intl.DateTimeFormat => {
   return f
 }
 
+// Asking Intl for the day is slow too (on Android every question leaves JavaScript), and a streak asks once for every finished task. No zone changes its clocks
+// twice in a week, so a week that begins and ends the same distance from UTC kept that distance throughout: two questions answer for everything in it.
+const weekOffsets = new Map<string, Map<number, number>>()
+function offsetAtWeek(week: number, tz: string): number {
+  let known = weekOffsets.get(tz)
+  if (!known) weekOffsets.set(tz, (known = new Map()))
+  return known.get(week) ?? kept(known, week, tzOffsetMs(week * WEEK, tz))
+}
+
 export function dateStrInTz(input: Date | string | number = new Date(), tz: string = DEFAULT_TZ): string {
   const d = input instanceof Date ? input : new Date(input)
+  const ms = d.getTime()
+  const week = Math.floor(ms / WEEK)
+  const offset = offsetAtWeek(week, tz)
+  if (offset === offsetAtWeek(week + 1, tz)) return fromUtc(Math.floor((ms + offset) / DAY) * DAY)
+  // The clocks change this week.
   const parts = dayFormatter(tz).formatToParts(d)
   const get = (t: string): string => parts.find((p) => p.type === t)!.value
   return `${get('year')}-${get('month')}-${get('day')}`
@@ -39,7 +66,7 @@ export function timeStrInTz(input: Date | string | number = new Date(), tz: stri
 
 export const addDays = (s: string, n: number): string => fromUtc(utc(s) + n * DAY)
 export const diffDays = (a: string, b: string): number => Math.round((utc(a) - utc(b)) / DAY) // a - b
-export const weekday = (s: string): number => new Date(utc(s)).getUTCDay() // 0=Sun
+export const weekday = (s: string): number => (((utc(s) / DAY + 4) % 7) + 7) % 7 // 0=Sun (1 January 1970 was a Thursday)
 export const isValidDay = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && fromUtc(utc(s)) === s
 
 export function startOfWeek(s: string, weekStartsOn = 1): string {
@@ -214,6 +241,9 @@ export function localDayMinutes(input: Date | string | number, tz: string = DEFA
 
 /** 'HH:mm' from minutes since midnight (1440 reads as 24:00). */
 export const minutesToTime = (mins: number): string => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
+
+/** The clock time of an instant in `tz`, "09:30": what a time field holds. */
+export const clockInTz = (input: Date | string | number, tz: string = DEFAULT_TZ): string => minutesToTime(localDayMinutes(input, tz).minutes)
 
 /** A stored "HH:mm" (or "HH:mm:ss") time, shown the way the person chose. Empty when there is none. */
 export const fmtTimeOfDay = (t: string | null | undefined): string => {

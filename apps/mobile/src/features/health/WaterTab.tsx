@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { waterByHour, waterHistory } from '@lifetrack/core/healthWellness'
-import { addDays, fmtDay, fmtTimeOfDay } from '@lifetrack/utils'
+import { addDays, compareText, fmtDay, fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
@@ -25,7 +25,7 @@ export function WaterTab({ logs, today, goalMl }: { logs: RowOf<'health_logs'>[]
   const [form, setForm] = useState({ ml: '', time: '' })
   const history: { rows: { date: string; ml: number; met: boolean | null }[]; average: number | null; met: number | null } = waterHistory(logs, { goalMl, today, days: 30 })
   const chart = [...history.rows].reverse().map((r) => ({ label: fmtDay(r.date, 'd MMM'), value: r.ml }))
-  const entries = rows.filter((w) => w.log_date === day).sort((a, b) => String(b.log_time ?? '').localeCompare(String(a.log_time ?? '')))
+  const entries = rows.filter((w) => w.log_date === day).sort((a, b) => compareText(String(b.log_time ?? ''), String(a.log_time ?? '')))
   const total = logs.find((h) => h.log_date === day)?.water_ml ?? 0
   const hours = waterByHour(rows, { from: addDays(today, -29), to: today }).filter((h) => h.ml > 0).map((h) => ({ label: h.label, value: h.ml }))
   const [save, saving] = useSheetSave(!!editing, () => setEditing(null), async () => {

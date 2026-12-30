@@ -1,6 +1,6 @@
 // Per-module summaries for the Life Command Center. Everything is derived from the user's own rows and goals: a figure that has no data behind
 // it is `null` (the widget shows "not logged"), never a made-up zero that would read as a result.
-import { addDays, eachDay, fmtDay, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
+import { addDays, compareText, eachDay, fmtDay, monthKey, monthStart, startOfWeek, weekday } from '@lifetrack/utils'
 import { isStudyGoal, countedMinutes, goalProgress } from './learning'
 import { isInactive, isOpen } from './tasks'
 import { OPEN_STATUSES } from './jobs'
@@ -29,7 +29,7 @@ function scheduledInterviews(interviews, applications, nowMs) {
   const now = new Date(nowMs).toISOString()
   return interviews
     .filter((e) => e.status === 'scheduled' && e.scheduled_at >= now)
-    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+    .sort((a, b) => compareText(a.scheduled_at, b.scheduled_at))
     .map((e) => ({ ...e, app: applications.find((a) => a.id === e.application_id) }))
     .filter((e) => e.app)
 }
@@ -55,7 +55,7 @@ export function learningSnapshot({ sessions = [], goals = [], topics = [], today
   const courses = goals
     .filter((g) => g.status === 'active' && isStudyGoal(g))
     .map((g) => ({ id: g.id, title: g.title, percent: goalProgress(g, sessions).percent, due: g.due_date ?? null }))
-    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
+    .sort((a, b) => compareText(a.due ?? '9999', b.due ?? '9999'))
   return {
     totalMinutes: Math.round(countedMinutes(sessions)),
     todayMinutes: Math.round(todayMinutes),
@@ -76,7 +76,7 @@ export function jobsSnapshot({ applications = [], interviews = [], history = [],
   const recent = history
     .map((h) => ({ h, app: applications.find((a) => a.id === h.application_id) }))
     .filter((x) => x.app)
-    .sort((a, b) => b.h.changed_at.localeCompare(a.h.changed_at))
+    .sort((a, b) => compareText(b.h.changed_at, a.h.changed_at))
     .slice(0, limit)
     .map(({ h, app }) => ({ id: h.id, at: h.changed_at, company: app.company, role: app.job_title, from: h.from_status, to: h.to_status, appId: app.id }))
   return {
@@ -128,7 +128,7 @@ export function fitnessSnapshot({ workouts = [], health = null, settings = {}, t
  */
 export function sleepSnapshot({ healthLogs = [], settings = {}, today }) {
   const goal = sleepGoalOf(settings)
-  const slept = healthLogs.filter((l) => l.sleep_minutes != null && l.log_date <= today).sort((a, b) => b.log_date.localeCompare(a.log_date))
+  const slept = healthLogs.filter((l) => l.sleep_minutes != null && l.log_date <= today).sort((a, b) => compareText(b.log_date, a.log_date))
   const last = slept[0] ?? null
   const days = eachDay(addDays(today, -6), today)
   const week = days.map((d) => {
@@ -159,16 +159,17 @@ export function financeSnapshot({ transactions = [], budgets = [], settings = {}
   const month = monthKey(today)
   const budget = budgetForMonth(budgets, monthStart(today), settings.monthly_budget_paise ?? 0)
   const sum = summarize(transactions, month, budget)
-  const recent = [...transactions].sort((a, b) => (b.txn_date + (b.created_at ?? '')).localeCompare(a.txn_date + (a.created_at ?? ''))).slice(0, limit)
+  const recent = [...transactions].sort((a, b) => compareText(b.txn_date + (b.created_at ?? ''), a.txn_date + (a.created_at ?? ''))).slice(0, limit)
   return { month, sum, hasBudget: budget > 0, recent, hasData: transactions.length > 0 }
 }
 
 /**
  * Habits and the day's routine. `agenda` is todayAgenda(): the routine is everything planned for today (tasks, habits, workout, reminders...),
- * so its progress is the same count the Today widget shows. Streaks are habits with a current streak, longest first.
+ * so its progress is the same count the Today widget shows. Streaks are habits with a current streak, longest first. `stats` is habitStats(), for a
+ * page that has it already.
  */
-export function habitsSnapshot({ habits = [], habitLogs = [], today, weekStartsOn = 1, agenda = null }) {
-  const stats = habitStats(habits, habitLogs, today, weekStartsOn).filter((s) => !s.habit.archived_at)
+export function habitsSnapshot({ habits = [], habitLogs = [], today, weekStartsOn = 1, agenda = null, stats: all = habitStats(habits, habitLogs, today, weekStartsOn) }) {
+  const stats = all.filter((s) => !s.habit.archived_at)
   const due = stats.filter((s) => s.due || s.today?.status === 'done')
   const done = due.filter((s) => s.today?.status === 'done')
   const pending = due.filter((s) => s.today?.status !== 'done')

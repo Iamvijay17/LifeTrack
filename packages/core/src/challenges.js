@@ -7,7 +7,7 @@
 // All dates are 'yyyy-MM-dd' in the person's own timezone; `today` is passed in (see challengeToday), so "today" is the same everywhere in this file.
 // Paused windows ([{from, to|null}], to = null means still paused) are NEUTRAL days: not expected, never missed, never counted against anyone.
 // An optional linked habit lends its "done" days as check-ins (daily and weekly only), so a habit is never logged twice.
-import { addDays, diffDays, eachDay, isValidDay, startOfWeek, todayStr } from '@lifetrack/utils'
+import { addDays, compareText, diffDays, eachDay, isValidDay, startOfWeek, todayStr } from '@lifetrack/utils'
 
 export const CHALLENGE_KINDS = [
   { key: 'daily', label: 'Daily', hint: 'Do it every day of the challenge.' },
@@ -129,7 +129,7 @@ export function pauseWindows(c) {
   return (Array.isArray(c.pauses) ? c.pauses : [])
     .filter((p) => p && isValidDay(p.from) && (p.to == null || (isValidDay(p.to) && p.to >= p.from)))
     .map((p) => ({ from: p.from, to: p.to ?? null }))
-    .sort((a, b) => a.from.localeCompare(b.from))
+    .sort((a, b) => compareText(a.from, b.from))
 }
 export const openPause = (c) => pauseWindows(c).find((p) => p.to == null) ?? null
 export const isPausedOn = (c, day) => pauseWindows(c).some((p) => day >= p.from && (p.to == null || day <= p.to))
@@ -222,9 +222,9 @@ export function weekBlocks(c, map, today) {
 export function unitTimeline(c, map, today) {
   const out = []
   if (c.kind === 'total') {
-    for (const [day, v] of [...map].sort((a, b) => a[0].localeCompare(b[0]))) out.push({ day, units: v.amount })
+    for (const [day, v] of [...map].sort((a, b) => compareText(a[0], b[0]))) out.push({ day, units: v.amount })
   } else if (c.kind === 'daily') {
-    for (const [day, v] of [...map].sort((a, b) => a[0].localeCompare(b[0]))) if (v.amount >= c.target && !isPausedOn(c, day)) out.push({ day, units: 1 })
+    for (const [day, v] of [...map].sort((a, b) => compareText(a[0], b[0]))) if (v.amount >= c.target && !isPausedOn(c, day)) out.push({ day, units: 1 })
   } else {
     for (const w of weekBlocks(c, map, today)) {
       const days = eachDay(w.from, w.to).filter((d) => map.has(d) && !isPausedOn(c, d)).slice(0, w.need)
@@ -396,7 +396,7 @@ export function challengeCards(challenges, checkins, habitLogs, today) {
     return { challenge: c, progress: p, milestones, next: nextMilestone(milestones), forecast: totalForecast(c, p, today) }
   })
 }
-const byEnd = (a, b) => a.challenge.end_date.localeCompare(b.challenge.end_date) || a.challenge.created_at?.localeCompare?.(b.challenge.created_at ?? '') || 0
+const byEnd = (a, b) => compareText(a.challenge.end_date, b.challenge.end_date) || compareText(a.challenge.created_at ?? '', b.challenge.created_at ?? '')
 export const activeCards = (cards) => cards.filter((x) => x.challenge.status === 'active' || x.challenge.status === 'paused').sort(byEnd)
 /** Finished challenges, newest first: what was achieved, in words. */
 export function historyEntries(cards) {
@@ -408,7 +408,7 @@ export function historyEntries(cards) {
       const pct = cancelled ? x.progress.pct : (c.final_pct ?? x.progress.pct)
       return { ...x, pct, outcome: cancelled ? 'cancelled' : pct >= 100 ? 'achieved' : 'finished', endedOn: (cancelled ? c.cancelled_at : c.completed_at)?.slice(0, 10) ?? c.end_date }
     })
-    .sort((a, b) => (b.challenge.completed_at ?? b.challenge.cancelled_at ?? '').localeCompare(a.challenge.completed_at ?? a.challenge.cancelled_at ?? ''))
+    .sort((a, b) => compareText(b.challenge.completed_at ?? b.challenge.cancelled_at ?? '', a.challenge.completed_at ?? a.challenge.cancelled_at ?? ''))
 }
 
 /** Cells for one month's progress calendar: every day of the month with its state. `weekStartsOn` 0|1. */

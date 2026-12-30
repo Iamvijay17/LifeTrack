@@ -3,7 +3,7 @@
 // a bill IS a recurring expense rule, and a subscription is one filed under the Subscriptions category.
 //  - The app posts a bill by itself on its due date while it is open. "Mark as paid" posts that same occurrence sooner (api.payRecurring), under the
 //    same unique key, so whichever happens first wins and the other does nothing.
-import { addDays, diffDays, fmtDay } from '@lifetrack/utils'
+import { addDays, compareNames, compareText, diffDays, fmtDay } from '@lifetrack/utils'
 import { dueOccurrences, occurrenceRow, ruleSchedule, ruleStatus, ruleTitle, togglePatch } from './recurring.js'
 
 export const SUBSCRIPTION_CATEGORY = 'Subscriptions'
@@ -88,8 +88,8 @@ export function billGroups(rules, transactions, today, filter = 'all') {
     canPay: canMarkPaid(rule, today),
     lastPaid: last.get(rule.id) ?? null,
   }))
-  const byDue = (a, b) => a.rule.next_date.localeCompare(b.rule.next_date) || a.title.localeCompare(b.title)
-  const byEnd = (a, b) => (b.rule.end_date ?? '').localeCompare(a.rule.end_date ?? '') || a.title.localeCompare(b.title)
+  const byDue = (a, b) => compareText(a.rule.next_date, b.rule.next_date) || compareNames(a.title, b.title)
+  const byEnd = (a, b) => compareText(b.rule.end_date ?? '', a.rule.end_date ?? '') || compareNames(a.title, b.title)
   return GROUPS.map(({ key, label, states }) => ({ key, label, rows: rows.filter((r) => states.includes(r.state)).sort(key === 'ended' ? byEnd : byDue) })).filter((g) => g.rows.length)
 }
 

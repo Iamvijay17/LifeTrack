@@ -2,7 +2,7 @@
 // Food & nutrition logic shared by web and mobile: nutrition arithmetic, the food catalogue (starter list + the user's own foods),
 // search, day/week/month summaries, goals, water and "which days are missing". Pure functions only: no React, no Supabase.
 // Dates are 'yyyy-MM-dd' strings in the user's own timezone (chosen by the caller), exactly like every other module.
-import { addDays, eachDay, endOfWeek, fmtDay, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
+import { addDays, compareNames, compareText, eachDay, endOfWeek, fmtDay, formatNumber, monthEnd, monthStart, startOfWeek } from '@lifetrack/utils'
 
 export const MEALS = [
   { id: 'breakfast', label: 'Breakfast', hint: 'Morning' },
@@ -154,7 +154,7 @@ export function buildCatalog(customFoods, starter) {
       'custom',
     )
   })
-  return [...mine, ...starters].sort((a, b) => a.name.localeCompare(b.name))
+  return [...mine, ...starters].sort((a, b) => compareNames(a.name, b.name))
 }
 
 /** The starter food a stored copy was made from, so "reset to original" has something to restore. */
@@ -395,7 +395,7 @@ export function searchFoods(foods, { query = '', category = 'all', scope = 'all'
     }
     scored.push({ food: f, score, order: scope === 'recent' ? recent.get(f.ref) : 0 })
   }
-  scored.sort((a, b) => a.score - b.score || a.order - b.order || a.food.name.localeCompare(b.food.name))
+  scored.sort((a, b) => a.score - b.score || a.order - b.order || compareNames(a.food.name, b.food.name))
   return scored.map((s) => s.food)
 }
 
@@ -425,7 +425,7 @@ export const suggestedForMeal = (foods, meal, limit = 8) => foods.filter((f) => 
 // ------------------------------------------------------------------ day / meals
 export const entriesOn = (logs, date) => logs.filter((l) => l.log_date === date)
 
-const byTime = (a, b) => (a.log_time ?? '99:99').localeCompare(b.log_time ?? '99:99') || String(a.created_at).localeCompare(String(b.created_at))
+const byTime = (a, b) => compareText(a.log_time ?? '99:99', b.log_time ?? '99:99') || compareText(String(a.created_at), String(b.created_at))
 
 /** A day's entries by meal, in the order meals are eaten, each with its own total. */
 export function dayMeals(logs, date) {
@@ -472,7 +472,7 @@ export const foodKeyOf = (l) => `${foodRefOf(l) ?? 'name'}|${norm(l.name)}`
 export function recentFoods(logs, limit = 8) {
   const seen = new Set()
   const out = []
-  const newest = [...logs].sort((a, b) => b.log_date.localeCompare(a.log_date) || String(b.created_at).localeCompare(String(a.created_at)))
+  const newest = [...logs].sort((a, b) => compareText(b.log_date, a.log_date) || compareText(String(b.created_at), String(a.created_at)))
   for (const l of newest) {
     const k = foodKeyOf(l)
     if (seen.has(k)) continue
@@ -494,7 +494,7 @@ export function frequentFoods(logs, limit = 8, minCount = 2) {
   }
   return [...map.values()]
     .filter((f) => f.count >= minCount)
-    .sort((a, b) => b.count - a.count || b.entry.log_date.localeCompare(a.entry.log_date))
+    .sort((a, b) => b.count - a.count || compareText(b.entry.log_date, a.entry.log_date))
     .slice(0, limit)
 }
 
@@ -713,6 +713,6 @@ export function calendarTotals(logs, from, to) {
 }
 
 // -------------------------------------------------------------------- formatting
-export const fmtKcal = (n) => `${Math.round(num(n)).toLocaleString('en-IN')} kcal`
-export const fmtGrams = (n) => `${round(n).toLocaleString('en-IN', { maximumFractionDigits: 1 })} g`
-export const fmtMl = (n) => `${Math.round(num(n)).toLocaleString('en-IN')} ml`
+export const fmtKcal = (n) => `${formatNumber(Math.round(num(n)))} kcal`
+export const fmtGrams = (n) => `${formatNumber(round(n), { maximumFractionDigits: 1 })} g`
+export const fmtMl = (n) => `${formatNumber(Math.round(num(n)))} ml`

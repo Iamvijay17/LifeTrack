@@ -2,7 +2,7 @@
 //   announcements   product news, offers and maintenance notices kept in the database (table `announcements`), filtered by audience
 //   signals         things in the person's own data that deserve a nudge now: an important reminder, a deadline, a goal falling behind
 // Pure, and shared by the web app and the phone. Every function returns banner candidates; `selectBanners` (banners.js) decides which are shown.
-import { diffDays } from '@lifetrack/utils'
+import { compareText, diffDays } from '@lifetrack/utils'
 import { bucketOf, BUCKETS } from './flags'
 import { compareVersions, DAY_MS } from './banners'
 import { goalPercent, isOverdue } from './goals'
@@ -138,7 +138,7 @@ export function signalBanners({ tasks = [], goals = [], milestones = [], session
   const pct = (g) => goalPercent(g, milestones, sessions).percent
   const soon = live
     .filter((g) => g.due_date && g.due_date >= today && diffDays(g.due_date, today) <= 7 && pct(g) < 100)
-    .sort((a, b) => a.due_date.localeCompare(b.due_date))[0]
+    .sort((a, b) => compareText(a.due_date, b.due_date))[0]
   if (soon) {
     const left = diffDays(soon.due_date, today)
     out.push({

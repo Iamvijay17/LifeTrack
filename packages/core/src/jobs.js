@@ -1,4 +1,4 @@
-import { addDays, dateStrInTz, fmtDay, pct, startOfWeek, uid } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, fmtDay, pct, startOfWeek, uid } from '@lifetrack/utils'
 
 export const JOB_STATUSES = ['interested', 'preparing', 'applied', 'assessment', 'interview', 'selected', 'offer', 'rejected', 'withdrawn']
 export const STATUS_LABEL = { ...Object.fromEntries(JOB_STATUSES.map((s) => [s, s[0].toUpperCase() + s.slice(1)])), interested: 'Wishlist' }
@@ -39,13 +39,13 @@ export function salaryProgression(apps, tz) {
   return apps
     .filter((a) => a.salary_paise)
     .map((a) => ({ date: a.applied_date ?? dateStrInTz(a.created_at, tz), company: a.company, lpa: a.salary_paise / 100 / 100000, status: a.status }))
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => compareText(a.date, b.date))
 }
 
 export function dueFollowups(apps, today) {
   return apps
     .filter((a) => a.followup_date && a.followup_date <= today && OPEN_STATUSES.includes(a.status))
-    .sort((a, b) => a.followup_date.localeCompare(b.followup_date))
+    .sort((a, b) => compareText(a.followup_date, b.followup_date))
 }
 
 export const DEFAULT_PREP = ['Research the company', 'Review the job description', 'Revise core skills for the role', 'Practice DSA problems', 'Prepare project walkthroughs', 'Prepare questions to ask', 'Test video/audio setup']
@@ -61,7 +61,7 @@ export function filterApplications(apps, { q = '', status = '', source = '' } = 
   const s = q.trim().toLowerCase()
   return apps
     .filter((a) => (!status || a.status === status) && (!source || a.source === source) && (!s || [a.company, a.job_title, a.location, a.notes, a.contact_person].some((x) => x?.toLowerCase().includes(s))))
-    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .sort((a, b) => compareText(b.created_at, a.created_at))
 }
 
 export const activePipelineCount = (apps) => apps.filter((a) => isOpenStatus(a.status)).length
@@ -77,7 +77,7 @@ export function upcomingInterviews(events, apps, nowMs, days = 7) {
   const soon = new Date(nowMs + days * 864e5).toISOString()
   return events
     .filter((e) => e.status === 'scheduled' && e.scheduled_at >= now && e.scheduled_at <= soon)
-    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+    .sort((a, b) => compareText(a.scheduled_at, b.scheduled_at))
     .map((e) => ({ ...e, app: apps.find((a) => a.id === e.application_id) }))
     .filter((e) => e.app)
 }
@@ -86,7 +86,7 @@ export function upcomingInterviews(events, apps, nowMs, days = 7) {
 export const nextInterviews = (events, nowMs, limit = 6) =>
   events
     .filter((e) => e.status === 'scheduled' && e.scheduled_at >= new Date(nowMs).toISOString())
-    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+    .sort((a, b) => compareText(a.scheduled_at, b.scheduled_at))
     .slice(0, limit)
 
 /** Headline numbers + reminders. `nowMs` is injected so the "next 7 days" window is testable. */
@@ -119,12 +119,12 @@ export const addChecklistItem = (list, text) => {
 }
 export const toggleChecklistItem = (list, id, done) => list.map((x) => (x.id === id ? { ...x, done } : x))
 export const removeChecklistItem = (list, id) => list.filter((x) => x.id !== id)
-export const applicationHistory = (appId, history) => history.filter((h) => h.application_id === appId).sort((a, b) => a.changed_at.localeCompare(b.changed_at))
-export const applicationEvents = (appId, events) => events.filter((e) => e.application_id === appId).sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+export const applicationHistory = (appId, history) => history.filter((h) => h.application_id === appId).sort((a, b) => compareText(a.changed_at, b.changed_at))
+export const applicationEvents = (appId, events) => events.filter((e) => e.application_id === appId).sort((a, b) => compareText(a.scheduled_at, b.scheduled_at))
 export const interviewTone = (status) => (status === 'completed' ? 'success' : status === 'cancelled' ? 'neutral' : 'primary')
 
 /** Map of 'yyyy-MM-dd' (in the user's timezone) -> interviews that day, in time order. */
-export const groupInterviewsByDay = (events, tz) => byLocalDay([...events].sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at)), tz)
+export const groupInterviewsByDay = (events, tz) => byLocalDay([...events].sort((a, b) => compareText(a.scheduled_at, b.scheduled_at)), tz)
 function byLocalDay(events, tz) {
   const byDay = new Map()
   for (const e of events) {
@@ -139,7 +139,7 @@ export function interviewAgenda(events, apps, tz, nowMs = Date.now()) {
   const now = new Date(nowMs).toISOString()
   const withApp = events.map((e) => ({ ...e, app: apps.find((a) => a.id === e.application_id) })).filter((e) => e.app)
   const group = (list) => [...byLocalDay(list, tz)].map(([date, items]) => ({ date, items }))
-  const upcoming = withApp.filter((e) => e.scheduled_at >= now && e.status === 'scheduled').sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
-  const past = withApp.filter((e) => !(e.scheduled_at >= now && e.status === 'scheduled')).sort((a, b) => b.scheduled_at.localeCompare(a.scheduled_at))
+  const upcoming = withApp.filter((e) => e.scheduled_at >= now && e.status === 'scheduled').sort((a, b) => compareText(a.scheduled_at, b.scheduled_at))
+  const past = withApp.filter((e) => !(e.scheduled_at >= now && e.status === 'scheduled')).sort((a, b) => compareText(b.scheduled_at, a.scheduled_at))
   return { upcoming: group(upcoming), past: group(past) }
 }

@@ -6,12 +6,13 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
+import { clockInTz } from '@/lib/dates'
 import { requiredDay } from '@/lib/validation'
 import { saveTimeEntry } from '@/services/timeAuditApi'
 import { AppError } from '@/services/errors'
 import { toast } from 'sonner'
 import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
-import { clock, columnsOf, fieldValue, mins } from './format'
+import { columnsOf, fieldValue, mins } from './format'
 
 const schema = z.object({
   date: requiredDay(),
@@ -45,8 +46,8 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
     return dayEnd
       ? {
           date: localParts({ start_at: new Date(end - 60 * 60_000).toISOString() }, tz).date,
-          startTime: clock(end - 60 * 60_000, tz),
-          endTime: clock(end, tz),
+          startTime: clockInTz(end - 60 * 60_000, tz),
+          endTime: clockInTz(end, tz),
           category: 'work',
           note: '',
         }
@@ -152,7 +153,7 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
           </p>
           {clash.fit ? (
             <Button size="sm" variant="outline" loading={pending} onClick={() => save(clash.values, true)}>
-              Shorten to the free time ({clock(Date.parse(clash.fit.start_at), tz)}–{clock(Date.parse(clash.fit.end_at), tz)},{' '}
+              Shorten to the free time ({clockInTz(Date.parse(clash.fit.start_at), tz)}–{clockInTz(Date.parse(clash.fit.end_at), tz)},{' '}
               {mins((Date.parse(clash.fit.end_at) - Date.parse(clash.fit.start_at)) / 60_000)})
             </Button>
           ) : (

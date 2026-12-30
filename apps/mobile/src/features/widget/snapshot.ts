@@ -5,7 +5,7 @@ import { todayAgenda } from '@lifetrack/core/agenda'
 import { lifeScore } from '@lifetrack/core/lifeScore'
 import { healthLogsWithDrinks, waterDay } from '@lifetrack/core/nutrition'
 import { activeDates } from '@lifetrack/core/progress'
-import { dailyScore } from '@lifetrack/core/score'
+import { scoresByDay } from '@lifetrack/core/score'
 import { activeDayStreak, withPauses } from '@lifetrack/core/streaks'
 import { dateStrInTz } from '@lifetrack/utils'
 import { timeFor } from '../../lib/displayPrefs'
@@ -54,14 +54,13 @@ export function buildSnapshot(rows: WidgetRows, nowMs: number): WidgetSnapshot {
   const habits = withPauses(rows.habits, rows.habit_pauses)
   // The drinks are the floor of the day's water: health_logs.water_ml alone can be lower than what was logged.
   const healthLogs: RowOf<'health_logs'>[] = healthLogsWithDrinks(rows.health_logs, rows.water_logs)
-  const healthOn = (date: string) => healthLogs.find((h) => h.log_date === date) ?? null
 
   // Only tasks and habits: the other things on the agenda cannot be completed with a tap.
   const agenda: Agenda = todayAgenda({ tasks, habits, habitLogs }, { today, tz, weekStartsOn: settings.week_starts_on })
   const items: WidgetItem[] = [...agenda.timed, ...agenda.anytime, ...agenda.done]
     .map((i) => ({ id: i.refId, kind: i.kind as WidgetItem['kind'], title: String(i.title ?? ''), time: i.time ? timeFor(settings, i.time) : null, done: i.done }))
-  const scoreFor = (date: string) => dailyScore({
-    date, tasks, habits, habitLogs, sessions, workouts, health: healthOn(date), applications: rows.job_applications, interviews: rows.interview_events, settings, tz,
+  const scoreFor = scoresByDay({
+    tasks, habits, habitLogs, sessions, workouts, healthLogs, applications: rows.job_applications, interviews: rows.interview_events, settings, tz,
   })
 
   return {

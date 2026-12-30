@@ -6,18 +6,21 @@ import type { analyticsRange } from '@lifetrack/core/analytics'
 
 type TxnType = TransactionForm['type']
 
-/** habitStats() */
-export interface HabitStat {
+/** habitsToday() */
+export interface HabitToday {
   habit: RowOf<'habits'>
   logs: RowOf<'habit_logs'>[]
+  today: RowOf<'habit_logs'> | null
+  due: boolean
+}
+/** habitStats() */
+export interface HabitStat extends HabitToday {
   current: number
   longest: number
   /** After the number of a streak: days or weeks. */
   unit: string
   rate30: number | null
   rateAll: number | null
-  today: RowOf<'habit_logs'> | null
-  due: boolean
 }
 
 export type AgendaKind = 'event' | 'task' | 'habit' | 'workout' | 'interview' | 'reminder' | 'revision' | 'followup' | 'bill'

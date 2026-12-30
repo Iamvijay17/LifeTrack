@@ -1,7 +1,7 @@
 // GENERATED from packages/core/src/healthWellness.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
 // Mood and energy, extra sleep sessions, estimated sleep debt, water history and health reminders. Pure logic shared by web and mobile.
 // A day that was not logged is unknown: it is never counted as zero sleep, zero water or a bad mood.
-import { addDays, diffDays, eachDay, fmtDay, sleepMinutes, startOfWeek, monthStart, weekday, zonedToMs, dateStrInTz } from '@lifetrack/utils'
+import { addDays, compareText, dateStrInTz, diffDays, eachDay, fmtDay, monthStart, sleepMinutes, startOfWeek, weekday, zonedToMs } from '@lifetrack/utils'
 import { drinksStayNote } from './nutrition.js'
 import { sleepGoalOf } from './sleep.js'
 
@@ -208,7 +208,7 @@ export function waterHistory(logs, { goalMl, today, days = 30 }) {
   const rows = logs
     .filter((h) => h.log_date >= from && h.log_date <= today && h.water_ml > 0)
     .map((h) => ({ date: h.log_date, ml: h.water_ml, met: goalMl > 0 ? h.water_ml >= goalMl : null }))
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .sort((a, b) => compareText(b.date, a.date))
   return { rows, average: round(mean(rows.map((r) => r.ml)), 0), met: goalMl > 0 ? rows.filter((r) => r.met).length : null }
 }
 
