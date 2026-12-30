@@ -42,6 +42,9 @@ const schema = z
       ctx.addIssue({ code: 'custom', path: ['wake_time'], message: 'Bedtime and wake-up time can’t be identical' })
   })
 
+/** Where the history scrolls to when a day is opened. */
+export const LOG_ID = 'health-daily-log'
+
 /**
  * One day's health log. Keeps your unsaved text when the log changes elsewhere (another device, or the water dialog):
  * only fields you have not touched are refreshed.
@@ -78,13 +81,15 @@ export function DailyLogForm({ day, today, log, drinksMl = 0, sessions = [], onD
   const [keepDrinks] = useAction((ml) => saveHealth(day, { water_ml: ml })) // can wait for a connection, as the deletion can
 
   return (
-    <Card className="lg:col-span-2">
+    <Card id={LOG_ID} className="scroll-mt-20 lg:col-span-2">
       <CardHeader>
         <CardTitle>Daily log</CardTitle>
         <DateNav date={day} onChange={onDayChange} today={today} />
         {importedNote(log) && <p className="text-xs text-muted-foreground">{importedNote(log)}</p>}
       </CardHeader>
       <CardContent>
+        {/* The page header says this on wide screens; a phone's header leaves its description out. */}
+        <p className="mb-3 text-xs text-muted-foreground sm:hidden">Sleep is saved under the date you woke up.</p>
         <form onSubmit={handleSubmit(save)} noValidate className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Bedtime" error={errors.bedtime?.message}>

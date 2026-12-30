@@ -11,12 +11,13 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/misc'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
+import { useIsDesktop } from '@/hooks/useMediaQuery'
 import { summarizeHabits } from '@/domain/habits'
 import { celebrate } from '@/lib/celebrate'
 import { habitBulkItems, habitItems, habitsPageItems } from './contextMenu'
 import { HabitDialog } from './HabitDialog'
 import { HabitRow } from './HabitRow'
-import { HabitsOverview } from './HabitsOverview'
+import { HabitsNumbers, HabitsOverview } from './HabitsOverview'
 import { ConsistencyView } from './ConsistencyView'
 import { ConsistencyCard } from './ConsistencyCard'
 import { PerHabitStats } from './PerHabitStats'
@@ -36,6 +37,9 @@ export default function HabitsPage() {
   const [showArchived, setShowArchived] = useState(false)
 
   const { active, doneOnDay, longest, bestCurrent, avg30 } = summarizeHabits(stats, day)
+  // On a phone the check-ins come before the streak numbers: ticking today's habits is what the page is opened for.
+  const wide = useIsDesktop()
+  const numbers = <HabitsNumbers bestCurrent={bestCurrent} longest={longest} avg30={avg30} />
   const visible = stats.filter((s) => showArchived || !s.habit.archived_at)
   const newHabit = () => setDialog({ open: true, habit: null })
   // The Command Center's "Create habit" arrives as ?new=1.
@@ -74,6 +78,7 @@ export default function HabitsPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Habits"
         description="One tap a day builds the streak."
         actions={
@@ -111,11 +116,10 @@ export default function HabitsPage() {
                   today={today}
                   weekStartsOn={weekStartsOn}
                   doneOnDay={doneOnDay}
-                  bestCurrent={bestCurrent}
-                  longest={longest}
-                  avg30={avg30}
                   onSelect={setDate}
-                />
+                >
+                  {wide && numbers}
+                </HabitsOverview>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <DateNav date={day} onChange={setDate} today={today} />
                   <Checkbox
@@ -140,6 +144,7 @@ export default function HabitsPage() {
                     ))}
                   </Leaving>
                 </Stagger>
+                {!wide && <div className="grid grid-cols-2 gap-3">{numbers}</div>}
                 <ConsistencyCard active={active} today={today} weekStartsOn={weekStartsOn} selected={day} onSelect={setDate} />
                 <PerHabitStats active={active} />
               </>

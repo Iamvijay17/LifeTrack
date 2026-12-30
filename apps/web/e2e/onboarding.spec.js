@@ -37,6 +37,7 @@ test('a tour highlights the page and records that it was skipped', async ({ page
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('tour')).toHaveCount(0)
   // Starting the dashboard tour took us to the dashboard; its result is on the Settings card.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'System' }).click() // the group starts closed
   await page.getByRole('link', { name: 'Settings', exact: true }).click()
   await expect(page.getByRole('list', { name: 'Guided tours' }).getByText('Skipped')).toBeVisible()
 })

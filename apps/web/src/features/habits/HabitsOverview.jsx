@@ -7,8 +7,26 @@ import { heatmapCounts } from '@/domain/habits'
 import { addDays, eachDay, startOfWeek } from '@/lib/dates'
 import { pctText } from '@/lib/format'
 
-/** A completion ring for the day being viewed, the week at a glance (tap a day to open it), and the streak numbers. */
-export function HabitsOverview({ active, day, today, weekStartsOn, doneOnDay, bestCurrent, longest, avg30, onSelect }) {
+/** The streak numbers. In the overview's grid on wide screens; below the check-ins on a phone. */
+export function HabitsNumbers({ bestCurrent, longest, avg30 }) {
+  return (
+    <>
+      <StatCard icon={Flame} label="Best current streak" value={bestCurrent} sub="days / weeks" />
+      <StatCard icon={Trophy} label="Longest streak" value={longest} sub="across all habits" />
+      <StatCard
+        icon={Percent}
+        label="30-day completion"
+        value={pctText(avg30)}
+        sub="average of habits"
+        progress={avg30 == null ? null : avg30 * 100}
+        className="col-span-2"
+      />
+    </>
+  )
+}
+
+/** A completion ring for the day being viewed and the week at a glance (tap a day to open it). `children` fill the rest of the grid. */
+export function HabitsOverview({ active, day, today, weekStartsOn, doneOnDay, onSelect, children }) {
   const start = startOfWeek(day, weekStartsOn)
   const end = addDays(start, 6)
   const week = useMemo(() => {
@@ -32,16 +50,7 @@ export function HabitsOverview({ active, day, today, weekStartsOn, doneOnDay, be
         </ProgressRing>
         <WeekStrip days={week} selected={day} today={today} onSelect={onSelect} label="This week's habits" className="min-w-0 flex-1" />
       </section>
-      <StatCard icon={Flame} label="Best current streak" value={bestCurrent} sub="days / weeks" />
-      <StatCard icon={Trophy} label="Longest streak" value={longest} sub="across all habits" />
-      <StatCard
-        icon={Percent}
-        label="30-day completion"
-        value={pctText(avg30)}
-        sub="average of habits"
-        progress={avg30 == null ? null : avg30 * 100}
-        className="col-span-2"
-      />
+      {children}
     </div>
   )
 }

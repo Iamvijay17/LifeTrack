@@ -15,7 +15,7 @@ import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { drinksTotal, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { averageEnergy, sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
 import { BodyCard } from './BodyCard'
-import { DailyLogForm } from './DailyLogForm'
+import { DailyLogForm, LOG_ID } from './DailyLogForm'
 import { HealthCharts } from './HealthCharts'
 import { HealthHistory } from './HealthHistory'
 import { HealthStats } from './HealthStats'
@@ -68,12 +68,14 @@ export default function HealthPage() {
 
   const openDay = (d) => {
     setDay(d)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // To the form itself: on a phone it is more than a screen below the top of the page.
+    document.getElementById(LOG_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   return (
     <>
       <PageHeader
+        inline
         title="Sleep & Health"
         description="Log once a day. Sleep is saved under the date you woke up."
         actions={

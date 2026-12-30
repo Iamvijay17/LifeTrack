@@ -459,6 +459,7 @@ describe('finance page', () => {
       </MemoryRouter>,
     )
   }
+  const toggle = () => screen.getByRole('button', { name: /filters/i, expanded: screen.queryByLabelText('Search transactions') != null })
   const tick = async (user, filter, option) => {
     await user.click(screen.getByRole('button', { name: new RegExp(`^${filter}:`) }))
     await user.click(screen.getByRole('checkbox', { name: option }))
@@ -469,6 +470,7 @@ describe('finance page', () => {
     const user = userEvent.setup()
     open()
     expect(screen.queryByTestId('filtered-summary')).toBeNull()
+    await user.click(toggle())
     await tick(user, 'Payment methods', 'Credit card')
     const summary = await screen.findByTestId('filtered-summary')
     expect(summary).toHaveTextContent('2 of 3 transactions in November 2026')
@@ -483,6 +485,32 @@ describe('finance page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     await waitFor(() => expect(screen.queryByTestId('filtered-summary')).toBeNull())
+  })
+
+  it('opens with the figures, not the filters; a closed panel still says what is on and can clear it', async () => {
+    const user = userEvent.setup()
+    open()
+    expect(screen.getByText('Income')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Search transactions')).toBeNull()
+
+    await user.click(toggle())
+    await user.type(screen.getByLabelText('Search transactions'), 'flight')
+    await screen.findByTestId('filtered-summary')
+    await user.click(toggle()) // closed: the filter stays on, in the list and in the figures
+    expect(screen.queryByLabelText('Search transactions')).toBeNull()
+    expect(toggle()).toHaveTextContent('(1)')
+    expect(screen.getByTestId('filtered-summary')).toHaveTextContent('1 of 3 transactions in November 2026')
+    expect(screen.queryByText('Tea')).toBeNull()
+
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView')
+    await user.click(screen.getByRole('button', { name: 'Show in list' }))
+    expect(scroll.mock.contexts[0]).toHaveTextContent('Flight')
+    scroll.mockRestore()
+
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    await waitFor(() => expect(screen.queryByTestId('filtered-summary')).toBeNull())
+    expect(screen.getByText('Tea')).toBeInTheDocument()
+    expect(toggle()).not.toHaveTextContent('(')
   })
 
   it('covers several months and says budgets do not apply', async () => {

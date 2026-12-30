@@ -30,7 +30,7 @@ import { formatMoney } from '@/lib/money'
 import { download, toCsv, txColumns } from '@/services/csv'
 import { financePageItems, transactionBulkItems, transactionItems } from './contextMenu'
 import { PeriodNav } from './PeriodNav'
-import { FilterBar } from './FilterBar'
+import { FilterBar, FilterToggle } from './FilterBar'
 import { FilteredSummary } from './FilteredSummary'
 import { CategoryBudgets } from './CategoryBudgets'
 import { EMPTY_FILTERS, toQuery } from './filterState'
@@ -40,7 +40,7 @@ import { BudgetAlert } from './BudgetAlert'
 import { FinanceCharts } from './FinanceCharts'
 import { RecurringRules } from './RecurringRules'
 import { SavingsGoals } from './SavingsGoals'
-import { TransactionList } from './TransactionList'
+import { LIST_ID, TransactionList } from './TransactionList'
 import { TransactionDialog } from './TransactionDialog'
 import { BudgetDialog } from './BudgetDialog'
 
@@ -57,6 +57,7 @@ export default function FinancePage() {
   // The dates and the filters are separate, so moving between months keeps the filters.
   const [period, setPeriod] = useState(DEFAULT_PERIOD)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [sort, setSort] = useState('newest')
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'bills' ? 'bills' : 'overview'
@@ -77,6 +78,7 @@ export default function FinancePage() {
   const typed = useDeferredValue(filters) // typing in the search box stays quick on long histories
   const query = useMemo(() => toQuery(typed), [typed])
   const filtering = activeFilterCount(query) > 0
+  const activeCount = activeFilterCount(toQuery(filters))
 
   const periodTx = useMemo(() => inPeriod(all, resolved), [all, resolved])
   const rows = useMemo(() => filterTransactions(periodTx, query, sort), [periodTx, query, sort])
@@ -148,6 +150,7 @@ export default function FinancePage() {
   return (
     <>
       <PageHeader
+        inline
         title="Finance"
         description="Income, spending and savings at a glance."
         actions={
@@ -163,22 +166,33 @@ export default function FinancePage() {
           </>
         }
       />
-      <Segmented
-        aria-label="Finance view"
-        className="mb-5"
-        value={view}
-        onChange={(v) => setParams(v === 'bills' ? { view: v } : {}, { replace: true })}
-        options={VIEWS}
-      />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+        <Segmented
+          aria-label="Finance view"
+          value={view}
+          onChange={(v) => setParams(v === 'bills' ? { view: v } : {}, { replace: true })}
+          options={VIEWS}
+        />
+        {view === 'overview' && <FilterToggle open={filtersOpen} active={activeCount} onToggle={() => setFiltersOpen((o) => !o)} />}
+      </div>
       <DataGate loading={loading} error={error} onRetry={refetch} skeleton="chart">
         {view === 'bills' ? (
           <BillsView money={money} transactions={all} today={today} />
         ) : (
           <div className="space-y-5">
             <PeriodNav period={period} resolved={resolved} onChange={setPeriod} />
-            <FilterBar filters={filters} onChange={setFilters} onClear={clearFilters} categories={categories} />
+            {/* The filters narrow the figures and charts too, so they open above them, but only when asked for. */}
+            {filtersOpen && <FilterBar filters={filters} onChange={setFilters} onClear={clearFilters} categories={categories} />}
             {filtering && (
-              <FilteredSummary stats={stats} total={periodTx.length} periodLabel={resolved.label} money={money} onExport={exportFiltered} />
+              <FilteredSummary
+                stats={stats}
+                total={periodTx.length}
+                periodLabel={resolved.label}
+                money={money}
+                onExport={exportFiltered}
+                onClear={filtersOpen ? undefined : clearFilters} // the open filter bar has its own
+                onShowList={() => document.getElementById(LIST_ID)?.scrollIntoView({ block: 'start' })}
+              />
             )}
             <FinanceStats
               sum={sum}
