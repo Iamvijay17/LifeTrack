@@ -294,6 +294,58 @@ describe('surviving a restart', () => {
     again.stop()
   })
 
+  it('once a save made offline is over, the change and the list it is in are on the device: closed right then, both are back', async () => {
+    server.current.other.add('tasks', { title: 'from server' })
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    const saving = store.insert('tasks', { title: 'just added' })
+    await vi.waitFor(() => expect(sync.entries()).toHaveLength(1), { interval: 0 })
+    expect(sync.getStatus()).toMatchObject({ total: 1, unwritten: 1 }) // it is in the list, but may not be called saved yet
+    await saving
+    expect(sync.getStatus()).toMatchObject({ total: 1, unwritten: 0 })
+    // Closed at once: no time for the copy that is normally written a little later.
+    const onDisk = await Promise.all(['outbox', 'snapshots'].map((s) => idbMod.idb.entries(s)))
+    expect(onDisk[0]).toHaveLength(1)
+    sync.stop()
+    store.resetStore()
+    vi.resetModules()
+    const s2 = await import('@/sync')
+    const st2 = await import('@/hooks/store')
+    await s2.start(U)
+    await st2.load('tasks')
+    expect(
+      st2
+        .peek('tasks')
+        .map((r) => r.title)
+        .sort(),
+    ).toEqual(['from server', 'just added'])
+    expect(onDisk[1].map(([k]) => k)).toContain(`${U}:tasks`)
+    s2.stop()
+  })
+
+  it('a browser database that hangs does not hold up the save for ever, and the change is not called saved', async () => {
+    await boot()
+    await loaded('tasks')
+    setOnline(false)
+    vi.spyOn(idbMod.idb, 'put').mockImplementation(() => new Promise(() => {}))
+    vi.useFakeTimers()
+    const saving = store.insert('tasks', { title: 'slow disk' })
+    await vi.advanceTimersByTimeAsync(3100)
+    expect((await saving).title).toBe('slow disk')
+    expect(sync.getStatus()).toMatchObject({ total: 1, unwritten: 1 })
+  })
+
+  it('a copy that is still being encrypted when everything is forgotten is not written after that', async () => {
+    await boot()
+    const { clearSnapshots, flushSnapshot, saveSnapshot } = await import('@/sync/snapshots')
+    saveSnapshot(U, 'tasks', [{ id: 'a' }])
+    const writing = flushSnapshot(U, 'tasks')
+    await clearSnapshots(U)
+    await writing
+    expect(await idbMod.idb.entries('snapshots')).toEqual([])
+  })
+
   it('a page opened before still opens offline from the encrypted copy, with the waiting changes on top', async () => {
     server.current.other.add('tasks', { title: 'from server' })
     await boot()

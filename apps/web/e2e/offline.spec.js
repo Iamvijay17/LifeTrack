@@ -69,6 +69,34 @@ test('it is still there when the page was closed before the connection came back
   expect(await arrived(page)).toEqual(['Made offline: pending'])
 })
 
+test('what the header calls saved is still there when the page is closed at that very moment', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, 'onLine', { get: () => sessionStorage.getItem('test:offline') !== '1' }),
+  )
+  await open(page)
+  await page.evaluate(() => {
+    sessionStorage.setItem('test:offline', '1')
+    window.dispatchEvent(new Event('offline'))
+  })
+  await isOffline(page)
+  // The page itself reloads as soon as it says so: the test would always be some milliseconds late.
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      if (!/1 saved/.test(document.querySelector('[data-testid=sync-pill]')?.textContent ?? '')) return
+      seen.disconnect()
+      sessionStorage.setItem('test:reloaded', '1')
+      window.location.reload()
+    })
+    seen.observe(document.body, { subtree: true, childList: true, characterData: true })
+  })
+  await page.getByRole('button', { name: /New task/ }).click()
+  await page.getByLabel('Title').fill('Made offline')
+  await page.getByRole('button', { name: 'Add task' }).click()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('test:reloaded')).catch(() => null), LATER).toBe('1')
+  await waits(page, 1)
+  await expect(page.getByText('Made offline', { exact: true })).toBeVisible(LATER)
+})
+
 test('the same field changed on two devices: the person chooses, and what only one of them changed is kept', async ({ page, context }) => {
   await open(page)
   await addTask(page, 'Call the bank')

@@ -11,7 +11,7 @@ import { db } from '@/services/db'
 import { AppError } from '@/services/errors'
 import { security } from '@/services/security'
 import * as outbox from './outbox'
-import { clearSnapshots, readSnapshot, saveSnapshot } from './snapshots'
+import { clearSnapshots, flushSnapshot, readSnapshot, saveSnapshot } from './snapshots'
 import { vaultReady } from './vault'
 import { available } from './idb'
 
@@ -73,6 +73,7 @@ async function begin(userId) {
   })
   engine.subscribe(emit)
   outbox.subscribe(emit)
+  outbox.onWritten(emit)
   const run = (force) => () => void engine?.flush({ force })
   const onVisible = () => document.visibilityState === 'visible' && run(false)()
   const onOnline = () => {
@@ -138,8 +139,18 @@ const kick = () => {
   engine?.schedule()
 }
 
-/** Keep a change on this device until it can be sent (see `Change` in @lifetrack/data/offlineQueue). */
-export const keep = (change) => (void outbox.enqueue(change), kick())
+const WRITE_LIMIT = 3000 // a browser whose database hangs must not hold up the form that is being saved
+/**
+ * Keep changes to a table on this device until they can be sent (see `Change` in @lifetrack/data/offlineQueue). They are in the list at once; this resolves when
+ * they are on the disk, together with the table's rows: opened again without a connection, a page without a copy of its rows shows none of the waiting changes.
+ */
+export async function keep(table, changes) {
+  const written = [flushSnapshot(uid, table), ...changes.map((c) => outbox.enqueue(c))]
+  kick()
+  let timer
+  await Promise.race([Promise.all(written), new Promise((r) => (timer = setTimeout(r, WRITE_LIMIT)))])
+  clearTimeout(timer)
+}
 
 /** The waiting changes laid over the server's rows, except in a module that is locked: the server shows nothing of it, and neither do they. */
 export const overlay = (table, rows) => (isClosed(table) ? rows : outbox.overlay(table, rows))
@@ -192,7 +203,8 @@ let cached = null
 const compute = () => {
   const e = engine?.getSnapshot()
   const o = online()
-  const key = JSON.stringify([enabled, o, e, outbox.all().length])
+  const unwritten = outbox.unwritten()
+  const key = JSON.stringify([enabled, o, e, outbox.all().length, unwritten])
   if (cached?.key === key) return cached.value
   const v = {
     enabled,
@@ -203,6 +215,7 @@ const compute = () => {
     failed: e?.failed ?? 0,
     conflicts: e?.conflicts ?? 0,
     total: e?.total ?? 0,
+    unwritten, // not on the disk yet: these would be lost if the page were closed now
     lastSyncAt: e?.lastSyncAt ?? null,
     nextAt: Number.isFinite(e?.nextAt) ? e.nextAt : null,
   }
