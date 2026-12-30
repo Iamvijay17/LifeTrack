@@ -7,6 +7,12 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web: a change made offline could be missing after a reload)
+- **"Offline · 1 saved" appeared a moment before the change was really on the device.** Reloading or closing the page right then lost it. Now it says "saving" until it
+  is stored, and the browser asks before the page closes.
+- A task added offline just after opening the page was kept, but missing from the list after a reload until the connection was back. It is in the list now.
+- The "New to Finance?" tour offer goes away when you leave that page. Before, it lay over the next one.
+
 ### Fixed (Android: reminders missing after the app was force-stopped)
 - Android drops an app's planned alerts when it is force-stopped, which some phones do when you swipe it away. Opening LifeTrack again now plans quick-log reminders
   and the end of a running focus or rest timer again. Before, it took them for still planned.

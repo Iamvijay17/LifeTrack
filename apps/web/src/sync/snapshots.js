@@ -7,6 +7,7 @@ const key = (uid, table) => `${uid}:${table}`
 const timers = new Map()
 const latest = new Map()
 const DELAY = 500
+let wipes = 0 // a copy that was still being encrypted when everything was forgotten must not be written after it
 
 /** Save a table's rows soon (a burst of changes is written once). */
 export function saveSnapshot(uid, table, rows) {
@@ -16,20 +17,27 @@ export function saveSnapshot(uid, table, rows) {
   clearTimeout(timers.get(k))
   timers.set(
     k,
-    setTimeout(() => {
-      timers.delete(k)
-      const r = latest.get(k)
-      latest.delete(k)
-      if (r) void writeNow(uid, table, r)
-    }, DELAY),
+    setTimeout(() => void flushSnapshot(uid, table), DELAY),
   )
 }
 
+/** Write what is waiting for its turn now. Resolves once it is on the disk, or could not be written. */
+export async function flushSnapshot(uid, table) {
+  const k = key(uid, table)
+  clearTimeout(timers.get(k))
+  timers.delete(k)
+  const rows = latest.get(k)
+  latest.delete(k)
+  if (rows) await writeNow(uid, table, rows)
+}
+
 async function writeNow(uid, table, rows) {
+  const was = wipes
   try {
     if (!(await vaultReady())) return
     const k = key(uid, table)
-    await idb.put('snapshots', k, { savedAt: Date.now(), blob: await seal({ rows }, k) })
+    const blob = await seal({ rows }, k)
+    if (was === wipes) await idb.put('snapshots', k, { savedAt: Date.now(), blob })
   } catch {
     /* a full disk or a closed database loses only the offline copy, never the live data */
   }
@@ -51,6 +59,7 @@ export async function readSnapshot(uid, table) {
 
 /** Forget every saved table (of one user, or all). Pending writes are dropped too so nothing is written after the wipe. */
 export async function clearSnapshots(uid) {
+  wipes++
   for (const t of timers.values()) clearTimeout(t)
   timers.clear()
   latest.clear()
