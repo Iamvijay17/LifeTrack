@@ -1,9 +1,12 @@
-// Runs when a quick-log button is tapped and LifeTrack is closed or in the background (Android). expo-notifications starts the app's JavaScript
-// in the background and calls this task; it logs the answer without opening any screen. It is imported from app/_layout.tsx so it exists
-// as soon as the app's JavaScript loads, which is what a background start needs (the task must be defined at module level).
-import { Platform } from 'react-native'
+// What happens when a button of a quick-log reminder is tapped (Android). With LifeTrack closed or in the background, expo-notifications starts the app's
+// JavaScript and calls the task here; it logs the answer without opening any screen. With LifeTrack on the screen, only the listener here is told.
+// Imported from the entry file (index.ts), not from app/_layout.tsx: Expo Router loads its screens only when the first one is drawn, which never happens in a
+// background start. Without the task, the tap is lost and expo-task-manager also removes the registration. The listener is here and not in a component, because
+// no component of the signed-in app exists while the app lock is closed.
+import { AppState } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import * as TaskManager from 'expo-task-manager'
+import { store } from '../../data/client'
 import { quickLogs } from './index'
 import { widget } from '../widget'
 
@@ -13,8 +16,12 @@ TaskManager.defineTask(QUICK_LOG_TASK, async ({ data, error }: TaskManager.TaskM
   // Also called for every other notification the app gets; only our own buttons ("ql:water:250", "ql:skip") do anything.
   if (error || !data || typeof data !== 'object' || !('actionIdentifier' in data)) return
   try {
-    if ((await quickLogs.handleResponse(data as Notifications.NotificationResponse)) === 'logged') await widget.refresh({ force: true }) // the drink shows on the home screen widget too
+    await quickLogs.handleResponse(data as Notifications.NotificationResponse, () => widget.refresh({ force: true })) // the drink shows on the home screen widget too
   } catch { /* nothing to tell: the notification stays as it was */ }
 })
+Notifications.registerTaskAsync(QUICK_LOG_TASK).catch(() => {})
 
-if (Platform.OS === 'android') Notifications.registerTaskAsync(QUICK_LOG_TASK).catch(() => {})
+Notifications.addNotificationResponseReceivedListener((r) => {
+  if (AppState.currentState !== 'active') return // the task has it
+  quickLogs.handleResponse(r, () => Promise.all(['water_logs', 'health_logs'].map((t) => store.refetch(t)))).catch(() => {})
+})

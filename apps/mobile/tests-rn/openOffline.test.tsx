@@ -81,7 +81,6 @@ jest.mock('expo-splash-screen', () => ({ preventAutoHideAsync: jest.fn(() => Pro
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn(), error: jest.fn() } }))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
-jest.mock('../src/features/quicklog/task', () => ({}))
 jest.mock('../src/features/widget/WidgetSync', () => ({ WidgetSync: () => null }))
 jest.mock('../src/features/smart/BannerSlot', () => ({ BannerSlot: () => null }))
 jest.mock('../src/features/security/deviceKey', () => ({ createDeviceKeys: () => ({ support: async () => null, localState: async () => ({ enrolled: false, broken: false, keyId: null }) }) }))

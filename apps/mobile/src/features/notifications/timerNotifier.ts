@@ -31,6 +31,8 @@ export function presentationFor(data: unknown, appState: string, inApp = false) 
 
 export function createTimerNotifier(d: TimerNotifierDeps) {
   const now = d.now ?? Date.now
+  /** The end time this run of the app has scheduled. What an earlier run scheduled may be gone: Android forgets alarms when an app is force-stopped. */
+  let scheduledHere: number | null = null
   const stored = async (): Promise<{ id: string; endsAt: number } | null> => { try { return JSON.parse((await d.storage.getItem(KEY)) ?? 'null') } catch { return null } }
   const clear = async () => {
     const s = await stored()
@@ -43,11 +45,12 @@ export function createTimerNotifier(d: TimerNotifierDeps) {
       const running = !!t && t.endsAt != null
       if (!running) return clear() // paused, stopped or finished: nothing should fire
       const s = await stored()
-      if (s && s.endsAt === t!.endsAt) return // already scheduled for this exact end time
+      if (s && s.endsAt === t!.endsAt && scheduledHere === s.endsAt) return // already scheduled for this exact end time
       await clear()
       const secs = remainingSeconds(t!.endsAt!, now())
       if (secs < 1 || !(await d.canNotify())) return // already over, or notifications are not allowed
       const id = await d.schedule(timerNotificationContent(t!), secs)
+      scheduledHere = t!.endsAt
       await d.storage.setItem(KEY, JSON.stringify({ id, endsAt: t!.endsAt }))
     },
   }

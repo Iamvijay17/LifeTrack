@@ -3,7 +3,6 @@ import { cleanup, render } from '@testing-library/react-native'
 
 // Answers to quick-log reminders that could not be saved at the time: when the open app tries them again. The app can be open without a connection.
 const mockFlush = jest.fn(async () => 0)
-jest.mock('expo-notifications', () => ({ addNotificationResponseReceivedListener: jest.fn(() => ({ remove: jest.fn() })) }))
 jest.mock('../src/lib/supabase', () => ({ db: null }))
 jest.mock('../src/data/client', () => ({ listTable: async () => [], store: { refetch: async () => [] } }))
 jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: {}, row: null }) }))

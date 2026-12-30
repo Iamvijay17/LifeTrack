@@ -12,7 +12,7 @@ const make = (canNotify = true) => {
     cancel, canNotify: async () => canNotify, now: () => NOW,
     storage: { getItem: async (k: string) => m.get(k) ?? null, setItem: async (k: string, v: string) => { m.set(k, v) }, removeItem: async (k: string) => { m.delete(k) } },
   }
-  return { sync: createTimerNotifier(deps).sync, scheduled, cancel, m }
+  return { sync: createTimerNotifier(deps).sync, restarted: () => createTimerNotifier(deps).sync, scheduled, cancel, m }
 }
 const T = (over: Partial<{ mode: 'focus' | 'short_break' | 'long_break'; plannedMinutes: number; endsAt: number | null }> = {}) => ({ mode: 'focus' as const, plannedMinutes: 25, endsAt: NOW + 25 * 60_000, ...over })
 
@@ -23,6 +23,15 @@ describe('timer notification sync', () => {
     await sync(T())
     await sync(T())
     expect(scheduled).toEqual([{ id: 'n1', seconds: 1500, title: 'Focus session complete' }])
+  })
+  it('after the app was started again it is scheduled again, once: a force-stop takes the alarm away', async () => {
+    const { sync, restarted, scheduled, cancel } = make()
+    await sync(T())
+    const again = restarted()
+    await again(T())
+    await again(T())
+    expect(cancel).toHaveBeenCalledWith('n1') // had it still been there, it would have come twice
+    expect(scheduled.map((s) => s.id)).toEqual(['n1', 'n2'])
   })
   it('pausing cancels it; resuming schedules the new, later end time', async () => {
     const { sync, scheduled, cancel, m } = make()

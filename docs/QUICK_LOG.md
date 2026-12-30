@@ -35,8 +35,9 @@ same list: it is saved with your account in `user_settings.habit_prefs.quick_log
 2. **Buttons and the background tap.** Each set of buttons is a notification *category* (`setNotificationCategoryAsync`, id like `ql-water-250_500-s`), created when needed.
    Buttons are made with `opensAppToForeground: false`. On Android, expo-notifications runs a registered **background task** (`expo-task-manager`,
    `Notifications.registerTaskAsync`) when such a button is tapped and the app is closed or in the background; with the app open, a response listener does it. Both call the same handler
-   (`apps/mobile/src/features/quicklog`), which ignores a tap it has already handled (the same tap can arrive on both paths). The task is defined at module level
-   and imported from `app/_layout.tsx`, so it exists when the JavaScript is started in the background. This needs a native build (`expo-task-manager` is new).
+   (`apps/mobile/src/features/quicklog`), which ignores a tap it has already handled (the same tap can arrive on both paths). Task and listener are set up in `task.ts`,
+   which the entry file `apps/mobile/index.ts` imports. Not `app/_layout.tsx`: Expo Router loads it only when a screen is drawn, which never happens in a background start (until
+   2.9.61 it was there, and every tap with the app closed was lost). The listener is outside the components, so it also works while the app lock is closed. This needs a native build (`expo-task-manager` is new).
 3. **Amounts.** From your list; or, for water with "usual amounts", from your own history with defaults (250, 500, then 100, 750, 1000). Near the goal, bigger amounts give
    way to exactly what is left.
 4. **Existing settings are respected.** Quiet hours (`notification_settings.quiet`, even past midnight) drop reminders inside the window; the **Health** switch in
@@ -53,7 +54,8 @@ it is there already.
 
 ## What was not tested (no phone here)
 
-Logic and screens are covered by unit and component tests. **Not run on a real device:** the background task starting from a closed app, the button layout, the channel
+Logic and screens are covered by unit and component tests. On an emulator (Android 12, release build, 30 December 2026) a tap with the app closed starts the task and it
+finishes; that build had no account, so it ended at "Sign in to log this", not at a saved drink. **Not run on a real device:** the button layout, the channel
 sound, and delivery on an **OPPO A9 2020**. OPPO (ColorOS) and similar stop apps in the background and can delay or drop alarms: in the phone's settings allow LifeTrack
 to run in the background and auto-start. Android may deliver an alarm a few minutes late (the app does not use exact alarms; a one-minute timer came 45 s late on an emulator). Use **Send a test reminder** (edit a reminder) to check.
 
