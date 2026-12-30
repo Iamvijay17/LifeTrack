@@ -43,7 +43,7 @@ const manifestOf = (version: string, extra: object = {}) => JSON.stringify({ ver
 
 describe('which changes need a new APK', () => {
   it.each(['apps/mobile/app/(app)/_layout.tsx', 'apps/mobile/src/lib/x.ts', 'apps/mobile/package.json', 'packages/core/src/a.js', 'packages/data/package.json', 'pnpm-lock.yaml'])('%s does', (f) => expect(isBuildRelevant(f)).toBe(true))
-  it.each(['apps/web/src/a.jsx', 'docs/NATIVE.md', 'supabase/migrations/0035_x.sql', 'apps/mobile/README.md', 'apps/mobile/tests/appUpdate.test.ts', 'apps/mobile/tests-rn/a.test.tsx', 'packages/core/tests/a.test.js', 'packages/core/README.md', '.github/workflows/ci.yml', 'scripts/release-android.sh'])('%s does not', (f) => expect(isBuildRelevant(f)).toBe(false))
+  it.each(['apps/web/src/a.jsx', 'docs/NATIVE.md', 'supabase/migrations/0035_x.sql', 'apps/mobile/README.md', 'apps/mobile/tests/appUpdate.test.ts', 'apps/mobile/tests-rn/a.test.tsx', 'apps/mobile/e2e/run.mjs', 'packages/core/tests/a.test.js', 'packages/core/README.md', '.github/workflows/ci.yml', 'scripts/release-android.sh'])('%s does not', (f) => expect(isBuildRelevant(f)).toBe(false))
 
   it('ignores the version bump on its own', () => {
     expect(needsBuild([

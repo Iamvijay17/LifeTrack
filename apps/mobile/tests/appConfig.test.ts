@@ -24,6 +24,16 @@ describe('app.config.ts', () => {
     expect(c.android.permissions.filter((p: string) => p.includes('health'))).toEqual(IMPORT_TYPES.map((t) => `android.permission.health.READ_${t.recordType.replace('Session', '').toUpperCase()}`))
     expect(c.plugins).toContainEqual(['expo-build-properties', { android: { minSdkVersion: 26 } }]) // what the Health Connect library needs
   })
+  it('only the build for the checks on an emulator may talk to a server without https', async () => {
+    const c: any = await load()
+    expect(JSON.stringify(c)).not.toContain('usesCleartextTraffic')
+    vi.stubEnv('PHONE_TEST_BUILD', '1')
+    expect(JSON.stringify(await load())).toContain('"usesCleartextTraffic":true')
+    vi.stubEnv('EAS_BUILD_PROFILE', 'production')
+    for (const [k, v] of Object.entries({ EAS_PROJECT_ID: 'p', EXPO_PUBLIC_SUPABASE_URL: 'https://x.supabase.co', EXPO_PUBLIC_SUPABASE_ANON_KEY: 'anon', EXPO_PUBLIC_WEB_URL: 'https://app.example.com' })) vi.stubEnv(k, v)
+    await expect(load()).rejects.toThrow(/PHONE_TEST_BUILD/)
+    expect(readFileSync(new URL('../../../scripts/release-android.sh', import.meta.url), 'utf8')).toContain('unset PHONE_TEST_BUILD')
+  })
   it('explains the health permissions on a page that both ways Android has of asking can open', () => {
     const module = (f: string) => readFileSync(new URL(`../modules/health-rationale/android/src/main/${f}`, import.meta.url), 'utf8')
     const manifest = module('AndroidManifest.xml')

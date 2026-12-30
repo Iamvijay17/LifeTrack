@@ -12,6 +12,7 @@ if (process.env.EAS_BUILD_PROFILE === 'production') {
   for (const name of ['EAS_PROJECT_ID', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY', 'EXPO_PUBLIC_WEB_URL']) {
     if (!process.env[name]) throw new Error(`${name} is not set for the production build (see docs/NATIVE.md).`)
   }
+  if (process.env.PHONE_TEST_BUILD) throw new Error('PHONE_TEST_BUILD is for the checks on an emulator, never for a production build.')
   const key = `${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`
   if (/service[_-]?role|sb_secret_/i.test(key) || jwtRole(key) === 'service_role') throw new Error('A secret key was supplied as the public Supabase key.')
 }
@@ -59,7 +60,8 @@ const config: ExpoConfig = {
     ['expo-local-authentication', { faceIDPermission: 'LifeTrack uses Face ID to unlock the app, so you do not have to type your PIN.' }],
     'expo-dev-client',
     // Health Connect's client library needs Android 8 (API 26); Expo's own minimum is 24.
-    ['expo-build-properties', { android: { minSdkVersion: 26 } }],
+    // PHONE_TEST_BUILD is only set for the checks on an emulator (e2e/), whose server is a local Supabase without https. A release never has it.
+    ['expo-build-properties', { android: { minSdkVersion: 26, ...(process.env.PHONE_TEST_BUILD ? { usesCleartextTraffic: true } : {}) } }],
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 180, resizeMode: 'contain', backgroundColor: '#FAFAFA', dark: { image: './assets/splash-icon.png', backgroundColor: DARK } }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: BRAND, defaultChannel: 'reminders' }],
     // The home screen widget (src/features/widget, docs/ANDROID_WIDGET.md). `name` is also the Java class and the name the code draws to: renaming it removes the
