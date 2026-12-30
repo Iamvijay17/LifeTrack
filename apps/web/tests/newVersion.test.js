@@ -55,6 +55,19 @@ describe('a new version is in place while the app is open', () => {
       () => type(document.querySelector('textarea'), 'Dear diary'),
       () => document.querySelector('textarea').remove(),
     ],
+    [
+      'something was chosen in a form on the page',
+      () => {
+        document.body.insertAdjacentHTML('beforeend', '<form><button type="button"><i></i></button></form>')
+        document.querySelector('form i').click()
+      },
+      () => document.querySelector('form').remove(),
+    ],
+    [
+      'the companion floats above other windows',
+      () => (window.documentPictureInPicture = { window: {} }),
+      () => delete window.documentPictureInPicture,
+    ],
     ['a save is on its way', () => window.addEventListener('beforeunload', ask), () => window.removeEventListener('beforeunload', ask)],
   ])('waits while %s', (_, start, end) => {
     version.loadNewVersion()

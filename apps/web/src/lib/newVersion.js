@@ -7,21 +7,29 @@ import { page } from './pageReload'
 const IDLE_MS = 60_000
 const CHECK_MS = 5_000
 
-const typedIn = new Set()
+// Fields that were typed in, and forms in which something was pressed (a mood, a day, a switch).
+const inUse = new Set()
+const FIELD = 'textarea, input:not([type=checkbox], [type=radio])'
 if (typeof window !== 'undefined')
-  window.addEventListener(
-    'input',
-    (e) => {
-      typedIn.forEach((field) => field.isConnected || typedIn.delete(field))
-      if (e.target instanceof Element && e.target.matches('textarea, input:not([type=checkbox], [type=radio])')) typedIn.add(e.target)
-    },
-    true,
-  )
+  for (const [event, find] of [
+    ['input', (el) => el.closest(FIELD)],
+    ['click', (el) => el.closest('form')],
+  ])
+    window.addEventListener(
+      event,
+      (e) => {
+        inUse.forEach((el) => el.isConnected || inUse.delete(el))
+        const el = e.target instanceof Element && find(e.target)
+        if (el) inUse.add(el)
+      },
+      true,
+    )
 
-/** Would loading the page again throw something away? What was typed counts until its field is gone, saved or not: waiting costs nothing. */
+/** Would loading the page again throw something away? What was entered counts until its form is gone, saved or not: waiting costs nothing. */
 export function holdsWork() {
   if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true
-  if ([...typedIn].some((field) => field.isConnected && field.value)) return true
+  if (window.documentPictureInPicture?.window) return true // the companion floats above other windows: it would close with the page it belongs to
+  if ([...inUse].some((el) => el.isConnected && (el.value || el.matches('form')))) return true
   // Whoever would ask "leave this page?" has something unsaved: a save on its way, a layout or a workflow being edited.
   return !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 }
