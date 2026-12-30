@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { claimReload, isChunkError } from '../src/lib/chunkReload.js'
+import { describe, expect, it, vi } from 'vitest'
+import { claimReload, installChunkReload, isChunkError, quietly } from '../src/lib/chunkReload.js'
 
 const memory = () => {
   const data = {}
@@ -31,4 +31,18 @@ describe('a deploy removed the files this page needs', () => {
     }
     expect(claimReload(1_000, blocked)).toBe(true)
   })
+})
+
+it('does not reload the page for a download nobody is waiting for', async () => {
+  const reload = vi.spyOn(Storage.prototype, 'setItem') // the first thing a reload does is note its time
+  installChunkReload()
+  const fail = () => {
+    window.dispatchEvent(
+      Object.assign(new Event('vite:preloadError', { cancelable: true }), { payload: new Error('Unable to preload CSS') }),
+    )
+    return Promise.reject(new Error('gone'))
+  }
+  await expect(quietly(fail)).rejects.toThrow('gone')
+  expect(reload).not.toHaveBeenCalled()
+  reload.mockRestore()
 })

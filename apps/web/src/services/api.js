@@ -1,6 +1,7 @@
 // Domain operations that span more than one row live in @lifetrack/data (shared with mobile).
+// The automation operations are in automationApi.js, because their engine is large and most pages do not need it.
 // Web injects its cache/mutation store; UI components call these (never the adapters directly).
-import { createApi } from '@lifetrack/data'
+import { createBaseApi } from '@lifetrack/data'
 import * as store from '@/hooks/store'
 
 export const {
@@ -73,11 +74,6 @@ export const {
   saveCategory,
   archiveCategory,
   deleteCategory,
-  saveWorkflow,
-  setWorkflowEnabled,
-  setAutomationsPaused,
-  runAutomations,
-  retryExecution,
   createChallenge,
   updateChallenge,
   deleteChallenge,
@@ -92,4 +88,4 @@ export const {
   removeCheckin,
   saveChallengeTemplate,
   startFromTemplate,
-} = createApi(store)
+} = createBaseApi(store)

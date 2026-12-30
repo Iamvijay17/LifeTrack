@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { beforeAll, describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -123,6 +123,8 @@ describe('exports', () => {
 })
 
 describe('Insights page', () => {
+  // The page fetches these on demand. The chart library takes longer to load here than a test waits for a text.
+  beforeAll(() => Promise.all([import('@/features/insights/Overview'), import('@/features/insights/Modules')]))
   it('an empty account explains itself and offers no exports', () => {
     renderPage()
     expect(screen.getByText('No history to analyse yet')).toBeInTheDocument()
@@ -135,7 +137,7 @@ describe('Insights page', () => {
     const user = userEvent.setup()
     renderPage()
     expect(screen.getByTestId('insights-range-note')).toHaveTextContent('counted through 18 Nov (18 days)')
-    const tile = screen.getAllByText('Study time')[0].parentElement
+    const tile = (await screen.findAllByText('Study time'))[0].parentElement // the charts arrive after the page
     expect(tile).toHaveTextContent('2h') // 120 minutes, the running session is not counted
     // fitness has data but no weekly plan match: the comparison table says n/a for things with no baseline
     const table = screen.getByRole('table')
@@ -167,10 +169,10 @@ describe('Insights page', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(screen.getByRole('tab', { name: 'Finance' }))
-    expect(screen.getByText('Where the money went')).toBeInTheDocument()
+    expect(await screen.findByText('Where the money went')).toBeInTheDocument()
     expect(screen.getByText(/Largest expense/)).toHaveTextContent('₹3,000')
     await user.click(screen.getByRole('tab', { name: 'Career & Learning' }))
-    expect(screen.getByText('Job search')).toBeInTheDocument()
+    expect(await screen.findByText('Job search')).toBeInTheDocument()
     expect(screen.getByText('No job application history yet')).toBeInTheDocument()
   })
 

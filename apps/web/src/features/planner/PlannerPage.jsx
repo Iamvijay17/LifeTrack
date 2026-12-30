@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { CalendarCheck, Plus } from 'lucide-react'
 import { SelectionBar, useContextMenu, usePageContextMenu, useSelection } from '@/components/context-menu'
@@ -16,14 +16,17 @@ import { useTables } from '@/hooks/store'
 import { useToday } from '@/hooks/useToday'
 import { useSettings } from '@/hooks/useSettings'
 import { addDays, eachDay, startOfWeek } from '@/lib/dates'
+import { quietly } from '@/lib/chunkReload'
 import { plural } from '@/lib/utils'
-import { TaskDialog } from '@/features/planner/TaskDialog'
 import { TaskSection } from '@/features/planner/TaskList'
 import { RecoveryBanner } from '@/features/recovery/RecoveryBanner'
 import { groupTasksForDay } from '@/domain/tasks'
 import { taskBulkItems, taskItems, taskPageItems } from './contextMenu'
 
 const PlannerDashboard = lazy(() => import('./PlannerDashboard'))
+// The form brings the validation library: the day's list does not wait for it.
+const loadTaskDialog = () => import('./TaskDialog')
+const TaskDialog = lazy(() => loadTaskDialog().then((m) => ({ default: m.TaskDialog })))
 
 const VIEWS = [
   { value: 'day', label: 'Day plan' },
@@ -46,6 +49,11 @@ export default function PlannerPage() {
     setParams({}, { replace: true })
   }, [params, setParams])
   const [dialog, setDialog] = useState({ open: false, task: null })
+  const dialogUsed = useRef(false)
+  if (dialog.open) dialogUsed.current = true // stays mounted once opened, so that it can close with its animation
+  useEffect(() => {
+    quietly(loadTaskDialog).catch(() => {}) // so that the first tap opens it at once
+  }, [])
   const { data, loading, error, refetch } = useTables('tasks')
 
   const g = useMemo(() => groupTasksForDay(data.tasks, day, today), [data.tasks, day, today])
@@ -210,7 +218,11 @@ export default function PlannerPage() {
         </>
       )}
       <SelectionBar selection={sel} noun="task" build={() => bulk([...sel.selected])} />
-      <TaskDialog open={dialog.open} task={dialog.task} defaultDate={day} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} />
+      {dialogUsed.current && (
+        <Suspense fallback={null}>
+          <TaskDialog open={dialog.open} task={dialog.task} defaultDate={day} onOpenChange={(o) => setDialog((d) => ({ ...d, open: o }))} />
+        </Suspense>
+      )}
     </>
   )
 }

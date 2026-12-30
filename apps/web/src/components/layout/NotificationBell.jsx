@@ -2,12 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell } from 'lucide-react'
 import { countUnread } from '@lifetrack/core/notifications'
 import { AnimatePresence, m, spring } from '@/components/motion/primitives'
-import { NotificationDrawer } from '@/features/notifications/NotificationDrawer'
 import { toggleNotificationDrawer, useNotificationDrawerOpen } from '@/features/notifications/drawerState'
 import { useTable } from '@/hooks/store'
 import { useNow } from '@/hooks/useNow'
 
-/** The bell in the header: opens the notification drawer, shows how many you haven't seen, and rings when a new one arrives. */
+/** The bell in the header: opens the notification drawer (which is mounted by AfterFirstPaint), shows how many you haven't seen, and rings when a new one arrives. */
 export function NotificationBell() {
   const { rows } = useTable('notifications')
   const open = useNotificationDrawerOpen()
@@ -54,7 +53,6 @@ export function NotificationBell() {
           )}
         </AnimatePresence>
       </button>
-      <NotificationDrawer />
     </>
   )
 }
