@@ -2,16 +2,19 @@
 
 | Workflow | Starts | What it proves | Run it locally |
 |---|---|---|---|
-| `ci.yml` (PR gate) | every PR, pushes to main | typecheck, secrets scan, `setup-all.sql` and migration checks; all unit/component tests with coverage gates; RLS + real-PostgreSQL tests; Deno tests of the Edge Function; web build + Playwright; mobile bundle | `pnpm verify` (+ `pnpm test:e2e`, `pnpm --filter @lifetrack/mobile export`) |
+| `ci.yml` (PR gate) | every PR, pushes to main | typecheck, secrets scan, `setup-all.sql` and migration checks; all unit/component tests with coverage gates (the web's in a job of its own); RLS + real-PostgreSQL tests; Deno tests of the Edge Function; web build and bundle checks; Playwright in four parts; mobile bundle | `pnpm verify` (+ `pnpm test:e2e`, `pnpm --filter @lifetrack/mobile export`) |
 | `ci-backend.yml` | nightly, manual, PRs touching `supabase/**` / data layer | migrations on a real Supabase stack, RLS through the HTTP API, two-device Realtime sync | `supabase start`, then see *API-level RLS* in SETUP.md |
 | `db-migrate.yml` | manual only | dry run, safety check, then apply to staging/production | docs/DEPLOY.md |
 | `deploy-functions.yml` | manual only | runs the reminder Deno tests, then deploys all seven Edge Functions (`send-reminders`, `api`, `webhook-dispatch`, `webauthn`, `device-key`, `google-integration`, `google-oauth-callback`) | docs/DEPLOY.md |
 
 ## Required status checks
-After the first green run of `ci.yml`, require these jobs in *Settings > Branches > Branch protection*:
-`Typecheck, secrets, SQL drift`, `Unit and component tests (with coverage gates)`, `RLS, SQL and real-PostgreSQL tests`,
-`Edge Function (Deno)`, `Web build and Playwright e2e`, `Mobile bundle (Android + iOS)`. Do **not** require *Backend (real Supabase stack)*
+Require one job of `ci.yml` in *Settings > Branches > Branch protection*: **`All checks passed`**. It waits for all the others and fails when one of them does, so the
+list there does not have to follow when a job is split or renamed. Do **not** require *Backend (real Supabase stack)*
 until it has been green for a while; it is slower and depends on the Supabase CLI image.
+
+## How long it takes
+A pull request waits for the slowest job. A test that waits for something that never comes costs every pull request its whole timeout: never `.catch(() => {})` a `findBy…` (nine of
+these in one file took six minutes until December 2026). The log lists every test slower than 300 ms, and the time of each file.
 
 ## Secrets and variables
 No workflow needs the Supabase service-role key. Per-Environment values are listed in DEPLOY.md; `EXPO_TOKEN` in NATIVE.md.
@@ -31,4 +34,5 @@ each to its full commit SHA (Dependabot keeps SHA-pinned actions updated) to pro
 - *Function drift*: run `node scripts/sync-function-core.mjs` and commit `supabase/functions/_shared`.
 - *Migration safety*: the migration drops or rewrites data. Make it additive, or review and add the allow marker (see DEPLOY.md).
 - *RLS suite "has no ownership test"*: a new table or foreign key needs a fixture in `supabase/tests/pglite/fixtures.ts`.
-- *Playwright*: download the `playwright-traces` artifact and open it with `npx playwright show-trace`.
+- *Playwright*: download the `playwright-traces-<part>` artifact of the part that failed and open it with `npx playwright show-trace`.
+  To run the same part here: `pnpm test:e2e --shard=<part>/4`.

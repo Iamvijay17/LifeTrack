@@ -4,7 +4,7 @@ Do the steps in order. Anything marked **YOU** needs your accounts or devices; e
 Tick the boxes in the release PR/issue as you go.
 
 ## 0. Preconditions
-- [ ] `ci.yml` is green on the release branch and its six jobs are required status checks (docs/CI.md)
+- [ ] `ci.yml` is green on the release branch and its job `All checks passed` is a required status check (docs/CI.md)
 - [ ] `ci-backend.yml` has run green at least once (real Supabase stack, API-level RLS, two-device sync)
 - [ ] `CHANGELOG.md` has the release entry; version bumped in `apps/mobile/app.config.ts` and `apps/web/package.json`
 - [ ] **YOU**: `cd apps/mobile && npx expo install --check` is clean (SDK alignment)

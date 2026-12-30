@@ -67,7 +67,7 @@ run the commands to get live results.
 - Playwright (`apps/web/playwright.config.js`): `workers: 1`, `serviceWorkers: 'block'` (except `pwa.spec.js`), projects **desktop** (1280×800, everything except `responsive*`) and **mobile** (Pixel 7, `responsive*` only), web server =
   `pnpm build && pnpm preview` with `VITE_LOCAL_MODE=true` so the suite is hermetic (in-browser backend). Specs: `auth`, `modules`, `finance`, `fitness`, `focus`, `nutrition`, `exercise-library`, `notifications`, `recurring`, `settings`, `sync`,
   `phase6`, `pwa`, `loaders`, `a11y`, `ux-audit`, `responsive`, `responsive-audit`, and `cloud-sync` (two devices against a real project, only with `E2E_CLOUD=1`).
-- Playwright traces are uploaded as an artifact on CI failure (`playwright-traces`).
+- Playwright traces are uploaded as an artifact on CI failure (`playwright-traces-<part>`).
 
 ## 5. Responsive testing
 
@@ -81,8 +81,8 @@ No fuzzing, DAST, penetration test or third-party security review exists ([SECUR
 
 ## 7. Regression testing
 
-The PR gate (`ci.yml`) runs: typecheck + lint + format + secrets + SQL drift + migration safety; unit/component tests with coverage; RLS/SQL/Postgres tests; Edge Function (Deno) with generated-copy drift check; web build + bundle checks +
-Playwright; mobile `expo export` for Android and iOS plus a secrets scan; a dependency audit job. `ci-backend.yml` (nightly/on demand) starts a real Supabase stack. Local equivalent: `pnpm verify` then `pnpm test:e2e`.
+The PR gate (`ci.yml`) runs: typecheck + lint + format + secrets + SQL drift + migration safety; unit/component tests with coverage; RLS/SQL/Postgres tests; Edge Function (Deno) with generated-copy drift check; web build + bundle checks;
+Playwright in four parts; mobile `expo export` for Android and iOS plus a secrets scan; a dependency audit job. `ci-backend.yml` (nightly/on demand) starts a real Supabase stack. Local equivalent: `pnpm verify` then `pnpm test:e2e`.
 
 ## 8. Not covered / unproven
 

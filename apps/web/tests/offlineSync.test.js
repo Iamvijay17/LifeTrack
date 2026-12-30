@@ -299,9 +299,16 @@ describe('surviving a restart', () => {
     await boot()
     await loaded('tasks')
     setOnline(false)
+    let write
+    const put = idbMod.idb.put
+    vi.spyOn(idbMod.idb, 'put').mockImplementation(async (name, ...rest) => {
+      if (name === 'outbox' && !write) await new Promise((go) => (write = go)) // the disk takes its time
+      return put(name, ...rest)
+    })
     const saving = store.insert('tasks', { title: 'just added' })
-    await vi.waitFor(() => expect(sync.entries()).toHaveLength(1), { interval: 0 })
+    await vi.waitFor(() => expect(write).toBeTypeOf('function'))
     expect(sync.getStatus()).toMatchObject({ total: 1, unwritten: 1 }) // it is in the list, but may not be called saved yet
+    write()
     await saving
     expect(sync.getStatus()).toMatchObject({ total: 1, unwritten: 0 })
     // Closed at once: no time for the copy that is normally written a little later.

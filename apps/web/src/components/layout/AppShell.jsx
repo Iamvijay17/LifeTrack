@@ -17,6 +17,7 @@ import { ContextMenuProvider, useContextMenu } from '@/components/context-menu'
 import { QuickAddMenu, QuickFab, QuickActionsProvider } from '@/features/quick/QuickActions'
 import { CommandCenterProvider } from '@/features/command/CommandCenter'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { useSamePageAs } from '@/hooks/useSamePageAs'
 import { useThemeSync } from '@/hooks/useTheme'
 import { useUndoShortcuts } from '@/hooks/useUndoShortcuts'
 import { DemoChip } from '@/features/demo/Demo'
@@ -107,6 +108,11 @@ function Shell() {
   const collapsed = sidebar.collapsed || compact
   const toggle = () => setAppearance({ sidebar: { collapsed: !collapsed } })
   const { pathname } = useLocation()
+  const samePageAs = useSamePageAs()
+  // Every address is a page of its own, built afresh and shown from its top. Except when a page gives itself a new address (useSamePageAs: a new workflow gets its
+  // id with the first save): the person is still on it, and what they are typing, what is open and where they scrolled to stay.
+  const [page, setPage] = useState({ pathname, n: 0 })
+  if (page.pathname !== pathname) setPage({ pathname, n: samePageAs === page.pathname ? page.n : page.n + 1 })
   const outlet = useOutlet()
   const arriving = <PageLoader message={messageForPath(pathname)} />
   const main = useRef(null)
@@ -121,6 +127,8 @@ function Shell() {
   useEffect(() => {
     main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
+  }, [page.n])
+  useEffect(() => {
     document.title = pageTitle(pathname)
   }, [pathname])
 
@@ -173,7 +181,7 @@ function Shell() {
             {/* A page leaves quickly and the next one rises in. Nothing here waits on data: each page shows its own skeleton. */}
             <AnimatePresence mode="wait" initial={false}>
               <m.div
-                key={pathname}
+                key={page.n}
                 data-reveal
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}

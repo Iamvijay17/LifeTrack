@@ -13,6 +13,14 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - When a part of the app could not be downloaded, reloading without a connection removed the copy on your device, and LifeTrack did not open any more. The copy stays now.
 - **A change to the look made just before the page was closed or loaded again was undone on the next visit** (accent, text size, spacing, motion, the sidebar). It is kept now, and sent then.
 
+### Fixed (web: Settings, the daily health log, the mood check-in, the journal)
+- **When a change from another device, or from another card, came in while you were typing, Save could stay grey**, although your text was still in the field. In the
+  same moment a press on Save could also do nothing at all, and what was said about a wrong value disappeared. None of this happens now, and a letter typed right as a
+  save ends is kept too.
+
+### Fixed (web: Automation Studio)
+- **What you typed while a new workflow was being saved for the first time was thrown away**, the open step closed and the page jumped to its top. Now you can go on working while it is saved.
+
 ### Fixed (web and phone: the page moved under your finger)
 - **A banner no longer pushes the open page down** some seconds after LifeTrack has opened, just when you are about to tap something. It is at the top of the next page or
   tab you open, or it is there when you come back to the app. Only an urgent notice still comes at once.
@@ -20,6 +28,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Changed (web and phone: quick also after years of logging)
 - LifeTrack reads your whole history each time you tick something, and that took longer with every month. With two years of data, everything on the phone's Home is now worked
   out in a fifth of the time, the Today list and a year's report in less than a tenth. The numbers are the same.
+
+### Changed (web: PDF reports)
+- A PDF report is ready in about half the time for a month, and in a third of the time for a year. The pages are the same.
 
 ### Changed (web: pages open faster the first time)
 - LifeTrack connects to its database while its files are still on their way. On a slow phone each opening is about 0.2 seconds shorter.

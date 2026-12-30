@@ -38,8 +38,9 @@ jobs:
       - name: Migrations are additive (a destructive one needs a reviewed allow-destructive marker)
         run: pnpm check:migrations
 
-  unit:
-    name: Unit and component tests (with coverage gates)
+  # The two slow parts, the web tests and the browser tests, each run on machines of their own, so that a pull request waits for the slowest one and not for the sum.
+  unit-web:
+    name: Web unit and component tests (with coverage gate)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -49,7 +50,20 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - name: vitest with coverage thresholds
-        run: pnpm test:coverage
+        run: pnpm --filter @lifetrack/web test:coverage
+
+  unit:
+    name: Shared, phone and MCP tests (with coverage gates)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: vitest with coverage thresholds
+        run: pnpm -r --filter '!@lifetrack/web' --if-present test:coverage
       - name: React Native component tests (jest-expo)
         run: pnpm test:rn
 
@@ -92,9 +106,9 @@ jobs:
         run: deno test --config deno.json --allow-env --allow-net --allow-read index.test.ts
 
   web:
-    name: Web build and Playwright e2e
+    name: Web build and bundle checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -106,18 +120,33 @@ jobs:
         run: node scripts/check-no-secrets.mjs apps/web/dist
       - name: Production bundles never contain the in-browser dev backend
         run: pnpm verify:bundles
+
+  e2e:
+    name: Playwright e2e (${{ matrix.part }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false # the other parts still say what they found
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         run: pnpm --filter @lifetrack/web exec playwright install --with-deps chromium
       - name: Playwright (hermetic dev backend)
-        run: pnpm test:e2e
+        run: pnpm --filter @lifetrack/web test:e2e --shard=${{ matrix.part }}/4
       # Screenshot comparison runs only once Linux baselines exist (generate them with the "Update visual baselines" workflow, review, commit).
       - name: Visual regression
-        if: hashFiles('apps/web/e2e/visual.spec.js-snapshots/*-linux.png') != ''
+        if: matrix.part == 1 && hashFiles('apps/web/e2e/visual.spec.js-snapshots/*-linux.png') != ''
         run: pnpm --filter @lifetrack/web test:visual
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-traces
+          name: playwright-traces-${{ matrix.part }}
           path: apps/web/test-results
           retention-days: 7
 
@@ -151,3 +180,18 @@ jobs:
       # Dev/build tooling: reported, not blocking (advisories there never reach users).
       - run: pnpm audit --audit-level=high
         continue-on-error: true
+
+  # The one check to require before a merge: it stays the same when jobs are added or split.
+  passed:
+    name: All checks passed
+    if: always()
+    needs: [static, unit-web, unit, database, edge-function, web, e2e, mobile-bundle, security]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job above succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.value.result)  \(.key)"'
+          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
