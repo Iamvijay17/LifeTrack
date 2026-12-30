@@ -35,11 +35,6 @@
     "reviewBy": "2027-02-01"
   },
   {
-    "id": "GHSA-rwwr-mcmf-whxp",
-    "reason": "plist's binary parser (parseBinary) arrived in plist 5; the installed 3.1.1 only reads XML plists, so the vulnerable code is not there. It is reachable only through @expo/config-plugins (xcode > simple-plist) at native build time, on this project's own files. The fix is plist 5, ESM-only and two majors past what simple-plist needs: drop this entry when expo picks it up.",
-    "reviewBy": "2027-02-01"
-  },
-  {
     "id": "GHSA-42h4-gpjh-8xhf",
     "reason": "domutils is only used by css-select inside react-native-svg's SvgCss parsing of SVG text, which the mobile app never calls (it draws with Svg, Path, Circle and the other primitives only); no input ever reaches it. The fix is domutils 4.1, ESM-only and a major past what css-select 5 needs: drop this entry when react-native-svg picks it up.",
     "reviewBy": "2027-02-01"
