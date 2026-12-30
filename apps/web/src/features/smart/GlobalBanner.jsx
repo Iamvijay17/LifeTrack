@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { PAGE_OPENS_MS, slotOpen } from '@lifetrack/core/banners'
 import { AnimatePresence, duration, ease, m, motionOff } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -160,13 +161,37 @@ export function BannerCarousel({ banners, onAction, onDismiss, rotateMs = ROTATE
 // On the page its button leads to, the button would do nothing.
 const withoutLinkToHere = (b, path) => (b.primary?.action.type === 'route' && b.primary.action.to === path ? { ...b, primary: null } : b)
 
+const NONE = []
+
+/** What this page shows of the engine's choice (see `slotOpen`), and whether the page is in use. `late`: it was there before this code was. */
+function useCalmly(chosen, late) {
+  const [inUse, setInUse] = useState(late)
+  const [wasOpen, setWasOpen] = useState(false)
+  useEffect(() => {
+    let timer
+    const look = () => {
+      clearTimeout(timer)
+      if (document.visibilityState === 'hidden') setInUse(false)
+      else timer = setTimeout(() => setInUse(true), PAGE_OPENS_MS)
+    }
+    look()
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [])
+  const open = slotOpen({ banners: chosen, inUse, wasOpen })
+  if (open !== wasOpen) setWasOpen(open)
+  return [open ? chosen : NONE, inUse]
+}
+
 /**
- * The banner slot under the top bar. It shows what the engine chose (see useBannerSource) and does three things about it: slides in and out as
- * the choice changes, counts each banner as seen once it has been on screen for a moment (that is what frequency limits count), and runs the buttons.
- * `className` is the page's column, so the card lines up with the cards below it.
+ * The banner slot at the top of a page. It shows what the engine chose (see useBannerSource) and does three things about it: takes it in without moving a
+ * page that is in use, counts each banner as seen once it has been on screen for a moment (that is what frequency limits count), and runs the buttons.
  */
-export function GlobalBanner({ className }) {
-  const { visible } = useBannerFeed()
+export function GlobalBanner({ late = false }) {
+  const [visible, inUse] = useCalmly(useBannerFeed().visible, late)
   const { pathname } = useLocation()
   const run = useBannerActions()
   const onAction = useCallback((action, banner) => run(action, banner), [run])
@@ -190,14 +215,14 @@ export function GlobalBanner({ className }) {
         <m.div
           key="banner-slot"
           data-testid="banner-slot"
-          initial={motionOff() ? false : { height: 0, opacity: 0 }}
+          initial={inUse && !motionOff() ? { height: 0, opacity: 0 } : false}
           animate={{ height: 'auto', opacity: 1 }}
           exit={{ height: 0, opacity: 0, transition: { duration: duration.base, ease: ease.in } }}
           transition={{ duration: duration.slow ?? 0.3, ease: ease.out }}
           className="overflow-hidden"
         >
           {/* The app's own colour on every page: in the page's, the button on Habits would be red. */}
-          <div data-module="dashboard" className={cn('pt-4 md:pt-5', className)}>
+          <div data-module="dashboard" className="pb-4 md:pb-5">
             <BannerCarousel
               banners={visible.map((b) => withoutLinkToHere(b, pathname))}
               onAction={onAction}

@@ -137,6 +137,18 @@ export function normalizeBanner(raw) {
 /** Whether a banner's own dates allow it now (not before it starts, not once it ended). */
 export const isLive = (b, nowMs) => (b.startsAt == null || b.startsAt <= nowMs) && (b.endsAt == null || b.endsAt > nowMs)
 
+// ------------------------------------------------------------------------------------------------------------------------------- its place
+/** A notice that something is wrong, and the answer to something the person has just done. */
+const cannotWait = (b) => b.severity === 'critical' || b.source === 'local'
+/** What is chosen this soon after a page was opened belongs to that page. */
+export const PAGE_OPENS_MS = 400
+/**
+ * Whether the slot at the top of a page is open. The choice is made seconds after the app has started, and a banner put in then pushes the page down under a
+ * finger that is about to tap something. So the slot does not open on a page in use: the banner comes with the next page, or while the app is out of sight.
+ * Once open it stays, until there is nothing left to show.
+ */
+export const slotOpen = ({ banners, inUse, wasOpen }) => banners.length > 0 && (wasOpen || !inUse || banners.some(cannotWait))
+
 // -------------------------------------------------------------------------------------------------------------------------------- state
 export const STATE_LIMITS = Object.freeze({ dismissed: 150, seen: 150, tips: 60 })
 export const DEFAULT_PREFS = Object.freeze({ promotions: true, tips: true })

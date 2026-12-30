@@ -92,7 +92,7 @@ flowchart TD
   Shell --> Page["features/&lt;module&gt;/*Page.jsx"]
   Page --> Hooks["hooks/store.js<br/>useTables / useTable"]
   Page --> Domain["domain/*  (re-exports @lifetrack/core)"]
-  Page --> Api["services/api.js<br/>createApi(store)"]
+  Page --> Api["services/api.js, &lt;area&gt;Api.js<br/>createBaseApi(store) …"]
   Hooks --> Db["services/db.js<br/>createSupabaseAdapter | localAdapter | unavailable"]
   Api --> Hooks
   Db --> SB[("Supabase")]
@@ -102,7 +102,7 @@ flowchart TD
 | --- | --- | --- |
 | Routing | React Router 7 (`BrowserRouter`, `useTransitions={false}`), every page lazy-loaded; unknown paths redirect to `/` | `src/App.jsx`, `src/main.jsx` |
 | Server state | Custom external-store cache: per-table `{rows, status, error}`, `useSyncExternalStore`, versioned writes so a stale in-flight fetch is discarded, Realtime events applied directly, refetch on focus/online/reconnect and a 90 s safety poll | `src/hooks/store.js` |
-| Mutations | `store.insert/update/upsert/remove/rpc/patch` + `services/api.js` (`createApi`). UI never calls Supabase directly | `src/services/api.js`, `src/hooks/useAction.js` |
+| Mutations | `store.insert/update/upsert/remove/rpc/patch` + `services/api.js` (`createBaseApi`) and, for the calendar, recovery, challenges and the like, `services/<area>Api.js`. UI never calls Supabase directly | `src/services/*Api.js`, `src/services/api.js`, `src/hooks/useAction.js` |
 | Forms | React Hook Form + Zod through `useDialogForm` / `useEntityForm` / `useRecordForm`; validators in `lib/validation.js` | `src/hooks/*`, `src/lib/validation.js` |
 | Backend selection | Decided at **build time** (`__BACKEND__`): `supabase`, `local` (dev/E2E only) or `none` (a production build without credentials shows `ConfigError`). The unused backend is tree-shaken | `apps/web/scripts/resolve-backend.js`, `src/lib/backend.js`, `src/services/db.js` |
 | Styling | Tailwind with CSS-variable tokens, `[data-module]` accent system, Inter variable font | `tailwind.config.js`, `src/index.css` |

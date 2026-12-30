@@ -6,7 +6,6 @@ import {
   challengeProgress,
   checkinProblem,
   cleanEvidence,
-  durationDays,
   effectiveCheckins,
   isClosed,
   normalizeMilestones,
@@ -227,6 +226,5 @@ export function createChallengeApi(store) {
     removeCheckin,
     saveChallengeTemplate,
     startFromTemplate,
-    challengeLength: durationDays,
   }
 }

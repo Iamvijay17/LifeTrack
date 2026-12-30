@@ -15,7 +15,7 @@ import {
   normalizeMilestones,
 } from '@/domain/challenges'
 import { changedFields } from '@lifetrack/core/formChanges'
-import { createChallenge, updateChallenge } from '@/services/api'
+import { createChallenge, updateChallenge } from '@/services/challengesApi'
 
 const KIND_OPTIONS = CHALLENGE_KINDS.map((k) => ({ value: k.key, label: k.label }))
 const blank = (today) => ({

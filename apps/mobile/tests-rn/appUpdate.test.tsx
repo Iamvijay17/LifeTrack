@@ -7,7 +7,7 @@ import AppUpdate from '../app/(app)/module/app-update'
 import More from '../app/(app)/(tabs)/more'
 
 const mockPush = jest.fn()
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [] }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {} }))
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
 jest.mock('../src/lib/supabase', () => ({ supabase: null, authService: null, db: null, isConfigured: false }))

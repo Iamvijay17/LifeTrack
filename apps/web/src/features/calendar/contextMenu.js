@@ -18,7 +18,7 @@ import { ALERT_CHOICES, planMove } from '@lifetrack/core/calendar'
 import { SEPARATOR } from '@/components/context-menu/items'
 import { copyDetails, previous } from '@/components/context-menu/helpers'
 import { addDays, fmtDay } from '@/lib/dates'
-import { applyCalendarChange, createCalendarEvent, saveCalendarEvent } from '@/services/api'
+import { applyCalendarChange, createCalendarEvent, saveCalendarEvent } from '@/services/calendarApi'
 import * as store from '@/hooks/store'
 import { HOUR_PX } from './format'
 

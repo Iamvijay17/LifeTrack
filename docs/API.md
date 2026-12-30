@@ -201,8 +201,9 @@ The mobile app fetches both from `EXPO_PUBLIC_WEB_URL`. Production mobile builds
 
 ## 8. Client-side domain operations (`createApi`)
 
-Not HTTP, but the only code that should combine rows. Defined in `packages/data/src/api.js`, wired on web by `apps/web/src/services/api.js` and on mobile via
-`src/data/client.ts`:
+Not HTTP, but the only code that should combine rows. Defined in `packages/data/src/api.js` and wired on mobile via `src/data/client.ts`, which gets all of them.
+The calendar, recovery, challenges, the time audit, the life map and automations each have a file of their own beside it (`calendar.js`, `recovery.js` …). On the web
+`apps/web/src/services/api.js` holds the daily operations and `services/<area>Api.js` the others, so a page downloads only what it uses. The daily ones:
 
 `saveRow`, `deleteRow`, `createTask`, `setTaskStatus` (spawns the next recurrence, ignores `23505`), `setHabitStatus`, `startStudy` (one running timer; maps `23505`),
 `stopStudy`, `discardStudy`, `saveWorkout`, `saveHealth`, `addWater`, `logWater`, `removeWaterLog`, `saveNutritionGoals`, `saveFoodCopy`,

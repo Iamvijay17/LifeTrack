@@ -19,7 +19,7 @@ import {
   removeCheckin,
   resumeChallenge,
   saveChallengeTemplate,
-} from '@/services/api'
+} from '@/services/challengesApi'
 import { PaceBadge, ProgressRing, ProgressTimeline, STATUS_LABEL } from './visuals'
 
 const WEEK = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']

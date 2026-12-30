@@ -5,7 +5,7 @@ import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { challengeAnalytics, challengeCards } from '@/domain/challenges'
 import { celebrate } from '@/lib/celebrate'
-import { settleChallenges } from '@/services/api'
+import { settleChallenges } from '@/services/challengesApi'
 
 /**
  * Everything the Challenges page shows, from one set of tables: challenges with their progress, the analytics, and the person's templates.

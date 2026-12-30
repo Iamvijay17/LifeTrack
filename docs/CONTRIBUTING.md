@@ -32,7 +32,7 @@ lib/                    small helpers (dates, money, validation, markdown)
 - **Forms:** `useDialogForm` + a Zod schema built from `lib/validation.js` (`optionalDay`, `requiredDay`, `moneyField`, `nonNegativeNumber`, `optionalNumber`). Do not add `eslint-disable` for "reset when the dialog opens" — the hook handles it.
   A single-row dialog can use `useEntityForm` (saves through `services/api.js#saveRow`); bound records (a day's journal or health log) use `useRecordForm` so remote changes never overwrite what is being typed.
 - **Deletes:** `useConfirmedDelete(table, toast)` = confirm + delete + toast + duplicate-submit protection.
-- **Writes** go through `hooks/store` (`insert/update/upsert/remove`) or an operation in `packages/data/src/api.js`; **UI never calls Supabase directly**. Counter-style or multi-row writes become database functions invoked with `store.rpc`.
+- **Writes** go through `hooks/store` (`insert/update/upsert/remove`) or an operation in `packages/data/src` (`api.js`, or the area's own file); **UI never calls Supabase directly**. Counter-style or multi-row writes become database functions invoked with `store.rpc`.
 - **Realtime:** the store applies changes straight to the cache and discards fetches that started before a local write.
 - **Quick add** (`features/quick`): `QuickActions.jsx` holds the menu; the forms in `QuickDialogs.jsx` load on first use. **Auth** (`features/auth`): `authForm.jsx` holds the shared schemas and helpers.
 - **Unsaved input is never overwritten** by a background refresh.

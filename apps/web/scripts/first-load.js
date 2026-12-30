@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { URL } from 'node:url'
 
 // What makes the first screen arrive sooner on a slow phone. Used by vite.config.js; the reasons and the numbers are in docs/PERFORMANCE.md.
 
@@ -141,8 +142,10 @@ export function preloadTable(bundle) {
  * Without this the browser learns about the app's frame only after the entry has been downloaded and run, and about the page only after the frame has:
  * three downloads one after the other. The table goes into index.html as data (the security policy allows no inline script), and public/theme-init.js
  * asks for the right files at once, when someone is signed in.
+ * `server` is the address of the database, or null. Before its first answer about the sign-in and the lock nothing is shown, and before the first question
+ * comes a connection (name, TCP, TLS: about three round trips). The browser makes it while the scripts are on their way.
  */
-export const routePreload = () => ({
+export const routePreload = (server) => ({
   name: 'lifetrack:route-preload',
   apply: 'build',
   transformIndexHtml: {
@@ -150,8 +153,12 @@ export const routePreload = () => ({
     handler(html, { bundle }) {
       if (!bundle) return html
       const json = JSON.stringify(preloadTable(bundle)).replaceAll('<', '\\u003c')
-      // Before theme-init.js, which reads it.
-      return html.replace('<script src="/theme-init.js">', `<script type="application/json" id="lt-preload">${json}</script>\n    $&`)
+      const connect = server ? `<link rel="preconnect" href="${new URL(server).origin}" crossorigin />\n    ` : ''
+      // Before theme-init.js, which reads the table and is waited for.
+      return html.replace(
+        '<script src="/theme-init.js">',
+        `${connect}<script type="application/json" id="lt-preload">${json}</script>\n    $&`,
+      )
     },
   },
 })

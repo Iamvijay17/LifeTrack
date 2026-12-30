@@ -1,5 +1,6 @@
 // Domain operations that span more than one row live in @lifetrack/data (shared with mobile).
-// The automation operations are in automationApi.js, because their engine is large and most pages do not need it.
+// The calendar, challenges, time audit, life map, smart recovery and automation have a file each (calendarApi.js, challengesApi.js, ...): their rules are large
+// and only their own pages need them.
 // Web injects its cache/mutation store; UI components call these (never the adapters directly).
 import { createBaseApi } from '@lifetrack/data'
 import * as store from '@/hooks/store'
@@ -7,6 +8,7 @@ import * as store from '@/hooks/store'
 export const {
   saveRow,
   saveEdit,
+  addRow,
   deleteRow,
   createTask,
   setTaskStatus,
@@ -14,11 +16,6 @@ export const {
   pauseHabit,
   resumeHabit,
   recoverHabitDay,
-  saveMapPosition,
-  saveMapPositions,
-  resetMapLayout,
-  linkNodes,
-  reverseLink,
   startStudy,
   stopStudy,
   discardStudy,
@@ -59,33 +56,4 @@ export const {
   restoreNotification,
   deleteNotifications,
   raiseNotification,
-  createCalendarEvent,
-  saveCalendarEvent,
-  deleteCalendarEvent,
-  applyCalendarChange,
-  raiseCalendarAlert,
-  applyReschedules,
-  undoReschedules,
-  dismissRecovery,
-  saveTimeEntry,
-  deleteTimeEntry,
-  startTimer,
-  stopTimer,
-  saveCategory,
-  archiveCategory,
-  deleteCategory,
-  createChallenge,
-  updateChallenge,
-  deleteChallenge,
-  pauseChallenge,
-  resumeChallenge,
-  cancelChallenge,
-  completeChallenge,
-  settleChallenges,
-  checkInChallenge,
-  updateCheckin,
-  addToCheckin,
-  removeCheckin,
-  saveChallengeTemplate,
-  startFromTemplate,
 } = createBaseApi(store)

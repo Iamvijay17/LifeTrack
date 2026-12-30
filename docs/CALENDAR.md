@@ -58,7 +58,7 @@ Everything is shown in the zone set in Settings. Month-end clamps (the 31st fall
 | Time helpers | `packages/utils/src/dates.ts` (`zonedToMs`, `localDayMinutes`, `fmtClock`…) |
 | Recurrence | `packages/core/src/calendarRecurrence.js`: rule generation, `expandEvent` with exceptions, series splitting |
 | View model | `packages/core/src/calendar.js`: items from all sources, filters, overlap layout, `planMove` / `planResize` / `planSchedule`, agenda, alert schedule |
-| Operations | `packages/data/src/api.js`: `createCalendarEvent`, `saveCalendarEvent`, `deleteCalendarEvent`, `applyCalendarChange`, `raiseCalendarAlert` |
+| Operations | `packages/data/src/calendar.js`: `createCalendarEvent`, `saveCalendarEvent`, `deleteCalendarEvent`, `applyCalendarChange`, `raiseCalendarAlert` |
 | Schemas | `packages/schemas/src/tables.ts` (`calendar_events`, `calendar_event_exceptions`, `rruleSchema`) |
 | Form and labels | `packages/core/src/calendarForm.js` (form ↔ rows), `calendarView.js` (ranges, labels, settings), `calendarItemFormSchema` in `@lifetrack/schemas`: shared by web and phone |
 | Phone UI | `apps/mobile/app/(app)/module/calendar.tsx`, `apps/mobile/src/features/calendar/*` |

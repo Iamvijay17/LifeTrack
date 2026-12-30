@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { Animated, Pressable, Text, View } from 'react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Animated, AppState, Pressable, Text, View } from 'react-native'
+import { useFocusEffect } from 'expo-router'
 import { Ionicons } from '@expo/vector-icons'
+import { PAGE_OPENS_MS, slotOpen } from '@lifetrack/core/banners'
 import { useTheme } from '../../providers/ThemeProvider'
 import { useReducedMotion } from '../../ui/motion'
 import { useBannerActions } from './actions'
@@ -87,12 +89,34 @@ export function BannerCarousel({ banners, onAction, onDismiss, rotateMs = ROTATE
   )
 }
 
+const NONE: Banner[] = []
+
+/** What this tab shows of the engine's choice (see `slotOpen`). It is in use while it is the open tab and the app is in front. */
+function useCalmly(chosen: Banner[]) {
+  const [inUse, setInUse] = useState(false)
+  const [wasOpen, setWasOpen] = useState(false)
+  useFocusEffect(useCallback(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const look = (state?: string | null) => {
+      clearTimeout(timer)
+      if (state === 'background' || state === 'inactive') setInUse(false)
+      else timer = setTimeout(() => setInUse(true), PAGE_OPENS_MS)
+    }
+    look(AppState.currentState)
+    const sub = AppState.addEventListener('change', look)
+    return () => { clearTimeout(timer); sub.remove(); setInUse(false) }
+  }, []))
+  const open = slotOpen({ banners: chosen, inUse, wasOpen })
+  if (open !== wasOpen) setWasOpen(open)
+  return open ? chosen : NONE
+}
+
 /**
- * The banner slot at the top of a tab screen. Shows what the engine chose (see useBannerSource), fades in as the choice changes, counts each banner
- * as seen once it has been on screen for a moment (what frequency limits count), and runs the buttons.
+ * The banner slot at the top of a tab screen. Shows what the engine chose (see useBannerSource) without moving a tab that is in use, fades in as the choice
+ * changes, counts each banner as seen once it has been on screen for a moment (what frequency limits count), and runs the buttons.
  */
 export function BannerSlot() {
-  const { visible } = useBannerFeed()
+  const visible = useCalmly(useBannerFeed().visible)
   const run = useBannerActions()
   const off = useReducedMotion()
   const fade = useRef(new Animated.Value(1)).current

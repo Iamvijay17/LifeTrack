@@ -8,7 +8,7 @@ import { fmtDay } from '@/lib/dates'
 import { MAX_EVIDENCE, checkinProblem, cleanEvidence, effectiveCheckins } from '@/domain/challenges'
 import { celebrate } from '@/lib/celebrate'
 import { toast } from 'sonner'
-import { checkInChallenge, updateCheckin } from '@/services/api'
+import { checkInChallenge, updateCheckin } from '@/services/challengesApi'
 
 const blankLink = () => ({ label: '', url: '' })
 

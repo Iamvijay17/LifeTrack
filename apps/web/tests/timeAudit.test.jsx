@@ -8,7 +8,6 @@ import { entryFromLocal } from '@lifetrack/core/timeAudit'
 const mocks = vi.hoisted(() => ({
   tables: {},
   saveTimeEntry: vi.fn(),
-  deleteTimeEntry: vi.fn(),
   startTimer: vi.fn(),
   stopTimer: vi.fn(),
   saveCategory: vi.fn(),
@@ -19,9 +18,8 @@ const mocks = vi.hoisted(() => ({
   download: vi.fn(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }))
-vi.mock('@/services/api', () => ({
+vi.mock('@/services/timeAuditApi', () => ({
   saveTimeEntry: mocks.saveTimeEntry,
-  deleteTimeEntry: mocks.deleteTimeEntry,
   startTimer: mocks.startTimer,
   stopTimer: mocks.stopTimer,
   saveCategory: mocks.saveCategory,

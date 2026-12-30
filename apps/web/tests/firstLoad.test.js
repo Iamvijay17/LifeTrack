@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PAGE_FILES, preloadTable } from '../scripts/first-load.js'
+import { PAGE_FILES, preloadTable, routePreload } from '../scripts/first-load.js'
 import { arrived } from '../src/lib/arrived.js'
 import { isChunkError } from '../src/lib/chunkReload.js'
 import { whenSettled } from '../src/lib/whenSettled.js'
@@ -73,6 +73,15 @@ describe('the preload table', () => {
     expect(names(t.pages['/']).sort()).toEqual(['api.js', 'o.css', 'overview/OverviewPage.js'])
     expect(names(t.later.background)).toEqual(['later.js', 'api.js', 'rules.js'])
     expect(names(t.later.banner)).toEqual(['banner.js'])
+  })
+
+  it('comes with the connection to the database, before the first script is waited for', () => {
+    const page = (server) =>
+      routePreload(server).transformIndexHtml.handler('<head><script src="/theme-init.js"></script></head>', { bundle: fakeBuild() })
+    expect(page('https://abc.supabase.co/')).toMatch(
+      /^<head><link rel="preconnect" href="https:\/\/abc\.supabase\.co" crossorigin \/>\s+<script type="application\/json" id="lt-preload">.+<\/script>\s+<script src="\/theme-init\.js">/s,
+    )
+    expect(page(null)).not.toContain('preconnect') // the build that keeps its data in the browser
   })
 
   it('stops the build when a page has moved', () => {

@@ -48,6 +48,19 @@ describe('what a page waits for on its first visit', () => {
     expect(neededBy('components/layout/AfterFirstPaint.jsx').files).toEqual(expect.arrayContaining(LATER))
   })
 
+  // The shared operations are on nearly every page: what one area alone needs has a file of its own.
+  it.each([
+    ['services/calendarApi.js', ['/calendar']],
+    ['services/challengesApi.js', ['/challenges']],
+    ['services/timeAuditApi.js', ['/time']],
+    ['services/recoveryApi.js', ['/recovery']],
+    ['services/automationApi.js', []],
+  ])('%s is only on its own pages', (file, pages) => {
+    const found = Object.keys(PAGE_FILES).filter((path) => neededBy(`features/${PAGE_FILES[path]}.jsx`).files.includes(file))
+    expect(found).toEqual(pages)
+    expect(neededBy('services/api.js').files).not.toContain(file)
+  })
+
   it('the check itself finds them, also through other files', () => {
     expect(heavyImports('finance/FinanceDrawings')).toContain('features/finance/FinanceDrawings.jsx > recharts')
     expect(heavyImports('planner/TaskDialog').some((way) => way.endsWith('> react-hook-form'))).toBe(true)
