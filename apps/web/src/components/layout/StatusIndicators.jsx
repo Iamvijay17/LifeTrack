@@ -30,7 +30,8 @@ export function SaveStatus() {
       className={cn('flex animate-fade-in items-center gap-1.5 text-xs font-medium', cfg.cls)}
     >
       {cfg.icon}
-      {cfg.text}
+      {/* A phone's header has no room for the word next to the other signs; the tick says it. */}
+      <span className={cn(s.status !== 'error' && 'max-sm:sr-only')}>{cfg.text}</span>
     </span>
   )
 }

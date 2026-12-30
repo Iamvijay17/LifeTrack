@@ -97,6 +97,7 @@ export default function JobsPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Job Switch"
         description="Every application, interview and status change in one place."
         actions={

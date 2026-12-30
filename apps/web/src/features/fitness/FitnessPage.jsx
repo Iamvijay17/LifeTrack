@@ -121,6 +121,7 @@ export default function FitnessPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Gym & Fitness"
         description="Plan your week, log your sets and see your progress."
         actions={

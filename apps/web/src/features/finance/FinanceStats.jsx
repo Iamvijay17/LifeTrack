@@ -18,7 +18,7 @@ function BudgetGauge({ used, tone }) {
   const [from, to] = GAUGE[tone] ?? GAUGE.success
   const left = used == null ? 0 : Math.max(0, 1 - used)
   return (
-    <svg viewBox="0 0 120 66" className="h-[66px] w-[120px] shrink-0" aria-hidden>
+    <svg viewBox="0 0 120 66" className="block h-auto w-full" aria-hidden>
       <defs>
         <linearGradient id="lt-budget-gauge" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor={from} />
@@ -100,7 +100,7 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
   ]
   return (
     <section className="lt-hero">
-      <div className="grid grid-cols-2 divide-border/70 lg:grid-cols-[1fr_1fr_1fr_1.15fr] lg:divide-x">
+      <div className="grid grid-cols-2 divide-border/70 xl:grid-cols-[1fr_1fr_1fr_1.15fr] xl:divide-x">
         <Figure
           icon={TrendingUp}
           tint="bg-success/15 text-success"
@@ -128,7 +128,7 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
           disabled={noBudgetMonth}
           className="group flex min-w-0 items-center justify-between gap-2 p-4 text-left transition-colors hover:bg-mod/[0.06] md:p-5"
         >
-          <span className="min-w-0">
+          <span className="max-w-full shrink-0">
             <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <span className="lt-icon-soft h-5 w-5 rounded-[6px]">
                 <Wallet className="h-3 w-3" aria-hidden />
@@ -138,17 +138,18 @@ export function FinanceStats({ sum, expenseCount, isOverride, money, onEditBudge
             <span className="lt-stat-value mt-2 block text-[1.5rem] leading-tight [overflow-wrap:anywhere] md:text-[1.75rem]">
               <AnimatedValue value={noBudgetMonth ? '—' : sum.remaining == null ? 'No budget' : money(sum.remaining)} />
             </span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
+            <span className="mt-0.5 block w-0 min-w-full text-xs text-muted-foreground">
               {noBudgetMonth
                 ? 'Budgets are monthly: pick one month'
                 : sum.budget
                   ? `of ${money(sum.budget)}${isOverride ? '' : ' (default)'}`
                   : 'Set a monthly budget'}
             </span>
-            {budgetNote && !noBudgetMonth && <span className="block text-xs text-muted-foreground">{budgetNote}</span>}
+            {budgetNote && !noBudgetMonth && <span className="block w-0 min-w-full text-xs text-muted-foreground">{budgetNote}</span>}
           </span>
+          {/* The dial takes the room that the amount leaves, up to its full size: the amount breaks over two lines only when it does not fit by itself. */}
           <span
-            className="shrink-0 max-sm:hidden"
+            className="min-w-0 basis-[120px] max-sm:hidden"
             role={used == null ? undefined : 'progressbar'}
             aria-label={used == null ? undefined : 'Budget used'}
             aria-valuenow={used == null ? undefined : Math.round(Math.min(100, used * 100))}

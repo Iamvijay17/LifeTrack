@@ -101,6 +101,7 @@ export default function LearningPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Career & Learning"
         description="Track real study time, goals and DSA practice."
         actions={

@@ -83,6 +83,7 @@ export default function ChallengesPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Challenges"
         description="Time-boxed commitments with a start, an end and a result."
         actions={

@@ -107,6 +107,7 @@ export default function NotesPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Notes & Journal"
         description="Private to your account. Write in Markdown."
         actions={

@@ -56,6 +56,7 @@ export default function GoalsPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Goals & Milestones"
         description="Daily to yearly goals, broken into milestones."
         actions={
@@ -104,7 +105,7 @@ export default function GoalsPage() {
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <Leaving>
                 {shown.map((row) => (
-                  <Item key={row.goal.id} className="grid">
+                  <Item key={row.goal.id} className="grid grid-cols-1">
                     <GoalCard row={row} today={today} cardProps={cardProps(row)} onEdit={(goal) => setDlg({ open: true, goal })} />
                   </Item>
                 ))}

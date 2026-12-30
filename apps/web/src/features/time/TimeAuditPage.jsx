@@ -104,6 +104,7 @@ export default function TimeAuditPage() {
   return (
     <>
       <PageHeader
+        inline
         title="Time Audit"
         description="Where your 24 hours go. Logged time, and the time that was not logged, kept apart."
         actions={
