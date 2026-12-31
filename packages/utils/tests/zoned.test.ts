@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtClock, localDayMinutes, minutesToTime, tzOffsetMs, zonedToIso, zonedToMs } from '../src'
+import { dateStrInTz, fmtClock, localDayMinutes, minutesToTime, timeStrInTz, tzOffsetMs, zonedToIso, zonedToMs } from '../src'
 
 const iso = (ms: number) => new Date(ms).toISOString()
 
@@ -64,6 +64,35 @@ describe('reading wall-clock parts back', () => {
     expect(tzOffsetMs(Date.parse('2026-01-15T12:00:00Z'), 'America/New_York')).toBe(-5 * 3600000)
     expect(tzOffsetMs(Date.parse('2026-07-15T12:00:00Z'), 'America/New_York')).toBe(-4 * 3600000)
   })
+})
+
+describe('without asking Intl every time', () => {
+  const asked = (ms: number, tz: string) => {
+    const f = (formatters[tz] ??= new Intl.DateTimeFormat('en-CA', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    }))
+    const p = Object.fromEntries(f.formatToParts(ms).map((x) => [x.type, x.value]))
+    return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` }
+  }
+  const formatters: Record<string, Intl.DateTimeFormat> = {}
+  // Two changes a year, half an hour's change, two around Ramadan, a change on a Saturday at midnight, and none.
+  it.each(['America/New_York', 'Australia/Lord_Howe', 'Africa/Casablanca', 'America/Santiago', 'Asia/Kolkata'])(
+    '%s: the answers are those of Intl, all through two years',
+    (tz) => {
+      for (let ms = Date.parse('2026-01-01T00:07:00Z'); ms < Date.parse('2028-01-01T00:00:00Z'); ms += 5 * 3_600_000 + 17 * 60_000) {
+        const wanted = asked(ms, tz)
+        expect({ date: dateStrInTz(ms, tz), time: timeStrInTz(ms, tz) }, new Date(ms).toISOString()).toEqual(wanted)
+        const back = zonedToMs(wanted.date, wanted.time, tz)
+        if (back !== ms) expect(asked(back, tz), `${new Date(ms).toISOString()}, the second of two`).toEqual(wanted)
+      }
+    },
+  )
 })
 
 describe('clock formatting', () => {

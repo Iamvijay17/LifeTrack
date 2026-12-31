@@ -25,44 +25,58 @@ const utc = (s: string): number => {
 const dayAt = new Map<number, string>()
 const fromUtc = (ms: number): string => dayAt.get(ms) ?? kept(dayAt, ms, new Date(ms).toISOString().slice(0, 10))
 
-// Building an Intl.DateTimeFormat is slow (~10x a format call); streak/score code calls this once per record, so reuse one per timezone.
-const dayFormatters = new Map<string, Intl.DateTimeFormat>()
-const dayFormatter = (tz: string): Intl.DateTimeFormat => {
-  let f = dayFormatters.get(tz)
-  if (!f) dayFormatters.set(tz, (f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })))
-  return f
+// Making an Intl formatter costs far more than using one (~10x), most of all on a phone: one is made for each time zone and kept.
+const wallFormatters = new Map<string, Intl.DateTimeFormat>()
+/** The same as tzOffsetMs, asked of Intl. */
+function askedOffsetMs(ms: number, tz: string): number {
+  let f = wallFormatters.get(tz)
+  if (!f)
+    wallFormatters.set(
+      tz,
+      (f = new Intl.DateTimeFormat('en-US', {
+        timeZone: tz,
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: 'numeric',
+        second: 'numeric',
+      })),
+    )
+  const parts = f.formatToParts(new Date(ms))
+  const n = (t: string): number => Number(parts.find((x) => x.type === t)!.value)
+  return Date.UTC(n('year'), n('month') - 1, n('day'), n('hour') % 24, n('minute'), n('second')) - Math.floor(ms / 1000) * 1000
 }
 
-// Asking Intl for the day is slow too (on Android every question leaves JavaScript), and a streak asks once for every finished task. No zone changes its clocks
-// twice in a week, so a week that begins and ends the same distance from UTC kept that distance throughout: two questions answer for everything in it.
+// Asking Intl is slow too (on Android every question leaves JavaScript), and a streak asks once for every finished task, a calendar several times for every
+// entry. No zone changes its clocks twice in a week, so a week that begins and ends the same distance from UTC kept that distance throughout: two questions
+// answer for everything in it.
 const weekOffsets = new Map<string, Map<number, number>>()
 function offsetAtWeek(week: number, tz: string): number {
   let known = weekOffsets.get(tz)
   if (!known) weekOffsets.set(tz, (known = new Map()))
-  return known.get(week) ?? kept(known, week, tzOffsetMs(week * WEEK, tz))
+  return known.get(week) ?? kept(known, week, askedOffsetMs(week * WEEK, tz))
 }
-
-export function dateStrInTz(input: Date | string | number = new Date(), tz: string = DEFAULT_TZ): string {
-  const d = input instanceof Date ? input : new Date(input)
-  const ms = d.getTime()
+/** Offset of `tz` from UTC at an instant, in ms (positive east of Greenwich). */
+export function tzOffsetMs(ms: number, tz: string): number {
   const week = Math.floor(ms / WEEK)
   const offset = offsetAtWeek(week, tz)
-  if (offset === offsetAtWeek(week + 1, tz)) return fromUtc(Math.floor((ms + offset) / DAY) * DAY)
-  // The clocks change this week.
-  const parts = dayFormatter(tz).formatToParts(d)
-  const get = (t: string): string => parts.find((p) => p.type === t)!.value
-  return `${get('year')}-${get('month')}-${get('day')}`
+  return offset === offsetAtWeek(week + 1, tz) ? offset : askedOffsetMs(ms, tz) // else the clocks change this week
 }
+
+/** The wall clock of `tz` at an instant, as the UTC time that reads the same. */
+const wallMs = (input: Date | string | number, tz: string): number => {
+  const ms = new Date(input).getTime()
+  return ms + tzOffsetMs(ms, tz)
+}
+export const dateStrInTz = (input: Date | string | number = new Date(), tz: string = DEFAULT_TZ): string =>
+  fromUtc(Math.floor(wallMs(input, tz) / DAY) * DAY)
 export const todayStr = (tz: string = DEFAULT_TZ, now: Date = new Date()): string => dateStrInTz(now, tz)
 
-// Making an Intl formatter costs far more than using one, most of all on a phone: each kind is made once and kept.
-const timeFormatters = new Map<string, Intl.DateTimeFormat>()
-export function timeStrInTz(input: Date | string | number = new Date(), tz: string = DEFAULT_TZ): string {
-  const d = input instanceof Date ? input : new Date(input)
-  let f = timeFormatters.get(tz)
-  if (!f) timeFormatters.set(tz, (f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false })))
-  return f.format(d)
-}
+/** The clock time of an instant in `tz`, "09:30": what a time field holds. */
+export const timeStrInTz = (input: Date | string | number = new Date(), tz: string = DEFAULT_TZ): string =>
+  minutesToTime(localDayMinutes(input, tz).minutes)
 
 export const addDays = (s: string, n: number): string => fromUtc(utc(s) + n * DAY)
 export const diffDays = (a: string, b: string): number => Math.round((utc(a) - utc(b)) / DAY) // a - b
@@ -182,39 +196,6 @@ export const TIMEZONES = [
 // Calendar items are stored as UTC instants plus the IANA zone they were planned in. Placing an item on a local date and time, and reading a
 // local date and time back, must stay correct across daylight-saving changes, which the helpers above only approximate.
 
-const partFormatters = new Map<string, Intl.DateTimeFormat>()
-const partFormatter = (tz: string): Intl.DateTimeFormat => {
-  let f = partFormatters.get(tz)
-  if (!f)
-    partFormatters.set(
-      tz,
-      (f = new Intl.DateTimeFormat('en-US', {
-        timeZone: tz,
-        hourCycle: 'h23',
-        year: 'numeric',
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: 'numeric',
-        second: 'numeric',
-      })),
-    )
-  return f
-}
-
-/** Local wall-clock parts of an instant in `tz`. */
-export function wallParts(ms: number, tz: string): { y: number; mo: number; d: number; h: number; mi: number; s: number } {
-  const p = partFormatter(tz).formatToParts(new Date(ms))
-  const n = (t: string): number => Number(p.find((x) => x.type === t)!.value)
-  return { y: n('year'), mo: n('month'), d: n('day'), h: n('hour') % 24, mi: n('minute'), s: n('second') }
-}
-
-/** Offset of `tz` from UTC at an instant, in ms (positive east of Greenwich). */
-export function tzOffsetMs(ms: number, tz: string): number {
-  const w = wallParts(ms, tz)
-  return Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s) - Math.floor(ms / 1000) * 1000
-}
-
 /**
  * The instant (ms since epoch) at which the wall clock of `tz` reads `day` + `time` ('HH:mm').
  * A time that never happens (clocks jump forward) moves forward by the gap, so 02:30 becomes 03:30.
@@ -231,16 +212,13 @@ export function zonedToMs(day: string, time: string, tz: string = DEFAULT_TZ): n
 
 /** Local calendar date and minutes since local midnight of an instant in `tz`. */
 export function localDayMinutes(input: Date | string | number, tz: string = DEFAULT_TZ): { date: string; minutes: number } {
-  const w = wallParts(new Date(input).getTime(), tz)
-  const pad = (n: number): string => String(n).padStart(2, '0')
-  return { date: `${w.y}-${pad(w.mo)}-${pad(w.d)}`, minutes: w.h * 60 + w.mi }
+  const wall = wallMs(input, tz)
+  const midnight = Math.floor(wall / DAY) * DAY
+  return { date: fromUtc(midnight), minutes: Math.floor((wall - midnight) / 60000) }
 }
 
 /** 'HH:mm' from minutes since midnight (1440 reads as 24:00). */
 export const minutesToTime = (mins: number): string => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`
-
-/** The clock time of an instant in `tz`, "09:30": what a time field holds. */
-export const clockInTz = (input: Date | string | number, tz: string = DEFAULT_TZ): string => minutesToTime(localDayMinutes(input, tz).minutes)
 
 /** A stored "HH:mm" (or "HH:mm:ss") time, shown the way the person chose. Empty when there is none. */
 export const fmtTimeOfDay = (t: string | null | undefined): string => {

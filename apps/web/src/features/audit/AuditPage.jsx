@@ -26,7 +26,7 @@ import { download, toCsv } from '@/services/csv'
 import { eraseAuditHistory, exportAuditEvents, listAuditEvents, platformAvailable, verifyAuditChain } from '@/services/platform'
 import { TypedConfirmDialog } from '@/components/shared/TypedConfirmDialog'
 import { logAudit } from '@/services/auditLog'
-import { clockInTz, dateStrInTz, fmtDay, fmtTimeOfDay } from '@/lib/dates'
+import { timeStrInTz, dateStrInTz, fmtDay, fmtTimeOfDay } from '@/lib/dates'
 import { deviceZone } from '@/lib/device'
 import { UnavailableState, stamp } from '@/features/developers/shared'
 import { RestoreDialog } from './RestoreDialog'
@@ -51,7 +51,7 @@ function EventRow({ ev, open, onToggle, onRestore }) {
         <span className="min-w-0 flex-1">
           <span className="block text-sm">{describeEvent(ev)}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
-            {entityMeta(ev.entity).module} · {fmtTimeOfDay(clockInTz(ev.occurred_at, deviceZone()))} · {SOURCES[ev.source] ?? ev.source}
+            {entityMeta(ev.entity).module} · {fmtTimeOfDay(timeStrInTz(ev.occurred_at, deviceZone()))} · {SOURCES[ev.source] ?? ev.source}
           </span>
         </span>
         <ChevronDown

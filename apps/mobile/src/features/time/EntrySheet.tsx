@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
 import { formBaseline } from '@lifetrack/core/formChanges'
 import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
-import { clockInTz, fmtTimeOfDay } from '@lifetrack/utils'
+import { timeStrInTz, fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTheme } from '../../providers/ThemeProvider'
@@ -43,7 +43,7 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
     } else {
       const end = Math.floor(Date.now() / 300_000) * 300_000
       const todayHere = localParts({ start_at: new Date(end).toISOString() }, tz).date === date
-      setForm(todayHere ? { date: localParts({ start_at: new Date(end - 3_600_000).toISOString() }, tz).date, startTime: clockInTz(end - 3_600_000, tz), endTime: clockInTz(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
+      setForm(todayHere ? { date: localParts({ start_at: new Date(end - 3_600_000).toISOString() }, tz).date, startTime: timeStrInTz(end - 3_600_000, tz), endTime: timeStrInTz(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
     }
   }, [visible, entry?.id, range?.start_at, date]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
@@ -86,7 +86,7 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
         <View testID="time-clash" accessibilityLiveRegion="polite" style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.warning }}>
           <Text style={{ color: colors.foreground }}>{clash.message}</Text>
           {clash.fit
-            ? <Button title={`Shorten to the free time (${fmtTimeOfDay(clockInTz(Date.parse(clash.fit.start_at), tz))}–${fmtTimeOfDay(clockInTz(Date.parse(clash.fit.end_at), tz))}, ${mins((Date.parse(clash.fit.end_at) - Date.parse(clash.fit.start_at)) / 60_000)})`} variant="ghost" onPress={() => save(clash.form, true)} />
+            ? <Button title={`Shorten to the free time (${fmtTimeOfDay(timeStrInTz(Date.parse(clash.fit.start_at), tz))}–${fmtTimeOfDay(timeStrInTz(Date.parse(clash.fit.end_at), tz))}, ${mins((Date.parse(clash.fit.end_at) - Date.parse(clash.fit.start_at)) / 60_000)})`} variant="ghost" onPress={() => save(clash.form, true)} />
             : <Txt variant="small" muted>None of that time is free. Pick other times, or edit the entry that is already there.</Txt>}
         </View>
       ) : null}
