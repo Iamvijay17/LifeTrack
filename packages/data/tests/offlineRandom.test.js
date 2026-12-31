@@ -25,7 +25,8 @@ function createDevice(seed, { tables = ['tasks', 'habit_logs'], links = false } 
   let clock = Date.parse(`${DAY}T06:00:00Z`)
   let queue, engine
   let n = 0
-  const id = () => `${seed}-${++n}`
+  /** As long as real ones: an adopted id is replaced wherever it stands in a waiting change, and a short one can also stand in that change's own random id. */
+  const id = () => `00000000-0000-4000-8000-${String(seed).padStart(6, '0')}${String(++n).padStart(6, '0')}`
   const show = (table, { rows, removedIds = [] }) => {
     const gone = new Set([...removedIds, ...rows.map((r) => r.id)])
     cache[table] = [...cache[table].filter((r) => !gone.has(r.id)), ...rows]
