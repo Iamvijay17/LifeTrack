@@ -5,15 +5,19 @@ import { transactionFormSchema, transactionToForm, transactionToPayload, TX_PAYM
 import {
   budgetAlert, budgetForMonth, categoryBreakdown, categoryBudgets, CATEGORIES_BY_TYPE, filterTransactions, summarize,
 } from '@lifetrack/core/finance'
+import type { Row } from '@lifetrack/types'
+import type { CategoryBudget, CategoryShare } from '@lifetrack/types/core'
 import { formatMoney, monthStart } from '@lifetrack/utils'
 import { amount, confirmation, day, id, month, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
-import type { Row } from '../services/data'
 import { defineTool, money, period, round, type ToolContext } from './shared'
 
-const view = (t: Row) => ({
+type Txn = Row<'transactions'>
+const view = (t: Txn) => ({
   transaction_id: t.id, date: t.txn_date, type: t.type, amount: money(t.amount_paise), category: t.category, payment_method: t.payment_method ?? null, note: t.note || null,
 })
+const shares = (rows: Txn[]) =>
+  categoryBreakdown(rows).map((c: CategoryShare) => ({ category: c.category, amount: money(c.paise), share: round(c.share, 2) }))
 const monthOf = (ctx: ToolContext, value?: string) => (value ? `${value}-01` : monthStart(ctx.today))
 
 /** The app's categories for this type, plus any the person has already used. */
@@ -62,7 +66,7 @@ export async function financeSummary(ctx: ToolContext, wanted?: string) {
     income: money(sum.income), expense: money(sum.expense), savings: money(sum.savings), net: money(sum.net),
     budget: money(sum.budget || null), budget_remaining: money(sum.remaining), budget_used: round(sum.budgetUsed, 2),
     transactions: sum.count,
-    top_categories: categoryBreakdown(inMonth).slice(0, 6).map((c: any) => ({ category: c.category, amount: money(c.paise), share: round(c.share, 2) })),
+    top_categories: shares(inMonth).slice(0, 6),
     savings_goals: goals.map((g) => ({ name: g.name, saved: money(g.saved_paise), target: money(g.target_paise), target_date: g.target_date ?? null })),
   }
 }
@@ -84,7 +88,7 @@ export const financeTools = [
         currency: ctx.settings.currency,
         total: money(expenses.reduce((a, t) => a + t.amount_paise, 0)),
         count: expenses.length,
-        by_category: categoryBreakdown(expenses).map((c: any) => ({ category: c.category, amount: money(c.paise), share: round(c.share, 2) })),
+        by_category: shares(expenses),
         by_day: [...byDay].sort(([a], [b]) => a.localeCompare(b)).map(([date, paise]) => ({ date, amount: money(paise) })),
         largest: [...expenses].sort((a, b) => b.amount_paise - a.amount_paise).slice(0, 5).map(view),
       }
@@ -100,8 +104,8 @@ export const financeTools = [
     }),
     run: async (args, ctx) => {
       const range = period(ctx, args, 30)
-      const all = filterTransactions(await ctx.data.rows('transactions'), { from: range.from, to: range.to, type: args.type, q: args.search })
-        .filter((t: Row) => !args.category || t.category.toLowerCase() === args.category.toLowerCase())
+      const found: Txn[] = filterTransactions(await ctx.data.rows('transactions'), { from: range.from, to: range.to, type: args.type, q: args.search })
+      const all = found.filter((t) => !args.category || t.category.toLowerCase() === args.category.toLowerCase())
       const limit = args.limit ?? 50
       return { ...range, currency: ctx.settings.currency, matching: all.length, more_available: all.length > limit, transactions: all.slice(0, limit).map(view) }
     },
@@ -125,8 +129,7 @@ export const financeTools = [
       })
       const shown = { action: 'add expense', amount: formatMoney(row.amount_paise, ctx.settings.currency), category: row.category, date: row.txn_date, payment_method: row.payment_method, note: row.note || null }
       return confirmed(ctx, 'add_expense', row, args.confirmation_token, shown, async () => {
-        const saved = (await ctx.data.api.saveRow('transactions', null, row)) as Row
-        return { saved: true, ...view(saved) }
+        return { saved: true, ...view(await ctx.data.api.saveRow('transactions', null, row)) }
       })
     },
   }),
@@ -143,7 +146,7 @@ export const financeTools = [
       const current = await ctx.data.one('transactions', args.transaction_id)
       if (!current) throw new ToolError('That transaction was not found.', 'not_found')
       if ([args.amount, args.category, args.date, args.payment_method, args.note].every((v) => v === undefined)) throw new ToolError('Say what to change.')
-      const before = transactionToForm(current as any)
+      const before = transactionToForm(current)
       const next = parse({
         ...before,
         amount: args.amount ?? before.amount,
@@ -152,11 +155,11 @@ export const financeTools = [
         payment_method: args.payment_method ?? before.payment_method,
         note: args.note ?? before.note,
       })
-      const fmt = (t: Row) => ({ amount: formatMoney(t.amount_paise, ctx.settings.currency), category: t.category, date: t.txn_date, payment_method: t.payment_method ?? null, note: t.note || null })
+      const fmt = (t: Pick<Txn, 'amount_paise' | 'category' | 'txn_date' | 'payment_method' | 'note'>) => ({ amount: formatMoney(t.amount_paise, ctx.settings.currency), category: t.category, date: t.txn_date, payment_method: t.payment_method ?? null, note: t.note || null })
       // The record's version is part of what is confirmed: if it changed since the preview, the token no longer matches.
       const change = { id: current.id, version: current.updated_at ?? null, next }
       return confirmed(ctx, 'update_transaction', change, args.confirmation_token, { action: 'change transaction', from: fmt(current), to: fmt(next) }, async () => {
-        const saved = (await ctx.data.adapter.update('transactions', current.id, next, current.updated_at ? { ifUpdatedAt: current.updated_at } : {})) as Row
+        const saved = await ctx.data.adapter.update('transactions', current.id, next, current.updated_at ? { ifUpdatedAt: current.updated_at } : {})
         return { saved: true, ...view(saved) }
       })
     },
@@ -176,7 +179,7 @@ export const financeTools = [
         currency: ctx.settings.currency,
         overall: sum.budget ? { budget: money(sum.budget), spent: money(sum.expense), remaining: money(sum.remaining), used: round(sum.budgetUsed, 2) } : null,
         warning: alert ? (alert.level === 'danger' ? `Over budget by ${formatMoney(alert.overBy!, ctx.settings.currency)}` : `${alert.percent}% of the budget used`) : null,
-        categories: categoryBudgets(budgets, tx, first).map((c: any) => ({ category: c.category, budget: money(c.allocated), spent: money(c.spent), remaining: money(c.remaining), used: round(c.used, 2) })),
+        categories: (categoryBudgets(budgets, tx, first) as CategoryBudget[]).map((c) => ({ category: c.category, budget: money(c.allocated), spent: money(c.spent), remaining: money(c.remaining), used: round(c.used, 2) })),
       }
     },
   }),

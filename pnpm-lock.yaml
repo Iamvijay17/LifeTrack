@@ -65,6 +65,9 @@ importers:
       '@lifetrack/schemas':
         specifier: workspace:*
         version: link:../../packages/schemas
+      '@lifetrack/types':
+        specifier: workspace:*
+        version: link:../../packages/types
       '@lifetrack/utils':
         specifier: workspace:*
         version: link:../../packages/utils
@@ -464,6 +467,12 @@ importers:
 
   packages/types:
     dependencies:
+      '@lifetrack/core':
+        specifier: workspace:*
+        version: link:../core
+      '@lifetrack/data':
+        specifier: workspace:*
+        version: link:../data
       '@lifetrack/schemas':
         specifier: workspace:*
         version: link:../schemas

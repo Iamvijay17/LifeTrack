@@ -60,7 +60,10 @@ export function macroSplit(totals) {
 export const percentOfGoal = (value, goal) => (goal > 0 ? (num(value) / goal) * 100 : null)
 /** Goal minus eaten. Negative means over the goal. null without a goal. */
 export const remainingOf = (value, goal) => (goal > 0 ? round(goal - num(value)) : null)
-/** The user's targets as { kcal, protein_g, ... } (null = not set), from a nutrition_settings row (or undefined). */
+/**
+ * The user's targets as { kcal, protein_g, ... } (null = not set), from a nutrition_settings row (or undefined).
+ * @type {(settings: any) => Record<'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g', number | null>}
+ */
 export const goalsOf = (settings) => Object.fromEntries(NUTRIENTS.map((k) => [k, settings?.[GOAL_FIELDS[k]] ?? null]))
 export const hasGoals = (goals) => NUTRIENTS.some((k) => goals?.[k] > 0)
 
