@@ -122,7 +122,7 @@ jobs:
               words=(jest --config jest.config.js --passWithNoTests --json "--outputFile=$out/$n.json" "${words[@]}")
             fi
             echo "::group::$dir $runner $*"
-            (cd "$dir" && "${moved[@]}" "./node_modules/.bin/${words[0]}" "${words[@]:1}"); code=$?
+            (cd "$dir" && timeout -k 10 600 "${moved[@]}" "./node_modules/.bin/${words[0]}" "${words[@]:1}"); code=$?
             echo "::endgroup::"
             echo "$dir $runner $*: exit code $code after $SECONDS s"
             if [ $code -ne 0 ]; then
@@ -135,7 +135,9 @@ jobs:
             fi
           }
 
-          for dir in packages/constants packages/design-tokens packages/utils packages/schemas packages/core packages/data apps/mcp-server supabase/tests apps/mobile apps/web; do part $dir vitest; done
+          for dir in packages/constants packages/design-tokens packages/utils packages/schemas packages/core packages/data apps/mcp-server apps/mobile apps/web; do part $dir vitest; done
+          # A real PostgreSQL server does not start under libfaketime, and its test (writes at the same time) does not look at the date.
+          part supabase/tests vitest --exclude 'postgres/**'
           # jest keeps its processes for the whole run; in two parts it stays within the two minutes before or after midnight.
           case "$FILE" in
             '') part apps/mobile jest --shard=1/2; part apps/mobile jest --shard=2/2 ;;
