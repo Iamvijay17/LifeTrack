@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDateTime, fmtDay, paiseToLpa, plural } from '@lifetrack/utils'
+import { asLabel, fmtDateTime, fmtDay, paiseToLpa, plural } from '@lifetrack/utils'
 import { applicationSources, filterApplications, interviewAgenda, interviewTone, jobsOverview, salaryProgression, weeklyApplications } from '@lifetrack/core/jobs'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
@@ -124,7 +124,7 @@ export default function Jobs() {
                         <Card key={e.id} onPress={() => setIntForm({ open: true, event: e, appId: e.application_id })}>
                           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                             <Text style={{ color: colors.foreground, fontWeight: '600', flex: 1 }}>{e.app.company} · {e.round_name}</Text>
-                            <Badge tone={interviewTone(e.status)}>{e.status}</Badge>
+                            <Badge tone={interviewTone(e.status)}>{asLabel(e.status)}</Badge>
                           </View>
                           <Txt variant="small" muted>{fmtDateTime(e.scheduled_at, tz)} · {e.mode}</Txt>
                         </Card>

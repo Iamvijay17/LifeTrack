@@ -17,9 +17,11 @@ import { Strike } from '@/components/shared/Strike'
 import { Leaving, m, spring } from '@/components/motion/primitives'
 import { Badge } from '@/components/ui/misc'
 import { Menu } from '@/components/ui/menu'
+import { recurrenceLabel } from '@/domain/recurrence'
 import { cn } from '@/lib/utils'
 import { addDays, fmtClock, fmtDay, timeToMinutes } from '@/lib/dates'
 import { useCalendarPrefs } from '@/features/calendar/calendarPrefs'
+import { asLabel } from '@lifetrack/utils'
 import { toast } from 'sonner'
 import { setTaskStatus } from '@/services/api'
 import * as store from '@/hooks/store'
@@ -94,14 +96,14 @@ export function TaskRow({ task, today, onEdit, showDue, rowProps }) {
             </Badge>
           )}
           <Badge tone="primary">{task.category}</Badge>
-          {task.priority !== 'medium' && <Badge tone={PRIORITY_TONE[task.priority]}>{task.priority}</Badge>}
+          {task.priority !== 'medium' && <Badge tone={PRIORITY_TONE[task.priority]}>{asLabel(task.priority)}</Badge>}
           {task.status === 'in_progress' && <Badge tone="warning">In progress</Badge>}
           {task.status === 'skipped' && <Badge>Skipped</Badge>}
           {task.status === 'cancelled' && <Badge>Cancelled</Badge>}
           {task.recurrence !== 'none' && (
             <Badge>
               <Repeat className="h-3 w-3" />
-              {task.recurrence}
+              {recurrenceLabel(task.recurrence)}
             </Badge>
           )}
           {(showDue || overdue) && task.due_date && (

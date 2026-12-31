@@ -197,8 +197,8 @@ describe('the Planner', () => {
   it('marks an urgent task like a high one, not like a low one', async () => {
     await start({ tasks: ['low', 'high', 'urgent'].map((priority, i) => task(10 + i, `Task ${i}`, { priority })) }, '/planner')
     const color = async (word: string) => StyleSheet.flatten((await screen.findByText(word, {}, T8)).props.style).color
-    expect(await color('urgent')).toBe(await color('high'))
-    expect(await color('urgent')).not.toBe(await color('low'))
+    expect(await color('Urgent')).toBe(await color('High'))
+    expect(await color('Urgent')).not.toBe(await color('Low'))
   })
   it('moves an overdue task to today, keeping its time, and back with Undo', async () => {
     const before = addDays(TODAY, -3)

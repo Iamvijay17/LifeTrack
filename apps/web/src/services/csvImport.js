@@ -1,5 +1,6 @@
 // CSV import (transactions). Everything is checked and counted BEFORE anything is written: the person sees how many rows are new, how many
 // already exist, and which rows are invalid and why. Nothing here touches the database except `importTransactions`, called after they agree.
+import { asLabel } from '@lifetrack/utils'
 import { parseMoney } from '@/lib/money'
 import { isValidDay } from '@/lib/dates'
 import { PAYMENT_METHODS } from '@lifetrack/core/finance'
@@ -68,7 +69,7 @@ export function analyzeTransactionsCsv(text, existing = []) {
   const missing = ['date', 'type', 'amount'].filter((k) => at[k] < 0)
   if (missing.length)
     throw new AppError(
-      `The file needs a ${missing.map((m) => `"${m[0].toUpperCase() + m.slice(1)}"`).join(', ')} column. Export transactions from LifeTrack to see the expected layout.`,
+      `The file needs a ${missing.map((m) => `"${asLabel(m)}"`).join(', ')} column. Export transactions from LifeTrack to see the expected layout.`,
     )
 
   const budget = new Map()

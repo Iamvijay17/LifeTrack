@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, uid } from '@lifetrack/utils'
+import { asLabel, fmtDay, uid } from '@lifetrack/utils'
 import { daysLeft, daysLeftLabel, goalList, goalSourceLabel, goalsSummary, isOverdue, orderedMilestones, PERIODS, periodLabel } from '@lifetrack/core/goals'
 import { milestoneFormSchema } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
@@ -111,11 +111,11 @@ export default function Goals() {
                     <Text style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{goal.title}</Text>
                     <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                       <Badge tone="primary">{periodLabel(goal.period)}</Badge><Badge>{goal.category}</Badge>
-                      {goal.status !== 'active' ? <Badge tone={goal.status === 'completed' ? 'success' : 'neutral'}>{goal.status}</Badge> : null}
+                      {goal.status !== 'active' ? <Badge tone={goal.status === 'completed' ? 'success' : 'neutral'}>{asLabel(goal.status)}</Badge> : null}
                       {over ? <Badge tone="danger">Overdue</Badge> : null}
                     </View>
                     {goal.notes ? <Txt variant="small" muted>{goal.notes}</Txt> : null}
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt variant="small" muted>{goalSourceLabel(p)}</Txt><Txt variant="small">{p.percent}%</Txt></View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt variant="small" muted>{p.source === 'completed' ? '' : goalSourceLabel(p)}</Txt><Txt variant="small">{p.percent}%</Txt></View>
                     <ProgressBar value={p.percent} color={p.percent >= 100 ? colors.success : over ? colors.danger : colors.primary} label={`${goal.title} progress`} />
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <Txt variant="small" muted>{goal.start_date ? `${fmtDay(goal.start_date, 'd MMM')} → ` : ''}{goal.due_date ? fmtDay(goal.due_date, 'd MMM yyyy') : 'No target date'}</Txt>

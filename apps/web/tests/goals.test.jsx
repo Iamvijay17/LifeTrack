@@ -277,7 +277,7 @@ describe('GoalCard', () => {
     card(row(G({ status: 'completed', due_date: '2026-10-30' }), [], { percent: 100, source: 'completed' }))
     expect(screen.queryByText('Overdue')).toBeNull()
     expect(screen.queryByText(/overdue|left/)).toBeNull()
-    expect(screen.getByText('completed')).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
   })
   it('offers only the status changes that make sense for the current status', async () => {
     const user = userEvent.setup()

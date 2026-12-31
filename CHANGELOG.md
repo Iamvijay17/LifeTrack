@@ -27,6 +27,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - One of something is written as one: "1 problem", no longer "1 problems".
 - **A habit streak says what it counts and whose it is**: "3 weeks · Run". Before it was a bare number over "days / weeks", and 11 days counted for more than 3 weeks.
 - Dates inside sentences are written like the others ("5 Nov 2026", no longer "2026-11-05").
+- Tasks, goals and interviews say "High", "Every week" and "Completed" in the words of their forms, no longer "high", "weekly" and "completed". A finished goal says so once.
 
 ### Fixed (web: small faults, found by looking at every page on a phone and a laptop)
 - **Text of the page showed through the header when you scrolled on a laptop.** The header is meant to be frosted glass, but the blur was lost when LifeTrack was built, in Chrome.

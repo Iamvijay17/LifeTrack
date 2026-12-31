@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { compareNames, fmtDay, formatMoney, monthStart, paiseToInput, plural } from '@lifetrack/utils'
+import { asLabel, compareNames, fmtDay, formatMoney, monthStart, paiseToInput, plural } from '@lifetrack/utils'
 import { chartPalette } from '@lifetrack/design-tokens'
 import { isBill } from '@lifetrack/core/bills'
 import { frequencyLabel, ruleSchedule, ruleStatus, ruleTitle, sortRules } from '@lifetrack/core/recurring'
@@ -187,7 +187,7 @@ export default function Finance() {
           ) : null}
 
           <Card>
-            <Txt variant="heading">{noun[0].toUpperCase() + noun.slice(1)} by category</Txt>
+            <Txt variant="heading">{asLabel(noun)} by category</Txt>
             {breakdown.length === 0 ? <Txt muted>Nothing to show for these dates and filters.</Txt> : (<>
               <DonutChart slices={breakdown.map((b, i) => ({ label: b.key, value: b.paise, color: pal[i % pal.length] }))} centerLabel={money(stats.basisTotal, { compact: true })} summary={`${noun} by category: ${breakdown.map((b) => `${b.key} ${money(b.paise)}`).join(', ')}`} />
               {breakdown.slice(0, 6).map((b, i) => (
@@ -203,7 +203,7 @@ export default function Finance() {
             <GroupedBarChart data={trendSeries.slice(-12).map((s) => ({ label: s.label, values: [s.income, s.expense, s.savings] }))} series={series} summary={`Income, expenses, savings and cash flow: ${trendSeries.map((s) => `${s.label} income ${money(s.income)} expenses ${money(s.expense)} cash flow ${money(s.net)}`).join('; ')}`} />
           </Card>
           <Card>
-            <Txt variant="heading">{noun[0].toUpperCase() + noun.slice(1)} over time</Txt>
+            <Txt variant="heading">{asLabel(noun)} over time</Txt>
             <BarChart data={spreadBars} color={colors.danger} summary={`${noun} over time, total ${money(stats.basisTotal)}`} />
           </Card>
           <CategoryBudgets budgets={data.budgets} transactions={all} month={budgetMonth} money={money} />
