@@ -130,7 +130,7 @@ export default function LearningPage() {
                 <BookOpen className="h-6 w-6 text-mod-text" aria-hidden />
               </ProgressRing>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-muted-foreground/90">Today</p>
+                <p className="text-xs font-medium text-muted-foreground">Today</p>
                 <p className="lt-stat-value mt-1 text-[2rem] leading-none">
                   <AnimatedValue value={fmtDuration(todayMinutes)} />
                 </p>
