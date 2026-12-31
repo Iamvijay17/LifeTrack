@@ -1,6 +1,6 @@
 // Biryani, fried rice and noodles, restaurant non-vegetarian starters, and fast food.
 // Restaurant dishes vary a great deal (oil, portion, how much meat is in the rice), so these are rough guides: basis 'restaurant'.
-import { B, D, L, S, food, v, w, x } from './helpers.js'
+import { B, D, L, S, food, v, x } from './helpers.js'
 
 const RB = 'Rice & Biryani'
 const NV = 'Non-Vegetarian'

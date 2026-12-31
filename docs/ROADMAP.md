@@ -50,7 +50,7 @@ Ordered by how often the existing audits flagged them.
 2. ~~Merge the duplicated `packages/core` domain layers~~ (done Dec 30 2026).
 3. Use one cache/mutation implementation (TanStack Query) on web and mobile — T2.
 4. Add error reporting that respects the privacy policy (T4) and Web Vitals for field data.
-5. Extend lint to `packages/*`, and the formatter to `apps/mobile` and `packages/*`.
+5. ~~Extend lint to `packages/*`~~ (done Dec 31 2026), and the formatter to `apps/mobile` and `packages/*`.
 6. Update the stale docs listed in KNOWN_ISSUES §1, then add a CI check that fails when `SETUP.md` lists fewer migrations than `supabase/migrations` contains.
 7. Add `CHECK` limits on unbounded text/JSON columns; make `application_history` insert-by-trigger only ([SECURITY.md](SECURITY.md) §10).
 8. ~~Remove unused dependencies; align `jest`/`@types/jest`~~ (done Dec 31 2026); consider an unused-dependency checker.

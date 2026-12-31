@@ -3,9 +3,9 @@ import { z } from 'zod'
 import { blankTask, goalFormSchema, goalToPayload, PRIORITY_VALUES, TASK_CATEGORIES, TASK_RECURRENCES, taskFormSchema, taskFormToPayload } from '@lifetrack/schemas'
 import { daysLeft, GOAL_CATEGORIES, goalPercent, isOverdue, orderedMilestones } from '@lifetrack/core/goals'
 import { byPriority, isOpen } from '@lifetrack/core/tasks'
+import type { Row, Update } from '@lifetrack/types'
 import { day, hhmm, id, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
-import type { Row } from '../services/data'
 import { defineTool, round, type ToolContext } from './shared'
 
 const goalData = (ctx: ToolContext) =>
@@ -23,7 +23,7 @@ export async function goalList(ctx: ToolContext, status: 'active' | 'completed' 
         return {
           goal_id: g.id, title: g.title, category: g.category, period: g.period, status: g.status, percent: p.percent, progress_measured_by: p.source,
           due_date: g.due_date ?? null, days_left: daysLeft(g, ctx.today), overdue: isOverdue(g, ctx.today),
-          milestones: orderedMilestones(g.id, milestones).map((m: Row) => ({ title: m.title, done: m.done })),
+          milestones: orderedMilestones(g.id, milestones).map((m) => ({ title: m.title, done: m.done })),
         }
       }),
   }
@@ -32,7 +32,7 @@ export async function goalList(ctx: ToolContext, status: 'active' | 'completed' 
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const toClock = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 /** A time of day for a task, as the planner requires it: a date, and an end after the start. A missing end keeps the old length (or 30 minutes). */
-function timeBlock(due: string | null | undefined, start: string, end?: string, current?: Row) {
+function timeBlock(due: string | null | undefined, start: string, end?: string, current?: Row<'tasks'>) {
   if (!due) throw new ToolError('A task needs a due date before it can have a time.')
   const length = current?.start_time && current?.end_time ? toMinutes(current.end_time) - toMinutes(current.start_time) : 30
   const finish = end ?? toClock(Math.min(23 * 60 + 59, toMinutes(start) + length))
@@ -40,7 +40,7 @@ function timeBlock(due: string | null | undefined, start: string, end?: string, 
   return { start_time: start, end_time: finish }
 }
 
-const taskView = (t: Row, today: string) => ({
+const taskView = (t: Row<'tasks'>, today: string) => ({
   ...(t.start_time ? { start_time: t.start_time.slice(0, 5), end_time: t.end_time?.slice(0, 5) ?? null } : {}),
   task_id: t.id, title: t.title, status: t.status, priority: t.priority, category: t.category, due_date: t.due_date ?? null,
   overdue: !!t.due_date && t.due_date < today, repeats: t.recurrence && t.recurrence !== 'none' ? t.recurrence : null,
@@ -70,7 +70,7 @@ export const goalTools = [
         due_date: args.due_date ?? '', target_hours: args.target_hours ?? 0, manual_progress: 0,
       })
       if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
-      const row = (await ctx.data.api.saveRow('goals', null, goalToPayload(form.data))) as Row
+      const row = await ctx.data.api.saveRow('goals', null, goalToPayload(form.data))
       return { saved: true, goal_id: row.id, title: row.title, category: row.category, due_date: row.due_date ?? null }
     },
   }),
@@ -107,7 +107,7 @@ export const goalTools = [
       const open = (await ctx.data.rows('tasks')).filter(isOpen)
       const due = args.due ?? 'all'
       const chosen = open
-        .filter((t) => due === 'all' || (due === 'today' ? t.due_date === ctx.today : due === 'overdue' ? t.due_date && t.due_date < ctx.today : t.due_date > ctx.today))
+        .filter((t) => due === 'all' || (due === 'today' ? t.due_date === ctx.today : t.due_date && (due === 'overdue' ? t.due_date < ctx.today : t.due_date > ctx.today)))
         .sort((a, b) => (a.due_date ?? '9999').localeCompare(b.due_date ?? '9999') || byPriority(a, b))
       const limit = args.limit ?? 50
       return { today: ctx.today, matching: chosen.length, more_available: chosen.length > limit, tasks: chosen.slice(0, limit).map((t) => taskView(t, ctx.today)) }
@@ -133,8 +133,7 @@ export const goalTools = [
       if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
       if (end_time && !start_time) throw new ToolError('Give a start time as well as an end time.')
       const time = start_time ? timeBlock(args.due_date, start_time, end_time) : {}
-      const row = (await ctx.data.api.createTask({ ...taskFormToPayload(form.data), ...time })) as Row
-      return { saved: true, ...taskView(row, ctx.today) }
+      return { saved: true, ...taskView(await ctx.data.api.createTask({ ...taskFormToPayload(form.data), ...time }), ctx.today) }
     },
   }),
 
@@ -148,8 +147,7 @@ export const goalTools = [
       if (!isOpen(task)) throw new ToolError(`That task is ${task.status}. Reopen it in LifeTrack first.`, 'rejected')
       // A repeating task creates its next occurrence: the shared operation looks at the series it already knows.
       if (task.series_id) ctx.data.preload('tasks', await ctx.data.query('tasks', (q) => q.eq('series_id', task.series_id)))
-      const updated = (await ctx.data.api.setTaskStatus(task, 'done', ctx.today)) as Row
-      return { saved: true, ...taskView(updated, ctx.today) }
+      return { saved: true, ...taskView(await ctx.data.api.setTaskStatus(task, 'done', ctx.today), ctx.today) }
     },
   }),
 
@@ -171,7 +169,7 @@ export const goalTools = [
       const task = await ctx.data.one('tasks', task_id)
       if (!task) throw new ToolError('That task was not found.', 'not_found')
       if (!isOpen(task)) throw new ToolError(`That task is ${task.status}. Reopen it in LifeTrack first.`, 'rejected')
-      const patch: Row = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
+      const patch: Update<'tasks'> = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined))
       if (remove_time) Object.assign(patch, { start_time: null, end_time: null })
       else if (start_time || end_time) {
         const start = start_time ?? task.start_time?.slice(0, 5)

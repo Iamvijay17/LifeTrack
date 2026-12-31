@@ -1,5 +1,5 @@
 // Drinks and sweets. Volumes are in ml and "serving_g" is the same number for water-like drinks, so a custom amount in grams works as ml.
-import { B, D, L, S, food, v, w, x } from './helpers.js'
+import { B, D, L, S, food, v, x } from './helpers.js'
 
 const BV = 'Beverages'
 const DS = 'Desserts'

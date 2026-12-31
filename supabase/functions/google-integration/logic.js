@@ -14,7 +14,7 @@
 //     the Drive backup (which holds every table) or the connection itself (a thief could attach their own Drive and receive the next backup). A locked
 //     session is refused. With module locks there is no lock screen, so calendar sync (calendar events cannot be locked) keeps working.
 import { PROVIDERS, RevokedError, SCOPES, accessTokenFor, authUrl, calendar, drive, exchangeCode, revokeAtGoogle, signState, verifyState } from '../_shared/google.js'
-import { fingerprint, fromGoogle, hashOf, planCalendarSync, toGoogle } from '../_shared/calendarSync.js'
+import { hashOf, planCalendarSync, toGoogle } from '../_shared/calendarSync.js'
 
 const MAX_BODY = 25 * 1024 * 1024
 const MAX_WRITES = 1500

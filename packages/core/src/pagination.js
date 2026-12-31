@@ -83,15 +83,8 @@ export const clampPageSize = (n) => {
 }
 
 // ------------------------------------------------------------------------------------------------ cursors (opaque to callers)
-const b64 = (s) =>
-  (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-const unb64 = (s) => {
-  const p = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)
-  return typeof atob === 'function' ? atob(p) : Buffer.from(p, 'base64').toString('binary')
-}
+const b64 = (s) => btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const unb64 = (s) => atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4))
 const utf = (s) => unescape(encodeURIComponent(s))
 const unutf = (s) => decodeURIComponent(escape(s))
 

@@ -247,7 +247,7 @@ describe('random days', () => {
         else await app.engine().flush({ force: true })
         expect(app.queue().all().filter((o) => o.status === 'failed'), `seed ${seed}, step ${step}`).toEqual([])
       }
-      await app.settle((o) => (asked++, pick(['mine', 'theirs'])))
+      await app.settle(() => (asked++, pick(['mine', 'theirs'])))
       const tasks = server.rows('tasks')
       expect([app.queue().all(), app.disk.entries.size], `seed ${seed}`).toEqual([[], 0])
       for (const [key, by] of Object.entries(wrote)) {

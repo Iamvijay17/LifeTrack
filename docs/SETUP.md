@@ -59,7 +59,7 @@ include the in-browser backend at all (set `VITE_LOCAL_MODE=true` only for the h
 | `pnpm test` | unit + component-level logic tests (Vitest) |
 | `pnpm test:sql` | applies the migrations to an in-memory Postgres and proves RLS isolation, history trigger, constraints |
 | `pnpm test:rls` | table-driven RLS suite over every user-owned table and every cross-table foreign key (fails if a new table/FK has no isolation test) |
-| `pnpm lint` / `pnpm format:check` | ESLint and Prettier for the web app |
+| `pnpm lint` / `pnpm format:check` | ESLint for the whole repository, Prettier for the web app |
 | `pnpm audit:gate` | fails on a new production-dependency advisory not in `.audit-allowlist.json` |
 | `pnpm verify:bundles` | proves production web bundles never contain the in-browser dev backend |
 | `pnpm test:pg` | concurrency tests on a throwaway **real** PostgreSQL server (needs a local PostgreSQL install; skipped if absent) |

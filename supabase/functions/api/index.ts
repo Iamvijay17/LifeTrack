@@ -16,18 +16,27 @@ const must = <T>(r: { data: T | null; error: { message: string; code?: string } 
   return r.data as T
 }
 
+/** One answered request, for the owner's log and System Health. */
+interface Answered {
+  keyId: string | null; userId: string | null; requestId: string; method: string; path: string; status: number; ms: number; error: string | null; slowMs: number
+}
+/** Which rows of a list are asked for (logic.js has checked every name and value in it). */
+interface ListQuery {
+  columns: string[]; filters: Record<string, string>; limit: number; updatedSince: string | null; cursor: { createdAt: string; id: string } | null
+}
+
 const store = {
   authenticate: async (hash: string) => must(await sb.rpc('api_authenticate', { p_hash: hash })),
   rateHit: async (keyId: string, limit: number) => must(await sb.rpc('api_rate_hit', { p_key: keyId, p_limit: limit })),
-  record: async (r: any) =>
+  record: async (r: Answered) =>
     must(await sb.rpc('api_record', { p_key: r.keyId, p_user: r.userId, p_request_id: r.requestId, p_method: r.method, p_path: r.path, p_status: r.status, p_ms: r.ms, p_error: r.error, p_slow_ms: r.slowMs })),
   ready: async () => Boolean(must(await sb.rpc('api_ready'))),
-  list: async (table: string, userId: string, o: any) => {
+  list: async (table: string, userId: string, o: ListQuery) => {
     let q = sb.from(table).select(o.columns.join(',')).eq('user_id', userId)
-    for (const [k, v] of Object.entries(o.filters)) q = q.eq(k, v as string)
+    for (const [k, v] of Object.entries(o.filters)) q = q.eq(k, v)
     if (o.updatedSince) q = q.gte('updated_at', o.updatedSince)
     if (o.cursor) q = q.or(`created_at.lt.${o.cursor.createdAt},and(created_at.eq.${o.cursor.createdAt},id.lt.${o.cursor.id})`)
-    return must(await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(o.limit)) as any[]
+    return must(await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(o.limit))
   },
   get: async (table: string, userId: string, id: string, columns: string[]) => must(await sb.from(table).select(columns.join(',')).eq('user_id', userId).eq('id', id).maybeSingle()),
   insert: async (table: string, userId: string, values: Record<string, unknown>, columns: string[]) =>
