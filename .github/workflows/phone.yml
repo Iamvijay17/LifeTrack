@@ -63,11 +63,11 @@ jobs:
           echo "SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
           rm /tmp/sb.env
 
-      - uses: actions/cache@v6 # TRYING OUT, goes before the merge: the same app is not built twice
+      - uses: actions/cache/restore@v6 # TRYING OUT, goes before the merge: the same app is not built twice
         id: built
         with:
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
-          key: phone-apk-${{ hashFiles('pnpm-lock.yaml', 'packages/**', 'apps/mobile/src/**', 'apps/mobile/app/**', 'apps/mobile/modules/**', 'apps/mobile/*.ts', 'apps/mobile/package.json') }}
+          key: phone-apk-${{ hashFiles('pnpm-lock.yaml', 'packages/**', 'apps/mobile/src/**', 'apps/mobile/app/**', 'apps/mobile/modules/**', 'apps/mobile/*.ts', 'apps/mobile/package.json', '!**/node_modules/**') }}
       - name: Build the app (release, for the emulator)
         if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile
@@ -78,6 +78,12 @@ jobs:
         run: |
           npx expo prebuild --platform android --no-install --clean
           cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 && ./gradlew --stop # the memory is needed for Android
+
+      - uses: actions/cache/save@v6 # TRYING OUT, goes before the merge
+        if: steps.built.outputs.cache-hit != 'true'
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: ${{ steps.built.outputs.cache-primary-key }}
 
       - name: Start Android
         run: |
