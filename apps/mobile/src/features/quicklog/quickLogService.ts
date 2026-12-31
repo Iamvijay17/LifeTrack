@@ -51,7 +51,7 @@ interface Slot { id: string; atMs: number; type: string }
  */
 interface Source { settings: Record<string, unknown>; until: number; today: Record<string, QuickContent>; later: Record<string, QuickContent> }
 /** `user`: whose reminders these are. Missing in what an earlier version kept, as in Pending, and as `from`. */
-interface State { user?: string | null; tz: string; goalMl: number; slots: Slot[]; from?: Source }
+interface State { user?: string | null; tz: string; goalMl: number; hideTotal?: boolean; slots: Slot[]; from?: Source }
 interface Planned { itemId: string; type: string; atMs: number }
 interface Pending { user?: string | null; type: string; value: number; date: string; time: string; claim?: string }
 export type ResponseResult = 'ignored' | 'duplicate' | 'skipped' | 'logged' | 'queued' | 'failed' | 'signed-out'
@@ -167,7 +167,7 @@ export function createQuickLogs(d: QuickLogDeps) {
       for (const [category, actions] of buttons) await d.defineCategory(category, actions)
       await schedule(from, fresh)
     }
-    await write(STATE_KEY, { user, tz, goalMl, slots, from } satisfies State)
+    await write(STATE_KEY, { user, tz, goalMl, hideTotal: !!input.hideTotal, slots, from } satisfies State)
     if (slots.some((x) => !here.has(x.id))) resume().catch(() => {}) // not waited for
     return plan.length
   })
@@ -300,7 +300,8 @@ export function createQuickLogs(d: QuickLogDeps) {
     await keep((await read<Pending[]>(PENDING_KEY, [])).filter((p) => p.claim !== claim))
     if (r.ok) {
       const goalMl = state?.goalMl ?? 0
-      await d.present({ ...loggedText(type, value, { totalMl: r.totalMl, goalMl }), data: { kind: 'quicklog-logged', link } }, nid)
+      const totalMl = state && !state.hideTotal ? r.totalMl : null // nothing kept: nobody knows here whether there is a lock
+      await d.present({ ...loggedText(type, value, { totalMl, goalMl }), data: { kind: 'quicklog-logged', link } }, nid)
       if (type !== 'water' || (r.totalMl != null && goalReached(goalMl, r.totalMl))) await dropSlots(type, date)
       return out('logged', nid)
     }

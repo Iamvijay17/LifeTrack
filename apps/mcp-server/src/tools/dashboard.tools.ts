@@ -26,7 +26,7 @@ export async function agendaData(ctx: ToolContext) {
   return { tasks, habits, habitLogs, workouts, routines, interviews, applications, reminders, topics, recurringRules, events, exceptions }
 }
 
-export const agendaItem = (i: Record<string, any>) => ({
+const agendaItem = (i: Record<string, any>) => ({
   type: i.kind,
   title: i.title,
   time: i.time ?? null,
@@ -37,9 +37,12 @@ export const agendaItem = (i: Record<string, any>) => ({
   ...(i.amount_paise ? { amount: money(i.amount_paise) } : {}),
 })
 
+/** The lines this connection may see. Leaving out the rows is not enough: the planned workout of the day comes from the settings. */
+export const agendaItems = (ctx: ToolContext, lines: Record<string, any>[]) => lines.filter((i) => sees(ctx, KIND_MODULE[i.kind] ?? 'dashboard')).map(agendaItem)
+
 export async function todayOverview(ctx: ToolContext) {
   const list: any = todayList(await agendaData(ctx), { today: ctx.today, tz: ctx.tz, weekStartsOn: ctx.weekStartsOn, workoutPlan: ctx.settings.workout_plan })
-  const items = (xs: any[]) => xs.filter((i) => sees(ctx, KIND_MODULE[i.kind] ?? 'dashboard')).map(agendaItem)
+  const items = (lines: any[]) => agendaItems(ctx, lines)
   return {
     date: ctx.today,
     timezone: ctx.tz,

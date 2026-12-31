@@ -125,6 +125,23 @@ it('signing out forgets the answer', async () => {
   expect(localStorage.getItem(KEY)).toBeNull()
 })
 
+it('signing out leaves nothing here of what was opened and searched for, also when it was done elsewhere while LifeTrack was closed', async () => {
+  const words = () => Object.keys(localStorage).filter((k) => /^lifetrack:(recents|search|usage|banners):/.test(k))
+  const search = () => localStorage.setItem(`lifetrack:search:queries:${uid}`, '["salary"]')
+  search()
+  const { unmount } = renderApp('/')
+  await app()
+  await waitFor(() => expect(words()).toHaveLength(2)) // the page that was opened too
+  await act(() => auth.signOut())
+  expect(words()).toEqual([])
+  unmount()
+  search()
+  const heard = vi.spyOn(auth, 'onChange')
+  renderApp('/')
+  act(() => heard.mock.calls[0][0]('SIGNED_OUT', null)) // the first the app hears of anybody
+  expect(words()).toEqual([])
+})
+
 describe('locked without a connection', () => {
   const locked = () => screen.findByRole('dialog', { name: 'LifeTrack is locked' })
   /** A lock that is open, then "Lock now" from the profile menu while the request does not arrive. The server goes on calling the app open. */

@@ -363,7 +363,7 @@ export default function SearchPage() {
         {status === 'idle' && (
           <Landing
             recent={recent}
-            viewed={viewed}
+            viewed={viewed.filter((r) => !locks.closed.includes(r.module))}
             onPick={commit}
             onForget={(q) => (forgetQuery(q), setRecent(readQueries()))}
             onClearQueries={() => (clearQueries(), setRecent([]))}

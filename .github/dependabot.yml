@@ -26,7 +26,7 @@ updates:
       - dependency-name: 'react-dom'
       - dependency-name: '@types/react'
 
-  # Workflow actions (pinned by major tag today; see docs/CI.md about pinning to SHAs).
+  # Workflow actions. Those pinned to a commit get the new commit and the version in the comment behind it (docs/CI.md, Pinning actions).
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday }

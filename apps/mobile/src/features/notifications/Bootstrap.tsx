@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef } from 'react'
 import { AppState } from 'react-native'
 import * as Notifications from 'expo-notifications'
 import { useRouter } from 'expo-router'
 import { clientNowTime } from '@lifetrack/core/reminders'
 import { healthCandidates, healthReminders } from '@lifetrack/core/healthWellness'
 import { healthRecapCandidates, healthRecapPrefs } from '@lifetrack/core/healthInsights'
+import { coveredModules } from '@lifetrack/core/moduleLocks'
 import { dueCandidates, SOURCE_CLIENT_GRACE_MS } from '@lifetrack/core/notificationSources'
 import { categoryEnabled, countUnread } from '@lifetrack/core/notifications'
 import { timeStrInTz, todayStr } from '@lifetrack/utils'
@@ -15,6 +16,7 @@ import { tableKey } from '../../data/queryStore'
 import { useNow } from '../../hooks/useNow'
 import { useSettings } from '../../hooks/useSettings'
 import { useAuth } from '../../providers/AuthProvider'
+import { SecurityContext } from '../security/SecurityContext'
 import { showSmartToast } from '../smart/SmartToast'
 import { ensureChannels, pushService, snoozeAlerts } from './index'
 import { notificationIdFromData, routeFromNotificationData } from './payload'
@@ -73,12 +75,14 @@ export function NotificationsBootstrap() {
 
   // The end of a snooze (see snoozeAlerts.ts): scheduled on this phone, and kept in step with the notifications and the settings.
   const userId = useAuth().session?.user?.id
+  const lock = useContext(SecurityContext)?.state
+  const covered = useMemo(() => coveredModules(lock), [lock])
   useEffect(() => { if (userId) snoozeAlerts.start(userId).catch(() => {}) }, [userId])
   useEffect(() => {
     // Only from the server's own answer: before it, "no rows" would cancel everything.
     if (!userId || !row || queryClient.getQueryData(tableKey('notifications')) === undefined) return
-    snoozeAlerts.sync({ rows, tz: settings.timezone, prefs: settings.notification_prefs, notificationSettings: settings.notification_settings }).catch(() => {})
-  }, [userId, row, rows, settings.timezone, settings.notification_prefs, settings.notification_settings])
+    snoozeAlerts.sync({ rows, tz: settings.timezone, prefs: settings.notification_prefs, notificationSettings: settings.notification_settings, covered }).catch(() => {})
+  }, [userId, row, rows, settings.timezone, settings.notification_prefs, settings.notification_settings, covered])
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => { if (s === 'active') snoozeAlerts.resync().catch(() => {}) }) // the permission may have changed
     return () => sub.remove()
@@ -86,10 +90,13 @@ export function NotificationsBootstrap() {
   useEffect(() => {
     inApp = true
     const sub = Notifications.addNotificationReceivedListener((n) => {
-      const { title, body, data } = n.request.content
+      const { content, identifier } = n.request
+      const { data } = content
       if (!isSnoozeAlert(data) || AppState.currentState !== 'active') return
       const open = () => { markRead(data); router.push(routeFromNotificationData(data) as never) }
-      showSmartToast({ id: n.request.identifier, title: title ?? '', description: body || undefined, duration: 10_000, action: { label: 'Open', onPress: open } })
+      // In the open app it can say everything, also when the alert itself says little because of a lock.
+      const { title, body } = store.peek('notifications').find((x) => x.id === notificationIdFromData(data)) ?? content
+      showSmartToast({ id: identifier, title: title ?? '', description: body || undefined, duration: 10_000, action: { label: 'Open', onPress: open } })
     })
     return () => { inApp = false; sub.remove() }
   }, [router])

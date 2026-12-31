@@ -374,7 +374,7 @@ export const GUIDES = [
     steps: [
       'Download a JSON backup of everything, or export individual tables as CSV.',
       'To restore, choose a backup file. It is merged into this account and never deletes what you already have.',
-      'Erase all data clears your records but keeps your account and settings.',
+      'Erase all data clears your records, and what this browser still had to send, but keeps your account and settings.',
     ],
     tips: [
       'A JSON backup can be restored into a different account, which is how you move your data.',
@@ -520,12 +520,12 @@ export const FAQ = [
   {
     cat: 'Data & privacy',
     q: 'How do I delete everything?',
-    a: 'Open Data Export and choose Erase all data. You will be asked to type a confirmation word first. It clears every record on all your devices but keeps your account and settings. It cannot be undone, so download a backup first.',
+    a: 'Open Data Export and choose Erase all data. You will be asked to type a confirmation word first. It clears every record on all your devices but keeps your account and settings. It cannot be undone, so download a backup first. Your Audit History still shows what was deleted; there you can choose Erase history as well.',
   },
   {
     cat: 'Data & privacy',
     q: 'Can I change my password?',
-    a: 'Yes. Open Settings and use the Account section to set a new password.',
+    a: 'Yes. Open Security & Privacy (on the phone: Settings, Account), enter the current password and then the new one. Your other devices are signed out. If you forgot the current one, let LifeTrack email you a reset link.',
   },
   {
     cat: 'Score & goals',

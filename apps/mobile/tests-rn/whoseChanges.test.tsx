@@ -19,6 +19,7 @@ jest.mock('../src/lib/supabase', () => {
 jest.mock('../src/lib/security', () => ({
   security: { getState: async () => mockLock.state, unlockAfterLogin: async () => mockLock.state, touch: async () => true, lock: async () => {}, verifyPin: async () => ({}), deviceKeys: {} },
 }))
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
 jest.mock('../src/features/security/deviceKey', () => ({ createDeviceKeys: () => ({ support: async () => null, localState: async () => ({ enrolled: false, broken: false, keyId: null }) }) }))
 

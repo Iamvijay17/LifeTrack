@@ -8,7 +8,7 @@ import { addDays } from '@lifetrack/utils'
 import { day, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
 import type { Row } from '../services/data'
-import { agendaData, agendaItem } from './dashboard.tools'
+import { agendaData, agendaItems } from './dashboard.tools'
 import { defineTool, pick, round, type ToolContext } from './shared'
 
 async function habitData(ctx: ToolContext) {
@@ -70,7 +70,7 @@ export const habitTools = [
     run: async (args, ctx) => {
       const date = args.date ?? ctx.today
       const plan: any = todayAgenda(await agendaData(ctx), { today: date, tz: ctx.tz, weekStartsOn: ctx.weekStartsOn, workoutPlan: ctx.settings.workout_plan })
-      return { date, timed: plan.timed.map(agendaItem), anytime: plan.anytime.map(agendaItem), done: plan.done.map(agendaItem) }
+      return { date, timed: agendaItems(ctx, plan.timed), anytime: agendaItems(ctx, plan.anytime), done: agendaItems(ctx, plan.done) }
     },
   }),
 

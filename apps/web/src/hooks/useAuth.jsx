@@ -17,12 +17,13 @@ const ARRIVED_FROM_RESET_LINK =
   window.location.pathname.startsWith('/reset-password') &&
   (/[?&]code=/.test(window.location.search) || /type=recovery/.test(window.location.hash))
 
-// Per-account conveniences that hold item titles (the palette's recently opened notes, transactions…). They are dropped on sign-out so a
-// shared browser keeps no trace of them; the rest (timer state, nudge memory) holds no personal content.
-const forgetOnSignOut = (uid) => {
+// Conveniences kept per account in this browser that say something about the person: the titles of what they opened lately, what they searched for, which
+// actions they use, what they dismissed and skipped (the account keeps that one). A shared browser keeps none of them after a sign-out, whoever's they
+// are. What stays: the nudge memory, which has no words in it, and a running focus timer, which goes on when they are back.
+const PERSONAL = ['recents', 'search:queries', 'usage', 'banners'].map((k) => `lifetrack:${k}:`)
+const forgetOnSignOut = () => {
   try {
-    localStorage.removeItem(`lifetrack:recents:${uid}`)
-    localStorage.removeItem(`lifetrack:banners:${uid}`) // what they dismissed and skipped is theirs; the account keeps it
+    for (const key of Object.keys(localStorage)) if (PERSONAL.some((p) => key.startsWith(p))) localStorage.removeItem(key)
   } catch {
     /* storage unavailable: nothing was kept */
   }
@@ -66,8 +67,9 @@ export function AuthProvider({ children }) {
       heard = true
       const id = s?.user?.id ?? null
       const changed = id !== lastUser.current
-      if (event === 'SIGNED_OUT' && lastUser.current) {
-        forgetOnSignOut(lastUser.current)
+      if (event === 'SIGNED_OUT') {
+        // Also when nobody was signed in here yet: the sign-in may have been ended elsewhere while LifeTrack was closed.
+        forgetOnSignOut()
         lastAnswer.forget()
         lockOwed.clear()
         void offline.forgetCache() // the saved copy of the person's data does not outlive their session (unsent changes are kept, encrypted, for their next sign-in)

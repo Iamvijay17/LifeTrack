@@ -42,6 +42,9 @@ export const authService = supabase
   ? createSupabaseAuth(supabase, {
       signUp: () => Linking.createURL('auth-callback'),
       passwordReset: () => Linking.createURL('reset-password'),
+    }, {
+      // Checks the current password when it is changed. It keeps nothing: signing in with the real one would replace the session, and the app lock is bound to that.
+      verifierClient: () => createSupabaseClient({ url: url!, anonKey: anonKey!, auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: send } }),
     })
   : null
 

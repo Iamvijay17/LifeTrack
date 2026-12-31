@@ -50,6 +50,7 @@ jest.mock('../src/lib/security', () => ({
 }))
 // The real provider renders nothing until the native side reports the insets.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))
 jest.mock('../src/features/security/deviceKey', () => ({ createDeviceKeys: () => ({ support: async () => null, localState: async () => ({ enrolled: false, broken: false, keyId: null }) }) }))
 

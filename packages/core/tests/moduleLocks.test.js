@@ -5,6 +5,7 @@ import {
   LOCK_SCOPES,
   MODULE_KEYS,
   closedModules,
+  coveredModules,
   isLockableModule,
   listModules,
   lockableModule,
@@ -88,6 +89,23 @@ describe('closedModules', () => {
   })
   it('ignores names it does not know', () => {
     expect(closedModules({ ...base, lockedModules: ['banking'] })).toEqual([])
+  })
+})
+
+describe('coveredModules', () => {
+  const chosen = { appLockEnabled: true, lockScope: 'modules', lockedModules: ['health', 'finance'], sessionUnlocked: true }
+  it('is what a lock was put on, also while it is open', () => {
+    expect(coveredModules(chosen)).toEqual(['finance', 'health'])
+    expect(coveredModules({ ...chosen, sessionUnlocked: false })).toEqual(['finance', 'health'])
+  })
+  it('is everything with the whole-app lock, whatever was chosen before', () => {
+    expect(coveredModules({ ...chosen, lockScope: 'app' })).toEqual(MODULE_KEYS)
+    expect(coveredModules({ appLockEnabled: true })).toEqual(MODULE_KEYS) // a database from before the module locks
+  })
+  it('is nothing without a lock', () => {
+    expect(coveredModules({ ...chosen, appLockEnabled: false })).toEqual([])
+    expect(coveredModules(null)).toEqual([])
+    expect(coveredModules(undefined)).toEqual([])
   })
 })
 

@@ -7,6 +7,19 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Security (web, phone and the AI connection: everything since 17 December looked through)
+- **Phone: setting a new password asks for the current one**, as on the web, and your other devices are signed out. If you forgot it, a button sends you a link by email, and
+  after a tap on that link LifeTrack asks for the new password first.
+- **Phone: with a lock, the alert at the end of a snooze says no more than the first one did** ("Finance reminder: Open LifeTrack to see it"). After a tap on a
+  water reminder, the phone no longer says how much you drank all day when a lock covers it.
+- **"Erase all data" and deleting your account now also clear what the browser kept**: its copy of your data, recent searches and opened records, and changes that were still
+  waiting for a connection. Without a connection, erasing does nothing at all.
+- **Signing out leaves no recent searches behind**, on the web and the phone, also when the sign-in was ended from another device.
+- Web: the search page no longer lists the names of records you opened lately in a module that is locked.
+- The AI connection: the daily routine follows the same permissions as the overview.
+- For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows with secrets run only actions
+  pinned to an exact version.
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.

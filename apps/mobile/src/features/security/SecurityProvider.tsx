@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AppState, Keyboard, Platform, View } from 'react-native'
 import * as Device from 'expo-device'
 import * as LocalAuthentication from 'expo-local-authentication'
@@ -20,6 +20,7 @@ import { createDeviceKeys, type BiometricSupport, type DeviceKeys, type UnlockRe
 import { lastAnswer } from './lastAnswerDevice'
 import { createLockController, type LockController, type LockSnapshot } from './lockController'
 import type { PinResult, SecurityState } from './lockPolicy'
+import { SecurityContext as Ctx } from './SecurityContext'
 
 // The app lock on this phone. It DISPLAYS the lock; the database decides it (docs/APP_SECURITY.md §2). While the server says this session is locked the
 // app is not mounted at all (see Gate in app/_layout.tsx), cached rows are dropped, and before the first answer arrives nothing renders either, unless the
@@ -44,8 +45,7 @@ export interface SecurityValue extends LockSnapshot {
   userId: string | null
 }
 
-const Ctx = createContext<SecurityValue | null>(null)
-export const SecurityContext = Ctx
+export { SecurityContext } from './SecurityContext'
 export function useSecurity(): SecurityValue {
   const v = useContext(Ctx)
   if (!v) throw new Error('useSecurity must be used inside SecurityProvider')
