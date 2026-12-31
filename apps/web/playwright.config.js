@@ -30,7 +30,12 @@ export default defineConfig({
     { name: 'desktop', testIgnore: /responsive|visual/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /responsive/ },
     // The pictures of every page, for the comparison with main: only scripts/look.sh runs them, `pnpm test:e2e` does not.
-    { name: 'visual', testMatch: /visual\.spec/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
+    // Partial raster draws only the part of the page that changed, and the edge of a button then depends on what was drawn before it.
+    {
+      name: 'visual',
+      testMatch: /visual\.spec/,
+      use: { ...devices['Desktop Chrome'], launchOptions: { executablePath, args: ['--no-sandbox', '--disable-partial-raster'] } },
+    },
   ],
   // Builds in DEV mode (no Supabase env) so the suite is hermetic.
   webServer: {

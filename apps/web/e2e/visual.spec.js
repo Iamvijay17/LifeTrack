@@ -16,7 +16,7 @@ test.setTimeout(300_000)
 test.describe.configure({ mode: 'parallel' })
 
 const HIDE = `
-  [data-testid="save-status"], [data-testid="sync-pill"], [data-live], .lt-ambient, [data-sonner-toaster] { visibility: hidden !important; }
+  [data-testid="save-status"], [data-testid="sync-pill"], [data-sonner-toaster], .lt-ambient { display: none !important; }
   *, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; scroll-behavior: auto !important; }
 `
 /** The same numbers and ids in every run. */
@@ -76,7 +76,10 @@ async function picture(page, name) {
           .filter((e) => !e.children.length)
           .map((e) => [e, e.getBoundingClientRect()])
           .filter(([, r]) => r.width)
-          .map(([e, r]) => `${Math.round(r.y)},${Math.round(r.x)},${Math.round(r.width)}:${e.tagName} ${(e.textContent || String(e.className?.baseVal ?? e.className)).slice(0, 40)}`)
+          .map(
+            ([e, r]) =>
+              `${Math.round(r.y)},${Math.round(r.x)},${Math.round(r.width)}:${e.tagName} ${(e.textContent || String(e.className?.baseVal ?? e.className)).slice(0, 40)}`,
+          )
           .join(' | '),
       ),
     )
