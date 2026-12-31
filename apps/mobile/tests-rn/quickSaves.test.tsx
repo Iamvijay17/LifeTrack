@@ -51,6 +51,8 @@ describe('Home', () => {
     return <>{(['task', 'study', 'expense'] as const).map((kind) => <Button key={kind} title={`Quick ${kind}`} onPress={() => quick.open(kind)} />)}</>
   }
   const start = () => open({ study_sessions: [] }, 'study_sessions', () => <QuickActionsProvider><Home /></QuickActionsProvider>)
+  /** The timer can be started once it is known whether one is running already. */
+  const ready = (button: string) => waitFor(() => expect(screen.getByRole('button', { name: button, busy: false })).toBeTruthy())
   it.each([
     ['the task added before it has been saved', 'task', 'Add task', 'tasks'],
     ['the study timer started before it is running', 'study', 'Start timer', 'study_sessions'],
@@ -58,6 +60,7 @@ describe('Home', () => {
     await start()
     await tapFirst(`Quick ${kind}`)
     if (kind === 'task') await type('Title', 'Milk')
+    await ready(save)
     const go = slow()
     await press(save)
     await tap('Close')
@@ -72,6 +75,7 @@ describe('Home', () => {
   it('a study timer that has started is shown', async () => {
     await start()
     await tapFirst('Quick study')
+    await ready('Start timer')
     await tap('Start timer')
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/module/learning'))
     expect(screen.queryByRole('button', { name: 'Start timer' })).toBeNull()

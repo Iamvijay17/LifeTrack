@@ -20,6 +20,7 @@ jest.mock('../src/lib/supabase', () => ({
   authService: { getSession: async () => null, signOut: async () => {} },
 }))
 jest.mock('expo-router', () => ({
+  usePreventRemove: () => {},
   useRouter: () => ({ push: mockPush, navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
   useSegments: () => [], useLocalSearchParams: () => ({}), useFocusEffect: () => {},
 }))

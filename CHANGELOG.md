@@ -7,6 +7,23 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: every screen gone through, one after the other)
+- **What you typed is no longer lost by accident.** Back, or a tap beside a form, closed it with everything in it. Now it asks first, as on the web; Cancel still closes at
+  once. The health log, the mood check-in, the journal, reminders and Settings ask too when you leave the page or choose another day, and keep their text when you look at another tab.
+- **Ticks and switches change at once**, not when the answer has come, and go back if saving failed. While one was being saved, a tap on the next row did nothing at all; now each
+  row is saved on its own. "Rest day" and an exercise from the database can no longer be there twice when the answer got lost.
+- **A refused Save shows why.** The field at fault was often out of sight, and the button seemed dead: now the form goes to it.
+- The keyboard has "Next" between fields that belong together. "Add to Lunch" stays in reach while you choose a food, and Back returns to the foods that were found.
+- A time is only changed with Done; Cancel really leaves it as it was.
+- **Undo in more places**: a ticked task in the calendar, a duplicated transaction, a quickly added food.
+- Finance: while you filter, "Show in list" goes straight to the matches. Habits: today's habits come before the numbers.
+- Tapping a day in the health history, or an entry below the journal, opens it. Before, nothing seemed to happen. Long lists of study sessions and workouts have "Show more".
+- The health log, check-ins, reminders, Settings and a changed password say that they are saved. A delete that fails says so, no longer "Could not save", and a link that nothing on
+  the phone opens is said too. "Try again" in Settings works.
+- Time Audit goes to the new day after midnight; before, "Add time" went on writing to yesterday.
+- A notification about a failed routine opens its history, where it can be retried, no longer the Dashboard.
+- TalkBack reads what a row says (date, amount, progress), what a rating is for, and colours by name. Small buttons are as large as a thumb.
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.

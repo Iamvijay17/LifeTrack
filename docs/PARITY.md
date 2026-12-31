@@ -20,7 +20,7 @@ and every **deliberate** difference. Anything not listed as a difference is expe
 | `/finance` | Finance tab | ✅ | Filters are chips (no from/to date inputs); CSV download is web-only. Bills & subscriptions is a tab on both. |
 | `/notes` | More → Notes & Journal | ✅ | A note opened from search, or from a link that names it, opens on both; a journal entry opens on its day on the phone. |
 | `/analytics` | More → Analytics | ✅ | Charts have accessibility summaries instead of hover tooltips. |
-| `/settings` | More → Settings | ✅ | Includes in-app account deletion (App Store requirement). The date and time format is chosen on the web; the phone and its home screen widget follow it. |
+| `/settings` | More → Settings | ✅ | Includes in-app account deletion (App Store requirement). The date and time format is chosen on the web; the phone and its home screen widget follow it. Both ask before unsaved input is lost by leaving; on the phone that holds for every form, for Back and for a tap beside a sheet. |
 | `/reports` | — | ⏸ not built | Planned as a light add-on (folded into Analytics). |
 | `/export` (JSON backup/restore, CSV) | — | ⏸ not built | Desktop-oriented; planned as a later add-on. |
 | `/notifications` (inbox, reminders, preferences) | More → Notifications & Reminders | ✅ | Inbox, snooze, dismiss, History with search, priorities, quiet hours, smart-notification times and categories on both ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). Both say when a snooze ends; the phone also with the app closed. The phone adds a per-device **push** toggle (see `docs/NATIVE.md`). Web only: the drawer, priority and status filters, sorting, swipe, and making the nudges from other modules (they show on both). |

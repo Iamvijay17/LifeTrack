@@ -4,6 +4,8 @@ import type { ScrollView, View } from 'react-native'
 const tabs = new Map<string, () => void>()
 /** What a ref on a ScrollView holds. */
 export type ScrollPage = ComponentRef<typeof ScrollView>
+/** And one on a View. */
+export type Box = ComponentRef<typeof View>
 type Scrollable = { scrollTo?: (to: { y: number; animated: boolean }) => void; getScrollResponder?: () => unknown }
 
 /** A tap on the tab that is open already brings its page back to the top, as Android and iOS apps do. */
@@ -26,7 +28,7 @@ export function useToTop<T = ScrollPage>(tab: string) {
 
 /** A part of a page that a button elsewhere on it scrolls to: `<View ref={part.ref} collapsable={false}>` and `part.show()`. */
 export function usePagePart(page: RefObject<ScrollPage | null>) {
-  const ref = useRef<View>(null)
+  const ref = useRef<Box>(null)
   const show = () => {
     const inside = page.current?.getInnerViewRef()
     if (inside) ref.current?.measureLayout(inside, (_x, y) => page.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }))

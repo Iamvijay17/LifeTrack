@@ -2,9 +2,10 @@
 //  · Closed while its save is still on its way, and opened again for the next record: when that save ends, the sheet stays open with what has been typed by then.
 //  · A new record saved again, because the answer to the first save got lost: it is there once.
 //  · Open at midnight: what has been typed stays.
+//  · Left by Back or a tap beside it: it asks first when something was typed, and does nothing while a save is on its way.
 import { useMemo, useState } from 'react'
 import { Alert } from 'react-native'
-import { fireEvent, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 
 jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableServer'))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn(), error: jest.fn() } }))
@@ -120,6 +121,47 @@ describe.each(FORMS)('%s', (_what, view, save, fields, [first, next] = ['Open', 
     await go()
     await saved()
     expect(value(field)).toBe('77')
+  })
+})
+
+describe('Back, or a tap beside the sheet', () => {
+  it.each(FORMS.map(([what]) => what))('%s: closes an untouched form, asks before what was typed is lost, and waits for a save', async (what) => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    const [, view, save, fields, [first] = ['Open'], tables = {}] = FORMS.find(([name]) => name === what)!
+    const field = fields[0]![0]
+    const beside = () => fireEvent.press(screen.getAllByLabelText('Close')[0]!)
+    const answer = (label: string) => act(async () => { alert.mock.lastCall![2]!.find((b) => b.text === label)!.onPress!() })
+    await open(tables, null, view)
+    await waitFor(() => screen.getByRole('button', { name: first }))
+    await tap(first)
+    await beside()
+    expect([alert.mock.calls.length, value(field)]).toEqual([0, undefined])
+    await tap(first)
+    await fillIn(fields)
+    await beside()
+    expect(alert.mock.lastCall![0]).toBe('Discard your changes?')
+    await answer('Keep editing')
+    expect(value(field)).toBe(fields[0]![1])
+    const go = slow()
+    await press(save)
+    await beside()
+    expect([alert.mock.calls.length, value(field)]).toEqual([1, fields[0]![1]])
+    await go()
+    await waitFor(() => expect(value(field)).toBeUndefined())
+    alert.mockRestore()
+  })
+  it('Discard closes it, and Cancel never asks', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons!.find((b) => b.text === 'Discard')!.onPress!() })
+    await open({}, null, behind((s, today) => <TaskForm {...s} task={null} defaultDate={today} />))
+    await tap('Open')
+    await type('Title', 'Milk')
+    await fireEvent.press(screen.getAllByLabelText('Close')[0]!)
+    await waitFor(() => expect(value('Title')).toBeUndefined())
+    await tap('Open')
+    await type('Title', 'Milk')
+    await tap('Close')
+    expect([alert.mock.calls.length, value('Title')]).toEqual([1, undefined])
+    alert.mockRestore()
   })
 })
 

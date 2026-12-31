@@ -98,7 +98,7 @@ export default function Nutrition() {
     await log(uid(), entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
   }, { per: foodKeyOf })
   const [del] = useRemove('food_logs')
-  const [removeFood] = useAction((food: { id: string }) => api.deleteFood(food))
+  const [removeFood] = useAction((food: { id: string }) => api.deleteFood(food), { errorTitle: 'Could not delete' })
   useOpenRecord(n, { food: { rows: n.logs, open: (e) => { setTab('today'); setChosen(e.log_date); setMenuFor(e) } } })
 
   const openAdd = (date = day, meal?: string) => setFlow({ mode: 'pick', date, meal: meal ?? guessMeal(Number(nowTime().slice(0, 2))) })

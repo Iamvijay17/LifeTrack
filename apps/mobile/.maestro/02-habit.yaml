@@ -21,13 +21,13 @@ env:
 - assertVisible: "Undo ${HABIT}"
 - tapOn: "Undo ${HABIT}"
 - assertVisible: "Complete ${HABIT}"
-- tapOn: "Options for ${HABIT}"
+- tapOn: "Options for ${HABIT}.*" # the schedule and the streak follow
 - tapOn: "Delete"
 - assertVisible: "Delete \"${HABIT}\"?"
 # cancelling keeps it
 - tapOn: "Cancel"
 - assertVisible: "Complete ${HABIT}"
-- tapOn: "Options for ${HABIT}"
+- tapOn: "Options for ${HABIT}.*" # the schedule and the streak follow
 - tapOn: "Delete"
 - tapOn:
     text: "Delete"

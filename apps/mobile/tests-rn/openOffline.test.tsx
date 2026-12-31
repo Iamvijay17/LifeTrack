@@ -72,7 +72,7 @@ jest.mock('expo-router', () => {
   const Stack: any = ({ children }: any) => <>{children}</>
   Stack.Protected = ({ guard, children }: any) => (guard ? <>{children}</> : null)
   Stack.Screen = ({ name }: any) => { const { App } = globalThis as any; return name === '(app)' ? <App /> : name === '(auth)' ? <Text>Sign in</Text> : null }
-  return { Stack, useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }
+  return { Stack, usePreventRemove: () => {}, useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }
 })
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('expo-linking', () => ({ useLinkingURL: () => null, createURL: (p: string) => `lifetrack://${p}` }))
@@ -172,7 +172,7 @@ describe('no app lock at the server\'s last word', () => {
     expect(screen.getByText(/^Can’t reach the server. Home shows data saved /)).toBeTruthy()
     await tick('Complete Water plants')
     await press('Complete habit')
-    await press('○ Walk')
+    await press('Walk, not done')
     await press('Close')
     await press('Add task')
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Buy milk')

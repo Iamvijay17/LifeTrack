@@ -6,7 +6,7 @@ import { Alert } from 'react-native'
 jest.mock('../src/lib/supabase', () => require('@lifetrack/data/testing/tableServer'))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn(), error: jest.fn() } }))
 jest.mock('../src/hooks/useToday', () => ({ useToday: () => '2026-12-24' }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
+jest.mock('expo-router', () => ({ usePreventRemove: () => {}, useRouter: () => ({ push: jest.fn(), back: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 
 import { addedElsewhere, elsewhere, server } from '@lifetrack/data/testing/tableServer'
@@ -67,7 +67,7 @@ describe('the daily check-in', () => {
   it('a mood does not put back the notes and energy saved elsewhere', async () => {
     await open({ health_logs: [LOG] }, 'health_logs', mood, 'Notes')
     elsewhere('health_logs', { notes: 'From the web', energy_level: 5 })
-    await fireEvent.press(within(screen.getByLabelText('Mood')).getByText('2'))
+    await fireEvent.press(screen.getAllByRole('button', { name: '2' }).find((b) => /^Mood/.test(b.props.accessibilityValue.text))!)
     await tap('Save check-in')
     await waitFor(() => expect(row('health_logs').mood).toBe(2))
     expect(row('health_logs')).toMatchObject({ notes: 'From the web', energy_level: 5 })

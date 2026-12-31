@@ -109,7 +109,7 @@ describe('journal', () => {
 })
 
 describe('settings cards', () => {
-  const open = async (Card: () => React.ReactElement, field: string, row: object) => {
+  const open = async (Card: React.ComponentType, field: string, row: object) => {
     mockServer.rows.user_settings = [{ id: 's1', user_id: 'u1', updated_at: '2026-12-24T01:00:00Z', ...row }]
     await render(<Card />, { wrapper })
     await screen.findByLabelText(field)

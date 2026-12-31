@@ -20,7 +20,7 @@ jest.mock('../src/hooks/useSettings', () => ({ useSettings: () => ({ settings: {
 jest.mock('../src/features/security/SecurityProvider', () => ({ SecurityContext: require('react').createContext(null) }))
 jest.mock('@lifetrack/core/moduleLocks', () => ({ ...jest.requireActual('@lifetrack/core/moduleLocks'), closedModules: () => mockLocked }))
 jest.mock('../src/ui/confirm', () => ({ confirm: (...a: unknown[]) => mockConfirm(...a) }))
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }), useSegments: () => [] }))
+jest.mock('expo-router', () => ({ usePreventRemove: () => {}, useRouter: () => ({ push: mockPush, back: jest.fn(), canGoBack: () => true }), useSegments: () => [] }))
 jest.mock('../src/lib/haptics', () => ({ haptics: { success: jest.fn(), tap: jest.fn(), warning: jest.fn() } }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 

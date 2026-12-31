@@ -55,7 +55,7 @@ Custom scheme `lifetrack://` (https universal links are not set up; they would n
 | Link | Opens |
 |---|---|
 | `lifetrack://planner`, `/habits`, `/finance` | the tab |
-| `lifetrack://module/<learning\|jobs\|fitness\|health\|focus\|notes\|goals\|analytics\|settings\|notifications>` | that screen (with the tabs underneath, so Back works) |
+| `lifetrack://module/<learning\|jobs\|fitness\|health\|focus\|notes\|goals\|analytics\|settings\|notifications\|routines\|time\|then-now\|security>` | that screen (with the tabs underneath, so Back works) |
 | `lifetrack://auth-callback?code=…`, `lifetrack://reset-password?code=…` | email confirmation / password reset |
 | anything else | not-found screen |
 

@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { Text, View } from 'react-native'
-import type { ScrollPage } from '../lib/toTop'
+import type { Box, ScrollPage } from '../lib/toTop'
 import { useTheme } from '../providers/ThemeProvider'
 import { FadeIn } from './motion'
 
-const Faults = createContext<Set<View> | null>(null)
+const Faults = createContext<Set<Box> | null>(null)
 /** The field that says what is wrong is above its message: its label, itself, and some room. */
 const ABOVE = 110
 
@@ -12,7 +12,7 @@ const ABOVE = 110
 export function FieldError({ children }: { children?: string | null }) {
   const { colors } = useTheme()
   const faults = useContext(Faults)
-  const ref = useRef<View>(null)
+  const ref = useRef<Box>(null)
   useEffect(() => {
     const at = ref.current
     if (!children || !at || !faults) return
@@ -28,7 +28,7 @@ export function FieldError({ children }: { children?: string | null }) {
  * goes up, the first field that says what is wrong is scrolled into view. The button that saves is at the end of a form, so it is often out of sight.
  */
 export function ShowsFaults({ refused = 0, list, children }: { refused?: number; list: RefObject<ScrollPage | null>; children: ReactNode }) {
-  const faults = useRef(new Set<View>()).current
+  const faults = useRef(new Set<Box>()).current
   useEffect(() => {
     const page = list.current?.getInnerViewRef()
     if (!refused || !page) return

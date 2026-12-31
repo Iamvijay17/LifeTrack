@@ -7,7 +7,6 @@ import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
 import { UNREACHABLE } from '../../data/lostConnection'
 import { useAction } from '../../hooks/useAction'
-import { useSettings } from '../../hooks/useSettings'
 import { useWanted } from '../../hooks/useWanted'
 import { useAuth } from '../../providers/AuthProvider'
 import { toastSaved } from '../smart/SmartToast'
@@ -51,7 +50,6 @@ function ForgotPinSheet({ visible, onClose, onVerified }: { visible: boolean; on
 
 export function AppLockSection() {
   const sec = useSecurity()
-  const { settings } = useSettings()
   const st = sec.state
   const api = sec.api
   const [wizard, setWizardNow] = useState<PinMode | null>(null)
@@ -69,7 +67,7 @@ export function AppLockSection() {
     )
   }
   if (!st) return <Section title="App lock"><Txt muted>{UNREACHABLE.message}</Txt></Section> // open on the server's last word
-  const since = st.pinSetAt ? fmtDay(dateStrInTz(st.pinSetAt, settings.timezone), 'd MMM yyyy') : null
+  const since = st.pinSetAt ? fmtDay(dateStrInTz(st.pinSetAt, Intl.DateTimeFormat().resolvedOptions().timeZone), 'd MMM yyyy') : null
   const mode = wizard ?? lastMode.current
   return (
     <Section title="App lock" desc="Ask for a PIN (or your fingerprint or face) when LifeTrack has been idle or you come back to it.">

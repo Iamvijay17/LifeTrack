@@ -33,6 +33,19 @@ describe('useZodForm (mobile forms)', () => {
     render().set('kind', 'b') // a field without an error leaves the errors as they are
     expect(render().errors).toEqual({ items: 'Item' })
   })
+  it('its guard tells whether something was entered, and counts the refused saves', () => {
+    expect(render().guard).toEqual({ unsaved: false, refused: 0 })
+    render().set('kind', 'b')
+    expect(render().guard.unsaved).toBe(true)
+    render().validate()
+    render().validate()
+    expect(render().guard.refused).toBe(2)
+    render().set('kind', 'a') // as it was
+    expect(render().guard.unsaved).toBe(false)
+    render().set('items', ['x'])
+    render().reset({ name: 'Run', kind: 'a', items: ['x'] })
+    expect(render().guard.unsaved).toBe(false)
+  })
   it('validates other values when asked (a hidden part of the form left out), without changing what is shown', () => {
     render().set('name', 'Run')
     const f = render()
