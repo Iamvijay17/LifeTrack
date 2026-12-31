@@ -52,7 +52,7 @@ describe('a result', () => {
     expect(Object.fromEntries(page.rows.map((r) => [r.kind, routeOf(r).replace(`${r.kind}:${ID}`, 'IT')]))).toEqual({
       task: '/planner?open=IT', goal: '/module/goals?open=IT', habit: '/habits?open=IT', transaction: '/finance?open=IT', workout: '/module/fitness?open=IT', study: '/module/learning?open=IT',
       event: '/module/calendar?date=2026-12-24&open=IT', note: '/module/notes?open=IT', journal: '/module/notes?date=2026-12-24&open=IT', application: '/module/jobs?open=IT',
-      reminder: '/module/notifications?open=IT', food: '/module/nutrition?open=IT', topic: '/module/learning?open=IT',
+      reminder: '/module/notifications?tab=reminders&open=IT', food: '/module/nutrition?open=IT', topic: '/module/learning?open=IT',
     })
   })
   it('is described in words', async () => {
