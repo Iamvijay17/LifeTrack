@@ -1,0 +1,153 @@
+name: Tests on other days
+
+# Runs the unit and component tests with the machine's clock moved: weeks ahead, a leap day, the minutes around midnight and New Year, the days on which
+# summer time starts and ends. A test that only passes today is found here, and not on some morning on main, where it would stop the Android release.
+# It is no part of "All checks passed" (ci.yml). What to do when it is red: docs/TESTING.md, "Tests on other days".
+on:
+  schedule:
+    - cron: '20 3 * * 6' # Saturday morning
+  pull_request:
+    paths: ['.github/workflows/clock.yml']
+  workflow_dispatch:
+    inputs:
+      at:
+        description: One moment instead of the whole list, for example 2027-06-07 00:00:30
+        default: ''
+      zone:
+        description: The time zone of that moment
+        default: Asia/Kolkata
+      package:
+        description: Only this package, for example apps/web (empty = all)
+        default: ''
+      file:
+        description: Only this test file of the package, for example tests/planner.test.jsx (empty = all)
+        default: ''
+
+concurrency:
+  group: clock-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: true
+
+jobs:
+  moments:
+    name: The list of moments
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      # at = the moment on a clock in `zone`; tz = the time zone the tests themselves run in (UTC is what the other workflows have, Asia/Kolkata is the phone and the laptop).
+      - id: list
+        env:
+          AT: ${{ inputs.at }}
+          ZONE: ${{ inputs.zone }}
+        run: |
+          if [ -n "$AT" ]; then
+            list=$(jq -nc --arg at "$AT" --arg zone "$ZONE" '[{name: ($at + " " + $zone), at: $at, zone: $zone, tz: $zone}]')
+          else
+            list=$(jq -c . <<'JSON'
+          [
+            { "name": "45 days ahead",                       "at": "now + 45 days",       "zone": "UTC",              "tz": "UTC" },
+            { "name": "200 days ahead",                      "at": "now + 200 days",      "zone": "UTC",              "tz": "UTC" },
+            { "name": "28 February of a leap year",          "at": "2028-02-28 12:00:00", "zone": "Asia/Kolkata",     "tz": "UTC" },
+            { "name": "29 February",                         "at": "2028-02-29 12:00:00", "zone": "Asia/Kolkata",     "tz": "UTC" },
+            { "name": "31 December, 23:58 in India",         "at": "2027-12-31 23:58:00", "zone": "Asia/Kolkata",     "tz": "UTC" },
+            { "name": "1 January, 00:00:30 in India",        "at": "2028-01-01 00:00:30", "zone": "Asia/Kolkata",     "tz": "UTC" },
+            { "name": "Monday, 00:00:30 in India",           "at": "2027-06-07 00:00:30", "zone": "Asia/Kolkata",     "tz": "Asia/Kolkata" },
+            { "name": "Sunday, 23:58 in India",              "at": "2027-06-06 23:58:00", "zone": "Asia/Kolkata",     "tz": "Asia/Kolkata" },
+            { "name": "Midnight in UTC",                     "at": "2027-08-01 00:00:30", "zone": "UTC",              "tz": "UTC" },
+            { "name": "Summer time ends in Europe",          "at": "2027-10-31 00:30:00", "zone": "Europe/Berlin",    "tz": "Europe/Berlin" },
+            { "name": "Summer time starts in America",       "at": "2027-03-14 01:30:00", "zone": "America/New_York", "tz": "America/New_York" }
+          ]
+          JSON
+          )
+          fi
+          echo "list=$list" >> "$GITHUB_OUTPUT"
+
+  tests:
+    name: ${{ matrix.moment.name }}
+    needs: moments
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # the other moments still say what they found
+      matrix:
+        moment: ${{ fromJSON(needs.moments.outputs.list) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: Stop the time service
+        run: |
+          sudo timedatectl set-ntp false || true
+          sudo systemctl stop chrony systemd-timesyncd 2> /dev/null || true
+      # In parts of about a minute. Every part starts at the moment again, so all tests run close to it, and in between the clock is right,
+      # because the runner has to talk to GitHub. A part that fails does not keep the others from running.
+      - name: Tests with the clock moved
+        env:
+          AT: ${{ matrix.moment.at }}
+          ZONE: ${{ matrix.moment.zone }}
+          TEST_TZ: ${{ matrix.moment.tz }}
+          PACKAGE: ${{ inputs.package }}
+          FILE: ${{ inputs.file }}
+        run: |
+          set +e
+          moment=$(TZ="$ZONE" date -d "$AT" +%s) || exit 1
+          real=$(date +%s); up=$(cut -d. -f1 /proc/uptime)
+          back() { sudo date -s "@$(( real + $(cut -d. -f1 /proc/uptime) - up ))" > /dev/null; }
+          trap back EXIT
+          out="$RUNNER_TEMP/clock"; mkdir -p "$out"; failed=0; n=0
+
+          part() { # package, runner, further words for the runner
+            local dir=$1 runner=$2 now code; shift 2
+            if [ -n "$PACKAGE" ] && [ "$PACKAGE" != "$dir" ]; then return; fi
+            n=$((n + 1))
+            local words=("$@")
+            if [ -n "$FILE" ]; then words=("$FILE"); fi
+            if [ "$runner" = vitest ]; then
+              words=(vitest run --passWithNoTests --reporter=default --reporter=json "--outputFile.json=$out/$n.json" "${words[@]}")
+            else
+              words=(jest --config jest.config.js --passWithNoTests --json "--outputFile=$out/$n.json" "${words[@]}")
+            fi
+            sudo date -s "@$moment" > /dev/null
+            echo "::group::$dir $runner $* at $(TZ="$ZONE" date)"
+            (cd "$dir" && TZ="$TEST_TZ" pnpm exec "${words[@]}" > "$out/$n.log" 2>&1); code=$?
+            now=$(date +%s)
+            back
+            cat "$out/$n.log"
+            echo "::endgroup::"
+            echo "$dir $*: exit code $code after $((now - moment)) s"
+            # The clock must have stayed where it was put, or the part proves nothing.
+            if [ $((now - moment)) -lt 0 ] || [ $((now - moment)) -gt 900 ]; then echo "::error::The clock did not stay at the moment ($dir)"; failed=1; fi
+            if [ $code -ne 0 ]; then
+              failed=1
+              { echo "### $dir $*"
+                jq -r --arg root "$PWD/" '.testResults[] | select(.status == "failed") | (.name | ltrimstr($root)) as $f
+                  | ([.assertionResults[] | select(.status == "failed")] | if length > 0 then .[] | "- \($f): \(.fullName)" else "- \($f): the file did not run" end)' "$out/$n.json" \
+                  || echo "- no list, see the log"
+              } >> "$out/failed.md"
+            fi
+          }
+
+          for dir in packages/constants packages/design-tokens packages/utils packages/schemas packages/core packages/data apps/mcp-server supabase/tests apps/mobile; do part $dir vitest; done
+          if [ -n "$FILE" ]; then
+            part apps/web vitest
+            case "$FILE" in tests-rn/*) part apps/mobile jest ;; esac
+          else
+            for i in 1 2; do part apps/mobile jest "--shard=$i/2"; done
+            for i in 1 2 3 4; do part apps/web vitest "--shard=$i/4"; done
+          fi
+
+          if [ $n -eq 0 ]; then echo "::error::No package of this name: $PACKAGE"; exit 1; fi
+          if [ -f "$out/failed.md" ]; then
+            echo; echo "ALL FAILING TESTS AT $AT $ZONE"; cat "$out/failed.md"
+            { echo "## $AT $ZONE"; cat "$out/failed.md"; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $failed
