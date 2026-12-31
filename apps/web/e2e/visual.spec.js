@@ -146,11 +146,10 @@ test.describe('laptop', () => {
   test('light', async ({ page }) => {
     await prepare(page)
     await start(page)
-    // The way a person does it, so the choice is saved to the account like in real use.
+    await demo(page)
+    // In the demo, because the demo has settings of its own.
     await page.getByRole('button', { name: /Profile menu/ }).click()
     await page.getByRole('menuitem', { name: 'Light theme' }).click()
-    await expect(page.locator('html')).not.toHaveClass(/dark/)
-    await demo(page)
     await expect(page.locator('html')).not.toHaveClass(/dark/)
     await tour(page, 'laptop-light', ['/', '/calendar', '/finance', '/insights', '/settings'])
   })
