@@ -123,6 +123,11 @@ jobs:
             fi
             echo "::group::$dir $runner $*"
             (cd "$dir" && timeout -k 10 600 "${moved[@]}" "./node_modules/.bin/${words[0]}" "${words[@]:1}"); code=$?
+            # A process that crashed before its tests ran (the in-memory database does that now and then) says nothing about the moment: once more. A failed test is never repeated here.
+            if [ $code -ne 0 ] && jq -e 'any(.testResults[]; .status == "failed" and (.assertionResults | length) == 0) and all(.testResults[].assertionResults[]; .status != "failed")' "$out/$n.json" > /dev/null; then
+              echo "::notice::$dir: a test file did not run, trying once more"
+              (cd "$dir" && timeout -k 10 600 "${moved[@]}" "./node_modules/.bin/${words[0]}" "${words[@]:1}"); code=$?
+            fi
             echo "::endgroup::"
             echo "$dir $runner $*: exit code $code after $SECONDS s"
             if [ $code -ne 0 ]; then
