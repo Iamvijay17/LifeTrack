@@ -36,8 +36,8 @@ jobs:
       ANDROID_API: ${{ matrix.api }}
       SCREEN: ${{ matrix.screen }}
       DENSITY: ${{ matrix.density }}
-      COMPARE: ${{ inputs.versions || 'inline=HEAD' }}
-      ROUNDS: 1
+      COMPARE: ${{ inputs.versions || 'old=92a3a8e inline=3127166 signin=f888cf3 copy=66fa230 onego=HEAD' }}
+      ROUNDS: 3 # TEMPORARY, like the five versions above
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -100,16 +100,8 @@ jobs:
             with_js "$name"; clean
             versions="$versions $name=$out/$name.apk"
           done
-          # TEMPORARY: which modules cost time
-          for pair in ${COMPARE##* }; do
-            name=${pair%%=*}; ref=$(git rev-parse "${pair#*=}^{commit}")
-            echo "PROFILES=$name" >> "$GITHUB_ENV"
-            source_of "$ref"; node "$out/opening-profile.mjs" patch apps/mobile "$out/$name.ids"
-            gradle :app:createBundleReleaseJsAndAssets --rerun; with_js "profile-$name"; clean
-          done
           (cd apps/mobile/android && ./gradlew --stop) # the memory is needed for Android
           echo "VERSIONS=$versions" >> "$GITHUB_ENV"
-          echo "OUT=$out" >> "$GITHUB_ENV"
 
       - name: Start Android
         run: |
@@ -128,12 +120,6 @@ jobs:
 
       - name: Open them in turns
         run: node apps/mobile/e2e/opening.mjs
-
-      - name: Which modules cost time (TEMPORARY)
-        if: always()
-        run: |
-          for name in $PROFILES; do for i in 1 2 3; do echo "=== $name $i"; node apps/mobile/e2e/opening-profile.mjs steps "$OUT/$name-$i.log"; done
-          node apps/mobile/e2e/opening-profile.mjs read "$OUT/$name.ids" "$OUT/$name-2.log"; done
 
       - name: What Android wrote, on failure
         if: failure()

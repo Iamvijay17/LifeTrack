@@ -16,8 +16,9 @@ writeFileSync(join(app, 'opening-first.ts'), `${say('script')}\nexport {}\n`)
 writeFileSync(join(app, 'index.ts'), `import './opening-first'\n${readFileSync(join(app, 'index.ts'), 'utf8')}`)
 put('src/providers/AuthProvider.tsx', '      setSession(s)\n', `      ${say('sign-in')}`)
 put('src/features/security/SecurityProvider.tsx', '    sync.setAccess(open, ', `    if (open) ${say('lock')}`)
-// Home: drawn for the first time, with rows (its own copy or the server's), and with nothing but the server's rows. Two frames later, so they are on the screen.
+// Home: drawn for the first time; handed to Android with its rows (its own copy or the server's); and with nothing but the server's rows, when the app has time
+// again (two frames later).
 put('app/(app)/(tabs)/index.tsx', '  const remaining = loading ', `  const said = (name: string) => { requestAnimationFrame(() => requestAnimationFrame(() => console.info('[opening] ' + name))) }
   useEffect(() => { said('home') }, [])
-  useEffect(() => { if (!loading) said('rows') }, [loading])
+  require('react').useLayoutEffect(() => { if (!loading) console.info('[opening] rows') }, [loading])
   useEffect(() => { if (!loading && !unconfirmed) said('fresh') }, [loading, unconfirmed])`)

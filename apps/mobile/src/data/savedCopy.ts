@@ -54,6 +54,8 @@ export interface SavedCopyDeps {
   now?: () => number
   /** Changes are gathered for a moment before they are written. */
   delayMs?: number
+  /** When the screens hear that a copy has made room for the server's rows: together with those rows, so that they are drawn once and not twice. */
+  withRows?: (tell: () => void) => void
 }
 export interface Copy { rows: Row[]; savedAt: number }
 export interface Access {
@@ -78,7 +80,7 @@ export function sameRows(a: Row[], b: Row[]): boolean {
 
 const NONE_CLOSED = () => false
 
-export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs = 1500 }: SavedCopyDeps) {
+export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs = 1500, withRows = (tell) => tell() }: SavedCopyDeps) {
   let owner: string | null = null
   let access: Required<Access> = { open: false, closed: NONE_CLOSED }
   let epoch = 0 // changes whenever what was allowed before may no longer be: a read that started earlier is dropped
@@ -290,7 +292,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
         wanted.delete(table)
         changedHere.delete(table)
         const was = unreachable.delete(table)
-        if (shown.delete(table) || was) emit()
+        if (shown.delete(table) || was) withRows(emit)
       }
       if (!mayUse(table) || pending.get(table) === rows) return
       const has = written.get(table)

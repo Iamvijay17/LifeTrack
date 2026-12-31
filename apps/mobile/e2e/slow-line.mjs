@@ -35,10 +35,7 @@ if (!isMainThread) {
       const line = /^([A-Z]+) (\S+) HTTP\/1/.exec(bytes.toString('latin1', 0, 300))
       if (line) asked.push({ at: Date.now(), what: `${line[1]} ${line[2].split('?')[0]}` })
     })
-    pass(real, phone, () => 0, (bytes) => {
-      const line = /^HTTP\/1.1 (\d+)/.exec(bytes.toString('latin1', 0, 40)) // TEMPORARY
-      if (line) asked.push({ at: Date.now(), what: `   answered ${line[1]}` })
-    })
+    pass(real, phone, () => 0)
   })
   server.listen(workerData.port, '127.0.0.1', () => parentPort.postMessage('ready'))
   parentPort.on('message', (m) => {
