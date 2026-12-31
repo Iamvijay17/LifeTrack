@@ -32,6 +32,8 @@ describe('notes list', () => {
     expect(parseTags('React, #Interview, react,  ,')).toEqual(['react', 'interview'])
     expect(parseTags(Array.from({ length: 20 }, (_, i) => 't' + i).join(',')).length).toBe(12)
     expect(notePreview('# Hi **there**')).toBe('Hi there')
+    // A dash inside a word stays; one that starts a list item goes, and the empty line before it stays.
+    expect(notePreview('Data-intensive trade-offs\n\n- one\n- two')).toBe('Data-intensive trade-offs\n\none\ntwo')
   })
 })
 describe('journal', () => {

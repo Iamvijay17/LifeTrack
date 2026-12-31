@@ -15,6 +15,7 @@ import { useAction } from '@/hooks/useAction'
 import { API_SCOPES } from '@lifetrack/core/platformApi'
 import { apiUsage, createApiKey, listApiKeys, revokeApiKey, updateApiKey } from '@/services/platform'
 import { SecretDialog, ago, stamp } from './shared'
+import { fmtDay } from '@/lib/dates'
 import { plural } from '@/lib/format'
 
 const EXPIRY = [
@@ -164,7 +165,7 @@ function Usage() {
             ))}
           </dl>
           <Chart height={140} empty={!t?.requests} emptyText="No API requests yet." summary="API requests per day over the last 14 days">
-            <AreaChart data={(data?.daily ?? []).map((d) => ({ ...d, label: d.day.slice(5) }))}>
+            <AreaChart data={(data?.daily ?? []).map((d) => ({ ...d, label: fmtDay(d.day, 'd MMM') }))}>
               {grid()}
               {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}

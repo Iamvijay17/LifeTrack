@@ -6,6 +6,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/shared/states'
 import { fmtDateTime } from '@/lib/dates'
 import { deviceZone } from '@/lib/device'
+import { relativeTime } from '@/lib/format'
 import { platformAvailable } from '@/services/platform'
 import { isDemo } from '@/services/demo'
 
@@ -69,13 +70,7 @@ export function SecretDialog({ open, onClose, title, intro, secret }) {
   )
 }
 
-export const ago = (iso) => {
-  if (!iso) return 'never'
-  const s = Math.round((Date.now() - Date.parse(iso)) / 1000)
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`
-  if (s < 86400) return `${Math.floor(s / 3600)} h ago`
-  return `${Math.floor(s / 86400)} d ago`
-}
+/** "5m ago", or "never" for something that has not happened yet. */
+export const ago = (iso) => (iso ? relativeTime(iso) : 'never')
 /** "31 Dec 2026, 3:00 PM", as this device's clock has it: when a server or another app did something. */
 export const stamp = (iso) => (iso ? fmtDateTime(iso, deviceZone(), 'd MMM yyyy') : '—')

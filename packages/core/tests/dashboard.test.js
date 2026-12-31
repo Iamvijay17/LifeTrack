@@ -59,7 +59,7 @@ describe('dashboardData', () => {
     const base = { tasks: [], sessions: [], workouts: [], transactions: [], history: [], applications: [{ id: 'j', company: 'Acme' }], habitLogs: [], habits: [{ id: 'h', name: 'Read' }], currency: 'INR' }
     const feed = recentActivity({ ...base, tasks: [T({ id: 'x', status: 'done', completed_at: '2026-11-02T05:00:00Z' })], history: [{ application_id: 'j', from_status: 'applied', to_status: 'interview', changed_at: '2026-11-02T06:00:00Z' }], habitLogs: [{ habit_id: 'h', status: 'done', created_at: '2026-11-02T04:00:00Z' }], transactions: [{ type: 'savings', amount_paise: 100000, category: 'Goal', created_at: '2026-11-02T03:00:00Z' }] })
     expect(feed.map((a) => a.kind)).toEqual(['job', 'task', 'habit', 'money'])
-    expect(feed[0].text).toBe('Acme: applied → interview')
+    expect(feed[0].text).toBe('Acme: Applied → Interview')
     expect(feed[3].text).toContain('Saved')
     expect(recentActivity({ ...base, tasks: Array.from({ length: 20 }, (_, i) => T({ id: 't' + i, status: 'done', completed_at: `2026-11-02T0${i % 9}:00:00Z` })) })).toHaveLength(8)
   })

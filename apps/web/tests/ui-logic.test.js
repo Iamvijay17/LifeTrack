@@ -4,6 +4,8 @@ import { parseBlocks } from '@/lib/markdown'
 import { searchData } from '@/features/command/model'
 import { parseTags } from '@/domain/notes'
 import { plural, pluralWord } from '@/lib/format'
+import { fromWeekStart, weekdayPlural } from '@/features/insights/format'
+import { lowerFirst, midSentence } from '@/features/notifications/notificationFormat'
 import { count } from '@/components/context-menu/helpers'
 
 const D = '2026-11-02' // a Monday
@@ -42,5 +44,27 @@ describe('plural', () => {
     expect([plural(3, 'day'), plural(2, 'key'), plural(2, 'task'), plural(1, 'task')]).toEqual(['3 days', '2 keys', '2 tasks', '1 task'])
     expect(pluralWord('check-in')).toBe('check-ins')
     expect(count(2, 'entry')).toBe('2 entries') // the context menus' bulk wording
+  })
+})
+
+describe('days, inside a chart and inside a sentence', () => {
+  it("a week's rows start on the day the person's week starts", () => {
+    const rows = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+    expect(fromWeekStart(rows, 1)).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+    expect(fromWeekStart(rows, 0)).toEqual(rows)
+    expect(weekdayPlural(6)).toBe('Saturdays')
+  })
+  it('keep the capitals that belong to a name', () => {
+    expect(midSentence('Tomorrow, 8:00 AM')).toBe('tomorrow, 8:00 AM')
+    expect(midSentence('Mon 21 Dec, 8:00 AM')).toBe('Mon 21 Dec, 8:00 AM')
+    expect(lowerFirst('Weekdays (Mon to Fri)')).toBe('weekdays (Mon to Fri)')
+  })
+  it('the search window says days and statuses in words', () => {
+    const groups = searchData('read', {
+      tasks: [{ id: 't', title: 'Read', due_date: D }],
+      goals: [{ id: 'g', title: 'Read more', status: 'active' }],
+    })
+    const sub = (title) => groups.find((g) => g.title === title).items[0].sub
+    expect([sub('Tasks'), sub('Goals')]).toEqual(['2 Nov 2026', 'Active'])
   })
 })

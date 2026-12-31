@@ -53,11 +53,3 @@ export const ACTION_ICON = {
 export const nodeIcon = (n) => (n.type === 'action' ? (ACTION_ICON[n.kind] ?? ListTodo) : (NODE_STYLE[n.type]?.icon ?? Zap))
 
 export const when = (iso, tz) => (iso ? fmtDateTime(iso, tz) : '')
-/** "3 min ago", "2 h ago", or the date. */
-export function ago(iso, nowMs = Date.now()) {
-  const s = Math.max(0, Math.round((nowMs - Date.parse(iso)) / 1000))
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)} min ago`
-  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`
-  return `${Math.floor(s / 86_400)} d ago`
-}

@@ -88,7 +88,7 @@ export function MonthView({ days, month, items, today, selected, prefs, onSelect
                 <span
                   className={cn(
                     'grid h-6 min-w-6 place-items-center rounded-full px-1 text-xs font-semibold tabular-nums',
-                    isToday ? 'bg-mod text-white' : d === selected ? 'bg-foreground/10' : '',
+                    isToday ? 'bg-primary-solid text-white' : d === selected ? 'bg-foreground/10' : '',
                     !inMonth && !isToday && 'font-medium opacity-60',
                   )}
                 >

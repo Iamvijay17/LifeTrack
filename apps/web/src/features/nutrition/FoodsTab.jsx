@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Info, Pencil, Plus, RotateCcw, Search, Trash2 } from 'lucide-react'
+import { ShowMore } from '@/components/shared/ShowMore'
 import { EmptyState } from '@/components/shared/states'
 import { useConfirm } from '@/components/shared/Confirm'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { ESTIMATE_BASIS, FOOD_CATEGORIES, NUTRITION_SOURCE } from '@lifetrack/co
 import { useAction } from '@/hooks/useAction'
 import { deleteFood } from '@/services/api'
 import { categoriesInUse, searchFoods } from '@/domain/nutrition'
+import { formatNumber } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { Stars } from './FoodPickerDialog'
 
@@ -96,7 +98,7 @@ export function FoodsTab({ n, onCreate, onEdit, toggleFavorite }) {
                 className={cn(
                   'lt-press shrink-0 rounded-full border px-3 py-2 text-[13px] font-medium transition-colors md:py-1',
                   category === c
-                    ? 'border-mod bg-mod/15 text-mod-text'
+                    ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15'
                     : 'border-border bg-card/60 text-muted-foreground hover:text-foreground',
                 )}
               >
@@ -141,7 +143,7 @@ export function FoodsTab({ n, onCreate, onEdit, toggleFavorite }) {
                     </p>
                   </div>
                   <span className="mr-1 shrink-0 text-sm font-semibold tabular-nums">
-                    {Math.round(f.kcal)}
+                    {formatNumber(Math.round(f.kcal))}
                     <span className="ml-0.5 text-[11px] font-normal text-muted-foreground">kcal</span>
                   </span>
                   <Stars on={n.favorites.includes(f.ref)} onToggle={() => toggleFavorite(f.ref)} name={f.name} />
@@ -157,11 +159,7 @@ export function FoodsTab({ n, onCreate, onEdit, toggleFavorite }) {
               ))}
             </ul>
           )}
-          {foods.length > shown && (
-            <Button variant="ghost" size="sm" className="w-full" onClick={() => setShown((c) => c + PAGE)}>
-              Show more ({foods.length - shown} more)
-            </Button>
-          )}
+          <ShowMore more={foods.length - shown} step={PAGE} onClick={() => setShown((c) => c + PAGE)} />
           <p className="text-xs text-muted-foreground">
             {foods.length} food{foods.length === 1 ? '' : 's'}
           </p>

@@ -25,11 +25,11 @@ const Chip = ({ active, onClick, children, count }) => (
     onClick={onClick}
     className={cn(
       'lt-press inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-2 text-[13px] font-medium transition-colors md:py-1',
-      active ? 'border-mod bg-mod/15 text-mod-text' : 'border-border bg-card text-muted-foreground hover:text-foreground',
+      active ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border bg-card text-muted-foreground hover:text-foreground',
     )}
   >
     {children}
-    {count != null && <span className="text-xs opacity-70">{count}</span>}
+    {count != null && <span className="text-xs">{count}</span>}
   </button>
 )
 

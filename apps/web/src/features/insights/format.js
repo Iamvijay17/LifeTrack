@@ -1,5 +1,11 @@
 import { fmtDuration } from '@/lib/dates'
 
+const WEEKDAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** Rows of one week (Sunday first, as they are counted) in the order the person's week runs. */
+export const fromWeekStart = (rows, weekStartsOn = 1) => [...rows.slice(weekStartsOn), ...rows.slice(0, weekStartsOn)]
+/** "Saturdays", for the day of the week with this number (0 = Sunday). */
+export const weekdayPlural = (n) => `${WEEKDAY[n]}s`
+
 const num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 1 })
 
 /** One value, written for people. `null` is always an em dash: "no data" is never shown as 0. */
