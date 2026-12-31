@@ -2,7 +2,7 @@
 
 | Workflow | Starts | What it proves | Run it locally |
 |---|---|---|---|
-| `ci.yml` (PR gate) | every PR, pushes to main | typecheck, secrets scan, `setup-all.sql` and migration checks; all unit/component tests with coverage gates (the web's in a job of its own); RLS + real-PostgreSQL tests; Deno tests of the Edge Function; web build and bundle checks; Playwright in four parts; mobile bundle | `pnpm verify` (+ `pnpm test:e2e`, `pnpm --filter @lifetrack/mobile export`) |
+| `ci.yml` (PR gate) | every PR, pushes to main | typecheck, secrets scan, `setup-all.sql` and migration checks; all unit/component tests with coverage gates (the web's in a job of its own); RLS + real-PostgreSQL tests; Deno tests of the Edge Function; web build and bundle checks; Playwright in four parts; mobile bundle; which pages look different from `main` (see *The look*) | `pnpm verify` (+ `pnpm test:e2e`, `pnpm --filter @lifetrack/mobile export`) |
 | `ci-backend.yml` | nightly, manual, PRs touching `supabase/**` / data layer | migrations on a real Supabase stack, RLS through the HTTP API, two-device Realtime sync | `supabase start`, then see *API-level RLS* in SETUP.md |
 | `phone.yml` | nightly, manual, PRs touching `apps/mobile/**` | the phone app, built like a release, used on Android 11 and 14 (emulators) beside a local Supabase: signing in, every page, habits, tasks, reminders with the app closed, no connection. Not one of the checks a PR waits for: it takes about 40 minutes | see [`apps/mobile/e2e`](../apps/mobile/e2e/README.md) |
 | `db-migrate.yml` | manual only | dry run, safety check, then apply to staging/production | docs/DEPLOY.md |
@@ -16,6 +16,22 @@ until it has been green for a while; it is slower and depends on the Supabase CL
 ## How long it takes
 A pull request waits for the slowest job. A test that waits for something that never comes costs every pull request its whole timeout: never `.catch(() => {})` a `findBy…` (nine of
 these in one file took six minutes until December 2026). The log lists every test slower than 300 ms, and the time of each file.
+
+## The look
+On every pull request that can change the web app, the job *The look, compared with main* tells which pages look different.
+
+- **What it does.** `scripts/look.sh` builds `main` and your change on one machine. It takes the same pictures of both (`apps/web/e2e/visual.spec.js`): nearly every
+  page with the demo's data, on a laptop and a phone, dark and some in light, and also sign-in, an empty dashboard, a form and the command palette. Then it compares
+  them pixel by pixel.
+- **How to read it.** Open the job's *Summary*. It says "Every page looks the same" or lists the names, for example `phone-dark-health`. Below the list is a link to
+  the pictures, three for each name: `1-before`, `2-after`, `3-difference` (what changed is red). They are kept for 7 days.
+- **It never blocks.** A new look is no failure, and *All checks passed* does not wait for this job. It is red only when the pictures could not be taken, for example
+  when a button that the tour clicks has a new name. The tour runs on `main` too, so a renamed button makes it red once, until the change is merged.
+- **Run it yourself.** `scripts/look.sh origin/main`, with your change committed or not. It builds the app twice and takes some minutes, so a laptop gets warm. Port
+  4173 has to be free. The pictures are then in `apps/web/test-results/look`.
+- **What it does not see.** Dialogs and menus other than the ones above are not opened, and what moves is standing still. Every page is in the picture from top to bottom.
+- **When it lists a page you did not touch.** Something on that page changes by itself: a clock, a random number, something still loading. Make it stand still in the
+  spec. Do not make the comparison less strict.
 
 ## Secrets and variables
 No workflow needs the Supabase service-role key. Per-Environment values are listed in DEPLOY.md; `EXPO_TOKEN` in NATIVE.md.
