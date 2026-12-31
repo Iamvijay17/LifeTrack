@@ -76,7 +76,7 @@ export function HealthHistory({ logs, onSelect, goalMinutes = DEFAULT_SLEEP_GOAL
                 ))}
               </Select>
               <Select aria-label="Sleep goal filter" value={filters.goal} onChange={(e) => set('goal', e.target.value)}>
-                <option value="">Any sleep length</option>
+                <option value="">Any length</option>
                 <option value="met">Sleep goal met</option>
                 <option value="missed">Sleep goal missed</option>
               </Select>

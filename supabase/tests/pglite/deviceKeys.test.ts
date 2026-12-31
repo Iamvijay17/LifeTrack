@@ -29,7 +29,7 @@ async function setup(lock = true) {
   const user = await ctx.newUser(`dk${n}@example.com`)
   const phone = await ctx.newSession(user)
   const laptop = await ctx.newSession(user)
-  const as = <T>(session: string | undefined, sql: string, params: unknown[] = []) => ctx.asUser(user, (q) => q(sql, params), session)
+  const as = (session: string | undefined, sql: string, params: unknown[] = []) => ctx.asUser(user, (q) => q(sql, params), session)
   const call = async (session: string | undefined, sql: string, params: unknown[] = []) => (await as(session, `select ${sql} as r`, params)).rows[0].r
   const service = async (sql: string, params: unknown[] = []) => (await ctx.asService((q) => q(sql, params))).rows
   const admin = (sql: string, params: unknown[] = []) => ctx.q(sql, params)

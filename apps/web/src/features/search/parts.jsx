@@ -19,7 +19,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { asLabel } from '@lifetrack/utils'
-import { highlightParts, SOURCE_BY_KIND } from '@lifetrack/core/globalSearch'
+import { highlightParts, shownTitle, SOURCE_BY_KIND } from '@lifetrack/core/globalSearch'
 import { Badge, Skeleton } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
 import { Popup, usePopup } from '@/components/ui/popup'
@@ -98,7 +98,7 @@ export function ResultCard({ result, terms, onOpen }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Highlight text={result.title} terms={terms} className="min-w-0 break-words text-sm font-semibold leading-snug" />
+            <Highlight text={shownTitle(result)} terms={terms} className="min-w-0 break-words text-sm font-semibold leading-snug" />
             <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{src?.label ?? result.kind}</span>
           </span>
           {result.snippet && (

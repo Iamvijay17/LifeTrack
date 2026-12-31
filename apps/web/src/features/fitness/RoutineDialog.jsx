@@ -77,19 +77,30 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
         <Input autoFocus placeholder="e.g. Push day, Full body A" {...register('name')} />
       </Field>
       <div ref={listRef} className="space-y-2">
-        <p className="text-[13px] font-medium">Exercises</p>
+        {/* The number fields are filled in, so their placeholders never show: these say what they are. */}
+        <div className="grid grid-cols-[1fr_1fr_1fr_2rem] items-end gap-1.5 sm:grid-cols-[1fr_3.5rem_3.5rem_4.5rem_2rem]">
+          <p className="col-span-4 text-[13px] font-medium sm:col-span-1">Exercises</p>
+          {['Sets', 'Reps', 'kg'].map((h) => (
+            <span key={h} aria-hidden className="text-center text-xs text-muted-foreground">
+              {h}
+            </span>
+          ))}
+        </div>
         <SupersetBlocks exercises={fields} onSplit={split}>
           {(f, i, superset) => {
             const rowError = firstRowError(errors.exercises?.[i])
             return (
               <div key={f.id} data-exercise={i}>
-                <div className="grid grid-cols-[1fr_3.5rem_3.5rem_4.5rem_2rem] items-start gap-1.5">
-                  <ExercisePicker
-                    library={library}
-                    aria-label={`Exercise ${i + 1} name`}
-                    placeholder="Exercise"
-                    {...register(`exercises.${i}.name`)}
-                  />
+                <div className="grid grid-cols-[1fr_1fr_1fr_2rem] items-start gap-1.5 sm:grid-cols-[1fr_3.5rem_3.5rem_4.5rem_2rem]">
+                  {/* On a phone the name has a line of its own: beside three numbers there is no room to read it. */}
+                  <div className="col-span-4 min-w-0 sm:col-span-1">
+                    <ExercisePicker
+                      library={library}
+                      aria-label={`Exercise ${i + 1} name`}
+                      placeholder="Exercise"
+                      {...register(`exercises.${i}.name`)}
+                    />
+                  </div>
                   <Input type="number" inputMode="numeric" aria-label="Sets" placeholder="Sets" {...register(`exercises.${i}.sets`)} />
                   <Input type="number" inputMode="numeric" aria-label="Reps" placeholder="Reps" {...register(`exercises.${i}.reps`)} />
                   <Input

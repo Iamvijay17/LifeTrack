@@ -98,7 +98,7 @@ beforeEach(() => {
 describe('CalorieHero', () => {
   it('shows what is eaten, what is left and every nutrient against its goal', () => {
     render(<CalorieHero totals={TOTALS} goals={GOALS} isToday onEditGoals={() => {}} />)
-    expect(screen.getByRole('img', { name: '348 of 1800 calories' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '348 of 1,800 calories' })).toBeInTheDocument()
     expect(screen.getByText('Remaining today')).toBeInTheDocument()
     expect(screen.getByText(/1,452 kcal/)).toBeInTheDocument()
     expect(screen.getByRole('progressbar', { name: 'Protein today' })).toHaveAttribute('aria-valuenow', '13')
@@ -275,7 +275,7 @@ describe('food picker', () => {
     }
     const list = screen.getByRole('list', { name: 'Foods' })
     expect(within(list).getAllByRole('listitem')).toHaveLength(60)
-    await user.click(screen.getByRole('button', { name: /show more/i }))
+    await user.click(screen.getByRole('button', { name: /^Show \d+ more/ }))
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(100)
   })
   it('shows an empty state with a way forward when nothing matches', async () => {
@@ -590,7 +590,7 @@ describe('Food & Nutrition page', () => {
     expect(await screen.findByTestId('meal-breakfast')).toHaveTextContent('Idli')
     expect(screen.getByTestId('meal-lunch')).toHaveTextContent('Dal')
     expect(screen.getByTestId('meal-dinner')).toHaveTextContent('Nothing logged')
-    expect(screen.getByRole('img', { name: '276 of 1800 calories' })).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: '276 of 1,800 calories' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /add idli again, 116 calories/i })).toBeInTheDocument() // eaten twice: frequent
     await userEvent.click(screen.getByRole('button', { name: /add idli again/i }))
     await waitFor(() => expect(mocks.saveRow).toHaveBeenCalled())

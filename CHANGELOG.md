@@ -7,6 +7,18 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
+- **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
+  the widget list fits.
+- **The same thing is written the same way everywhere**: times follow your 12 or 24 hour clock also under Focus, "5m ago" is one wording, days read "15 Dec" and never
+  "2026-12-15", calories and rupees have their separators, a challenge in rupees reads "₹0 of ₹10,000", and job statuses have their names.
+- **Weekday charts in Insights start on the day your week starts.**
+- **Words that were cut or broke in two** are whole again: tables in Time Audit and Then vs Now, the automation steps, the labels of figures, the search window's hints.
+- **Easier to read**: the bell's number no longer covers the bell, today in the calendar, chips and small numbers have enough contrast, and the icons of Developers, Audit
+  History and System Health are visible in the dark theme.
+- **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
+- **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.
@@ -26,6 +38,10 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - **A tap on the tab that is open brings the page back to the top.**
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).
 - TalkBack reads the rows under More by their name, without a pause for the picture in front.
+
+### Fixed (phone: Food & Nutrition without daily targets)
+- The bars for protein, carbs, fat and fibre stood empty at 0 %, whatever you had eaten. Now they show how much of the day's calories came from each, and fibre is measured
+  against a general guide of 30 g, as on the web.
 
 ### Changed (web and phone: one clock, one way to write amounts)
 - **Times look the same everywhere.** Half of LifeTrack wrote "7:00 PM" and the other half "19:00": some pages, the time pickers, the phone's home screen widget, bedtimes and

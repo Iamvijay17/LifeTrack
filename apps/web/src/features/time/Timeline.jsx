@@ -61,7 +61,10 @@ export function Timeline({ day, tz, isToday, byId, onEdit }) {
         {HOURS.map((h) => (
           <span
             key={h}
-            className="absolute -translate-x-1/2 first:translate-x-0 last:-translate-x-full"
+            className={cn(
+              'absolute -translate-x-1/2 whitespace-nowrap first:translate-x-0 last:-translate-x-full',
+              h % 12 !== 0 && 'hidden sm:block', // three times fit across a phone, five do not
+            )}
             style={{ left: `${(h / 24) * 100}%` }}
           >
             {fmtClock(h * 60)}

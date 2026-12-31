@@ -30,11 +30,11 @@ export function DailyActivityTable({ daily, money }) {
                   <td className="tabular-nums">
                     {d.tasksDone}/{d.tasksPlanned}
                   </td>
-                  <td className="tabular-nums">{fmtDuration(d.studyMinutes)}</td>
-                  <td className="tabular-nums">{fmtDuration(d.focusMinutes)}</td>
+                  <td className="whitespace-nowrap tabular-nums">{fmtDuration(d.studyMinutes)}</td>
+                  <td className="whitespace-nowrap tabular-nums">{fmtDuration(d.focusMinutes)}</td>
                   <td>{d.workout ? '✓' : '—'}</td>
                   <td className="tabular-nums">{d.habitsDone}</td>
-                  <td className="tabular-nums">{fmtDuration(d.sleepMinutes)}</td>
+                  <td className="whitespace-nowrap tabular-nums">{fmtDuration(d.sleepMinutes)}</td>
                   <td className="tabular-nums">{money(d.spentPaise)}</td>
                   <td className="tabular-nums">{d.kcal == null ? '—' : formatNumber(Math.round(d.kcal))}</td>
                 </tr>

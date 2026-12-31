@@ -3,7 +3,8 @@ import { AnimatedValue, ProgressRing } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/misc'
-import { fmtGrams, macroSplit, percentOfGoal, remainingOf, round } from '@/domain/nutrition'
+import { FIBRE_GUIDE_G, fmtGrams, macroSplit, percentOfGoal, remainingOf, round } from '@/domain/nutrition'
+import { formatNumber } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 const MACROS = [
@@ -12,9 +13,6 @@ const MACROS = [
   { key: 'fat_g', label: 'Fat', tone: 'danger' },
   { key: 'fiber_g', label: 'Fibre', tone: 'success' },
 ]
-
-/** A general fibre guide, used only to give the Fibre bar a scale while no target is set. */
-const FIBRE_GUIDE_G = 30
 
 /**
  * One nutrient bar. With a target the bar shows progress towards it. Without one it would sit empty, so instead protein, carbs and fat show their
@@ -60,7 +58,11 @@ export function CalorieHero({ totals, goals, isToday, onEditGoals }) {
           value={percent == null ? null : Math.min(100, percent)}
           size={160}
           stroke={13}
-          label={goal ? `${Math.round(totals.kcal)} of ${goal} calories` : `${Math.round(totals.kcal)} calories`}
+          label={
+            goal
+              ? `${formatNumber(Math.round(totals.kcal))} of ${formatNumber(goal)} calories`
+              : `${formatNumber(Math.round(totals.kcal))} calories`
+          }
           className="mx-auto sm:mx-0"
           {...(over ? { from: '#F43F5E', to: '#FB923C' } : {})}
         >

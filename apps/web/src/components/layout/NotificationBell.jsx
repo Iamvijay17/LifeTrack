@@ -45,7 +45,7 @@ export function NotificationBell() {
               animate={{ scale: 1 }}
               exit={{ scale: 0 }}
               transition={spring.bouncy}
-              className="absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] px-1 text-[10px] font-semibold text-white ring-2 ring-background"
+              className="absolute right-0 top-0 grid h-4 md:-right-1 md:-top-1 min-w-4 place-items-center rounded-full bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] px-1 text-[10px] font-semibold text-white ring-2 ring-background"
               data-testid="unread-count"
             >
               {unread > 9 ? '9+' : unread}

@@ -82,7 +82,7 @@ No fuzzing, DAST, penetration test or third-party security review exists ([SECUR
 
 ## 7. Regression testing
 
-The PR gate (`ci.yml`) runs: typecheck + lint + format + secrets + SQL drift + migration safety; unit/component tests with coverage; RLS/SQL/Postgres tests; Edge Function (Deno) with generated-copy drift check; web build + bundle checks;
+The PR gate (`ci.yml`) runs: typecheck + lint + format + secrets + SQL drift + migration safety; unit/component tests with coverage; RLS/SQL/Postgres tests; Edge Functions under Deno (tests of the reminders, a typecheck of every function, the generated copies); the MCP server's image, built and started; web build + bundle checks;
 Playwright in four parts; mobile `expo export` for Android and iOS plus a secrets scan; a dependency audit job. `ci-backend.yml` (nightly/on demand) starts a real Supabase stack. Local equivalent: `pnpm verify` then `pnpm test:e2e`.
 
 ## 8. Tests on other days
@@ -131,7 +131,7 @@ AT=2028-01-01T00:00:30+05:30 NODE_OPTIONS=--import=/tmp/at.mjs ./node_modules/.b
 - EAS builds, the Maestro flows and push delivery to a closed phone have not run in a live environment.
 - The phone app is tried on emulators only, not on real phones, and on Android only; nobody has used it with TalkBack or VoiceOver; no load/performance regression tests beyond `apps/web/scripts/measure-perf.mjs` (lab numbers).
 - The mobile exercise database loads its catalog from the deployed web app; the automated tests (`tests-rn/exerciseDatabase.test.tsx`) do not hit a real deployment.
-- `format:check` covers only `apps/web`, `lint` both apps; the packages are covered by `tsc` only.
+- `format:check` covers only `apps/web`. `packages/core` and `packages/data` are JavaScript: they are linted, and what they return is compared with the types in `packages/types`, but `tsc` does not check inside them.
 
 ## 10. How to run
 

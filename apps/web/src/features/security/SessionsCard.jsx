@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { formatDistanceToNowStrict } from 'date-fns'
 import { Laptop, LogOut, MonitorSmartphone, Smartphone, Tablet } from 'lucide-react'
 import { toast } from 'sonner'
 import { SettingsSection } from '@/components/shared/SettingsSection'
@@ -8,18 +7,13 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/misc'
 import { useAction } from '@/hooks/useAction'
 import { describeDevice } from '@/lib/device'
+import { relativeTime } from '@/lib/format'
 import { isDevMode } from '@/services/db'
 import { security } from '@/services/security'
 import { useSecurity } from './SecurityProvider'
 
 const ICON = { phone: Smartphone, tablet: Tablet, desktop: Laptop, unknown: Laptop }
-const ago = (iso) => {
-  try {
-    return `${formatDistanceToNowStrict(new Date(iso))} ago`
-  } catch {
-    return 'unknown'
-  }
-}
+const ago = (iso) => (Number.isNaN(Date.parse(iso)) ? 'unknown' : relativeTime(iso))
 
 export function SessionsCard() {
   const sec = useSecurity()
@@ -100,7 +94,7 @@ export function SessionsCard() {
                         <Badge tone={s.unlocked ? 'success' : 'neutral'}>{s.unlocked ? 'Unlocked' : 'Locked'}</Badge>
                       ))}
                   </p>
-                  <p className="truncate text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {[s.ip, `active ${ago(s.lastActiveAt)}`, `signed in ${ago(s.createdAt)}`].filter(Boolean).join(' · ')}
                   </p>
                 </div>

@@ -19,10 +19,9 @@ export async function startHarness(env: Record<string, string> = {}) {
   const emulator = postgrestEmulator(db.db, SECRET)
   const logs: string[] = []
 
-  let app: App
   const holder = { fetch: (r: Request, o?: { ip?: string }) => app.fetch(r, o) } as App
   // Listen first to learn the port, then build the app for that address.
-  let config = loadConfig({
+  const config = loadConfig({
     SUPABASE_URL: 'http://localhost:54321', SUPABASE_ANON_KEY: 'test-anon-key-000000000000', SUPABASE_JWT_SECRET: SECRET,
     MCP_PUBLIC_URL: 'http://127.0.0.1:1', APP_URL: 'http://localhost:5173',
   })
@@ -34,7 +33,7 @@ export async function startHarness(env: Record<string, string> = {}) {
     SUPABASE_URL: 'http://localhost:54321', SUPABASE_ANON_KEY: 'test-anon-key-000000000000', SUPABASE_JWT_SECRET: SECRET,
     MCP_PUBLIC_URL: url, APP_URL: 'http://localhost:5173', MCP_RATE_LIMIT_PER_MIN: '600', ...env,
   }))
-  app = createApp(config, { fetch: emulator.fetch, logger })
+  const app: App = createApp(config, { fetch: emulator.fetch, logger })
 
   let people = 0
   const clients: Client[] = []

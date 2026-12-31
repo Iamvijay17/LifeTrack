@@ -7,9 +7,9 @@ import { cn } from '@/lib/utils'
 import { hours, when } from './format'
 
 const LEVEL = {
-  ok: { label: 'Light', text: 'text-success', bar: 'bg-success/70' },
-  busy: { label: 'Busy', text: 'text-warning', bar: 'bg-warning/80' },
-  over: { label: 'Overloaded', text: 'text-danger', bar: 'bg-danger/80' },
+  ok: { label: 'Light', text: 'text-success', edge: 'border-success', bar: 'bg-success/70' },
+  busy: { label: 'Busy', text: 'text-warning', edge: 'border-warning', bar: 'bg-warning/80' },
+  over: { label: 'Overloaded', text: 'text-danger', edge: 'border-danger', bar: 'bg-danger/80' },
 }
 
 /** One row per day of the window: how full it is now (solid bar) and how full it would be with the chosen changes (outline). Over capacity is red. */
@@ -53,7 +53,7 @@ export function DayLoadPanel({ days, after, today }) {
                 />
                 {changed && a.load !== d.load && (
                   <m.div
-                    className={cn('absolute inset-y-[-2px] left-0 rounded-full border-2', av.text.replace('text-', 'border-'))}
+                    className={cn('absolute inset-y-[-2px] left-0 rounded-full border-2', av.edge)}
                     initial={{ width: 0 }}
                     animate={{ width: `${Math.min(100, (a.load / max) * 100)}%` }}
                     transition={spring.soft}

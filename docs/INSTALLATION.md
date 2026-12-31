@@ -95,7 +95,7 @@ supabase status -o env    # shows API_URL and ANON_KEY (public)
 | --- | --- |
 | `pnpm dev` / `pnpm build` | Web dev server / production build |
 | `pnpm typecheck` | `tsc --noEmit` in every package that defines it |
-| `pnpm lint`, `pnpm lint:fix` | ESLint (web) |
+| `pnpm lint` | ESLint for the whole repository (`pnpm lint:fix`: the web app only) |
 | `pnpm format`, `pnpm format:check` | Prettier (`apps/web/src`, `tests`, `e2e`) |
 | `pnpm test` | All Vitest suites (`pnpm -r --if-present test`) |
 | `pnpm test:coverage` | Same with coverage gates |

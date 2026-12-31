@@ -98,8 +98,7 @@ export const registryDefault = (key) => FLAG_REGISTRY.find((f) => f.key === key)
 /** FNV-1a, 32 bit, over the UTF-8 bytes of the text. Deterministic everywhere (the database implements the same loop). */
 export function fnv1a(text) {
   let h = 0x811c9dc5
-  const bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(text) : Buffer.from(text, 'utf8')
-  for (const b of bytes) {
+  for (const b of new TextEncoder().encode(text)) {
     h ^= b
     h = Math.imul(h, 0x01000193) >>> 0
   }

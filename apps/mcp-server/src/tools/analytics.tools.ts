@@ -4,6 +4,7 @@ import { rangeSummary } from '@lifetrack/core/timeAudit'
 import { scoresByDay } from '@lifetrack/core/score'
 import { countedMinutes } from '@lifetrack/core/learning'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
+import type { InsightsReport, TimeRange } from '@lifetrack/types/core'
 import { addDays, diffDays, eachDay, zonedToMs } from '@lifetrack/utils'
 import { day, month } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
@@ -21,18 +22,18 @@ async function timeData(ctx: ToolContext, from: string, to: string) {
     ctx.data.rows('time_categories'),
   ])
   const entries = [...finished, ...running]
-  return rangeSummary(entries, { from, to }, ctx.tz, categories, { nowMs: ctx.now, today: ctx.today }) as any
+  return rangeSummary(entries, { from, to }, ctx.tz, categories, { nowMs: ctx.now, today: ctx.today }) as TimeRange
 }
 
-const comparison = (ctx: ToolContext, report: any) => ({
+const comparison = (ctx: ToolContext, report: InsightsReport) => ({
   current: report.ranges.current,
   previous: { from: report.ranges.previous.from, to: report.ranges.previous.upto },
   note: report.ranges.partial ? 'The current period is not over: it is compared with the same number of days of the previous one.' : null,
   currency: ctx.settings.currency,
   metrics: report.comparison
     // Study time is also loaded to work out goal progress, so its figures are held back unless Career & Learning can be read.
-    .filter((m: any) => (m.cur != null || m.prev != null) && (m.group !== 'Career & Learning' || sees(ctx, 'career')))
-    .map((m: any) => {
+    .filter((m) => (m.cur != null || m.prev != null) && (m.group !== 'Career & Learning' || sees(ctx, 'career')))
+    .map((m) => {
       const value = (v: number | null) => (v == null ? null : m.kind === 'money' ? money(v) : m.kind === 'rate' ? round(v, 2) : round(v, 1))
       return { area: m.group, metric: m.label, unit: m.kind, current: value(m.cur), previous: value(m.prev), change: value(m.diff), verdict: m.verdict }
     }),
@@ -55,8 +56,8 @@ export const analyticsTools = [
         productive_minutes: s.totals.productive,
         sleep_minutes: s.totals.sleep,
         productive_percent_of_waking_logged_time: s.productivityPct,
-        by_category: s.byCategory.map((c: any) => ({ category: c.label, minutes: c.minutes, productive: c.productive })),
-        by_day: s.rows.filter((r: any) => r.hasData).map((r: any) => ({ date: r.date, tracked_minutes: r.tracked, productive_minutes: r.productive })),
+        by_category: s.byCategory.map((c) => ({ category: c.label, minutes: c.minutes, productive: c.productive })),
+        by_day: s.rows.filter((r) => r.hasData).map((r) => ({ date: r.date, tracked_minutes: r.tracked, productive_minutes: r.productive })),
       }
     },
   }),
@@ -79,7 +80,7 @@ export const analyticsTools = [
       return {
         from, to,
         days: eachDay(from, to).map((date) => {
-          const audited = audit.rows.find((r: any) => r.date === date)
+          const audited = audit.rows.find((r) => r.date === date)
           return {
             date,
             score: scoreFor?.(date).score ?? null,

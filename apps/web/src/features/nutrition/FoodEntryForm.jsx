@@ -7,6 +7,7 @@ import { foodLogFormSchema, foodLogFormToPayload, foodLogFormTotals } from '@lif
 import { MEALS, MEAL_LABEL } from '@/domain/nutrition'
 import { useDialogForm } from '@/hooks/useDialogForm'
 import { useAction } from '@/hooks/useAction'
+import { formatNumber } from '@/lib/dates'
 import { saveEdit } from '@/services/api'
 import { logEntry } from './logEntry'
 
@@ -103,7 +104,7 @@ export function FoodEntryForm({ open, onOpenChange, entry, values, categories = 
         </div>
       </fieldset>
       <div className="rounded-xl border border-border bg-mod/5 px-3 py-2.5 text-sm" aria-live="polite" data-testid="entry-totals">
-        <b className="tabular-nums">{Math.round(totals.kcal)} kcal</b> in total
+        <b className="tabular-nums">{formatNumber(Math.round(totals.kcal))} kcal</b> in total
         <span className="ml-2 text-xs tabular-nums text-muted-foreground">
           P {totals.protein_g} g · C {totals.carbs_g} g · F {totals.fat_g} g · Fibre {totals.fiber_g} g
         </span>
