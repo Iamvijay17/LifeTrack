@@ -1,8 +1,8 @@
 // GENERATED from packages/core/src/jobs.js by scripts/sync-function-core.mjs — do not edit; change the source and re-run the script.
-import { addDays, compareText, dateStrInTz, fmtDay, pct, startOfWeek, uid } from '@lifetrack/utils'
+import { addDays, asLabel, compareText, dateStrInTz, fmtDay, pct, startOfWeek, uid } from '@lifetrack/utils'
 
 export const JOB_STATUSES = ['interested', 'preparing', 'applied', 'assessment', 'interview', 'selected', 'offer', 'rejected', 'withdrawn']
-export const STATUS_LABEL = { ...Object.fromEntries(JOB_STATUSES.map((s) => [s, s[0].toUpperCase() + s.slice(1)])), interested: 'Wishlist' }
+export const STATUS_LABEL = { ...Object.fromEntries(JOB_STATUSES.map((s) => [s, asLabel(s)])), interested: 'Wishlist' }
 export const OPEN_STATUSES = ['interested', 'preparing', 'applied', 'assessment', 'interview']
 const APPLIED_OR_BEYOND = ['applied', 'assessment', 'interview', 'selected', 'offer']
 const INTERVIEW_OR_BEYOND = ['interview', 'selected', 'offer']

@@ -37,7 +37,7 @@ Onboarding and tours; undo/redo history; demo mode; shortcut reference and remap
 
 - **Run migrations 0024, 0025, 0026** on your Supabase (all additive). Until then onboarding progress, profile photos and integrations stay on the device or are unavailable; the app says so rather than failing.
 - **Google integrations** need your own Google Cloud OAuth client, four secrets and two function deployments (`docs/INTEGRATIONS.md`). They have **never run against real Google**. Calendar sync and Drive backup are tested only against a simulated Google. The Edge Function glue (`index.ts`) has not been executed (no Deno on this machine).
-- **Linux visual baselines**: only macOS baselines exist. Run the "Update visual baselines" workflow, review the images, commit them; CI compares only once they exist.
+- **Pictures of the pages**: nothing to do any more. Since December 31, 2026 no pictures are kept in the repository; CI takes them of `main` and of each pull request and compares the two (`docs/CI.md`, *The look*).
 - Commit: this work is mixed in the working tree with other sessions' uncommitted changes.
 
 ## Known issues and limits
@@ -58,6 +58,6 @@ Onboarding and tours; undo/redo history; demo mode; shortcut reference and remap
 ## Recommended next steps
 
 1. Run the migrations, commit in small pieces, then deploy the Google functions and test a real connection.
-2. Generate and review the Linux visual baselines.
+2. Done differently: CI compares the look of each pull request with `main` (`docs/CI.md`, *The look*).
 3. Date/time format and language-readiness settings (touches every formatter, so do it as its own change).
 4. Repeating-event sync and a scheduled (opt-in) Drive backup.

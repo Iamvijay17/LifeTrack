@@ -141,15 +141,66 @@ jobs:
         run: pnpm --filter @lifetrack/web exec playwright install --with-deps chromium
       - name: Playwright (hermetic dev backend)
         run: pnpm --filter @lifetrack/web test:e2e --shard=${{ matrix.part }}/4
-      # Screenshot comparison runs only once Linux baselines exist (generate them with the "Update visual baselines" workflow, review, commit).
-      - name: Visual regression
-        if: matrix.part == 1 && hashFiles('apps/web/e2e/visual.spec.js-snapshots/*-linux.png') != ''
-        run: pnpm --filter @lifetrack/web test:visual
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-traces-${{ matrix.part }}
           path: apps/web/test-results
+          retention-days: 7
+
+  # Tells which pages look different, with pictures. A new look is no failure and nothing waits for this job: it is red only when the pictures could not be taken.
+  look:
+    name: The look, compared with main
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 2 } # the change merged into main, and what it was merged into: HEAD^1 is main
+      - name: Can this change the web app?
+        id: web
+        run: |
+          git diff --quiet HEAD^1 HEAD -- apps/web packages pnpm-lock.yaml scripts/look.sh || echo "touched=true" >> "$GITHUB_OUTPUT"
+      - uses: pnpm/action-setup@v6
+        if: steps.web.outputs.touched
+      - uses: actions/setup-node@v7
+        if: steps.web.outputs.touched
+        with: { node-version: 22, cache: pnpm }
+      - if: steps.web.outputs.touched
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        if: steps.web.outputs.touched
+        run: pnpm --filter @lifetrack/web exec playwright install --with-deps chromium
+      - name: Take the pictures of main and of this change, and compare them
+        id: look
+        if: steps.web.outputs.touched
+        run: |
+          names=$(scripts/look.sh HEAD^1)
+          if [ -z "$names" ]; then
+            echo "Every page looks the same." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "These pages look different:"; echo; sed 's/^/- /' <<< "$names"; } | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v7
+        id: pictures
+        if: steps.look.outputs.changed
+        with:
+          name: look-before-after-difference
+          path: apps/web/test-results/look
+          retention-days: 7
+      - name: Link to the pictures
+        if: steps.look.outputs.changed
+        env:
+          URL: ${{ steps.pictures.outputs.artifact-url }}
+        run: |
+          printf '\n[The pictures: before, after, difference](%s) (kept for 7 days)\n' "$URL" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: look-traces
+          path: apps/web/test-results
+          if-no-files-found: ignore
           retention-days: 7
 
   mobile-bundle:

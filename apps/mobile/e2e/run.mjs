@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs'
 import { newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
-import { APP, ask, clear, clearLog, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
+import { aboutApp, APP, ask, clear, clearLog, clockAhead, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -14,7 +14,7 @@ async function check(name, run) {
   try {
     result.note = (await run()) ?? ''
   } catch (e) {
-    Object.assign(result, { ok: false, note: e.message })
+    Object.assign(result, { ok: false, note: `${e.message}\nAndroid: ${aboutApp().join('\n         ')}` })
     picture(`${results.length}-${name.replace(/\W+/g, '-').slice(0, 60)}`)
   }
   const bad = crashes()
@@ -31,7 +31,7 @@ const local = (minutes = 0) => new Date(Date.now() + (ahead * 60 + minutes) * 60
 const today = local().slice(0, 10)
 
 const account = await newAccount()
-await account.settings({ timezone, water_goal_ml: 3000 })
+await account.settings({ timezone, water_goal_ml: 5000 }) // more than is drunk here: once the goal is reached, no more reminders come that day
 const sampleRows = await addSample(account, today)
 // A habit that was paused on the web four days ago, after twelve days in a row.
 const day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
@@ -83,7 +83,13 @@ async function everyPage(set, faults, told = () => {}) {
         const before = read.size
         const nodes = await screen()
         for (const w of wordsOf(nodes)) read.add(w)
-        for (const w of faults(nodes)) wrong.add(w)
+        let bad = faults(nodes)
+        if (bad.length) { // only what stays: not a message that lies over the page for some seconds, or a page that is still coming
+          await sleep(6000)
+          const still = faults(await screen())
+          bad = bad.filter((w) => still.includes(w))
+        }
+        for (const w of bad) wrong.add(w)
         if (part && read.size === before) break // the end of the page
         await swipeUp(0.5, 250)
       }
@@ -142,8 +148,10 @@ const remindIn = async (minutes) => {
   await account.settings({ habit_prefs: { ...habit_prefs, quick_logs: [item] } })
   return Math.floor(Date.now() / 60_000 + minutes) * 60_000
 }
-/** The reminders Android will show at their time, with or without the app. */
-const alarms = () => ask('dumpsys alarm').split('Alarm{').slice(1).filter((a) => a.slice(0, 700).includes(APP) && a.slice(0, 700).includes('expo.modules.notifications')).length
+/** The reminders Android will show at their time, with or without the app: `at` one moment, or all of them. */
+const alarms = (at = '') => ask('dumpsys alarm').split('Alarm{').slice(1).filter((a) => a.slice(0, 700).includes(APP) && a.slice(0, 700).includes('expo.modules.notifications') && a.slice(0, 120).includes(`hen ${at}`)).length
+/** The app has read the new reminder, and Android knows it and those of the days after. */
+const planned = (due) => until('the reminders of a week are planned', () => alarms(due) && alarms() >= 7, { within: 60_000 })
 /** Waits for the reminder, answers it with the app closed, and looks at what was saved. */
 const answer = async (button, { due, before, amount }) => {
   await until('the reminder came', () => notified(QUESTION), { within: 10 * 60_000, every: 1000 })
@@ -167,7 +175,7 @@ await check('A reminder is answered with the app closed: the drink is saved, onc
   forceStop()
   open()
   await see('Dashboard', { within: 60_000 })
-  await until('the reminder is planned', () => alarms() > 0, { within: 60_000 })
+  await planned(due)
   await close()
   return answer('+250 ml', { due, before: 0, amount: 250 })
 })
@@ -176,12 +184,12 @@ await check('After "Force stop" the next reminder comes once the app was open ag
   const due = await remindIn(4)
   open()
   await see('Dashboard', { within: 60_000 })
-  await sleep(5000)
+  await planned(due)
   forceStop()
   expect('Alarms after a force stop', alarms(), 0)
   open()
   await see('Dashboard', { within: 60_000 })
-  await until('the reminder is planned again', () => alarms() > 0, { within: 60_000 })
+  await planned(due)
   await close()
   return answer('+500 ml', { due, before: 1, amount: 500 })
 })
@@ -205,10 +213,30 @@ await check('Without a connection a tick is kept, also when the app is closed, a
   expect('Ticks in the database', (await ticks()).length, 1)
 }).finally(() => online(true))
 
-await check('With the largest text nothing lies on something else', async () => {
-  shell('settings put system font_scale 1.3')
-  await everyPage('pages-large-text', overlaps)
-}).finally(() => ask('settings put system font_scale 1.0'))
+await check('A reminder that did not come, because the phone had stopped the app, is told, with the way to the phone\'s settings', async () => {
+  const due = await remindIn(5)
+  forceStop()
+  open()
+  await see('Dashboard', { within: 60_000 })
+  await planned(due)
+  forceStop()
+  clockAhead(30)
+  open()
+  await see('Dashboard', { within: 60_000 })
+  let turn = 0
+  const told = async () => { // the message waits for the next page: it does not push down the one in use
+    open(turn++ % 2 ? 'planner' : 'habits')
+    await sleep(3000)
+    return (await screen()).some((n) => n.text === '1 reminder did not come')
+  }
+  await until(async () => `No page tells of the reminder. The screen shows: ${wordsOf(await screen()).join(' | ').slice(0, 900)}`, told, { within: 90_000 })
+  picture('reminder-did-not-come')
+  await tap('What to do')
+  await scrollTo('Open phone settings')
+  await tap('Open phone settings')
+  await see(/^force stop$/i) // Android's page about the app
+  await home()
+}).finally(() => clockAhead(0))
 
 await check('How fast it opens (told, not judged: an emulator is not a phone)', async () => {
   const times = []
@@ -220,6 +248,12 @@ await check('How fast it opens (told, not judged: an emulator is not a phone)', 
   }
   return `First frame after ${times.join(', ')} ms.`
 })
+
+// The last one: a change of the text size makes Android draw everything again, its home screen too, and that can come in the way of what is opened next.
+await check('With the largest text nothing lies on something else', async () => {
+  shell('settings put system font_scale 1.3')
+  await everyPage('pages-large-text', overlaps)
+}).finally(() => ask('settings put system font_scale 1.0'))
 await home()
 
 const failed = results.filter((r) => !r.ok)

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Linking, Pressable, Text, View } from 'react-native'
-import { fmtDateTime, fmtDay, dateStrInTz, paiseToLpa, uid } from '@lifetrack/utils'
+import { asLabel, fmtDateTime, fmtDay, dateStrInTz, paiseToLpa, uid } from '@lifetrack/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
 import { DEFAULT_PREP, applicationEvents, applicationHistory, interviewTone, prepProgress, statusTone } from '@lifetrack/core/jobs'
 import { api, store } from '../../data/client'
@@ -84,7 +84,7 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
               <Text style={{ color: colors.foreground, fontWeight: '600' }}>{e.round_name}</Text>
               <Txt variant="small" muted>{fmtDateTime(e.scheduled_at, tz)} · {e.mode}</Txt>
             </Pressable>
-            <Badge tone={interviewTone(e.status)}>{e.status}</Badge>
+            <Badge tone={interviewTone(e.status)}>{asLabel(e.status)}</Badge>
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove interview ${e.round_name}`} onPress={async () => { if (await confirm('Remove this interview?')) delEvent(e.id) }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: colors.mutedForeground, fontSize: 18 }}>✕</Text>
             </Pressable>

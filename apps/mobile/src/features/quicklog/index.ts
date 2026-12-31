@@ -37,6 +37,7 @@ export const quickLogs = createQuickLogs({
     await Notifications.scheduleNotificationAsync({ identifier: id, content: { title: c.title, body: c.body, data: c.data ?? {} }, trigger: { channelId: QUICK_LOGGED_CHANNEL } })
   },
   cancel: async (ids) => { await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {}))) },
+  scheduled: async () => (await Notifications.getAllScheduledNotificationsAsync()).map((n) => n.identifier),
   dismiss: (id) => Notifications.dismissNotificationAsync(id),
   defineCategory: async (id, actions) => { await Notifications.setNotificationCategoryAsync(id, actions) },
   storage: AsyncStorage,

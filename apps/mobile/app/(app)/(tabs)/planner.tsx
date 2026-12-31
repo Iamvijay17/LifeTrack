@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { Pressable, SectionList, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
-import { fmtDay } from '@lifetrack/utils'
+import { asLabel, fmtDay } from '@lifetrack/utils'
+import { recurrenceLabel } from '@lifetrack/core/recurrence'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
 import { api, store } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
@@ -49,11 +50,11 @@ function TaskRow({ task, today, showDue, onMenu }: { task: RowOf<'tasks'>; today
         <StrikeText done={done || inactive} numberOfLines={2} style={{ color: done || inactive ? colors.mutedForeground : colors.foreground, fontSize: 16 }}>{task.title}</StrikeText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Badge tone="primary">{task.category}</Badge>
-          {task.priority !== 'medium' ? <Badge tone={PRIORITY_TONE[task.priority]}>{task.priority}</Badge> : null}
+          {task.priority !== 'medium' ? <Badge tone={PRIORITY_TONE[task.priority]}>{asLabel(task.priority)}</Badge> : null}
           {task.status === 'in_progress' ? <Badge tone="warning">In progress</Badge> : null}
           {task.status === 'skipped' ? <Badge>Skipped</Badge> : null}
           {task.status === 'cancelled' ? <Badge>Cancelled</Badge> : null}
-          {task.recurrence !== 'none' ? <Badge>↻ {task.recurrence}</Badge> : null}
+          {task.recurrence !== 'none' ? <Badge>↻ {recurrenceLabel(task.recurrence)}</Badge> : null}
           {(showDue || overdue) && task.due_date ? <Badge tone={overdue ? 'danger' : 'neutral'}>{overdue ? 'Overdue · ' : ''}{fmtDay(task.due_date, 'd MMM')}</Badge> : null}
         </View>
       </Pressable>

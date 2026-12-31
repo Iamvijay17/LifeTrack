@@ -102,8 +102,9 @@ export const bannerActions = {
 let locals: BannerCandidate[] = []
 const localSubs = new Set<() => void>()
 const emitLocal = () => localSubs.forEach((f) => f())
+/** With `source: 'signal'` the message waits for the next page. Without, it is the answer to something the person has just done, and comes at once. */
 export function pushLocalBanner(banner: BannerCandidate, { ttlMs = 60_000, now = Date.now() } = {}) {
-  locals = [...locals.filter((b) => b.key !== banner.key), { ...banner, source: 'local', ends_at: new Date(now + ttlMs).toISOString() }]
+  locals = [...locals.filter((b) => b.key !== banner.key), { source: 'local', ...banner, ends_at: new Date(now + ttlMs).toISOString() }]
   emitLocal()
 }
 export const useLocalBanners = () => useSyncExternalStore((f) => { localSubs.add(f); return () => { localSubs.delete(f) } }, () => locals)

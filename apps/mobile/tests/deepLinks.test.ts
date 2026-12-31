@@ -28,6 +28,10 @@ describe('webLinkToRoute (notification.link → mobile route)', () => {
     expect(webLinkToRoute('/health?tab=insights')).toBe('/module/health?tab=insights')
     expect(webLinkToRoute('/health?x=1&tab=insights#y')).toBe('/module/health?tab=insights')
   })
+  it('keeps the part of the notifications page a link is about; other screens have none', () => {
+    expect(webLinkToRoute('/notifications?tab=reminders')).toBe('/module/notifications?tab=reminders')
+    expect(webLinkToRoute('/goals?tab=dashboard')).toBe('/module/goals')
+  })
 })
 describe('a link that names a record', () => {
   const ID = '3f2a9c14-7d5e-4b1a-9c3d-0a1b2c3d4e5f'

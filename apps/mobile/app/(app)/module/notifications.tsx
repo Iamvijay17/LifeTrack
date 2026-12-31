@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { useRouter } from 'expo-router'
+import { useLocalSearchParams, useRouter } from 'expo-router'
 import { fmtDay, fmtTimeOfDay, timeStrInTz } from '@lifetrack/utils'
 import { isReminderOverdue, kindLabel, repeatLabel, sortReminders } from '@lifetrack/core/reminders'
 import { countUnread, isSnoozed, normalizePriority, priorityLabel } from '@lifetrack/core/notifications'
@@ -29,7 +29,8 @@ import { Badge, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../
 import { Button, Card, Txt } from '../../../src/ui'
 import type { RowOf } from '../../../src/data/rows'
 
-type Tab = 'inbox' | 'history' | 'reminders' | 'prefs'
+const TABS = ['inbox', 'history', 'reminders', 'prefs'] as const // as in the website's links
+type Tab = (typeof TABS)[number]
 export default function Notifications() {
   const { colors } = useTheme()
   const router = useRouter()
@@ -38,6 +39,8 @@ export default function Notifications() {
   const { tz, settings, prefs, when, actions, update, setCategory } = useNotificationCenter()
   const { data, loading, refreshing, error, refetch, unconfirmed } = useTables('notifications', 'reminders')
   const [tab, setTab] = useState<Tab>('inbox')
+  const asked = useLocalSearchParams<{ tab?: string }>()?.tab
+  useEffect(() => { const named = TABS.find((t) => t === asked); if (named) setTab(named) }, [asked])
   const [form, setForm] = useState<{ open: boolean; reminder: RowOf<'reminders'> | null }>({ open: false, reminder: null })
   const [menu, setMenu] = useState<RowOf<'reminders'> | null>(null) // the reminder whose menu is open
   const [snoozing, setSnoozing] = useState<Notice | null>(null)
@@ -91,8 +94,8 @@ export default function Notifications() {
 
           {tab === 'prefs' ? (<>
             <PushDeviceCard />
-            <NotificationPreferences settings={settings} prefs={prefs} tz={tz} now={now} when={when} onSettings={update} onCategory={setCategory} />
             <QuickLogCard />
+            <NotificationPreferences settings={settings} prefs={prefs} tz={tz} now={now} when={when} onSettings={update} onCategory={setCategory} />
             <BannerPreferencesCard />
           </>) : null}
         </DataGate>

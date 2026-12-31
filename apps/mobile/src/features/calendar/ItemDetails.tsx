@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons'
 import { PRIORITY_META, alertLabel, categoryMeta } from '@lifetrack/core/calendar'
 import { describeRule } from '@lifetrack/core/calendarRecurrence'
 import { timeText } from '@lifetrack/core/calendarView'
-import { RECURRENCES } from '@lifetrack/core/recurrence'
+import { recurrenceLabel } from '@lifetrack/core/recurrence'
 import { fmtDay } from '@lifetrack/utils'
 import { api, store } from '../../data/client'
 import { useSheetSave } from '../../hooks/useSheetSave'
@@ -77,7 +77,7 @@ export function ItemDetails({ item, prefs, today, onClose, onEdit, onNavigate }:
   const busy = toggling || removing
   const pr = item.priority && PRIORITY_META[item.priority]
   const repeat = item.kind === 'event' && item.row.rrule ? describeRule(item.row.rrule, item.occurrenceDate ?? item.date, (d: string) => fmtDay(d, 'd MMM yyyy'))
-    : item.kind === 'task' && item.recurring ? RECURRENCES.find((r) => r.value === item.row.recurrence)?.label
+    : item.kind === 'task' && item.recurring ? recurrenceLabel(item.row.recurrence)
     : item.kind === 'reminder' && item.recurring ? `Repeats ${item.row.repeat}` : null
   const route = item.href ? webLinkToRoute(item.href) : null
   const zone = item.kind === 'event' && item.row.timezone && item.row.timezone !== prefs.timezone ? item.row.timezone : null

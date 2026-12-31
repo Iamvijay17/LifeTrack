@@ -12,6 +12,7 @@ import {
   TextCursorInput,
   Trash2,
 } from 'lucide-react'
+import { asLabel } from '@lifetrack/utils'
 import { SEPARATOR } from '@/components/context-menu/items'
 import { bulkDelete, changeField, changeFields, copyDetails, count, duplicateRow } from '@/components/context-menu/helpers'
 import { TASK_CATEGORIES } from '@/domain/defaults'
@@ -20,7 +21,6 @@ import { setTaskStatus } from '@/services/api'
 import * as store from '@/hooks/store'
 
 const PRIORITIES = ['urgent', 'high', 'medium', 'low']
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1)
 const finished = (t) => t.status === 'done' || t.status === 'cancelled' || t.status === 'skipped'
 
 /** Complete or reopen. A repeating task spawns its next occurrence when completed, which Undo cannot take back, so only plain tasks offer it. */
@@ -33,7 +33,12 @@ async function setStatus(task, status, today) {
 }
 
 const priorityItems = (current, apply) =>
-  PRIORITIES.map((p) => ({ label: cap(p), radio: true, checked: current === p, onSelect: () => apply({ priority: p }, `Priority: ${p}`) }))
+  PRIORITIES.map((p) => ({
+    label: asLabel(p),
+    radio: true,
+    checked: current === p,
+    onSelect: () => apply({ priority: p }, `Priority: ${p}`),
+  }))
 
 const categoryItems = (current, apply) =>
   TASK_CATEGORIES.map((c) => ({ label: c, radio: true, checked: current === c, onSelect: () => apply({ category: c }, `Moved to ${c}`) }))

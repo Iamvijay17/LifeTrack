@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { asLabel } from '@lifetrack/utils'
 import { toast } from 'sonner'
 import { BarChart3, ChevronLeft, ChevronRight, FileDown, FileSpreadsheet, Loader2, Printer, Sheet } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
@@ -62,7 +63,7 @@ const TABLES = [
 const NONE = []
 const KINDS = ['day', 'week', 'month', 'quarter', 'year', 'custom'].map((value) => ({
   value,
-  label: value === 'custom' ? 'Custom' : value[0].toUpperCase() + value.slice(1),
+  label: asLabel(value),
 }))
 const TABS = [
   { value: 'overview', label: 'Overview' },

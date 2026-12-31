@@ -32,7 +32,7 @@ export async function screen() {
       return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].map(([, a]) => {
         const of = (name) => plain(new RegExp(`(?:^| )${name}="([^"]*)"`).exec(a)?.[1] ?? '')
         const [left, top, right, bottom] = of('bounds').match(/-?\d+/g)?.map(Number) ?? [0, 0, 0, 0]
-        return { text: of('text'), label: of('content-desc'), kind: of('class').split('.').pop(), button: of('clickable') === 'true', checked: of('checked') === 'true', app: of('package'), box: { left, top, right, bottom }, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
+        return { text: of('text'), label: of('content-desc'), kind: of('class').split('.').pop(), button: of('clickable') === 'true', checked: of('checked') === 'true', app: of('package'), box: { left, top, right, bottom }, scrolls: of('scrollable') === 'true', x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
       }).filter((n) => n.box.right > n.box.left && n.box.bottom > n.box.top)
     }
     if (tries >= 15) throw new Error(`The screen could not be read: ${xml.slice(0, 200)}`)
@@ -41,12 +41,15 @@ export async function screen() {
 }
 const says = (n, what) => (typeof what === 'string' ? n.text === what || n.label === what : what.test(n.text) || what.test(n.label))
 export const wordsOf = (nodes) => [...new Set(nodes.flatMap((n) => [n.text, n.label]).filter(Boolean))]
+const inside = (a, b) => a.box.left >= b.box.left && a.box.right <= b.box.right && a.box.top >= b.box.top && a.box.bottom <= b.box.bottom
+/** Ends where a list ends: what it says may be further on, out of sight. */
+const cutOff = (n, nodes) =>
+  nodes.some((list) => list.scrolls && inside(n, list) && (list.kind === 'HorizontalScrollView' ? n.box.left <= list.box.left + 1 || n.box.right >= list.box.right - 1 : n.box.top <= list.box.top + 1 || n.box.bottom >= list.box.bottom - 1))
 /** Buttons of the app that say nothing, neither themselves nor by what is in them: TalkBack only reads "unlabelled" there. */
 export const nameless = (nodes) => {
   const said = nodes.filter((n) => n.text || n.label)
-  const inside = (a, b) => a.box.left >= b.box.left && a.box.right <= b.box.right && a.box.top >= b.box.top && a.box.bottom <= b.box.bottom
   const beside = (n) => said.map((s) => [Math.hypot(s.x - n.x, s.y - n.y), s.text || s.label]).sort((a, b) => a[0] - b[0])[0]?.[1]
-  return nodes.filter((n) => n.button && n.app === APP && !said.some((s) => inside(s, n))).map((n) => `a button without a name, beside "${beside(n)}"`)
+  return nodes.filter((n) => n.button && n.app === APP && !said.some((s) => inside(s, n)) && !cutOff(n, nodes)).map((n) => `a button without a name, beside "${beside(n)}"`)
 }
 /** Texts that lie on each other. */
 export const overlaps = (nodes) => {
@@ -126,6 +129,12 @@ export async function close() {
 }
 /** Ends it like "Force stop" in Android's settings: its alarms are gone. */
 export const forceStop = () => shell(`am force-stop ${APP}`)
+/** Puts the phone's clock so many minutes ahead; 0 puts it right again. Needs `adb root`. */
+export const clockAhead = (minutes) => {
+  shell(`settings put global auto_time ${minutes ? 0 : 1}`)
+  const [year, month, day, hour, minute, second] = new Date(Date.now() + minutes * 60_000).toISOString().match(/\d+/g)
+  shell(`date -u ${month}${day}${hour}${minute}${year}.${second}`)
+}
 export const online = (on) => shell(`cmd connectivity airplane-mode ${on ? 'disable' : 'enable'}`)
 
 // ---- notifications
@@ -139,5 +148,10 @@ export function picture(name) {
   try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 30_000 })) } catch { /* a report without the picture */ }
 }
 export const clearLog = () => ask('logcat -c')
+/** What is in front, and what Android last wrote about the app: started, closed, killed, and why. */
+export const aboutApp = () => [
+  ask('dumpsys activity activities').split('\n').find((l) => /ResumedActivity/.test(l))?.trim() ?? 'nothing in front',
+  ...ask(`logcat -d -v time ActivityTaskManager:I ActivityManager:I '*:S'`).split('\n').filter((l) => l.includes(APP)).slice(-12).map((l) => l.slice(0, 220)),
+]
 /** Crashes of the app since the log was cleared, and errors its JavaScript reported. */
 export const crashes = () => ask(`logcat -d -v brief AndroidRuntime:E ReactNativeJS:E libc:F '*:S'`).split('\n').filter((l) => /FATAL|ReactNativeJS|Exception|signal \d+/.test(l) && !/beginning of/.test(l)).slice(0, 15)

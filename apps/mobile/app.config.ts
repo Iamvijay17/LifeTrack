@@ -30,7 +30,7 @@ const config: ExpoConfig = {
   name: 'LifeTrack',
   slug: 'lifetrack',
   scheme: 'lifetrack',
-  version: '2.9.75',
+  version: '2.9.77',
   // Native-compatibility fingerprint. Over-the-air JS updates are NOT enabled (no expo-updates yet): every change ships through a store build.
   runtimeVersion: { policy: 'appVersion' },
   orientation: 'portrait',
@@ -61,6 +61,7 @@ const config: ExpoConfig = {
     // Fingerprint / face unlock for the app lock. iOS refuses a biometric-protected Keychain item without NSFaceIDUsageDescription; Android needs USE_BIOMETRIC.
     ['expo-local-authentication', { faceIDPermission: 'LifeTrack uses Face ID to unlock the app, so you do not have to type your PIN.' }],
     'expo-dev-client',
+    './plugins/withOpenedLink.js', // a link opens its page also after Android has ended the app in the background
     // Health Connect's client library needs Android 8 (API 26); Expo's own minimum is 24.
     // PHONE_TEST_BUILD is only set for the checks on an emulator (e2e/), whose server is a local Supabase without https. A release never has it.
     ['expo-build-properties', { android: { minSdkVersion: 26, ...(process.env.PHONE_TEST_BUILD ? { usesCleartextTraffic: true } : {}) } }],

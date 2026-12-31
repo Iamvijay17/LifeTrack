@@ -1,8 +1,8 @@
 import { dayWindow } from '@lifetrack/core/timeAudit'
-import { clockInTz, fmtDuration, fmtTimeOfDay } from '@lifetrack/utils'
+import { timeStrInTz, fmtDuration, fmtTimeOfDay } from '@lifetrack/utils'
 
 /** The wall-clock time `minutes` after the start of a local day (right on a daylight-saving day too), written the way the person chose. */
-export const clockAt = (date: string, minutes: number, tz: string) => fmtTimeOfDay(clockInTz(dayWindow(date, tz).from + minutes * 60_000, tz))
+export const clockAt = (date: string, minutes: number, tz: string) => fmtTimeOfDay(timeStrInTz(dayWindow(date, tz).from + minutes * 60_000, tz))
 /** A figure in minutes for people. `null` (no data) is a dash, never "0m". */
 export const mins = (v: number | null | undefined) => (v == null ? '—' : fmtDuration(Math.round(v)))
 export const hoursOf = (v: number | null | undefined) => (v == null ? null : Math.round((v / 60) * 10) / 10)
