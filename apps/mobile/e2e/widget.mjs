@@ -80,9 +80,13 @@ const drawn = async (within = 60_000) => {
 const sizes = () => `${(ask('dumpsys appwidget').match(/appWidget(Min|Max)(Width|Height)=\d+|appWidgetSizes=\[[^\]]*\]/g) ?? []).join(' ')} measured: ${ask(`cat /data/data/${APP}/shared_prefs/rnwidget.measured_sizes.xml`).match(/name="[^"]*"( value="\d+")?/g)?.join(' ') ?? 'nothing yet'}`
 /** One tap on the widget with nothing of the app running, until `saved`. A tap that did nothing is a fault, also when the next one works. */
 const tapClosed = async (what, saved) => {
-  await close()
-  await see(what)
-  expect('Parts of the app that run before the tap', running().length, 0)
+  for (let i = 0; ; i++) {
+    await close()
+    await see(what)
+    if (!running().length) break
+    if (i >= 10) throw new Error('Android starts the app again and again.') // after a restart it tells every app about it, one after the other
+    await sleep(3000)
+  }
   const from = Date.now()
   console.log(`       Sizes before the tap: ${sizes()}`)
   await tap(what)
@@ -165,6 +169,15 @@ if (ready) {
     open('habits')
     await see('Undo Stretch', { within: 60_000 })
     return note
+  })
+
+  await check('A name on the widget opens its page after Android has ended the app, and the icon still opens Home', async () => {
+    await close()
+    await tap('Stretch, habit, done')
+    await see('Undo Stretch', { within: 60_000 })
+    await close()
+    open()
+    await see(/^Good (morning|afternoon|evening)/, { within: 60_000 })
   })
 
   await check('A task is done on the widget with the app closed', async () => {
