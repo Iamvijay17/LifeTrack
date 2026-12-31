@@ -24,7 +24,7 @@ export function createErrorLog(storage: Storage) {
     if (!send) return
     const kept = await read()
     const left: ErrorReport[] = []
-    for (const r of kept) if (!(await send(r))) left.push(r)
+    for (const r of kept) if (!send || !(await send(r))) left.push(r)
     if (left.length === kept.length) return
     await (left.length ? storage.setItem(KEY, JSON.stringify(left)) : storage.removeItem(KEY))
   })
@@ -43,6 +43,8 @@ export function createErrorLog(storage: Storage) {
     },
     /** From now on reports can be sent; those that waited go at once. */
     sendWith: (fn: SendReport | null) => { send = fn; return flush() },
+    /** Signed out: what was not sent goes. The words of an error can hold something of that person's, and the next one would send it. */
+    wipe: () => { send = null; return serial(() => storage.removeItem(KEY)) },
   }
 }
 export type ErrorLog = ReturnType<typeof createErrorLog>

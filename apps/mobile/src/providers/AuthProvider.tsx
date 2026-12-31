@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 import type { Session } from '@supabase/supabase-js'
 import { setUserId } from '@lifetrack/data'
 import { watchSignIn } from '../lib/storedSession'
+import { errorLog } from '../lib/errors'
 import { authService, storedSession, supabase } from '../lib/supabase'
 import { queryClient } from '../data/client'
 import { savedCopy } from '../data/savedCopyDevice'
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // without a connection) removes everything, also when the app was closed before an earlier sign-out had finished.
       if (id || !signedOut) savedCopy.setOwner(id)
       else { void savedCopy.wipe(); void lastAnswer.forget(); void recentSearches.wipe() }
+      if (!id && signedOut && lastUser.current) void errorLog.wipe() // not at a start without a sign-in: an error from there is still to be sent
       sync.setOwner(id) // changes that were not sent yet stay on the phone, whatever happened: they are this account's, and go out when it is back
       // A different (or no) user must never see the previous user's cached rows.
       if (id !== lastUser.current) { lastUser.current = id; queryClient.clear() }

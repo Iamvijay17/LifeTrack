@@ -60,7 +60,7 @@ Direct counts: web 36 (22 runtime, 14 dev), mobile 42, `core` 3, `data` 7, `sche
 
 `typescript` ^5.9, `eslint` ^9.39 with `@eslint/js`, `eslint-plugin-react`, `eslint-plugin-react-hooks` ^7.1, `globals`, `prettier` ^3.9, `@vitest/coverage-v8` 5.0.5, `@electric-sql/pglite` ^0.5.14.
 Edge Function (`supabase/functions/send-reminders/deno.json`): `@supabase/supabase-js` 2.118.0 and `date-fns` 4.4.0 via `npm:` specifiers, `jsr:@std/assert@1` in tests (versions pinned, separate lockfile `deno.lock`).
-CI actions (`.github/workflows`): `actions/checkout@v7`, `pnpm/action-setup@v5`, `actions/setup-node@v7`, `actions/upload-artifact@v7`, `denoland/setup-deno@v2`, `supabase/setup-cli@v1` (major tags, not SHAs).
+CI actions (`.github/workflows`): `actions/checkout`, `actions/setup-node`, `actions/setup-java`, `actions/cache`, `actions/upload-artifact`, `pnpm/action-setup`, `denoland/setup-deno`, `supabase/setup-cli`, each pinned to a commit ([CI.md](CI.md)); Dependabot raises them.
 
 ## 5. External data and assets
 

@@ -42,9 +42,9 @@ Dependabot opens grouped weekly PRs. Expo SDK packages and React are deliberatel
 (`npx expo install --check`, then the mobile tests and `expo export`). Upgrade them as one planned change.
 
 ## Pinning actions
-A tag like `v7` can be moved to other code by whoever owns it. So a workflow that gets a secret or may write (`android-release`, `db-migrate`, `deploy-functions`, `version-bump`) names
-each action by its full commit SHA, with the version behind it: `actions/checkout@3d3c42e… # v7.0.1`. `apps/web/tests/workflows.test.js` checks this, and that no pull request starts such a
-workflow. Dependabot raises SHA and comment together. The other workflows have no secrets, may only read, and use major tags. The Supabase CLI is always the newest one: it comes from the
+A tag like `v7` can be moved to other code by whoever owns it. So every workflow names each action by its full commit SHA, with the
+version, and nothing else, behind it: `actions/checkout@3d3c42e… # v7.0.1`. `apps/web/tests/workflows.test.js` checks this, and that no pull request starts a workflow that gets a secret or
+may write (`android-release`, `db-migrate`, `deploy-functions`, `version-bump`). Dependabot raises SHA and comment together. The Supabase CLI is always the newest one: it comes from the
 company that holds the database anyway.
 
 ## When CI fails
