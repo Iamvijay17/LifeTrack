@@ -67,8 +67,8 @@ const PAGES = {
   'sync-check': 'Account & sync check', planner: 'Planner', habits: 'Habits', finance: 'Finance', more: 'More',
 }
 const WRONG = /\bNaN\b|\bundefined\b|\[object |Invalid Date|Something went wrong|Could not load|Unmatched Route|doesn.t exist|\b20\d\d-\d\d-\d\d\b|\b(0\d|1[3-9]|2[0-4]):[0-5]\d\b(?! [AP]M)/i // the last two: a date, and a time of the 24-hour clock, as a computer writes them
-/** Goes through every page from top to bottom. `faults` says what is wrong with what is on the screen; `told` gets all that a page has said. */
-async function everyPage(faults, told = () => {}) {
+/** Goes through every page from top to bottom. `faults` says what is wrong with what is on the screen; `told` gets all that a page has said. `set`: the pictures' name. */
+async function everyPage(set, faults, told = () => {}) {
   const found = []
   for (const [link, title] of Object.entries(PAGES)) {
     if (!link) forceStop() // so that it opens with Home
@@ -76,6 +76,7 @@ async function everyPage(faults, told = () => {}) {
     try {
       await see(title, { within: 60_000 })
       await sleep(1200)
+      picture(`${set}/${link.replace(/\W/g, '-') || 'home'}`)
       const read = new Set()
       const wrong = new Set()
       for (let part = 0; part < 6; part++) {
@@ -89,14 +90,14 @@ async function everyPage(faults, told = () => {}) {
       if (wrong.size) found.push(`${title}: ${[...wrong].join(' | ')}`)
       told(title, [...read].join(' | '))
     } catch (e) {
-      picture(`page-${link.replace(/\W/g, '-')}`)
+      picture(`${set}/${link.replace(/\W/g, '-') || 'home'}-failed`)
       found.push(`${title}: ${e.message}`)
     }
   }
   if (found.length) throw new Error(found.join('\n'))
 }
 await check(`Every page opens and shows its data (${Object.keys(PAGES).length} pages)`, () =>
-  everyPage((nodes) => [...wordsOf(nodes).filter((w) => WRONG.test(w)), ...nameless(nodes), ...overlaps(nodes)], (title, all) => console.log(`       ${title}: ${all.slice(0, 5000)}`)))
+  everyPage('pages', (nodes) => [...wordsOf(nodes).filter((w) => WRONG.test(w)), ...nameless(nodes), ...overlaps(nodes)], (title, all) => console.log(`       ${title}: ${all.slice(0, 5000)}`)))
 
 /** The page of a tab, from its start: a tap on the tab that is open brings it back up. */
 const tab = async (link, name) => { open(link); await see(name); await tap(name); await sleep(800) }
@@ -206,7 +207,7 @@ await check('Without a connection a tick is kept, also when the app is closed, a
 
 await check('With the largest text nothing lies on something else', async () => {
   shell('settings put system font_scale 1.3')
-  await everyPage(overlaps)
+  await everyPage('pages-large-text', overlaps)
 }).finally(() => ask('settings put system font_scale 1.0'))
 
 await check('How fast it opens (told, not judged: an emulator is not a phone)', async () => {

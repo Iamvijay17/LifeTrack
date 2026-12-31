@@ -1,6 +1,7 @@
 // The phone (an Android emulator) used the way a person does: find a text on the screen, tap it, type, open the notifications. Only adb, no test library.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 
 export const APP = 'com.iamvijay.lifetrack'
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -134,7 +135,8 @@ export const shade = async (show) => { shell(`cmd statusbar ${show ? 'expand-not
 // ---- for the report
 const OUT = process.env.OUT ?? 'phone-report'
 export function picture(name) {
-  try { mkdirSync(OUT, { recursive: true }); writeFileSync(`${OUT}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 30_000 })) } catch { /* a report without the picture */ }
+  const file = `${OUT}/${name}.png`
+  try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 30_000 })) } catch { /* a report without the picture */ }
 }
 export const clearLog = () => ask('logcat -c')
 /** Crashes of the app since the log was cleared, and errors its JavaScript reported. */

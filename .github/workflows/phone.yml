@@ -104,11 +104,12 @@ jobs:
           mkdir -p "$RUNNER_TEMP/phone-report"
           adb logcat -d -v time > "$RUNNER_TEMP/phone-report/logcat.txt" || true
           grep -E 'ReactNativeJS|FATAL|E/AndroidRuntime|E/expo' "$RUNNER_TEMP/phone-report/logcat.txt" | tail -60 || tail -40 emulator.log || true
-      - uses: actions/upload-artifact@v7
-        if: failure()
+      - uses: actions/upload-artifact@v7 # a picture of every page, and on failure what the screen showed and Android's log
+        if: always()
         with:
           name: phone-report-${{ matrix.version }}
           path: ${{ runner.temp }}/phone-report
+          if-no-files-found: ignore
           retention-days: 7
       - name: Stop the stack
         if: always()

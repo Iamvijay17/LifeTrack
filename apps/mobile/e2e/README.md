@@ -29,7 +29,8 @@ It also says how fast the app opens. That is told and not judged: an emulator is
 - `close()` ends the app like Android does when it needs the memory (`kill -9`, which needs `adb root`): the alarms stay. `forceStop()` is Android's "Force stop": they go.
 - Each run makes an account of its own, in a time zone where it is one o'clock in the afternoon.
 
-When a check fails, the job's log says what was on the screen instead, and the artifact *phone-report* has a picture of it and Android's log.
+Each run keeps a picture of every page for a week, in the artifact *phone-report*. When a check fails, the job's log says what was on the screen instead, and the artifact also has a picture of that and
+Android's log.
 
 ## On your own computer
 Start an emulator, `supabase start`, and build with the two `EXPO_PUBLIC_…` values of the workflow. Then:
