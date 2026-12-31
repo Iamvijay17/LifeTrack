@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs'
 import { newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
-import { APP, ask, clear, clearLog, clockAhead, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
+import { aboutApp, APP, ask, clear, clearLog, clockAhead, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -14,7 +14,7 @@ async function check(name, run) {
   try {
     result.note = (await run()) ?? ''
   } catch (e) {
-    Object.assign(result, { ok: false, note: e.message })
+    Object.assign(result, { ok: false, note: `${e.message}\nAndroid: ${aboutApp().join('\n         ')}` })
     picture(`${results.length}-${name.replace(/\W+/g, '-').slice(0, 60)}`)
   }
   const bad = crashes()
@@ -31,7 +31,7 @@ const local = (minutes = 0) => new Date(Date.now() + (ahead * 60 + minutes) * 60
 const today = local().slice(0, 10)
 
 const account = await newAccount()
-await account.settings({ timezone, water_goal_ml: 3000 })
+await account.settings({ timezone, water_goal_ml: 5000 }) // more than is drunk here: once the goal is reached, no more reminders come that day
 const sampleRows = await addSample(account, today)
 // A habit that was paused on the web four days ago, after twelve days in a row.
 const day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
@@ -238,11 +238,6 @@ await check('A reminder that did not come, because the phone had stopped the app
   await home()
 }).finally(() => clockAhead(0))
 
-await check('With the largest text nothing lies on something else', async () => {
-  shell('settings put system font_scale 1.3')
-  await everyPage('pages-large-text', overlaps)
-}).finally(() => ask('settings put system font_scale 1.0'))
-
 await check('How fast it opens (told, not judged: an emulator is not a phone)', async () => {
   const times = []
   for (let i = 0; i < 3; i++) {
@@ -253,6 +248,12 @@ await check('How fast it opens (told, not judged: an emulator is not a phone)', 
   }
   return `First frame after ${times.join(', ')} ms.`
 })
+
+// The last one: a change of the text size makes Android draw everything again, its home screen too, and that can come in the way of what is opened next.
+await check('With the largest text nothing lies on something else', async () => {
+  shell('settings put system font_scale 1.3')
+  await everyPage('pages-large-text', overlaps)
+}).finally(() => ask('settings put system font_scale 1.0'))
 await home()
 
 const failed = results.filter((r) => !r.ok)

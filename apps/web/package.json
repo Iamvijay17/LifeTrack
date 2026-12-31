@@ -1,7 +1,7 @@
 {
   "name": "@lifetrack/web",
   "private": true,
-  "version": "2.9.75",
+  "version": "2.9.77",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,8 +13,6 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test --project=desktop --project=mobile",
-    "test:visual": "playwright test --project=visual",
-    "test:visual:update": "playwright test --project=visual --update-snapshots",
     "icons": "node scripts/generate-icons.mjs",
     "test:coverage": "vitest run --coverage",
     "perf": "node scripts/measure-perf.mjs",
