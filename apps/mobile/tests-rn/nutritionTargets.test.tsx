@@ -12,7 +12,11 @@ import { TODAY, YESTERDAY, endClean, open } from './savesKit'
 import Nutrition from '../app/(app)/module/nutrition'
 
 afterEach(endClean)
-afterAll(() => new Promise((done) => setTimeout(done, 800))) // the bars' animation
+// The bars and numbers go on moving after the page is gone, one frame asking for the next: no more frames, and the one under way may end.
+afterAll(async () => {
+  globalThis.requestAnimationFrame = () => 0
+  await new Promise((done) => setTimeout(done, 100))
+})
 const page = () => <Nutrition />
 // 10 g of protein, 40 g of carbs and no fat are 40 and 160 kcal: a fifth and four fifths.
 const food_logs = [
