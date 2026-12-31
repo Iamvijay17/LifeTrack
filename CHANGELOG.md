@@ -19,6 +19,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - The AI connection: the daily routine follows the same permissions as the overview.
 - For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows with secrets run only actions
   pinned to an exact version.
+
 ### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
 - **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
   the widget list fits.
@@ -30,6 +31,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   History and System Health are visible in the dark theme.
 - **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
 - **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
+
 ### Faster (phone)
 - **The app opens faster.** From the tap on the icon until Home shows your rows it took about 3.1 seconds on the test phones (emulators with Android 11 and 14), now 2.2. The first picture comes after
   1.9 seconds instead of 2.5, and Home is up to date and quiet after 3.2 instead of 4.5. The app lock is as strict as before. Not measured on a real phone; how and what:
@@ -453,5 +455,6 @@ The Dashboard appears before its cards are built, so arriving on it no longer fr
 
 ### Changed (motion, web and phone)
 Cards now arrive one after another; ticking a task or habit throws sparks and draws the strike-through; finished streaks and goals get a bigger celebration; numbers, bars and charts grow into place; lists animate add and delete. All of it stays off with "Reduce motion", which the phone now also reads from the account setting. No new dependency, no migration.
+
 ### Fixed (December 2026 bug hunt)
 No migration. **Redeploy `run-automations`**, or the report fix below does not reach the server job.
