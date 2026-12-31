@@ -88,10 +88,14 @@ function Header() {
       <div className="flex items-center gap-2 sm:gap-3">
         <DemoChip />
         <SaveStatus />
-        <SyncPill />
+        <ErrorBoundary variant="beside">
+          <SyncPill />
+        </ErrorBoundary>
         <LiveDot />
         <QuickAddMenu />
-        <NotificationBell />
+        <ErrorBoundary variant="beside">
+          <NotificationBell />
+        </ErrorBoundary>
         <ProfileMenu />
       </div>
     </header>
@@ -170,7 +174,9 @@ function Shell() {
           className={cn('min-h-dvh transition-[padding] duration-200 ease-out', collapsed ? 'md:pl-[68px]' : 'md:pl-60')}
           {...menu.pageProps({ label: 'Page actions' })}
         >
-          <Banners />
+          <ErrorBoundary variant="beside">
+            <Banners />
+          </ErrorBoundary>
           <Header />
           <main
             id="main"
@@ -188,7 +194,9 @@ function Shell() {
                 exit={{ opacity: 0, transition: { duration: 0.09, ease: ease.in } }}
                 transition={{ duration: 0.26, ease: ease.out }}
               >
-                <BannerPlace Banner={GlobalBanner} />
+                <ErrorBoundary variant="beside">
+                  <BannerPlace Banner={GlobalBanner} />
+                </ErrorBoundary>
                 <ErrorBoundary variant="section" resetKey={pathname}>
                   <PageFallback.Provider value={arriving}>
                     <Suspense fallback={arriving}>{outlet}</Suspense>

@@ -77,6 +77,7 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: http://10.0.2.2:54321 # the emulator's name for the machine it runs on
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}
         run: |
+          cp e2e/fault-page.tsx "app/(app)/module/fault.tsx" # a page that breaks, only in this build
           npx expo prebuild --platform android --no-install --clean
           cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 && ./gradlew --stop # the memory is needed for Android
 

@@ -59,6 +59,18 @@ describe('ErrorBoundary', () => {
     )
     expect(screen.getByText('recovered')).toBeInTheDocument()
   })
+  it('around a part beside the page: it goes away without a word, and the rest stays', () => {
+    render(
+      <>
+        <ErrorBoundary variant="beside">
+          <Bomb />
+        </ErrorBoundary>
+        <p>the page</p>
+      </>,
+    )
+    expect(screen.getByText('the page')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
   it('passes children through when nothing is wrong', () => {
     explode = false
     render(

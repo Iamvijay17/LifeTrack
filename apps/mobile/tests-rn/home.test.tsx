@@ -81,7 +81,7 @@ const settle = (ms = 500 /* a sheet's action waits 400 ms for the sheet to close
 async function start(rows: Record<string, any[]>, at = '/') {
   mockServer.rows = { user_settings: settings(), ...rows }
   await renderRouter({
-    '(app)/_layout': { unstable_settings: { initialRouteName: '(tabs)' }, default: () => <Stack screenOptions={{ headerShown: false }} /> },
+    '(app)/_layout': { unstable_settings: { anchor: '(tabs)' }, default: () => <Stack screenOptions={{ headerShown: false }} /> },
     [`${tabs}/_layout`]: TabsLayout, [`${tabs}/more`]: () => <Text>more</Text>, ...SCREENS,
   } as any, { wrapper, initialUrl: at })
 }
