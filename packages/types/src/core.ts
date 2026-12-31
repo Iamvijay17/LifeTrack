@@ -24,8 +24,8 @@ export interface HabitStat extends HabitToday {
 }
 
 export type AgendaKind = 'event' | 'task' | 'habit' | 'workout' | 'interview' | 'reminder' | 'revision' | 'followup' | 'bill'
-/** `date` is there for what is overdue (todayList), and for a task. */
-interface AgendaRow { id: string; title: string; time?: string; done: boolean; refId: string; date?: string | null; amount_paise?: number; txnType?: TxnType }
+/** `date` is there for what slipped from an earlier day (todayList). */
+interface AgendaRow { id: string; title: string; time?: string; done: boolean; refId: string; date?: string; amount_paise?: number; txnType?: TxnType }
 /** An item of todayAgenda(). `source` is the row of a task or a habit, which can be completed from the list. */
 export type AgendaItem = AgendaRow & (
   | { kind: 'task'; source: Row<'tasks'>; priority: Row<'tasks'>['priority'] }
