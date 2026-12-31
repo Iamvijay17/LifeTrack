@@ -48,3 +48,28 @@ export function createChunkedStorage(store: KeyValueStore): AsyncStorageLike {
     removeItem: clear,
   }
 }
+
+/**
+ * Reads each value from the store once, and keeps it in memory from then on. The Supabase library reads the sign-in again for every single request, and each
+ * piece of it is decrypted by the phone's key store, one after the other, in the same line in which the server's answers wait to be handed to the app: opening
+ * Home asked for some 200 pieces. Nothing is kept that was not there, could not be read or could not be written.
+ */
+export function remembering(storage: AsyncStorageLike): AsyncStorageLike {
+  const known = new Map<string, Promise<string | null>>()
+  const keep = (key: string, value: Promise<string | null>) => {
+    known.set(key, value)
+    const forget = () => { if (known.get(key) === value) known.delete(key) }
+    value.then((v) => { if (v === null) forget() }, forget)
+    return value
+  }
+  /** While something is being changed, whoever asks waits for it; if that failed, the store says what it has. */
+  const change = (key: string, work: Promise<void>, then: string | null) => {
+    keep(key, work.then(() => then, () => storage.getItem(key)))
+    return work
+  }
+  return {
+    getItem: (key) => known.get(key) ?? keep(key, storage.getItem(key)),
+    setItem: (key, value) => change(key, storage.setItem(key, value), value),
+    removeItem: (key) => change(key, storage.removeItem(key), null),
+  }
+}
