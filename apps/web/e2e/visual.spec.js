@@ -5,11 +5,11 @@ import { register } from './helpers'
 // twice on one machine, first of main and then of the change, and lists the pages that differ (scripts/look.sh; docs/CI.md, "The look").
 //
 // What keeps them the same from one run to the next: the clock stands still, chance is not random, the demo's data is made from the date, animations and
-// transitions are off, and the saving and syncing signs, the toasts and the build number are left out. A picture is taken when the page has stopped loading and changing. The window
-// is as tall as the longest page, so that every card is drawn.
+// transitions are off, and the saving and syncing signs, the toasts and the build number are left out. A picture is taken when the page has stopped loading and
+// changing.
 const NOW = new Date('2026-11-24T10:00:00Z')
-const LAPTOP = { viewport: { width: 1280, height: 3000 } }
-const PHONE = { viewport: { width: 390, height: 4200 }, isMobile: true, hasTouch: true }
+const LAPTOP = { viewport: { width: 1280, height: 800 } }
+const PHONE = { viewport: { width: 390, height: 850 }, isMobile: true, hasTouch: true }
 
 test.use({ reducedMotion: 'reduce', timezoneId: 'Asia/Kolkata', locale: 'en-IN' })
 test.setTimeout(300_000)
@@ -87,9 +87,22 @@ async function demo(page) {
   await expect(page.getByTestId('demo-banner')).toBeVisible()
   await hide(page)
 }
+/** Makes the window as tall as the page, so that every card is drawn and in the picture. A card can grow with the window, hence the second look. */
+async function whole(page) {
+  for (let i = 0; i < 3; i++) {
+    const { width, height } = page.viewportSize()
+    const needed = await page.evaluate(() => document.documentElement.scrollHeight)
+    if (needed <= height) return
+    await page.setViewportSize({ width, height: needed })
+    await settled(page)
+  }
+}
 async function tour(page, prefix, paths) {
+  const window = page.viewportSize()
   for (const path of paths) {
+    await page.setViewportSize(window)
     await go(page, path)
+    await whole(page)
     await picture(page, `${prefix}-${path === '/' ? 'dashboard' : path.slice(1).replaceAll('/', '-')}`)
   }
 }
@@ -154,7 +167,6 @@ test.describe('laptop', () => {
     await tour(page, 'laptop-light', ['/', '/calendar', '/finance', '/insights', '/settings'])
   })
   test('sign-in, an empty account, a form and the command palette', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 800 })
     await prepare(page)
     await page.goto('/login')
     await hide(page)

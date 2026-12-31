@@ -28,8 +28,7 @@ On every pull request that can change the web app, the job *The look, compared w
   when a button that the tour clicks has a new name. The tour runs on `main` too, so a renamed button makes it red once, until the change is merged.
 - **Run it yourself.** `scripts/look.sh origin/main`, with your change committed or not. It builds the app twice and takes some minutes, so a laptop gets warm. Port
   4173 has to be free. The pictures are then in `apps/web/test-results/look`.
-- **What it does not see.** A picture is as tall as the window (3000 pixels on a laptop, 4200 on a phone): what comes below is not compared. Dialogs and menus other
-  than the ones above are not opened.
+- **What it does not see.** Dialogs and menus other than the ones above are not opened, and what moves is standing still. Every page is in the picture from top to bottom.
 - **When it lists a page you did not touch.** Something on that page changes by itself: a clock, a random number, something still loading. Make it stand still in the
   spec. Do not make the comparison less strict.
 

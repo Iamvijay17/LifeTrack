@@ -45,7 +45,8 @@ pictures() { # <folder of the app> <options for Playwright>
 rm -rf "$baseline" "$results"
 pictures "$other" --update-snapshots=all || { echo "The pictures of $1 could not be taken: see the output above." >&2; exit 1; }
 echo "$(find "$baseline" -name '*.png' | wc -l) pictures of $1. The same picture under two names (a page that did not open?): $(find "$baseline" -name '*.png' -exec git hash-object {} + | sort | uniq -d | wc -l)" >&2
-pictures "$here" --update-snapshots=none && exit 0
+file "$baseline"/*.png | sed -E "s|.*snapshots/||; s|: PNG.*x ([0-9]+),.*| \1|" >&2 # DEBUG
+pictures "$here" --update-snapshots=none --repeat-each=3 && exit 0
 
 # A picture that differs leaves before, after and difference; a page that never stood still also leaves "previous". Every other error is a test that broke.
 node - "$report" "$results/look" << 'JS'
