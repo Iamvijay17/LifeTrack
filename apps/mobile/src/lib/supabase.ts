@@ -2,7 +2,7 @@ import * as SecureStore from 'expo-secure-store'
 import * as Linking from 'expo-linking'
 import { createSupabaseAdapter, createSupabaseAuth, createSupabaseClient, hasCredentials } from '@lifetrack/data'
 import { connection } from '../data/connection'
-import { createChunkedStorage } from './chunkedStorage'
+import { createChunkedStorage, remembering } from './chunkedStorage'
 import { createStoredSession } from './storedSession'
 
 // PUBLIC values only (inlined at build time). Authorisation is enforced by Row Level Security, never by the client.
@@ -12,7 +12,7 @@ const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY
 export const isConfigured = hasCredentials(url, anonKey)
 
 /** The session lives in the OS keychain/keystore (chunked: sessions exceed SecureStore's per-value limit). */
-const storage = createChunkedStorage(SecureStore)
+const storage = remembering(createChunkedStorage(SecureStore))
 
 /** Every request goes through here, so the app knows at once when one gets no answer (data/connection.ts). */
 const send = connection.watched((input, init) => fetch(input, init))

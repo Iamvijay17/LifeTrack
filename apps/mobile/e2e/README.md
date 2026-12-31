@@ -46,6 +46,16 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 Each run keeps a picture of every page for a week, in the artifact *phone-report-run*. When a check fails, the job's log says what was on the screen instead, and the artifact also has a picture of that and
 Android's log.
 
+## How fast the app opens
+`opening.mjs` compares versions of the app (`.github/workflows/phone-opening.yml`: Actions → *How fast the phone app opens* → *Run workflow*, with what to compare, such as
+`main=origin/main here=HEAD`). The results so far are in [NATIVE.md](../../../docs/NATIVE.md#how-fast-the-app-opens).
+
+- The app is built once, and the JavaScript of each version is put into that same app. **A change of the native part is therefore not compared.**
+- The versions take turns on one emulator: in each of four rounds each is installed, opened once without counting, then four times with the server beside it and twice with a slow network. Every
+  time the app's process was ended before. The table gives the middle value, and between which values half of them lie.
+- `opening-marks.mjs` writes the lines the script waits for (`[opening] lock`, `[opening] rows` …) into the sources, only for these builds. "Home shows its rows" is the moment they are handed to Android.
+- `slow-line.mjs` stands between the app and the server: it makes each round trip 300 ms longer and notes what was asked for and when.
+
 ## On your own computer
 Start an emulator, `supabase start`, and build with the two `EXPO_PUBLIC_…` values of the workflow. Then:
 

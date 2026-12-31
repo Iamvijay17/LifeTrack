@@ -210,6 +210,20 @@ describe('privacy', () => {
     await act(async () => { await sec!.lockNow() })
     expect(savedCopy.get('tasks')).toBeUndefined()
   })
+  it('the copy is opened for the person whose lock was asked about, and only once it is passed', async () => {
+    const openFor = jest.spyOn(savedCopy, 'openFor')
+    mockLockState.value = { ...UNLOCKED, appLockEnabled: true, locked: true, sessionUnlocked: false }
+    await open(<Tasks />)
+    await settle()
+    expect(openFor).not.toHaveBeenCalled()
+    await cleanup()
+    mockLockState.value = { ...UNLOCKED, appLockEnabled: true, lockScope: 'modules', lockedModules: ['finance'] }
+    await open(<Tasks />)
+    await settle()
+    expect(openFor.mock.calls[0]![0]).toBe('u1')
+    expect(['transactions', 'tasks'].map(openFor.mock.calls[0]![1])).toEqual([true, false])
+    openFor.mockRestore()
+  })
   it('a module with its own lock is not shown from the copy, not saved again, and its file is removed', async () => {
     save('u1', 'transactions', OLD); save('u1', 'tasks', OLD); holdServer()
     mockLockState.value = { ...UNLOCKED, appLockEnabled: true, lockScope: 'modules', lockedModules: ['finance'] }

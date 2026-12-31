@@ -30,6 +30,10 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   History and System Health are visible in the dark theme.
 - **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
 - **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
+### Faster (phone)
+- **The app opens faster.** From the tap on the icon until Home shows your rows it took about 3.1 seconds on the test phones (emulators with Android 11 and 14), now 2.2. The first picture comes after
+  1.9 seconds instead of 2.5, and Home is up to date and quiet after 3.2 instead of 4.5. The app lock is as strict as before. Not measured on a real phone; how and what:
+  `docs/NATIVE.md`, "How fast the app opens".
 
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
