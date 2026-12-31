@@ -194,7 +194,8 @@ Without a container (`start` does not read `.env`; set the variables in the host
 node apps/mcp-server/dist/server.mjs
 ```
 
-With the [Dockerfile](../apps/mcp-server/Dockerfile), from the repository root. Render built and ran this image on 2026-12-17.
+With the [Dockerfile](../apps/mcp-server/Dockerfile), from the repository root. Render built and ran this image on 2026-12-17. Every pull request builds it, starts it with
+made-up settings and asks `/health` (*MCP server image* in `ci.yml`).
 
 ```bash
 docker build -f apps/mcp-server/Dockerfile -t lifetrack-mcp .

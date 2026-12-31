@@ -7,8 +7,8 @@ import ts from 'typescript-eslint'
 const unused = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }
 
 export default [
-  // The two folders in _shared are copies of the packages: scripts/sync-function-core.mjs writes them.
-  { ignores: ['apps/web/**', 'apps/mobile/**', '**/dist/**', '**/coverage/**', 'supabase/functions/_shared/auto/**', 'supabase/functions/_shared/utils/**'] },
+  // .claude holds other checkouts of this repository (git worktrees). The two folders in _shared are copies of the packages: scripts/sync-function-core.mjs writes them.
+  { ignores: ['apps/web/**', 'apps/mobile/**', '.claude/**', '**/dist/**', '**/coverage/**', 'supabase/functions/_shared/auto/**', 'supabase/functions/_shared/utils/**'] },
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   js.configs.recommended,
   ...ts.configs.recommended.map((c) => ({ ...c, files: ['**/*.ts'] })),
