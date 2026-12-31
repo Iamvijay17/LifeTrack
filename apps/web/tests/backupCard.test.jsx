@@ -6,6 +6,7 @@ import * as csv from '@/services/csv'
 import { integrations } from '@/services/integrations'
 import { markRestore, unfinishedRestore } from '@/services/restoreMarker'
 import * as sync from '@/sync'
+import { openSyncCenter } from '@/components/sync/syncCenterState'
 import { db, freshBackend, renderApp, signedInUser } from './components/helpers'
 
 vi.mock('@/services/backup', async (real) => ({ ...(await real()) }))
@@ -15,6 +16,7 @@ vi.mock('@/sync', async (real) => ({ ...(await real()) }))
 let user
 beforeEach(async () => {
   vi.restoreAllMocks()
+  openSyncCenter(false) // it lives outside React: left open, its window would cover the page of the next test
   await freshBackend()
   await signedInUser()
   user = userEvent.setup()
@@ -34,6 +36,7 @@ describe('the backup card', () => {
     expect(await screen.findByText(/1 change made here is not in that backup/)).toBeVisible()
     expect(backup.parseBackup(save.mock.calls[0][1]).tables.tasks[0].title).toBe('Mine')
     await user.click(screen.getByRole('button', { name: /see what is waiting/i }))
+    expect(await screen.findByRole('dialog')).toBeVisible()
   })
 
   it('counts what is new, different and the same, then restores', async () => {
