@@ -1,4 +1,4 @@
-// The error log on this phone, and what the app does about an error that nothing caught (the rules: ./errorLog.ts). index.ts installs it before anything else is loaded.
+// The error log on this phone, and what the app does about an error that nothing caught (the rules: ./errorLog.ts). index.ts installs it before the first page is loaded.
 import { Alert } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { createErrorHandler, createErrorLog, isLostConnection } from './errorLog'

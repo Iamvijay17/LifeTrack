@@ -16,6 +16,7 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 | After "Force stop" the next reminder comes once the app was open again | Android forgets every alarm of an app that was stopped |
 | A reminder that did not come is told, with the way to the phone's settings | phones that stop apps to save battery (OPPO and others): nothing else says so |
 | Without a connection a tick is kept, also over the end of the app, and saved once later | the offline queue |
+| An unexpected error (in a tap, in a promise, while a page is drawn) leaves the app open, says so, and arrives in the error log | React Native ends the whole app for the first and the last. `fault-page.tsx`, a page only this build has, breaks on purpose |
 | Every page once more with Android's largest text size | rows that are too narrow for it |
 
 It also says how fast the app opens. That is told and not judged: an emulator is not a phone.

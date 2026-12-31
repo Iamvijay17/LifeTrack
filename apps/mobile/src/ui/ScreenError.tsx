@@ -19,7 +19,7 @@ export function ScreenError({ error, retry }: ErrorBoundaryProps) {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: spacing.lg }}>
-        <View accessibilityRole="alert" style={{ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.card }}>
+        <View accessibilityLiveRegion="assertive" style={{ gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.danger, backgroundColor: colors.card }}>
           <Txt variant="heading">Something went wrong</Txt>
           <Txt muted>This page hit an unexpected error. Everything you saved is safe.</Txt>
           <Button title="Try again" onPress={() => { void retry() }} />

@@ -1,9 +1,9 @@
 // Uses the release build of the phone app on a real Android (an emulator), the way a person does, and looks in the database what arrived there.
 // Started by .github/workflows/phone.yml. What it needs and what it covers: README.md here.
 import { appendFileSync } from 'node:fs'
-import { newAccount } from './backend.mjs'
+import { errorsTold, newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
-import { aboutApp, APP, ask, clear, clearLog, clockAhead, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
+import { aboutApp, APP, ask, clear, clearLog, clockAhead, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, running, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -237,6 +237,25 @@ await check('A reminder that did not come, because the phone had stopped the app
   await see(/^force stop$/i) // Android's page about the app
   await home()
 }).finally(() => clockAhead(0))
+
+await check('An unexpected error leaves the app open, says so, and is written down', async () => {
+  open('module/fault') // e2e/fault-page.tsx: only this build has it
+  await see('Break a tap')
+  const before = running().join()
+  await tap('Break a tap')
+  await see('Something went wrong')
+  await tap(/^ok$/i)
+  await tap('Break a promise') // the page is as it was; this one is only written down
+  await tap('Break the page')
+  await see(/^This page hit an unexpected error/)
+  picture('page-that-broke')
+  await tap('Try again')
+  await see('Break the page')
+  expect('The app that runs', running().join(), before)
+  await until(() => `Not all three errors are in the database: ${errorsTold().join(' | ')}`, () => ['in a tap', 'in a promise', 'while it was drawn'].every((how) => errorsTold().some((line) => line.startsWith(`The fault page broke ${how} · (app)/module/fault · phone `))))
+  clearLog() // these three were meant to be
+  await home()
+})
 
 await check('How fast it opens (told, not judged: an emulator is not a phone)', async () => {
   const times = []
