@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
-import { fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, formatMoney } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, formatMoney, formatNumber } from '@lifetrack/utils'
 import { QUICK_KINDS, WIDGETS, WIDGETS_NEEDING_DATA, dashboardData, isBrandNew, isWidgetOn, relTime, widgetOrder } from '@lifetrack/core/dashboard'
 import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
@@ -256,7 +256,7 @@ function Dashboard() {
               <StatTile module="fitness" icon="barbell-outline" onPress={() => router.push('/module/fitness')} label="Gym" value={d.gym} sub={d.todayWorkouts[0]?.name} />
               <StatTile module="health" icon="moon-outline" onPress={() => router.push('/module/health')} label="Sleep" value={h?.sleep_minutes != null ? fmtDuration(h.sleep_minutes) : '—'} sub={h?.sleep_minutes != null ? 'last night' : 'not logged'} />
               <StatTile module="health" icon="water-outline" onPress={() => router.push('/module/health')} label="Water" value={fmtMl(h?.water_ml)} sub={settings.water_goal_ml ? `goal ${fmtMl(settings.water_goal_ml)}` : undefined} progress={settings.water_goal_ml ? ((h?.water_ml ?? 0) / settings.water_goal_ml) * 100 : null} />
-              <StatTile module="health" icon="footsteps-outline" onPress={() => router.push('/module/health')} label="Steps" value={d.stepsToday.toLocaleString('en-IN')} sub={settings.steps_goal ? `goal ${settings.steps_goal.toLocaleString('en-IN')}${d.cardioStepsToday > 0 ? ' · incl. cardio' : ''}` : undefined} progress={settings.steps_goal ? (d.stepsToday / settings.steps_goal) * 100 : null} />
+              <StatTile module="health" icon="footsteps-outline" onPress={() => router.push('/module/health')} label="Steps" value={formatNumber(d.stepsToday)} sub={settings.steps_goal ? `goal ${formatNumber(settings.steps_goal)}${d.cardioStepsToday > 0 ? ' · incl. cardio' : ''}` : undefined} progress={settings.steps_goal ? (d.stepsToday / settings.steps_goal) * 100 : null} />
               <StatTile module="jobs" icon="briefcase-outline" onPress={() => router.push('/module/jobs')} label="Applications" value={d.weekApps} sub="this week" />
               <StatTile module="finance" icon="wallet-outline" onPress={() => router.navigate('/finance')} label="Spent today" value={money(d.spentToday)} />
               <StatTile module="habits" icon="repeat-outline" onPress={() => router.navigate('/habits')} label="Habits" value={`${d.habitsDone}/${d.habitsDue}`} sub={d.habitsDue ? undefined : 'none due today'} progress={d.habitsDue ? (d.habitsDone / d.habitsDue) * 100 : null} />
@@ -300,7 +300,7 @@ function Dashboard() {
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <AnimatedNumber value={`${Math.round(d.nutrition.totals.kcal).toLocaleString('en-IN')} kcal`} style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }} />
-                {d.nutrition.goals.kcal ? <Txt variant="small" muted>of {d.nutrition.goals.kcal.toLocaleString('en-IN')} kcal</Txt> : null}
+                {d.nutrition.goals.kcal ? <Txt variant="small" muted>of {formatNumber(d.nutrition.goals.kcal)} kcal</Txt> : null}
               </View>
               {d.nutrition.percent != null && d.nutrition.remaining != null ? (<>
                 <ProgressBar value={Math.min(100, d.nutrition.percent)} color={d.nutrition.remaining < 0 ? colors.danger : colors.primary} label="Calories today" />
