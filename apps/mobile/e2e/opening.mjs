@@ -31,7 +31,7 @@ async function opening() {
   await sleep(1500)
   ask('logcat -c')
   await line.asked()
-  const ahead = Number(shell('date +%s%3N')) - Date.now() // the emulator has a clock of its own
+  const ahead = Math.round(Number(shell('date +%s.%N')) * 1000) - Date.now() // the emulator has a clock of its own
   open()
   // Ends with the first line that says so; it reads what was written before, too.
   try { execFileSync('adb', ['logcat', '-v', 'epoch', '-s', 'ReactNativeJS', '-m', '1', '-e', '\\[opening\\] fresh'], { timeout: 45_000, stdio: 'pipe' }) } catch { throw new Error(`Home did not get its rows. ${crashes().join(' | ')}`) }

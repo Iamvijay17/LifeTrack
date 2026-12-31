@@ -7,14 +7,6 @@ const config = getDefaultConfig(__dirname)
 const options = config.transformer.getTransformOptions
 config.transformer.getTransformOptions = async (...args) => {
   const { transform, ...rest } = await options(...args)
-  return {
-    ...rest,
-    transform: {
-      ...transform,
-      inlineRequires: true,
-      // Used by every component, on every render: looked up once per file. The same list as React Native's.
-      nonInlinedRequires: ['React', 'react', 'react/jsx-dev-runtime', 'react/jsx-runtime', 'react-compiler-runtime', 'react-native'],
-    },
-  }
+  return { ...rest, transform: { ...transform, inlineRequires: true } }
 }
 module.exports = config
