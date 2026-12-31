@@ -15,6 +15,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   buttons of tomorrow no longer leave out what was too much for the rest of today.
 - **LifeTrack tells you when reminders did not come.** Some phones (OPPO, Xiaomi, Vivo, OnePlus) stop apps to save battery, and the reminders with them, without a word. The next
   time you open LifeTrack it says how many did not come, and a button leads to the phone's own settings for it.
+- **The first tap on a new home screen widget counts.** It was used to measure the widget and then thrown away, so the first tick or drink was not saved. A tap in the moment when the
+  widget was just being drawn again could be lost too.
+- **A link opens its page also when Android had ended LifeTrack in the background.** A name on the widget or a reminder opened the Dashboard then.
 - The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
 - **A tap on the tab that is open brings the page back to the top.**
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).

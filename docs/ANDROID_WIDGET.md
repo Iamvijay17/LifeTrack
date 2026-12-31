@@ -63,4 +63,20 @@ offers no way to run code from a tap while the app is closed. `apps/mobile/andro
 Writes go through the same operations as the screens (`api.setTaskStatus`, so a repeating task gets its next occurrence; `api.setHabitStatus`; `api.logWater`). Android stops the background job after 30 seconds, so each step has its own shorter limit.
 The widget's `name` is a Java class: renaming it removes the widget from everyone's home screen.
 
-Tests: `tests/widgetSnapshot.test.ts`, `tests/widgetService.test.ts`, `tests-rn/todayWidget.test.tsx`, and the registration in `tests/appConfig.test.ts`.
+The library is patched (`patches/react-native-android-widget@0.26.1.patch`; pnpm refuses to install when a new version no longer fits it):
+
+- It measures the widget's real size with the first tap and used to throw that tap away. Now the tap counts when the size was off by 16 dp or less; the widget is drawn again as before. With a
+  larger difference the tap may have hit something else, so it is still not used.
+- A tap that came while the app was just starting for a redraw was dropped, because React Native had no JavaScript running yet. Now it waits for it.
+
+A name on the widget is a link. After Android has ended the app in the background, it starts it with the intent from back then and hands the link over later: `plugins/withOpenedLink.js` and
+`app/+native-intent.ts` see to it that the link still opens its page.
+
+Tests: `tests/widgetSnapshot.test.ts`, `tests/widgetService.test.ts`, `tests-rn/todayWidget.test.tsx`, the registration in `tests/appConfig.test.ts`, and `tests-rn/nativeIntent.test.tsx` for the links.
+On a real Android system (emulators with Android 11 and 14, every night): [`apps/mobile/e2e/widget.mjs`](../apps/mobile/e2e/README.md).
+
+## Not tested
+
+- Launchers other than Google's (OPPO, Xiaomi, Samsung). They name other sizes, and some hold back apps in the background to save battery.
+- Resizing the widget, and turning the phone with the widget on the screen.
+- The half-hourly update at its real time: the checks send Android's message for it themselves.
