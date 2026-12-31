@@ -16,18 +16,7 @@ export const CHALLENGE_KINDS = [
 ]
 export const CHALLENGE_STATUSES = ['active', 'paused', 'completed', 'cancelled']
 export const CHALLENGE_CATEGORIES = ['Learning', 'Fitness', 'Health', 'Mindfulness', 'Finance', 'Creative', 'Social', 'Personal']
-export const CHALLENGE_COLORS = [
-  '#8B5CF6',
-  '#6366F1',
-  '#38BDF8',
-  '#14B8A6',
-  '#10B981',
-  '#84CC16',
-  '#F59E0B',
-  '#F97316',
-  '#EF4444',
-  '#EC4899',
-]
+export const CHALLENGE_COLORS = ['#8B5CF6', '#6366F1', '#38BDF8', '#14B8A6', '#10B981', '#84CC16', '#F59E0B', '#F97316', '#EF4444', '#EC4899']
 export const MAX_DURATION_DAYS = 731
 export const MAX_EVIDENCE = 5
 export const MAX_TARGET = 10000000
@@ -40,94 +29,14 @@ export const DEFAULT_MILESTONES = [
 
 /** Ready-made starting points. Picking one only fills the form; the person still chooses the dates. */
 export const BUILT_IN_TEMPLATES = [
-  {
-    key: 'read-30',
-    name: '30 days of reading',
-    description: 'Read a little every single day.',
-    kind: 'daily',
-    target: 20,
-    unit: 'pages',
-    duration_days: 30,
-    category: 'Learning',
-    color: '#8B5CF6',
-  },
-  {
-    key: 'move-daily',
-    name: '21 days of movement',
-    description: 'Move your body for at least 30 minutes a day.',
-    kind: 'daily',
-    target: 30,
-    unit: 'min',
-    duration_days: 21,
-    category: 'Fitness',
-    color: '#F97316',
-  },
-  {
-    key: 'gym-weekly',
-    name: '8 weeks of gym',
-    description: 'Train four days every week.',
-    kind: 'weekly',
-    target: 4,
-    unit: '',
-    duration_days: 56,
-    category: 'Fitness',
-    color: '#EF4444',
-  },
-  {
-    key: 'steps-total',
-    name: '200,000 steps this month',
-    description: 'Walk a total of 200,000 steps.',
-    kind: 'total',
-    target: 200000,
-    unit: 'steps',
-    duration_days: 30,
-    category: 'Health',
-    color: '#10B981',
-  },
-  {
-    key: 'meditate-14',
-    name: '14 days of stillness',
-    description: 'Sit quietly for ten minutes every day.',
-    kind: 'daily',
-    target: 10,
-    unit: 'min',
-    duration_days: 14,
-    category: 'Mindfulness',
-    color: '#38BDF8',
-  },
-  {
-    key: 'save-total',
-    name: 'Save 10,000 in 60 days',
-    description: 'Put money aside whenever you can.',
-    kind: 'total',
-    target: 10000,
-    unit: '₹',
-    duration_days: 60,
-    category: 'Finance',
-    color: '#14B8A6',
-  },
-  {
-    key: 'write-weekly',
-    name: 'Write three times a week',
-    description: 'Journal or draft on three days each week for ten weeks.',
-    kind: 'weekly',
-    target: 3,
-    unit: '',
-    duration_days: 70,
-    category: 'Creative',
-    color: '#EC4899',
-  },
-  {
-    key: 'study-100h',
-    name: '100 hours of study',
-    description: 'Reach 100 hours of focused study in 90 days.',
-    kind: 'total',
-    target: 100,
-    unit: 'hours',
-    duration_days: 90,
-    category: 'Learning',
-    color: '#6366F1',
-  },
+  { key: 'read-30', name: '30 days of reading', description: 'Read a little every single day.', kind: 'daily', target: 20, unit: 'pages', duration_days: 30, category: 'Learning', color: '#8B5CF6' },
+  { key: 'move-daily', name: '21 days of movement', description: 'Move your body for at least 30 minutes a day.', kind: 'daily', target: 30, unit: 'min', duration_days: 21, category: 'Fitness', color: '#F97316' },
+  { key: 'gym-weekly', name: '8 weeks of gym', description: 'Train four days every week.', kind: 'weekly', target: 4, unit: '', duration_days: 56, category: 'Fitness', color: '#EF4444' },
+  { key: 'steps-total', name: '200,000 steps this month', description: 'Walk a total of 200,000 steps.', kind: 'total', target: 200000, unit: 'steps', duration_days: 30, category: 'Health', color: '#10B981' },
+  { key: 'meditate-14', name: '14 days of stillness', description: 'Sit quietly for ten minutes every day.', kind: 'daily', target: 10, unit: 'min', duration_days: 14, category: 'Mindfulness', color: '#38BDF8' },
+  { key: 'save-total', name: 'Save 10,000 in 60 days', description: 'Put money aside whenever you can.', kind: 'total', target: 10000, unit: '₹', duration_days: 60, category: 'Finance', color: '#14B8A6' },
+  { key: 'write-weekly', name: 'Write three times a week', description: 'Journal or draft on three days each week for ten weeks.', kind: 'weekly', target: 3, unit: '', duration_days: 70, category: 'Creative', color: '#EC4899' },
+  { key: 'study-100h', name: '100 hours of study', description: 'Reach 100 hours of focused study in 90 days.', kind: 'total', target: 100, unit: 'hours', duration_days: 90, category: 'Learning', color: '#6366F1' },
 ]
 
 const clampInt = (n, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(n)))
@@ -177,9 +86,7 @@ export function normalizeMilestones(list) {
   const out = []
   for (const m of Array.isArray(list) ? list : []) {
     const pct = Number(m?.pct)
-    const title = String(m?.title ?? '')
-      .trim()
-      .slice(0, 80)
+    const title = String(m?.title ?? '').trim().slice(0, 80)
     if (!isInt(pct) || pct < 1 || pct > 100 || seen.has(pct)) continue
     seen.add(pct)
     out.push({ pct, title: title || `${pct}% reached` })
@@ -249,12 +156,9 @@ export function effectiveCheckins(c, checkins = [], habitLogs = []) {
   const inside = (d) => d >= c.start_date && d <= c.end_date
   if (c.habit_id && c.kind !== 'total') {
     const amount = c.kind === 'daily' ? c.target : 1
-    for (const l of habitLogs)
-      if (l.habit_id === c.habit_id && l.status === 'done' && inside(l.log_date))
-        map.set(l.log_date, { amount, source: 'habit', checkin: null })
+    for (const l of habitLogs) if (l.habit_id === c.habit_id && l.status === 'done' && inside(l.log_date)) map.set(l.log_date, { amount, source: 'habit', checkin: null })
   }
-  for (const k of checkins)
-    if (k.challenge_id === c.id && inside(k.checkin_date)) map.set(k.checkin_date, { amount: k.amount, source: 'checkin', checkin: k })
+  for (const k of checkins) if (k.challenge_id === c.id && inside(k.checkin_date)) map.set(k.checkin_date, { amount: k.amount, source: 'checkin', checkin: k })
   return map
 }
 
@@ -270,8 +174,7 @@ export function checkinProblem(c, day, today, map, amount = 1) {
   if (isPausedOn(c, day)) return 'That day was paused.'
   if (!isInt(amount) || amount < 1) return 'Enter a whole amount of at least 1.'
   if (amount > MAX_TARGET) return 'That amount is too large.'
-  if (map.get(day))
-    return map.get(day).source === 'habit' ? 'That day is already counted from your linked habit.' : 'You already checked in for that day.'
+  if (map.get(day)) return map.get(day).source === 'habit' ? 'That day is already counted from your linked habit.' : 'You already checked in for that day.'
   return null
 }
 
@@ -321,13 +224,10 @@ export function unitTimeline(c, map, today) {
   if (c.kind === 'total') {
     for (const [day, v] of [...map].sort((a, b) => compareText(a[0], b[0]))) out.push({ day, units: v.amount })
   } else if (c.kind === 'daily') {
-    for (const [day, v] of [...map].sort((a, b) => compareText(a[0], b[0])))
-      if (v.amount >= c.target && !isPausedOn(c, day)) out.push({ day, units: 1 })
+    for (const [day, v] of [...map].sort((a, b) => compareText(a[0], b[0]))) if (v.amount >= c.target && !isPausedOn(c, day)) out.push({ day, units: 1 })
   } else {
     for (const w of weekBlocks(c, map, today)) {
-      const days = eachDay(w.from, w.to)
-        .filter((d) => map.has(d) && !isPausedOn(c, d))
-        .slice(0, w.need)
+      const days = eachDay(w.from, w.to).filter((d) => map.has(d) && !isPausedOn(c, d)).slice(0, w.need)
       for (const day of days) out.push({ day, units: 1 })
     }
   }
@@ -350,8 +250,7 @@ export function challengeProgress(c, checkins = [], habitLogs = [], today) {
   const pct = goal > 0 && units >= goal ? 100 : Math.min(99, Math.floor(raw))
   const phase = today < c.start_date ? 'upcoming' : today > c.end_date ? 'ended' : 'running'
   const elapsed = phase === 'upcoming' ? 0 : Math.min(durationDays(c), diffDays(today, c.start_date) + 1)
-  const daysLeft =
-    phase === 'ended' ? 0 : Math.max(0, diffDays(c.end_date, today < c.start_date ? c.start_date : today) + (phase === 'upcoming' ? 1 : 0))
+  const daysLeft = phase === 'ended' ? 0 : Math.max(0, diffDays(c.end_date, today < c.start_date ? c.start_date : today) + (phase === 'upcoming' ? 1 : 0))
   const pace = challengePace(c, map, blocks, counted, units, today)
   const checkinDays = [...map.values()].length
   return {
@@ -380,24 +279,14 @@ function challengePace(c, map, blocks, counted, units, today) {
   if (c.kind === 'daily') {
     const missed = past.filter((d) => !(map.get(d)?.amount >= c.target)).length
     const todayDone = map.get(today)?.amount >= c.target
-    return {
-      pace: missed > 0 ? 'behind' : todayDone && !isPausedOn(c, today) ? 'ahead' : 'on_track',
-      missed,
-      behindBy: missed,
-      expectedUnits: past.length,
-    }
+    return { pace: missed > 0 ? 'behind' : todayDone && !isPausedOn(c, today) ? 'ahead' : 'on_track', missed, behindBy: missed, expectedUnits: past.length }
   }
   if (c.kind === 'weekly') {
     const shortWeeks = blocks.filter((b) => b.state === 'short')
     const behindBy = shortWeeks.reduce((s, b) => s + (b.need - b.done), 0)
     const current = blocks.find((b) => b.from <= today && today <= b.to)
     const coveredNow = !current || current.state === 'met' || current.state === 'paused'
-    return {
-      pace: behindBy > 0 ? 'behind' : coveredNow ? 'ahead' : 'on_track',
-      missed: shortWeeks.length,
-      behindBy,
-      expectedUnits: blocks.filter((b) => b.to < today).reduce((s, b) => s + b.need, 0),
-    }
+    return { pace: behindBy > 0 ? 'behind' : coveredNow ? 'ahead' : 'on_track', missed: shortWeeks.length, behindBy, expectedUnits: blocks.filter((b) => b.to < today).reduce((s, b) => s + b.need, 0) }
   }
   // total: the share of the target that should be done by now if the effort were spread over the counted days
   const total = counted.length || 1
@@ -507,8 +396,7 @@ export function challengeCards(challenges, checkins, habitLogs, today) {
     return { challenge: c, progress: p, milestones, next: nextMilestone(milestones), forecast: totalForecast(c, p, today) }
   })
 }
-const byEnd = (a, b) =>
-  compareText(a.challenge.end_date, b.challenge.end_date) || compareText(a.challenge.created_at ?? '', b.challenge.created_at ?? '')
+const byEnd = (a, b) => compareText(a.challenge.end_date, b.challenge.end_date) || compareText(a.challenge.created_at ?? '', b.challenge.created_at ?? '')
 export const activeCards = (cards) => cards.filter((x) => x.challenge.status === 'active' || x.challenge.status === 'paused').sort(byEnd)
 /** Finished challenges, newest first: what was achieved, in words. */
 export function historyEntries(cards) {
@@ -518,16 +406,9 @@ export function historyEntries(cards) {
       const c = x.challenge
       const cancelled = c.status === 'cancelled'
       const pct = cancelled ? x.progress.pct : (c.final_pct ?? x.progress.pct)
-      return {
-        ...x,
-        pct,
-        outcome: cancelled ? 'cancelled' : pct >= 100 ? 'achieved' : 'finished',
-        endedOn: (cancelled ? c.cancelled_at : c.completed_at)?.slice(0, 10) ?? c.end_date,
-      }
+      return { ...x, pct, outcome: cancelled ? 'cancelled' : pct >= 100 ? 'achieved' : 'finished', endedOn: (cancelled ? c.cancelled_at : c.completed_at)?.slice(0, 10) ?? c.end_date }
     })
-    .sort((a, b) =>
-      compareText(b.challenge.completed_at ?? b.challenge.cancelled_at ?? '', a.challenge.completed_at ?? a.challenge.cancelled_at ?? ''),
-    )
+    .sort((a, b) => compareText(b.challenge.completed_at ?? b.challenge.cancelled_at ?? '', a.challenge.completed_at ?? a.challenge.cancelled_at ?? ''))
 }
 
 /** Cells for one month's progress calendar: every day of the month with its state. `weekStartsOn` 0|1. */
@@ -536,8 +417,7 @@ export function monthCells(c, map, today, monthStartDay, weekStartsOn = 1) {
   const lead = diffDays(first, startOfWeek(first, weekStartsOn))
   const cells = Array.from({ length: lead }, () => null)
   const last = addDays(addDays(first, 32).slice(0, 7) + '-01', -1)
-  for (const day of eachDay(first, last))
-    cells.push({ day, state: dayState(c, day, map, today), amount: map.get(day)?.amount ?? 0, source: map.get(day)?.source ?? null })
+  for (const day of eachDay(first, last)) cells.push({ day, state: dayState(c, day, map, today), amount: map.get(day)?.amount ?? 0, source: map.get(day)?.source ?? null })
   return cells
 }
 
@@ -559,8 +439,7 @@ export function challengeAnalytics(challenges, checkins, habitLogs, today, { wee
     if (w) w.count++
   }
   const categories = new Map()
-  for (const x of cards)
-    if (x.challenge.status !== 'cancelled') categories.set(x.challenge.category, (categories.get(x.challenge.category) ?? 0) + 1)
+  for (const x of cards) if (x.challenge.status !== 'cancelled') categories.set(x.challenge.category, (categories.get(x.challenge.category) ?? 0) + 1)
   const avg = live.length ? Math.round(live.reduce((s, x) => s + x.progress.pct, 0) / live.length) : null
   return {
     total: challenges.length,
@@ -599,15 +478,7 @@ export function calendarMarkers(challenges, checkins, habitLogs, { from, to, tod
     for (const day of eachDay(lo, hi)) {
       const state = dayState(c, day, map, today)
       if (state === 'paused') continue
-      out.push({
-        challenge: c,
-        day,
-        state,
-        done: state === 'done',
-        first: day === c.start_date,
-        last: day === c.end_date,
-        overdue: state === 'missed',
-      })
+      out.push({ challenge: c, day, state, done: state === 'done', first: day === c.start_date, last: day === c.end_date, overdue: state === 'missed' })
     }
   }
   return out
@@ -617,12 +488,10 @@ export function calendarMarkers(challenges, checkins, habitLogs, { from, to, tod
 export const PACE_LABEL = { ahead: 'Ahead of pace', on_track: 'On track', behind: 'Behind', upcoming: 'Not started' }
 const CURRENCY_SIGN = /^[₹$€£¥]$/
 /** An amount with its unit: "20 pages", and "₹10,000" when the unit is a currency sign. */
-export const amountText = (n, unit) =>
-  !unit ? formatNumber(n) : CURRENCY_SIGN.test(unit) ? `${unit}${formatNumber(n)}` : `${formatNumber(n)} ${unit}`
+export const amountText = (n, unit) => (!unit ? formatNumber(n) : CURRENCY_SIGN.test(unit) ? `${unit}${formatNumber(n)}` : `${formatNumber(n)} ${unit}`)
 /** "12 of 30 pages" style text for the headline number of a card. */
 export function progressText(c, p) {
-  if (c.kind === 'total')
-    return `${CURRENCY_SIGN.test(c.unit) ? amountText(p.units, c.unit) : formatNumber(p.units)} of ${amountText(c.target, c.unit)}`
+  if (c.kind === 'total') return `${CURRENCY_SIGN.test(c.unit) ? amountText(p.units, c.unit) : formatNumber(p.units)} of ${amountText(c.target, c.unit)}`
   if (c.kind === 'daily') return `${p.units} of ${plural(p.goal, 'day')}`
   return `${p.units} of ${plural(p.goal, 'check-in')}`
 }
@@ -648,12 +517,7 @@ export function cleanEvidence(input) {
     const url = String(e?.url ?? '').trim()
     if (!url) continue
     if (!isEvidenceUrl(url)) return { error: 'Evidence links must start with http:// or https://.' }
-    list.push({
-      label: String(e?.label ?? '')
-        .trim()
-        .slice(0, 80),
-      url,
-    })
+    list.push({ label: String(e?.label ?? '').trim().slice(0, 80), url })
   }
   return { list }
 }
