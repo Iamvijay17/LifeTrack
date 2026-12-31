@@ -38,7 +38,7 @@ export function JobsTable({ apps, today, onOpen, appProps }) {
                 </td>
                 <td className="whitespace-nowrap text-muted-foreground">{a.applied_date ? fmtDay(a.applied_date, 'd MMM') : '—'}</td>
                 <td className="whitespace-nowrap text-muted-foreground">{formatLpa(a.salary_paise) ?? '—'}</td>
-                <td className={cn('whitespace-nowrap', a.followup_date && a.followup_date <= today && 'text-warning')}>
+                <td className={cn('whitespace-nowrap', a.followup_date && a.followup_date <= today ? 'text-warning' : 'text-muted-foreground')}>
                   {a.followup_date ? fmtDay(a.followup_date, 'd MMM') : '—'}
                 </td>
                 <td className="!px-2" onClick={(e) => e.stopPropagation()}>

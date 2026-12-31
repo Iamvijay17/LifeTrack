@@ -73,7 +73,7 @@ const SOURCES = [
     text: (t) => [t.title, t.notes, t.category],
     item: (t) => ({
       label: t.title,
-      sub: t.status === 'done' ? 'Done' : (day(t.due_date) || 'No date'),
+      sub: t.status === 'done' ? 'Done' : day(t.due_date) || 'No date',
       to: t.due_date ? `/planner?date=${t.due_date}` : '/planner',
     }),
   },
@@ -91,7 +91,7 @@ const SOURCES = [
     title: 'Goals',
     module: 'goals',
     text: (g) => [g.title, g.notes],
-    item: (g) => ({ label: g.title, sub: asLabel(g.status), to: '/goals' }),
+    item: (g) => ({ label: g.title, sub: g.status && asLabel(g.status), to: '/goals' }),
   },
   {
     table: 'job_applications',

@@ -503,6 +503,7 @@ export function FinanceTab({ report, money, locked }) {
 
 // ------------------------------------------------------------- Habits & Routine
 export function HabitsTab({ report, money }) {
+  const { settings } = useSettings()
   const c = report.current
   const h = c.habits
   const t = c.tasks
@@ -519,7 +520,6 @@ export function HabitsTab({ report, money }) {
         />
       </Reveal>
     )
-  const { settings } = useSettings()
   const byWeekday = fromWeekStart(h?.byWeekday ?? [], settings.week_starts_on)
   const best = h ? [...h.byWeekday].filter((d) => d.perDay != null).sort((a, b) => b.perDay - a.perDay)[0] : null
   return (

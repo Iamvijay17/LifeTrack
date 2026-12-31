@@ -61,7 +61,11 @@ export function CalorieHero({ totals, goals, isToday, onEditGoals }) {
           value={percent == null ? null : Math.min(100, percent)}
           size={160}
           stroke={13}
-          label={goal ? `${formatNumber(Math.round(totals.kcal))} of ${formatNumber(goal)} calories` : `${formatNumber(Math.round(totals.kcal))} calories`}
+          label={
+            goal
+              ? `${formatNumber(Math.round(totals.kcal))} of ${formatNumber(goal)} calories`
+              : `${formatNumber(Math.round(totals.kcal))} calories`
+          }
           className="mx-auto sm:mx-0"
           {...(over ? { from: '#F43F5E', to: '#FB923C' } : {})}
         >

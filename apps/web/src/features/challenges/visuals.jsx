@@ -139,7 +139,11 @@ export function ProgressTimeline({ card, today, className }) {
             style={m.pct >= 100 ? undefined : { left: `${m.pct}%` }}
           >
             <span
-              className={cn(m.pct >= 100 ? 'ml-auto' : 'mx-auto', 'mb-0.5 block h-2 w-2 rounded-full border', !m.reached && 'border-muted-foreground/50')}
+              className={cn(
+                m.pct >= 100 ? 'ml-auto' : 'mx-auto',
+                'mb-0.5 block h-2 w-2 rounded-full border',
+                !m.reached && 'border-muted-foreground/50',
+              )}
               style={m.reached ? { background: c.color, borderColor: c.color } : undefined}
             />
             {m.pct}%

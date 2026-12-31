@@ -10,7 +10,16 @@ import { useAction } from '@/hooks/useAction'
 import { addMonths, fmtDay, monthStart } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
-import { amountText, rhythmText, progressText, monthCells, totalForecast, templateFromChallenge, isClosed, checkinProblem } from '@/domain/challenges'
+import {
+  amountText,
+  rhythmText,
+  progressText,
+  monthCells,
+  totalForecast,
+  templateFromChallenge,
+  isClosed,
+  checkinProblem,
+} from '@/domain/challenges'
 import {
   cancelChallenge,
   completeChallenge,
@@ -202,11 +211,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
           <p className="rounded-xl border border-border bg-surface-2/50 p-3 text-sm">
             {forecast.perDay > 0 && (
               <>
-                Aim for about{' '}
-                <strong className="tabular-nums">
-                  {amountText(forecast.perDay, c.unit)}
-                </strong>{' '}
-                a day to finish on time.{' '}
+                Aim for about <strong className="tabular-nums">{amountText(forecast.perDay, c.unit)}</strong> a day to finish on time.{' '}
               </>
             )}
             {forecast.finishOn && (
@@ -272,9 +277,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
                     <p className="font-medium">
                       {fmtDay(k.checkin_date, 'EEE d MMM')}
                       {(c.kind === 'total' || c.target > 1) && (
-                        <span className="ml-2 tabular-nums text-muted-foreground">
-                          {amountText(k.amount, c.unit)}
-                        </span>
+                        <span className="ml-2 tabular-nums text-muted-foreground">{amountText(k.amount, c.unit)}</span>
                       )}
                     </p>
                     {k.note && <p className="mt-0.5 whitespace-pre-wrap break-words text-muted-foreground">{k.note}</p>}

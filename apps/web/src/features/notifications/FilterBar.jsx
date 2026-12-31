@@ -18,7 +18,9 @@ export function FilterBar({ value, onChange, counts, compact = false, showPriori
         onClick={() => onChange({ kind })}
         className={cn(
           'lt-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
-          on ? 'border-mod/40 bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+          on
+            ? 'border-mod/40 bg-mod/10 text-mod-text dark:bg-mod/15'
+            : 'border-border text-muted-foreground hover:bg-muted/50 hover:text-foreground',
         )}
       >
         {label}

@@ -71,7 +71,9 @@ export function AnalyticsPanel({ analytics: a, cards, today }) {
                   className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-mod to-mod-2 transition-[height] duration-700"
                   style={{ height: `${(w.count / peak) * 100}%`, minHeight: w.count ? 4 : 2, opacity: w.count ? 1 : 0.25 }}
                 />
-                <span className="text-center text-[10px] leading-tight text-muted-foreground">{i === a.activity.length - 1 ? 'Now' : fmtDay(w.from, 'd MMM')}</span>
+                <span className="text-center text-[10px] leading-tight text-muted-foreground">
+                  {i === a.activity.length - 1 ? 'Now' : fmtDay(w.from, 'd MMM')}
+                </span>
               </div>
             ))}
           </div>

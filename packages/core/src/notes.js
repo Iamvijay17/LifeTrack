@@ -5,7 +5,13 @@ import { compareText } from '@lifetrack/utils'
 export { parseTags } from '@lifetrack/utils'
 
 export const NOTE_CATEGORIES = ['General', 'Learning', 'Career', 'Ideas', 'Health', 'Finance', 'Personal']
-export const JOURNAL_MOODS = [{ value: 1, label: 'Rough' }, { value: 2, label: 'Low' }, { value: 3, label: 'Okay' }, { value: 4, label: 'Good' }, { value: 5, label: 'Great' }]
+export const JOURNAL_MOODS = [
+  { value: 1, label: 'Rough' },
+  { value: 2, label: 'Low' },
+  { value: 3, label: 'Okay' },
+  { value: 4, label: 'Good' },
+  { value: 5, label: 'Great' },
+]
 
 const SAFE_URL = /^(https?:\/\/|mailto:)/i
 export const isSafeUrl = (u) => SAFE_URL.test(u)
@@ -14,7 +20,8 @@ export const isSafeUrl = (u) => SAFE_URL.test(u)
 export function tokenizeInline(text) {
   const out = []
   const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\n]+\*)|(\[[^\]]+\]\([^)\s]+\))/g
-  let last = 0, m
+  let last = 0,
+    m
   while ((m = re.exec(text))) {
     if (m.index > last) out.push({ type: 'text', text: text.slice(last, m.index) })
     const t = m[0]
@@ -36,32 +43,51 @@ export function tokenizeInline(text) {
  * @returns {({ type: 'p', text: string } | { type: 'quote', text: string } | { type: 'code', text: string } | { type: 'h', level: number, text: string } | { type: 'hr' } | { type: 'ul' | 'ol', items: { text: string, checked?: boolean }[] })[]}
  */
 export function parseBlocks(src) {
-  const lines = String(src ?? '').replace(/\r\n?/g, '\n').split('\n')
+  const lines = String(src ?? '')
+    .replace(/\r\n?/g, '\n')
+    .split('\n')
   const blocks = []
   for (let i = 0; i < lines.length;) {
     const line = lines[i]
-    if (!line.trim()) { i++; continue }
+    if (!line.trim()) {
+      i++
+      continue
+    }
     if (line.startsWith('```')) {
-      const body = []; i++
+      const body = []
+      i++
       while (i < lines.length && !lines[i].startsWith('```')) body.push(lines[i++])
-      i++; blocks.push({ type: 'code', text: body.join('\n') }); continue
+      i++
+      blocks.push({ type: 'code', text: body.join('\n') })
+      continue
     }
     const h = /^(#{1,3})\s+(.*)$/.exec(line)
-    if (h) { blocks.push({ type: 'h', level: h[1].length, text: h[2] }); i++; continue }
-    if (/^---+$/.test(line.trim())) { blocks.push({ type: 'hr' }); i++; continue }
+    if (h) {
+      blocks.push({ type: 'h', level: h[1].length, text: h[2] })
+      i++
+      continue
+    }
+    if (/^---+$/.test(line.trim())) {
+      blocks.push({ type: 'hr' })
+      i++
+      continue
+    }
     if (line.startsWith('>')) {
       const body = []
       while (i < lines.length && lines[i].startsWith('>')) body.push(lines[i++].replace(/^>\s?/, ''))
-      blocks.push({ type: 'quote', text: body.join(' ') }); continue
+      blocks.push({ type: 'quote', text: body.join(' ') })
+      continue
     }
     if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
-      const ordered = /^\s*\d+\./.test(line), items = []
+      const ordered = /^\s*\d+\./.test(line),
+        items = []
       while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
         const raw = lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, '')
         const task = /^\[( |x|X)\]\s+(.*)$/.exec(raw)
         items.push(task ? { text: task[2], checked: task[1] !== ' ' } : { text: raw })
       }
-      blocks.push({ type: ordered ? 'ol' : 'ul', items }); continue
+      blocks.push({ type: ordered ? 'ol' : 'ul', items })
+      continue
     }
     const body = []
     while (i < lines.length && lines[i].trim() && !/^(#{1,3}\s|```|>|---+$|\s*([-*]|\d+\.)\s)/.test(lines[i])) body.push(lines[i++])
@@ -76,14 +102,28 @@ export const noteTags = (notes) => [...new Set(notes.flatMap((n) => n.tags ?? []
 export function filterNotes(notes, { q = '', category = '', tag = '' } = {}) {
   const s = q.trim().toLowerCase()
   return notes
-    .filter((n) => (!category || n.category === category) && (!tag || (n.tags ?? []).includes(tag)) && (!s || `${n.title} ${n.body} ${(n.tags ?? []).join(' ')}`.toLowerCase().includes(s)))
+    .filter(
+      (n) =>
+        (!category || n.category === category) &&
+        (!tag || (n.tags ?? []).includes(tag)) &&
+        (!s || `${n.title} ${n.body} ${(n.tags ?? []).join(' ')}`.toLowerCase().includes(s)),
+    )
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || compareText(b.updated_at, a.updated_at))
 }
 /** Plain-text preview of a Markdown body for list cards. */
 /** The note without its Markdown signs. A dash goes only where it starts a list item: "data-intensive" keeps its own. */
-export const notePreview = (body) => body.replace(/^\s*-\s+/gm, '').replace(/^\s*-{3,}\s*$/gm, '').replace(/[#*`>\[\]]/g, '').trim()
+export const notePreview = (body) =>
+  body
+    .replace(/^[ \t]*-{3,}[ \t]*$/gm, '')
+    .replace(/^[ \t]*-[ \t]+/gm, '')
+    .replace(/[#*`>[\]]/g, '')
+    .trim()
 
 // ---- journal
 export const journalDraft = (entry) => ({ mood: entry?.mood ?? null, content: entry?.content ?? '', wins: entry?.wins ?? '' })
-export const journalDirty = (form, entry) => { const d = journalDraft(entry); return form.mood !== d.mood || form.content !== d.content || form.wins !== d.wins }
-export const journalCanSave = (form, entry) => journalDirty(form, entry) && (!!form.content.trim() || !!form.wins.trim() || form.mood != null)
+export const journalDirty = (form, entry) => {
+  const d = journalDraft(entry)
+  return form.mood !== d.mood || form.content !== d.content || form.wins !== d.wins
+}
+export const journalCanSave = (form, entry) =>
+  journalDirty(form, entry) && (!!form.content.trim() || !!form.wins.trim() || form.mood != null)

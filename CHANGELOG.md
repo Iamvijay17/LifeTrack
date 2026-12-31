@@ -7,6 +7,18 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
+- **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
+  the widget list fits.
+- **The same thing is written the same way everywhere**: times follow your 12 or 24 hour clock also under Focus, "5m ago" is one wording, days read "15 Dec" and never
+  "2026-12-15", calories and rupees have their separators, a challenge in rupees reads "₹0 of ₹10,000", and job statuses have their names.
+- **Weekday charts in Insights start on the day your week starts.**
+- **Words that were cut or broke in two** are whole again: tables in Time Audit and Then vs Now, the automation steps, the labels of figures, the search window's hints.
+- **Easier to read**: the bell's number no longer covers the bell, today in the calendar, chips and small numbers have enough contrast, and the icons of Developers, Audit
+  History and System Health are visible in the dark theme.
+- **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
+- **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.

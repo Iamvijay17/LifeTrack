@@ -41,7 +41,9 @@ function Chip({ active, children, ...p }) {
       aria-pressed={active}
       className={cn(
         'lt-press shrink-0 rounded-full border px-3 py-2 text-[13px] font-medium transition-colors md:py-1',
-        active ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border bg-card/60 text-muted-foreground hover:text-foreground',
+        active
+          ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15'
+          : 'border-border bg-card/60 text-muted-foreground hover:text-foreground',
       )}
       {...p}
     >

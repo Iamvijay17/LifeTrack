@@ -101,8 +101,9 @@ export function CalendarTab({ n, today, weekStartsOn, selected, onSelect, action
             <div className="min-w-0">
               <CardTitle>{selected === today ? 'Today' : fmtDay(selected, 'EEEE, d MMMM yyyy')}</CardTitle>
               <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                {formatNumber(Math.round(totals.kcal))}{goal ? ` of ${formatNumber(goal)}` : ''} kcal · P {Math.round(totals.protein_g)} · C{' '}
-                {Math.round(totals.carbs_g)} · F {Math.round(totals.fat_g)} · Fibre {Math.round(totals.fiber_g)}
+                {formatNumber(Math.round(totals.kcal))}
+                {goal ? ` of ${formatNumber(goal)}` : ''} kcal · P {Math.round(totals.protein_g)} · C {Math.round(totals.carbs_g)} · F{' '}
+                {Math.round(totals.fat_g)} · Fibre {Math.round(totals.fiber_g)}
               </p>
             </div>
             <div className="flex items-center gap-2">

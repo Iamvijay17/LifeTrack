@@ -19,7 +19,9 @@ export function RatingButtons({ label, hint, value, onChange, names }) {
             onClick={() => onChange(value === String(n) ? '' : String(n))}
             className={cn(
               'lt-press h-11 flex-1 rounded-md border text-sm font-medium tabular-nums transition-colors duration-150 md:h-9',
-              value === String(n) ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border text-muted-foreground hover:bg-muted/60',
+              value === String(n)
+                ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15'
+                : 'border-border text-muted-foreground hover:bg-muted/60',
             )}
           >
             {n}
