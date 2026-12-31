@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest'
-import { dateStrInTz, addDays, startOfWeek, weekday, eachDay } from '@lifetrack/utils'
 import { sleepMinutes } from '../src/sleep'
 import { streaks, completion, isDueToday, activeDayStreak, isScheduled } from '../src/streaks'
 import { dailyProgress } from '../src/progress'

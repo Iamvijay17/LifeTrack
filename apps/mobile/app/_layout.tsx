@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Stack, useRouter } from 'expo-router'
+import { Stack, useRouter, type ErrorBoundaryProps } from 'expo-router'
 import * as Linking from 'expo-linking'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
@@ -10,11 +10,13 @@ import { AuthProvider, useAuth } from '../src/providers/AuthProvider'
 import { queryClient } from '../src/data/client'
 import { isConfigured } from '../src/lib/supabase'
 import { pathFromUrl, rememberPending, takePending } from '../src/lib/deepLinks'
+import { appIsShown } from '../src/lib/errors'
 import { LockScreen, SecurityUnavailable } from '../src/features/security/LockScreen'
 import { NewPassword } from '../src/features/security/NewPassword'
 import { ActivityCapture, SecurityProvider, useSecurity } from '../src/features/security/SecurityProvider'
 import { WidgetSync } from '../src/features/widget/WidgetSync'
 import { Screen, Txt } from '../src/ui'
+import { Beside, ScreenError } from '../src/ui/ScreenError'
 
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
@@ -27,7 +29,11 @@ function Gate() {
   // Signed in, but the server has not yet said whether this session is locked: show nothing (the native splash stays up). A flash of the app would be a leak.
   const waiting = !!session && (sec.status === 'idle' || sec.status === 'loading')
   const locked = !!session && sec.locked
-  useEffect(() => { if (!loading && !waiting) SplashScreen.hideAsync().catch(() => {}) }, [loading, waiting])
+  useEffect(() => {
+    if (loading || waiting) return
+    SplashScreen.hideAsync().catch(() => {})
+    appIsShown()
+  }, [loading, waiting])
   // A link opened while signed out (e.g. tapping a notification) is remembered, then followed once sign-in completes (and the app is unlocked).
   useEffect(() => { if (!loading && !session) rememberPending(pathFromUrl(url)) }, [loading, session, url])
   useEffect(() => {
@@ -67,12 +73,17 @@ function Gate() {
   )
 }
 
+/** What went wrong around the pages: signing in, the lock, the layout itself. A page has its own (see unstable_settings in (app)/_layout.tsx). */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <SafeAreaProvider><ThemeProvider><ScreenError {...props} /></ThemeProvider></SafeAreaProvider>
+}
+
 export default function Root() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          <AuthProvider><SecurityProvider><Gate /><WidgetSync /></SecurityProvider></AuthProvider>
+          <AuthProvider><SecurityProvider><Gate /><Beside><WidgetSync /></Beside></SecurityProvider></AuthProvider>
         </QueryClientProvider>
       </ThemeProvider>
     </SafeAreaProvider>

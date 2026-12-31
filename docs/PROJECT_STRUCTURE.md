@@ -14,7 +14,7 @@ LifeTrack/
 │   ├── constants/           Defaults, table metadata, 293 built-in foods
 │   ├── utils/               Dates, money, ids, text
 │   ├── design-tokens/       Colours, module accents, motion, radius, spacing
-│   └── types/               Inferred TypeScript types from the schemas
+│   └── types/               TypeScript types: rows (from the schemas), and what `core` and `data` give and take
 ├── supabase/
 │   ├── migrations/          0001 … 0010 (additive SQL)
 │   ├── setup-all.sql        Generated concatenation of the migrations
@@ -87,7 +87,7 @@ apps/mobile/
 | `constants` | `defaults.js` (topics, 26 exercises, colours), `schema.js` (table order, conflict keys, defaults, uniques), `foods.js` + `foods/*.js` |
 | `utils` | `dates.ts`, `money.ts`, `id.ts`, `text.ts` |
 | `design-tokens` | `index.ts` |
-| `types` | `index.ts`, `check.ts` |
+| `types` | `index.ts` (rows), `core.ts` and `api.ts` (what the shared calculations and operations give and take), `check.ts` and `core.check.ts` (compile-time checks of them) |
 
 ## 4. `supabase`
 

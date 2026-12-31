@@ -12,6 +12,7 @@ import { BannerPreferencesCard } from '../src/features/smart/BannerPreferencesCa
 import { SmartToastHost, resetSmartToasts, showSmartToast } from '../src/features/smart/SmartToast'
 import { bannerStore, clearLocalBanners, openSmartModal, publishFeed, pushLocalBanner, useLocalBanners, startBannerStore, stopBannerStore, closeSmartModal, bannerActions, ACCOUNT_WAIT_MS } from '../src/features/smart/state'
 import { normalizeBanner } from '@lifetrack/core/banners'
+import { addDays, todayStr } from '@lifetrack/utils'
 import type { Banner } from '../src/features/smart/types'
 
 // The smart banners on the phone: the banner and carousel, the slot that shows what the engine chose, and the whole missing-information flow through the
@@ -204,7 +205,7 @@ const host = async () => await render(wrap(<><BannerSlot /><SmartUiHost delayMs=
 const slot = { timeout: 8000 }
 
 describe('overdue tasks', () => {
-  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const day = (n: number) => addDays(todayStr('Asia/Kolkata'), n)
   const late = () => {
     account()
     mockTables.tasks = [3, 4, 5].map((n) => ({ id: `t${n}`, user_id: 'u', title: `Daily review: ${day(-n)}`, status: 'pending', priority: 'medium', due_date: day(-n) }))

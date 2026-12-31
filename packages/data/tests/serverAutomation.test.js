@@ -273,7 +273,7 @@ describe('edges', () => {
   })
   it('a string error is reported too, and nothing is cut off when the failure has no message', async () => {
     const db = fakeDb({ automation_workflows: [wfRow(A, monday)], user_settings: [settings(A, { week_starts_on: 0, currency: 'USD' })] })
-    db.list = async () => { throw 'plain text failure' } // eslint-disable-line no-throw-literal
+    db.list = async () => { throw 'plain text failure' }
     const r = await runAll({ db, nowMs: NOW })
     expect(r.failed[0].error).toBe('plain text failure')
   })

@@ -4,19 +4,21 @@ import { blankHabit, habitFormSchema, habitToForm } from '@lifetrack/schemas'
 import { habitStats, scheduleLabel } from '@lifetrack/core/habits'
 import { withPauses } from '@lifetrack/core/streaks'
 import { todayAgenda } from '@lifetrack/core/agenda'
+import type { Row } from '@lifetrack/types'
+import type { Agenda, HabitStat } from '@lifetrack/types/core'
 import { addDays } from '@lifetrack/utils'
 import { day, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
-import type { Row } from '../services/data'
 import { agendaData, agendaItems } from './dashboard.tools'
 import { defineTool, pick, round, type ToolContext } from './shared'
 
+type Habit = Row<'habits'>
 async function habitData(ctx: ToolContext) {
   const [habits, logs, pauses] = await Promise.all([ctx.data.rows('habits'), ctx.data.rows('habit_logs'), ctx.data.rows('habit_pauses')])
-  return { habits: withPauses(habits, pauses) as Row[], logs }
+  return { habits: withPauses(habits, pauses) as Habit[], logs }
 }
-const active = (habits: Row[]) => habits.filter((h) => !h.archived_at)
-const stats = (ctx: ToolContext, habits: Row[], logs: Row[]) => habitStats(habits, logs, ctx.today, ctx.weekStartsOn) as any[]
+const active = (habits: Habit[]) => habits.filter((h) => !h.archived_at)
+const stats = (ctx: ToolContext, habits: Habit[], logs: Row<'habit_logs'>[]): HabitStat[] => habitStats(habits, logs, ctx.today, ctx.weekStartsOn)
 
 export async function habitsToday(ctx: ToolContext) {
   const { habits, logs } = await habitData(ctx)
@@ -43,7 +45,7 @@ function habitPayload(form: unknown) {
   if (!parsed.success) throw new ToolError(parsed.error.issues.map((i) => i.message).join(' '))
   return { ...parsed.data, days_of_week: parsed.data.frequency === 'custom' ? parsed.data.days_of_week : [] }
 }
-const defined = (o: Row): Row => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
+const defined = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined))
 
 export const habitTools = [
   defineTool({ name: 'get_habits', input: z.object({}), run: (_args, ctx) => habitsToday(ctx) }),
@@ -69,7 +71,7 @@ export const habitTools = [
     input: z.object({ date: day.optional().describe('Default: today.') }),
     run: async (args, ctx) => {
       const date = args.date ?? ctx.today
-      const plan: any = todayAgenda(await agendaData(ctx), { today: date, tz: ctx.tz, weekStartsOn: ctx.weekStartsOn, workoutPlan: ctx.settings.workout_plan })
+      const plan: Agenda = todayAgenda(await agendaData(ctx), { today: date, tz: ctx.tz, weekStartsOn: ctx.weekStartsOn, workoutPlan: ctx.settings.workout_plan })
       return { date, timed: agendaItems(ctx, plan.timed), anytime: agendaItems(ctx, plan.anytime), done: agendaItems(ctx, plan.done) }
     },
   }),
@@ -118,7 +120,7 @@ export const habitTools = [
       const same = active(await ctx.data.rows('habits')).find((h) => h.name.toLowerCase() === args.name.toLowerCase())
       if (same) throw new ToolError(`There is already a habit called "${same.name}". Use update_habit to change it.`, 'already_logged')
       const payload = habitPayload({ ...blankHabit(ctx.today, HABIT_COLOR), ...defined(args) })
-      const row = (await ctx.data.api.saveRow('habits', null, payload)) as Row
+      const row = await ctx.data.api.saveRow('habits', null, payload)
       return { saved: true, habit_id: row.id, name: row.name, schedule: scheduleLabel(row), starts: row.start_date }
     },
   }),

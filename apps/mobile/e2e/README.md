@@ -16,6 +16,7 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 | After "Force stop" the next reminder comes once the app was open again | Android forgets every alarm of an app that was stopped |
 | A reminder that did not come is told, with the way to the phone's settings | phones that stop apps to save battery (OPPO and others): nothing else says so |
 | Without a connection a tick is kept, also over the end of the app, and saved once later | the offline queue |
+| An unexpected error (in a tap, in a promise, while a page is drawn) leaves the app open, says so, and arrives in the error log | React Native ends the whole app for the first and the last. `fault-page.tsx`, a page only this build has, breaks on purpose |
 | Every page once more with Android's largest text size | rows that are too narrow for it |
 
 `widget.mjs` does the same for the home screen widget, and restarts the phone:
@@ -25,11 +26,11 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 | The widget is placed through the launcher and shows today's tasks, habits and water, with the app closed | no other test has a launcher. The colour of a button is checked too: the widget is a picture, and its labels alone could be there without it |
 | A habit, a task and water are saved by one tap on the widget with the app closed: once, also after a double tap. The app shows the habit done afterwards | **the first tap on a new widget did nothing** |
 | A tap while the app is just starting for a redraw is saved, six times at other moments | such a tap was lost now and then |
-| A name on the widget opens its page after Android has ended the app; the app's icon still opens Home | **links opened the Dashboard then**, those of reminders too |
+| A name on the widget opens its page after Android has ended the app; the app's icon still opens Home | **links opened the Dashboard then** |
 | With the app lock or a module lock on, switched on elsewhere, the widget shows nothing private and saves nothing | a widget lies outside the app's lock screen |
 | After a restart of the phone, without opening the app: the widget draws again and saves, a reminder planned before comes at its minute, and its button saves | Android forgets every alarm and every widget's picture when it restarts |
 
-It also says how fast the app opens. That is told and not judged: an emulator is not a phone.
+`run.mjs` also says how fast the app opens. That is told and not judged: an emulator is not a phone.
 
 **Not covered:** other launchers than Google's, push from the server, fingerprint and face, Health Connect, makers that end apps in the background, iPhones.
 
