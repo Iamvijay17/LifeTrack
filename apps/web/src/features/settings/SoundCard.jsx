@@ -33,7 +33,7 @@ function ProfileCard({ id, chosen, onChoose, onPreview, disabled }) {
     <div
       className={cn(
         'flex flex-col justify-between gap-2 rounded-xl border p-3 transition-colors',
-        chosen ? 'border-mod bg-mod/10' : 'border-border bg-surface-2/40 hover:border-border-strong',
+        chosen ? 'border-mod bg-mod/10' : 'border-border bg-surface-2/40 hover:border-muted-foreground/40',
       )}
     >
       <button
@@ -42,7 +42,7 @@ function ProfileCard({ id, chosen, onChoose, onPreview, disabled }) {
         aria-checked={chosen}
         data-sound="select"
         onClick={onChoose}
-        className="min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-w-0 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span className="flex items-center gap-2 text-sm font-semibold">
           <span aria-hidden className={cn('h-2 w-2 rounded-full', chosen ? 'bg-mod' : 'bg-muted-foreground/40')} />
