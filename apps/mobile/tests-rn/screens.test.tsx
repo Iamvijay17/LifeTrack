@@ -224,8 +224,7 @@ describe('planner list', () => {
 
 describe('finance filters', () => {
   it('shows totals for exactly what is filtered', async () => {
-    const now = new Date()
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    const day = `${todayStr('Asia/Kolkata').slice(0, 7)}-01` // the account's month, not the machine's
     const row = (id: string, payment_method: string, amount_paise: number) => ({ id, type: 'expense', category: 'Food', amount_paise, payment_method, txn_date: day, note: id, created_at: `${day}T08:00:00Z`, recurring_date: null })
     mockTables = { transactions: [row('Flight', 'Credit card', 900000), row('Tea', 'Cash', 2000)] }
     await show(Finance, 'finance')
