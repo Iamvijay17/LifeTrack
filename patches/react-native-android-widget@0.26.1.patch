@@ -1,0 +1,59 @@
+diff --git a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+index f1e16e7d8cb18435c5b0faabedbcfdd37ca6d8b0..ebb12f2e4bb9608169d2e8dd2d2ef0ec1874f6b3 100644
+--- a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
++++ b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
+@@ -51,12 +51,14 @@ public class RNWidgetProvider extends AppWidgetProvider {
+             RNWidgetSizing.updateStoredSize(context, widgetId);
+             Data resizeData = RNWidgetJsCommunication.buildData(context, getClass().getSimpleName(), widgetId, "WIDGET_RESIZED");
+             RNWidgetJsCommunication.startBackgroundTask(context, resizeData);
+-            // Before correction, the image and hit areas may disagree. Consume this tap
+-            // instead of executing a potentially unintended custom or native action.
++            // LifeTrack: the tap is only thrown away when the picture was drawn so much too large or too small
++            // that it may have hit something else. Otherwise the first tap on a new widget did nothing.
++            if (!RNWidgetSizing.isCloseEnough(context, widgetId, incomingIntent)) return;
++        } else if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)
++            && !RNWidgetSizing.isCloseEnough(context, widgetId, incomingIntent)) {
++            // A second tap can arrive before the corrective render replaces the old overlays.
+             return;
+         }
+-        // A second tap can arrive before the corrective render replaces the old overlays.
+-        if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)) return;
+         String clickAction = incomingIntent.getStringExtra("clickAction");
+         if (clickAction != null) {
+             switch (clickAction) {
+diff --git a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java
+index 425e0e0e1222a8724355e081ad0afdee42e1b0a4..4c94b36c9033d2bfceeea84857e78b8348771087 100644
+--- a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java
++++ b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java
+@@ -104,6 +104,16 @@ public final class RNWidgetSizing {
+             || !renderedSize.equals(getSize(context, id)));
+     }
+ 
++    /** LifeTrack: dp by which the drawn and the real size may differ. A thing in the picture is off by no more than that, and rows are 40 dp high. */
++    private static final int TOLERANCE = 16;
++
++    static boolean isCloseEnough(Context context, int id, Intent intent) {
++        Point drawn = intent.getParcelableExtra(RENDERED_SIZE);
++        Point size = getSize(context, id);
++        return drawn != null && profile(context, id).equals(intent.getStringExtra(PROFILE))
++            && Math.abs(drawn.x - size.x) <= TOLERANCE && Math.abs(drawn.y - size.y) <= TOLERANCE;
++    }
++
+     static boolean correct(Context context, int id, Intent intent) {
+         if (id <= 0 || !profile(context, id).equals(intent.getStringExtra(PROFILE))) return false;
+         Rect padding = intent.getParcelableExtra(PADDING);
+diff --git a/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java b/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
+index 867f716191d66ff4750b8101c2e317fb27d851c8..c8c95162b28626b3c5af8c0729cf5fb7f3d67d83 100644
+--- a/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
++++ b/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
+@@ -74,7 +74,9 @@ public abstract class HeadlessJsTaskWorker extends ListenableWorker implements H
+         ReactHost reactHost = this.getReactHost();
+         ReactContext reactContext = reactHost.getCurrentReactContext();
+ 
+-        if (reactContext == null) {
++        // LifeTrack: while the app is starting, the context is there a moment before the JavaScript instance. A task that
++        // is started in between is dropped without a word: a tap on the widget was lost when a redraw had begun just before.
++        if (reactContext == null || !reactContext.hasActiveReactInstance()) {
+             reactHost.addReactInstanceEventListener(new ReactInstanceEventListener() {
+                 public void onReactContextInitialized(ReactContext reactContext) {
+                     HeadlessJsTaskWorker.this.invokeStartTask(reactContext, taskConfig);

@@ -45,7 +45,7 @@ module.exports = [
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['*.config.js'],
+    files: ['*.config.js', 'plugins/**/*.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },
 ]

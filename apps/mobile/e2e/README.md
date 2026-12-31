@@ -18,24 +18,36 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 | Without a connection a tick is kept, also over the end of the app, and saved once later | the offline queue |
 | Every page once more with Android's largest text size | rows that are too narrow for it |
 
+`widget.mjs` does the same for the home screen widget, and restarts the phone:
+
+| Check | Why it is here |
+|---|---|
+| The widget is placed through the launcher and shows today's tasks, habits and water, with the app closed | no other test has a launcher. The colour of a button is checked too: the widget is a picture, and its labels alone could be there without it |
+| A habit, a task and water are saved by one tap on the widget with the app closed: once, also after a double tap. The app shows the habit done afterwards | **the first tap on a new widget did nothing** |
+| A tap while the app is just starting for a redraw is saved, six times at other moments | such a tap was lost now and then |
+| A name on the widget opens its page after Android has ended the app; the app's icon still opens Home | **links opened the Dashboard then**, those of reminders too |
+| With the app lock or a module lock on, switched on elsewhere, the widget shows nothing private and saves nothing | a widget lies outside the app's lock screen |
+| After a restart of the phone, without opening the app: the widget draws again and saves, a reminder planned before comes at its minute, and its button saves | Android forgets every alarm and every widget's picture when it restarts |
+
 It also says how fast the app opens. That is told and not judged: an emulator is not a phone.
 
-**Not covered:** the home screen widget, push from the server, fingerprint and face, Health Connect, makers that end apps in the background, iPhones.
+**Not covered:** other launchers than Google's, push from the server, fingerprint and face, Health Connect, makers that end apps in the background, iPhones.
 
 ## How it works
 - The app is built like a release (`assembleRelease`), for the emulator's processor, with `PHONE_TEST_BUILD=1`: only this build may talk to a server without https.
-- Android 11 with a narrow screen (720 x 1600, 360 dp, as on older phones) and Android 14 (1080 x 2400, other rules for alarms and notifications), each on a machine of its own.
+- Android 11 with a narrow screen (720 x 1600, 360 dp, as on older phones) and Android 14 (1080 x 2400, other rules for alarms and notifications), each on a machine of its own. The widget has two more machines: together it would take too long.
 - The server is a local Supabase (`supabase start`) with this repository's migrations and access rules. `backend.mjs` refuses any other address.
 - `device.mjs` finds texts and labels on the screen (`uiautomator dump`) and taps them (`adb shell input`). There is no test library.
+- The widget is placed with a long press, like a person does it. The launcher only lets go of its list after a while, so the finger is held for two seconds first.
 - `close()` ends the app like Android does when it needs the memory (`kill -9`, which needs `adb root`): the alarms stay. `forceStop()` is Android's "Force stop": they go.
 - Each run makes an account of its own, in a time zone where it is one o'clock in the afternoon.
 
-Each run keeps a picture of every page for a week, in the artifact *phone-report*. When a check fails, the job's log says what was on the screen instead, and the artifact also has a picture of that and
+Each run keeps a picture of every page for a week, in the artifact *phone-report-run*. When a check fails, the job's log says what was on the screen instead, and the artifact also has a picture of that and
 Android's log.
 
 ## On your own computer
 Start an emulator, `supabase start`, and build with the two `EXPO_PUBLIC_…` values of the workflow. Then:
 
 ```bash
-SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=… bash -c 'bash apps/mobile/e2e/start.sh && node apps/mobile/e2e/run.mjs'
+SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_ANON_KEY=… bash -c 'bash apps/mobile/e2e/start.sh && node apps/mobile/e2e/run.mjs && node apps/mobile/e2e/widget.mjs'
 ```
