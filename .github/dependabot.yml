@@ -11,7 +11,7 @@ updates:
         update-types: [minor, patch]
         exclude-patterns: ['expo*', '@expo/*', 'react', 'react-dom', 'react-native*', 'react-test-renderer', '@react-native*', 'jest-expo', '@types/react']
     ignore:
-      # Major upgrades (TypeScript 7, Tailwind 4, Recharts 3, Jest 30 ...) are breaking by definition and each needs a planned migration, so
+      # Major upgrades (TypeScript 7, Tailwind 4, Recharts 3 ...) are breaking by definition and each needs a planned migration, so
       # they are done by hand, not as a stream of red pull requests. Remove this rule to see them again.
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
