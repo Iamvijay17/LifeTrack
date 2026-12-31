@@ -332,6 +332,57 @@ describe('saved copy: when the server cannot be asked', () => {
   })
 })
 
+describe('opening the app: the copy first, then the server', () => {
+  const TABLES = new Set(['tasks', 'habits', 'transactions'])
+  const again = (uid = 'u1') => {
+    const s = createSavedCopy({ files: p.files, vault: p.vault, tables: TABLES, delayMs: 1, now: () => p.clock.now })
+    s.setOwner(uid)
+    return s
+  }
+  beforeEach(async () => { for (const t of TABLES) await saveOnce(p, t); p.files.read.mockClear() })
+
+  it('with the lock passed it is read before any screen asks; not a moment earlier, and nothing of a locked module', async () => {
+    const s = again()
+    await settle()
+    expect(p.files.read).not.toHaveBeenCalled()
+    s.openFor('u1', (t) => t === 'transactions')
+    await settle()
+    expect(p.files.read.mock.calls.flat().sort()).toEqual(['habits.copy', 'tasks.copy'])
+    expect([...TABLES].map((t) => s.get(t)?.rows)).toEqual([T, T, undefined])
+  })
+  it('an answer about the lock of somebody else opens nothing', async () => {
+    const s = again()
+    s.openFor('u2', () => false)
+    s.want('tasks')
+    await settle()
+    expect(p.files.read).not.toHaveBeenCalled()
+    expect(s.get('tasks')).toBeUndefined()
+  })
+  it('the server is asked once the copy is there, and at once where there is none to wait for', async () => {
+    const s = again()
+    const list = vi.fn(async () => T)
+    const load = createFirstLoad(list, s)
+    s.openFor('u1', () => false)
+    const first = load('tasks')
+    const other = load('notifications') // never saved
+    await Promise.resolve()
+    expect(list.mock.calls).toEqual([['notifications']])
+    await Promise.all([first, other])
+    expect(s.get('tasks')).toBeDefined()
+    expect(list).toHaveBeenCalledTimes(2)
+  })
+  it('a phone that does not get to reading the copy keeps the download waiting for half a second, no longer', async () => {
+    p.files.read.mockImplementation(() => new Promise(() => {}))
+    const s = again()
+    const list = vi.fn(async () => T)
+    s.openFor('u1', () => false)
+    const from = Date.now()
+    await createFirstLoad(list, s)('tasks')
+    expect(Date.now() - from).toBeGreaterThan(450)
+    expect(Date.now() - from).toBeLessThan(2000)
+  })
+})
+
 describe('writes made on a saved copy', () => {
   const setup = async (list: (t: string) => Promise<Row[]>) => {
     await saveOnce(p, 'tasks', [{ id: 'a', title: 'old' }, { id: 'b', title: 'b' }])

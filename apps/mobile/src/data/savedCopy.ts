@@ -26,6 +26,9 @@ export const HOME_TABLES: ReadonlySet<string> = new Set([
 /** Rows that did not change are written again after this long: the file also says when the server last gave them, which is what the offline line shows. */
 const SAME_ROWS_MS = 60 * 60_000
 
+/** So long the first download waits for the copy at most. */
+const COPY_FIRST_MS = 500
+
 export interface Cipher {
   seal(text: string, boundTo: string): Promise<Uint8Array>
   /** Rejects when the bytes were damaged, belong to something else or were sealed with another key. */
@@ -141,13 +144,15 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
     }))
   }
 
-  let reading = false
+  let gathering = false
+  let reading: Promise<void> = Promise.resolve() // settles once the copies asked for so far are on screen, or it is known that there are none
   /** Tables asked for together are shown together, in one render. */
   function readWanted() {
-    if (reading || !access.open || owner === null) return
-    reading = true
-    queueMicrotask(async () => {
-      reading = false
+    if (gathering || !access.open || owner === null) return
+    gathering = true
+    const earlier = reading
+    reading = Promise.resolve().then(async () => {
+      gathering = false
       const mine = epoch
       const tables = [...wanted].filter(mayUse)
       tables.forEach((t) => wanted.delete(t))
@@ -164,7 +169,7 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
         any = true
       })
       if (any) emit()
-    })
+    }).catch(() => {}).then(() => earlier)
   }
 
   function forgetShown() {
@@ -231,6 +236,24 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
       for (const t of [...pending.keys()]) if (closed(t)) pending.delete(t)
       if (hidden) emit()
       readWanted()
+    },
+    /**
+     * The app lock has just been passed (or there is none), for this person: the copies are read while the first screen is still being drawn. Only then: this
+     * is the one who is signed in, or nothing happens.
+     */
+    openFor(uid: string, closed: (table: string) => boolean) {
+      if (uid !== owner || !tables) return
+      access = { open: true, closed }
+      for (const t of tables) if (!answered.has(t) && !shown.has(t)) wanted.add(t)
+      readWanted()
+    },
+    /** Waits for the copies that are being read, but not for long: whoever asks the server for everything at once keeps the phone too busy to show them. */
+    async read(table: string) {
+      if (!tables?.has(table) || answered.has(table) || shown.has(table)) return
+      await null // the screen that asks for the copy and for the download does both in one go
+      let timer: ReturnType<typeof setTimeout> | undefined
+      await Promise.race([reading, new Promise((done) => { timer = setTimeout(done, COPY_FIRST_MS) })])
+      clearTimeout(timer)
     },
     /** Removes the files of these tables (a module that was just given a lock of its own). */
     forget: (tables: readonly string[]) => onDisk(async () => {
@@ -305,8 +328,12 @@ export function createSavedCopy({ files, vault, tables, now = Date.now, delayMs 
 }
 export type SavedCopy = ReturnType<typeof createSavedCopy>
 
-/** Wraps the table download. Rows equal to the copy on screen are returned as that same array: the screens then have nothing to work out a second time. */
+/**
+ * Wraps the table download. The first one begins once the copy is on screen, and rows equal to it are returned as that same array: the screens then have
+ * nothing to work out a second time.
+ */
 export const createFirstLoad = (list: (table: string) => Promise<Row[]>, saved: SavedCopy) => async (table: string): Promise<Row[]> => {
+  await saved.read(table)
   const rows = await list(table)
   const copy = saved.get(table)
   return copy && sameRows(copy.rows, rows) ? copy.rows : rows
