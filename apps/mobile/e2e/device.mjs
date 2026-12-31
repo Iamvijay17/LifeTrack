@@ -47,6 +47,13 @@ export const nameless = (nodes) => {
   const beside = (n) => said.map((s) => [Math.hypot(s.x - n.x, s.y - n.y), s.text || s.label]).sort((a, b) => a[0] - b[0])[0]?.[1]
   return nodes.filter((n) => n.button && n.app === APP && !said.some((s) => inside(s, n))).map((n) => `a button without a name, beside "${beside(n)}"`)
 }
+/** Texts that lie on each other. */
+export const overlaps = (nodes) => {
+  const { dp } = phone()
+  const texts = nodes.filter((n) => n.kind === 'TextView' && n.text.trim() && n.app === APP)
+  const shared = (a, b, from, to) => Math.min(a.box[to], b.box[to]) - Math.max(a.box[from], b.box[from])
+  return texts.flatMap((a, i) => texts.slice(i + 1).filter((b) => shared(a, b, 'left', 'right') > 4 * dp && shared(a, b, 'top', 'bottom') > 4 * dp).map((b) => `"${a.text}" and "${b.text}" lie on each other`))
+}
 const written = async () => wordsOf(await screen()).join(' | ').slice(0, 1500)
 
 /** Waits for a text or label (a string: exactly that; or a RegExp). */

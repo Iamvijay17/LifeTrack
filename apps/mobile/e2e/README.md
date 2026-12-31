@@ -9,12 +9,13 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 | Check | Why it is here |
 |---|---|
 | A wrong password, then the right one | the first thing anybody does |
-| Every page opens with sample data, and shows no `NaN`, `undefined`, error, time of the 24-hour clock, or button without a name for TalkBack | what only goes wrong in the released build: its JavaScript engine (Hermes) formats some things in another way than a browser |
+| Every page opens with sample data, and shows no `NaN`, `undefined`, error, time of the 24-hour clock, button without a name for TalkBack, or texts that lie on each other | what only goes wrong in the released build: its JavaScript engine (Hermes) formats some things in another way than a browser |
 | A habit paused on the web keeps its streak | the phone and the web count alike |
 | A habit is made, ticked, and the tick taken back; a task is added and done | the daily things |
 | **A reminder is answered with the app closed**: it comes within half a minute, the drink is saved, once | it was broken until 2.9.62: the button of a reminder saved nothing. And from Android 12 on reminders came minutes late |
 | After "Force stop" the next reminder comes once the app was open again | Android forgets every alarm of an app that was stopped |
 | Without a connection a tick is kept, also over the end of the app, and saved once later | the offline queue |
+| Every page once more with Android's largest text size | rows that are too narrow for it |
 
 It also says how fast the app opens. That is told and not judged: an emulator is not a phone.
 

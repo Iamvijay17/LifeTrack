@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs'
 import { newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
-import { APP, ask, clear, clearLog, close, crashes, forceStop, gone, home, nameless, notified, online, open, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
+import { APP, ask, clear, clearLog, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -60,40 +60,43 @@ await check('A wrong password is refused, the right one opens Home', async () =>
 })
 
 const PAGES = {
-  'module/calendar': 'Calendar', 'module/goals': 'Goals & Milestones', 'module/learning': 'Career & Learning', 'module/focus': 'Focus Timer', 'module/jobs': 'Job Switch',
+  '': 'Dashboard', 'module/calendar': 'Calendar', 'module/goals': 'Goals & Milestones', 'module/learning': 'Career & Learning', 'module/focus': 'Focus Timer', 'module/jobs': 'Job Switch',
   'module/fitness': 'Gym & Fitness', 'module/health': 'Sleep & Health', 'module/nutrition': 'Food & Nutrition', 'module/notes': 'Notes & Journal', 'module/time': 'Time Audit',
   'module/routines': 'Routines', 'module/then-now': 'Then vs Now', 'module/analytics': 'Analytics', 'module/notifications': 'Notifications', 'module/search': 'Search all of LifeTrack',
   'module/settings': 'Settings', 'module/security': 'Security & Privacy', 'module/health-connect': 'Health Connect', 'module/app-update': 'App updates', help: 'Help & Support',
   'sync-check': 'Account & sync check', planner: 'Planner', habits: 'Habits', finance: 'Finance', more: 'More',
 }
 const WRONG = /\bNaN\b|\bundefined\b|\[object |Invalid Date|Something went wrong|Could not load|Unmatched Route|doesn.t exist|\b20\d\d-\d\d-\d\d\b|\b(0\d|1[3-9]|2[0-4]):[0-5]\d\b(?! [AP]M)/i // the last two: a date, and a time of the 24-hour clock, as a computer writes them
-await check(`Every page opens and shows its data (${Object.keys(PAGES).length} pages)`, async () => {
-  const faults = []
+/** Goes through every page from top to bottom. `faults` says what is wrong with what is on the screen; `told` gets all that a page has said. */
+async function everyPage(faults, told = () => {}) {
+  const found = []
   for (const [link, title] of Object.entries(PAGES)) {
+    if (!link) forceStop() // so that it opens with Home
     open(link)
     try {
-      await see(title)
+      await see(title, { within: 60_000 })
       await sleep(1200)
       const read = new Set()
-      const unnamed = new Set()
+      const wrong = new Set()
       for (let part = 0; part < 6; part++) {
         const before = read.size
         const nodes = await screen()
         for (const w of wordsOf(nodes)) read.add(w)
-        for (const n of nameless(nodes)) unnamed.add(n)
+        for (const w of faults(nodes)) wrong.add(w)
         if (part && read.size === before) break // the end of the page
         await swipeUp(0.5, 250)
       }
-      const wrong = [...[...read].filter((w) => WRONG.test(w)), ...unnamed]
-      if (wrong.length) faults.push(`${title}: ${wrong.join(' | ')}`)
-      console.log(`       ${title}: ${[...read].join(' | ').slice(0, 5000)}`)
+      if (wrong.size) found.push(`${title}: ${[...wrong].join(' | ')}`)
+      told(title, [...read].join(' | '))
     } catch (e) {
       picture(`page-${link.replace(/\W/g, '-')}`)
-      faults.push(`${title}: ${e.message}`)
+      found.push(`${title}: ${e.message}`)
     }
   }
-  if (faults.length) throw new Error(faults.join('\n'))
-})
+  if (found.length) throw new Error(found.join('\n'))
+}
+await check(`Every page opens and shows its data (${Object.keys(PAGES).length} pages)`, () =>
+  everyPage((nodes) => [...wordsOf(nodes).filter((w) => WRONG.test(w)), ...nameless(nodes), ...overlaps(nodes)], (title, all) => console.log(`       ${title}: ${all.slice(0, 5000)}`)))
 
 /** The page of a tab, from its start: a tap on the tab that is open brings it back up. */
 const tab = async (link, name) => { open(link); await see(name); await tap(name); await sleep(800) }
@@ -200,6 +203,11 @@ await check('Without a connection a tick is kept, also when the app is closed, a
   await gone(/waiting to be saved|Saving 1 change/, { within: 60_000 })
   expect('Ticks in the database', (await ticks()).length, 1)
 }).finally(() => online(true))
+
+await check('With the largest text nothing lies on something else', async () => {
+  shell('settings put system font_scale 1.3')
+  await everyPage(overlaps)
+}).finally(() => ask('settings put system font_scale 1.0'))
 
 await check('How fast it opens (told, not judged: an emulator is not a phone)', async () => {
   const times = []
