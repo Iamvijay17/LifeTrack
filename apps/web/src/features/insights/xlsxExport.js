@@ -13,8 +13,8 @@ export const insightsFilenameXlsx = (report) => {
   return `lifetrack-insights-${report.kind}-${from}_to_${to}.xlsx`
 }
 
-/** @returns Uint8Array (.xlsx) */
-export function insightsToXlsx(report, { currency = 'INR', generated = new Date().toISOString().slice(0, 10) } = {}) {
+/** `generated` is the person's own day, not the UTC one. @returns Uint8Array (.xlsx) */
+export function insightsToXlsx(report, { currency = 'INR', generated }) {
   const c = report.current
   const { current, previous, partial } = report.ranges
   const sheets = []
