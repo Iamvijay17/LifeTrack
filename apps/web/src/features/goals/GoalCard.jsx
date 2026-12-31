@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Archive, CheckCircle2, ChevronDown, Pencil, RotateCcw, Trash2 } from 'lucide-react'
+import { asLabel } from '@lifetrack/utils'
 import { AnimatedValue, Collapse, ProgressRing } from '@/components/motion/primitives'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/misc'
@@ -81,10 +82,10 @@ export function GoalCard({ row, today, onEdit, cardProps }) {
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <Badge tone="primary">{periodLabel(g.period)}</Badge>
               <Badge>{g.category}</Badge>
-              {g.status !== 'active' && <Badge tone={g.status === 'completed' ? 'success' : 'neutral'}>{g.status}</Badge>}
+              {g.status !== 'active' && <Badge tone={g.status === 'completed' ? 'success' : 'neutral'}>{asLabel(g.status)}</Badge>}
               {over && <Badge tone="danger">Overdue</Badge>}
             </div>
-            <p className="mt-1.5 text-xs text-muted-foreground">{progressSourceLabel(p)}</p>
+            {p.source !== 'completed' && <p className="mt-1.5 text-xs text-muted-foreground">{progressSourceLabel(p)}</p>}
           </div>
         </div>
         {g.notes && <p className="mt-3 line-clamp-2 text-[13px] text-muted-foreground">{g.notes}</p>}
@@ -100,7 +101,7 @@ export function GoalCard({ row, today, onEdit, cardProps }) {
           aria-expanded={expanded}
           className="-mb-2 mt-1 flex w-full items-center justify-between rounded-md py-2 text-xs font-medium text-mod-text"
         >
-          Milestones ({milestones.filter((m) => m.done).length}/{milestones.length})
+          Milestones{milestones.length > 0 && ` (${milestones.filter((m) => m.done).length}/${milestones.length})`}
           <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', expanded && 'rotate-180')} aria-hidden />
         </button>
         <Collapse open={expanded}>{expanded && <Milestones goal={g} milestones={milestones} />}</Collapse>

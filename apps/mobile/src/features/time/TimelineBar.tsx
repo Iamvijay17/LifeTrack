@@ -1,4 +1,5 @@
 import { Pressable, Text, View } from 'react-native'
+import { fmtClock } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { clockAt, mins } from './format'
 import type { TimeDay } from '../../lib/coreTypes'
@@ -25,7 +26,7 @@ export function TimelineBar({ day, tz, isToday, onEdit }: { day: TimeDay; tz: st
         {isToday && day.elapsed > 0 && day.elapsed < total ? <View importantForAccessibility="no" style={{ position: 'absolute', top: 0, bottom: 0, width: 2, left: pct(day.elapsed), backgroundColor: colors.foreground }} /> : null}
       </View>
       <View importantForAccessibility="no" style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-        {['00', '06', '12', '18', '24'].map((h) => <Text key={h} style={{ color: colors.mutedForeground, fontSize: 11 }}>{h}:00</Text>)}
+        {[0, 6, 12, 18, 24].map((h) => <Text key={h} style={{ color: colors.mutedForeground, fontSize: 11 }}>{fmtClock(h * 60)}</Text>)}
       </View>
     </View>
   )

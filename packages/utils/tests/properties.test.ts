@@ -115,9 +115,22 @@ describe('money properties', () => {
     expect(formatMoney(150000, 'USD')).toBe('$1,500')
     expect(formatMoney(150000, 'EUR')).toContain('1.500')
     expect(formatMoney(null)).toBe('₹0'); expect(formatMoney(undefined, 'USD')).toBe('$0')
-    expect(formatMoney(12345600, 'INR', { compact: true })).toMatch(/1\.2L|123K|1\.2/)
     expect(formatMoney(100, 'XXX')).toBe('₹1') // unknown currency falls back to INR
     expect([paiseToInput(null), paiseToInput(0), paiseToInput(5), paiseToInput(100), paiseToInput(1050)]).toEqual(['', '0', '0.05', '1', '10.50'])
+  })
+  it('short amounts are written like the browser writes them, without asking Intl (the phone\'s engine cannot)', () => {
+    const short = (paise: number, code = 'INR') => formatMoney(paise, code, { compact: true })
+    expect([17_600_76, 99_949_00, 99_950_00, 1_25_000_00, 12_34_567_89, 1_00_00_000_00, -17_600_76].map((p) => short(p))).toEqual(['₹17.6K', '₹99.9K', '₹1L', '₹1.3L', '₹12.3L', '₹1Cr', '-₹17.6K'])
+    expect([0, 5_00, 612_50, 999_96].map((p) => short(p))).toEqual(['₹0', '₹5', '₹612.50', '₹999.96']) // nothing to shorten: the whole amount
+    expect([short(17_600_76, 'EUR'), short(1_250_000_00, 'EUR'), short(2_500_00, 'USD')]).toEqual(['17.601\u00a0€', '1,3\u00a0Mio.\u00a0€', '$2.5K'])
+    const node = (code: string, locale: string) => new Intl.NumberFormat(locale, { style: 'currency', currency: code, notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: 1 })
+    for (const [code, locale, from] of [['INR', 'en-IN', 1e5], ['USD', 'en-US', 1e5], ['EUR', 'de-DE', 1e8]] as const) {
+      const intl = node(code, locale)
+      for (let i = 0; i < 4000; i++) {
+        const paise = Math.round(from * 10 ** (Math.random() * 9)) * (i % 5 ? 1 : -1)
+        if (Math.abs(paise) < 1e15) expect(short(paise, code), `${code} ${paise}`).toBe(intl.format(paise / 100))
+      }
+    }
   })
   it('LPA helpers convert annual packages exactly', () => {
     expect([lpaToPaise('18.5'), lpaToPaise('abc'), lpaToPaise('')]).toEqual([185000000, null, null])

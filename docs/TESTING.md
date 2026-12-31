@@ -14,7 +14,8 @@ run the commands to get live results.
 | Web end-to-end | Playwright | `apps/web/e2e` | 19 specs | 105 |
 | Mobile logic and flows | Vitest | `apps/mobile/tests` | 21 | 229 |
 | Mobile components | Jest + `jest-expo` + RN Testing Library | `apps/mobile/tests-rn` | 9 | 125 |
-| Mobile device flows | Maestro (YAML) | `apps/mobile/.maestro` | 3 flows + screenshot capture | not run |
+| The phone app on a real Android | Node + `adb` on emulators (Android 11 and 14), on GitHub | `apps/mobile/e2e` | [README](../apps/mobile/e2e/README.md) | see there |
+| Older device flows | Maestro (YAML) | `apps/mobile/.maestro` | 3 flows + screenshot capture | not run |
 | Database: RLS, constraints, triggers, RPCs | Vitest + PGlite (in-memory Postgres) | `supabase/tests/pglite` | 1 (table-driven) | part of 39 |
 | Database: concurrency on real PostgreSQL | Vitest + local `postgres` cluster | `supabase/tests/postgres` | 1 | part of 39 |
 | Database: migration safety rules | Vitest | `supabase/tests/static` | 1 | part of 39 |
@@ -127,10 +128,10 @@ AT=2028-01-01T00:00:30+05:30 NODE_OPTIONS=--import=/tmp/at.mjs ./node_modules/.b
 
 ## 9. Not covered / unproven
 
-- GitHub Actions workflows, the real-Supabase suite, EAS builds, Maestro flows and push delivery have not run in a live environment.
-- No device testing of the native apps; no TalkBack/VoiceOver testing; no load/performance regression tests beyond `apps/web/scripts/measure-perf.mjs` (lab numbers).
+- EAS builds, the Maestro flows and push delivery to a closed phone have not run in a live environment.
+- The phone app is tried on emulators only, not on real phones, and on Android only; nobody has used it with TalkBack or VoiceOver; no load/performance regression tests beyond `apps/web/scripts/measure-perf.mjs` (lab numbers).
 - The mobile exercise database loads its catalog from the deployed web app; the automated tests (`tests-rn/exerciseDatabase.test.tsx`) do not hit a real deployment.
-- The web `lint` and `format:check` scripts cover only `apps/web`; other packages are covered by `tsc` only.
+- `format:check` covers only `apps/web`, `lint` both apps; the packages are covered by `tsc` only.
 
 ## 10. How to run
 

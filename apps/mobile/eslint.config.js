@@ -41,6 +41,10 @@ module.exports = [
     },
   },
   {
+    files: ['e2e/**/*.mjs'], // run by Node, beside the app: apps/mobile/e2e/README.md
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ['*.config.js'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
   },

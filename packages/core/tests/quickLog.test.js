@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { zonedToMs } from '@lifetrack/utils'
+import { dateStrInTz, zonedToMs } from '@lifetrack/utils'
 import {
   ALL_DAYS, MAX_ITEMS, MAX_SCHEDULED, QUICK_TYPES, actionId, addTime, addValue, buttonValues, categoryIdFor, changeType, dayTimes, defaultQuickLog, doneToday, loggedText, logOp,
   moveValue, newQuickLogId, normalizeQuickLog, normalizeQuickLogs, notificationContent, parseQuickAction, planAll, planItemSlots, quickActions, quickLogsOf, removeItem,
@@ -210,6 +210,9 @@ describe('when it fires', () => {
     expect(planItemSlots({ nowMs: now, tz, item: every(60), user: user({ notification_prefs: { health: true } }) }).length).toBeGreaterThan(0)
     expect(planItemSlots({ nowMs: now, tz, item: { id: 'abcd12', type: 'weight', on: true }, user: user() })).toEqual([])
   })
+  it('plans a week, so the reminders go on when the app is not opened', () => {
+    expect(planItemSlots({ nowMs: now, tz, item: every(240), user: user() }).map((ms) => dateStrInTz(ms, tz)).at(-1)).toBe('2026-12-16')
+  })
   it('stops for today once the answer is in, but still plans tomorrow', () => {
     const s = planItemSlots({ nowMs: now, tz, item: every(120), user: user(), done: true, horizonDays: 2 })
     expect(s.every((ms) => ms >= at('2026-12-11', '00:00'))).toBe(true)
@@ -239,7 +242,7 @@ describe('when it fires', () => {
     const mood = { ...defaultQuickLog('mood', 'mood01'), on: true }
     const all = planAll({ nowMs: now, tz, user: user(), items: [every(120), mood] })
     expect(all.map((s) => s.atMs)).toEqual([...all.map((s) => s.atMs)].sort((a, b) => a - b))
-    expect(all.filter((s) => s.type === 'mood').map((s) => hhmm(s.atMs))).toEqual(['20:00', '20:00'])
+    expect(all.filter((s) => s.type === 'mood').map((s) => hhmm(s.atMs))).toEqual(Array(7).fill('20:00'))
     expect(planAll({ nowMs: at(TODAY, '00:00'), tz, user: user(), items: Array.from({ length: 4 }, (_, i) => every(30, { id: `wtr00${i}` })) })).toHaveLength(MAX_SCHEDULED)
   })
   it('reads items from the account when none are given', () => {

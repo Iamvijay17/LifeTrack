@@ -19,7 +19,12 @@ export function GoalStats({ summary }) {
         value={summary.avgProgress == null ? '—' : `${summary.avgProgress}%`}
         progress={summary.avgProgress}
       />
-      <StatCard icon={Target} label="Milestones done" value={`${summary.milestonesDone}/${summary.milestonesTotal}`} />
+      <StatCard
+        icon={Target}
+        label="Milestones done"
+        value={summary.milestonesTotal ? `${summary.milestonesDone}/${summary.milestonesTotal}` : '—'}
+        sub={summary.milestonesTotal ? undefined : 'none set'}
+      />
     </div>
   )
 }

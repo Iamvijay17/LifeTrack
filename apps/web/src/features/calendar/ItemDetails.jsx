@@ -3,7 +3,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
 import { PRIORITY_META, alertLabel, categoryMeta, describeRule } from '@/domain/calendar'
-import { RECURRENCES } from '@/domain/recurrence'
+import { recurrenceLabel } from '@/domain/recurrence'
 import { useTables } from '@/hooks/store'
 import { fmtDay } from '@/lib/dates'
 import { timeText } from './format'
@@ -70,7 +70,7 @@ export function ItemDetails({ item, open, onOpenChange, prefs, onEdit, onDelete,
     item.kind === 'event' && item.row.rrule
       ? describeRule(item.row.rrule, item.occurrenceDate ?? item.date, (d) => fmtDay(d, 'd MMM yyyy'))
       : item.kind === 'task' && item.recurring
-        ? RECURRENCES.find((r) => r.value === item.row.recurrence)?.label
+        ? recurrenceLabel(item.row.recurrence)
         : item.kind === 'reminder' && item.recurring
           ? `Repeats ${item.row.repeat}`
           : null

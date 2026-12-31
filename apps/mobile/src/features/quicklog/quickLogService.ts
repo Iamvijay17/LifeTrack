@@ -1,7 +1,7 @@
 // Quick-log reminders on the phone: schedules the notifications (each with answer buttons) and logs the answer when a button is tapped, even with the
 // app closed. Every device dependency is injected (no Expo imports here), so the rules are unit-tested without a phone. The device wiring is in ./index.ts.
 // What the reminders are (types, questions, buttons, times) and the rules for them are in @lifetrack/core/quickLog, shared with the web editor.
-import { dateStrInTz, timeStrInTz } from '@lifetrack/utils'
+import { addDays, dateStrInTz, timeStrInTz, zonedToMs } from '@lifetrack/utils'
 import {
   buttonValues, categoryIdFor, goalReached, loggedText, logOp, notificationContent, parseQuickAction, planAll, quickActions, quickLogsOf,
 } from '@lifetrack/core/quickLog'
@@ -19,6 +19,8 @@ export interface QuickLogDeps {
   /** Schedule one reminder for a moment in time, under the given id (the same id again replaces it). */
   schedule: (content: QuickContent, atMs: number, id: string) => Promise<void>
   cancel: (ids: string[]) => Promise<void>
+  /** The ids of everything this app has scheduled, of any feature, and that has not been shown yet. */
+  scheduled: () => Promise<string[]>
   /** Show a notification now. The same id as an earlier one replaces it (that is how "Logged 250 ml" takes the reminder's place). */
   present: (content: QuickContent, id: string) => Promise<void>
   dismiss: (id: string) => Promise<void>
@@ -43,8 +45,14 @@ type LogOp =
   | { kind: 'upsert'; table: string; row: Record<string, unknown>; onConflict: string }
   | { kind: 'rpc'; fn: string; args: Record<string, unknown>; fallback?: { fn: string; args: Record<string, unknown> } }
 interface Slot { id: string; atMs: number; type: string }
-/** `user`: whose reminders these are. Missing in what an earlier version kept, as in Pending. */
-interface State { user?: string | null; tz: string; goalMl: number; sig: string; slots: Slot[] }
+/**
+ * What the reminders were planned from: the settings that say when, and what each item's reminder says until `until` (the end of that day) and after it. The usual
+ * amounts differ: today's leave out what is more than the goal still needs. Kept, so that further days can be planned with no screen open.
+ */
+interface Source { settings: Record<string, unknown>; until: number; today: Record<string, QuickContent>; later: Record<string, QuickContent> }
+/** `user`: whose reminders these are. Missing in what an earlier version kept, as in Pending, and as `from`. */
+interface State { user?: string | null; tz: string; goalMl: number; slots: Slot[]; from?: Source }
+interface Planned { itemId: string; type: string; atMs: number }
 interface Pending { user?: string | null; type: string; value: number; date: string; time: string; claim?: string }
 export type ResponseResult = 'ignored' | 'duplicate' | 'skipped' | 'logged' | 'queued' | 'failed' | 'signed-out'
 
@@ -53,9 +61,19 @@ const PENDING_KEY = 'lifetrack:quick-log-pending'
 const HANDLED_KEY = 'lifetrack:quick-log-handled'
 const DEFAULT_TZ = 'Asia/Kolkata'
 const MAX_PENDING = 20 // answers kept for a later try; more than this is not a real queue
+const DUE_MS = 5_000 // planAll leaves out what comes this soon
+/** After a start of the app this many are scheduled at once, about two days of a reminder that comes every hour. The others follow, a few at a time. */
+const AT_ONCE = 30
+const FEW = 10
+const PAUSE_MS = 3_000
+const LATE_MS = 15 * 60_000 // a phone that saves battery may give a reminder some minutes late
 export const slotId = (itemId: string, atMs: number) => `ql-${itemId}-${atMs}`
+const slotOf = (p: Planned): Slot => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })
+const SLOT_ID = /^ql-([a-z0-9]+)-(\d{10,})$/
 /** The day a reminder asked about, from the slot time in its id; null for any other id. */
-const slotDate = (id: string, tz: string) => { const m = /^ql-[a-z0-9]+-(\d{10,})$/.exec(id); return m ? dateStrInTz(Number(m[1]), tz) : null }
+const slotDate = (id: string, tz: string) => { const m = SLOT_ID.exec(id); return m ? dateStrInTz(Number(m[2]), tz) : null }
+const says = (from: Source | undefined, x: Slot) => from?.[x.atMs < from.until ? 'today' : 'later'][SLOT_ID.exec(x.id)?.[1] ?? '']
+const dayEnd = (nowMs: number, tz: string) => zonedToMs(addDays(dateStrInTz(nowMs, tz), 1), '00:00', tz)
 
 const missingFunction = (e: DbError) => e.code === 'PGRST202' || e.code === '42883' || /could not find the function|does not exist/i.test(e.message)
 /** Failures worth trying again later: no network, a server that is busy, a sign-in that has to be renewed, or a lock (the app lock or a Nutrition / Health module lock) that opening the app clears. */
@@ -77,8 +95,11 @@ export function createQuickLogs(d: QuickLogDeps) {
   let chain: Promise<unknown> = Promise.resolve()
   const serial = <T,>(fn: () => Promise<T>): Promise<T> => { const run = chain.then(fn, fn); chain = run.catch(() => {}); return run }
   const handledHere = new Set<string>()
-  /** Has this run of the app scheduled anything yet? Android forgets every alarm when an app is force-stopped (some phones do that when it is swiped away). */
-  let scheduledHere = false
+  /**
+   * The reminders scheduled since the app was started. Android forgets every alarm when an app is force-stopped (some phones do that when it is swiped away) and
+   * does not say so, so after a start each one is scheduled once more.
+   */
+  const here = new Set<string>()
 
   const cancelAll = async () => {
     const s = await read<State | null>(STATE_KEY, null)
@@ -86,37 +107,98 @@ export function createQuickLogs(d: QuickLogDeps) {
     await d.storage.removeItem(STATE_KEY)
   }
 
-  /** The reminder content for one item, with the buttons it shows now. */
-  const prepare = (item: QuickItem, input: QuickInput, nowMs: number) => {
+  /** The reminder content for one item, with the buttons it shows after `totalMl` of water that day. */
+  const prepare = (item: QuickItem, input: QuickInput, nowMs: number, totalMl = input.context.waterMl) => {
     const tz = input.user?.timezone || DEFAULT_TZ
     const goalMl = Number(input.user?.water_goal_ml) || 0
-    const values: number[] = buttonValues(item, { waterLogs: input.waterLogs, today: dateStrInTz(nowMs, tz), goalMl, totalMl: input.context.waterMl })
+    const values: number[] = buttonValues(item, { waterLogs: input.waterLogs, today: dateStrInTz(nowMs, tz), goalMl, totalMl })
     const skip = item.skip !== false
     return { content: notificationContent(item, { values, goalMl }) as QuickContent, category: categoryIdFor(item.type, values, skip) as string, actions: quickActions(item.type, values, skip) as ActionDef[] }
   }
 
-  /** Makes the scheduled reminders match the list in the account, today's state and the history. Does nothing when nothing changed. */
+  const schedule = async (from: Source, slots: Slot[]) => {
+    for (const x of slots) { await d.schedule(says(from, x)!, x.atMs, x.id); here.add(x.id) }
+  }
+  let resuming = false
+  /** The reminders of the days after, which a force-stop may have taken away: a few at a time, so that opening the app stays quick. */
+  const resume = async () => {
+    if (resuming) return
+    resuming = true
+    try {
+      for (let more = true; more;) {
+        await sleep(PAUSE_MS)
+        more = await serial(async () => {
+          const s = await read<State | null>(STATE_KEY, null)
+          const rest = s?.from ? s.slots.filter((x) => !here.has(x.id) && x.atMs > now() + DUE_MS) : []
+          if (rest.length) await schedule(s!.from!, rest.slice(0, FEW))
+          return rest.length > FEW
+        })
+      }
+    } finally { resuming = false }
+  }
+
+  /** Makes the scheduled reminders match the list in the account, today's state and the history. Only what changed is scheduled again. */
   const sync = (input: QuickInput) => serial(async () => {
     const nowMs = now()
     const tz = input.user?.timezone || DEFAULT_TZ
     const goalMl = Number(input.user?.water_goal_ml) || 0
     const items = quickLogsOf(input.user) as QuickItem[]
-    const plan: { itemId: string; type: string; atMs: number }[] = planAll({ nowMs, tz, user: input.user, items, context: { goalMl, ...input.context } })
+    const plan: Planned[] = planAll({ nowMs, tz, user: input.user, items, context: { goalMl, ...input.context } })
     if (!plan.length || !(await d.canNotify())) { await cancelAll(); return 0 }
     const user = await d.userId()
-    const byId = new Map(items.map((i) => [i.id, prepare(i, input, nowMs)]))
-    const sig = JSON.stringify([plan.map((p) => [p.itemId, p.atMs]), [...byId].map(([id, p]) => [id, p.content.title, p.category]), goalMl, tz, user])
+    const today = items.map((i) => ({ id: i.id, ...prepare(i, input, nowMs) }))
+    const later = items.map((i) => ({ id: i.id, ...prepare(i, input, nowMs, 0) }))
+    const contents = (of: typeof today) => Object.fromEntries(of.map((p) => [p.id, p.content]))
+    const { timezone, water_goal_ml, notification_prefs, notification_settings } = (input.user ?? {}) as Record<string, unknown>
+    const from: Source = {
+      settings: { timezone, water_goal_ml, notification_prefs, notification_settings, habit_prefs: { quick_logs: items } },
+      until: dayEnd(nowMs, tz), today: contents(today), later: contents(later),
+    }
     const old = await read<State | null>(STATE_KEY, null)
-    if (old?.sig === sig && scheduledHere) return plan.length
-    const keep = new Set(plan.map((p) => slotId(p.itemId, p.atMs)))
-    const stale = (old?.slots ?? []).filter((x) => !keep.has(x.id)).map((x) => x.id)
+    const slots = plan.map(slotOf)
+    const wanted = new Set(slots.map((x) => x.id))
+    // One that is due this very moment is not in the plan any more, but it is wanted. What is long past is for takeMissed().
+    const stale = (old?.slots ?? []).filter((x) => !wanted.has(x.id) && x.atMs > nowMs + DUE_MS).map((x) => x.id)
     if (stale.length) await d.cancel(stale).catch(() => {})
-    const defined = new Set<string>()
-    for (const p of byId.values()) if (!defined.has(p.category)) { defined.add(p.category); await d.defineCategory(p.category, p.actions) }
-    for (const p of plan) await d.schedule(byId.get(p.itemId)!.content, p.atMs, slotId(p.itemId, p.atMs))
-    scheduledHere = true
-    await write(STATE_KEY, { user, tz, goalMl, sig, slots: plan.map((p) => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })) } satisfies State)
+    const before = new Map((old?.slots ?? []).map((x) => [x.id, JSON.stringify(says(old?.from, x))]))
+    const fresh = slots.filter((x, i) => before.get(x.id) !== JSON.stringify(says(from, x)) || (i < AT_ONCE && !here.has(x.id)))
+    if (fresh.length) {
+      const buttons = new Map([...today, ...later].map((p) => [p.category, p.actions]))
+      for (const [category, actions] of buttons) await d.defineCategory(category, actions)
+      await schedule(from, fresh)
+    }
+    await write(STATE_KEY, { user, tz, goalMl, slots, from } satisfies State)
+    if (slots.some((x) => !here.has(x.id))) resume().catch(() => {}) // not waited for
     return plan.length
+  })
+
+  /**
+   * Plans further days with no screen open, from what the last `sync` left. Whoever only answers the notifications, and never opens LifeTrack, would otherwise
+   * get the last one a week later. Today stays as it is: which of today's questions still need an answer is only known with the app open.
+   */
+  const planAhead = () => serial(async () => {
+    const state = await read<State | null>(STATE_KEY, null)
+    if (!state?.from || !(await d.canNotify())) return 0
+    const { tz, from } = state
+    const nowMs = now()
+    const until = dayEnd(nowMs, tz)
+    const there = new Set(state.slots.map((x) => x.id))
+    const plan: Planned[] = planAll({ nowMs, tz, user: from.settings })
+    const fresh = plan.map(slotOf).filter((x) => x.atMs >= until && !there.has(x.id))
+    if (!fresh.length) return 0
+    await schedule(from, fresh)
+    await write(STATE_KEY, { ...state, slots: [...state.slots.filter((x) => x.atMs > nowMs), ...fresh] } satisfies State)
+    return fresh.length
+  })
+
+  /**
+   * How many reminders never came; each is counted once. Android takes a reminder off its list when it shows it, so one that is long due and still there had no
+   * alarm any more: the phone had stopped LifeTrack, or was switched off.
+   */
+  const takeMissed = () => serial(async () => {
+    const missed = (await d.scheduled()).filter((id) => now() - Number(SLOT_ID.exec(id)?.[2]) > LATE_MS)
+    if (missed.length) await d.cancel(missed)
+    return missed.length
   })
 
   /** Writes one answer. Water goes through `log_water` (falling back to the day's total on a database without it); the rest set a column of the day's health log. */
@@ -178,7 +260,7 @@ export function createQuickLogs(d: QuickLogDeps) {
     const gone = s.slots.filter((x) => x.type === type && dateStrInTz(x.atMs, s.tz || DEFAULT_TZ) === date)
     if (!gone.length) return
     await d.cancel(gone.map((x) => x.id)).catch(() => {})
-    await write(STATE_KEY, { ...s, slots: s.slots.filter((x) => !gone.includes(x)), sig: `${s.sig}:answered` })
+    await write(STATE_KEY, { ...s, slots: s.slots.filter((x) => !gone.includes(x)) })
   }
 
   type Resp = { actionIdentifier: string; notification: { request: { identifier: string } } }
@@ -240,6 +322,8 @@ export function createQuickLogs(d: QuickLogDeps) {
 
   return {
     sync,
+    planAhead,
+    takeMissed,
     handleResponse,
     flushPending,
     /** Remove every scheduled reminder (sign-out, or everything was switched off). */

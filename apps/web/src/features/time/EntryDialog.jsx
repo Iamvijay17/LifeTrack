@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Field, Input, Select, Textarea } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
 import { useDialogForm } from '@/hooks/useDialogForm'
-import { clockInTz } from '@/lib/dates'
+import { timeStrInTz } from '@/lib/dates'
 import { requiredDay } from '@/lib/validation'
 import { saveTimeEntry } from '@/services/timeAuditApi'
 import { AppError } from '@/services/errors'
@@ -46,8 +46,8 @@ export function EntryDialog({ open, onOpenChange, entry, range, date, options, t
     return dayEnd
       ? {
           date: localParts({ start_at: new Date(end - 60 * 60_000).toISOString() }, tz).date,
-          startTime: clockInTz(end - 60 * 60_000, tz),
-          endTime: clockInTz(end, tz),
+          startTime: timeStrInTz(end - 60 * 60_000, tz),
+          endTime: timeStrInTz(end, tz),
           category: 'work',
           note: '',
         }

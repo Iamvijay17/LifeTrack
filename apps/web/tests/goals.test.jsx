@@ -277,7 +277,7 @@ describe('GoalCard', () => {
     card(row(G({ status: 'completed', due_date: '2026-10-30' }), [], { percent: 100, source: 'completed' }))
     expect(screen.queryByText('Overdue')).toBeNull()
     expect(screen.queryByText(/overdue|left/)).toBeNull()
-    expect(screen.getByText('completed')).toBeInTheDocument()
+    expect(screen.getByText('Completed')).toBeInTheDocument()
   })
   it('offers only the status changes that make sense for the current status', async () => {
     const user = userEvent.setup()
@@ -327,9 +327,9 @@ describe('GoalStats', () => {
         summary={{ active: 0, overdue: 0, completed: 0, completedShare: null, avgProgress: null, milestonesDone: 0, milestonesTotal: 0 }}
       />,
     )
-    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.getAllByText('—')).toHaveLength(2) // average progress, and the milestones nobody has set
+    expect(screen.getByText('none set')).toBeInTheDocument()
     expect(screen.queryByText(/of closed goals/)).toBeNull()
-    expect(screen.getByText('0/0')).toBeInTheDocument()
   })
   it('shows the completion share of closed goals', () => {
     render(

@@ -5,6 +5,7 @@ const mockTasks = new Map<string, (body: unknown) => Promise<void>>()
 const mockHeard: ((r: unknown) => void)[] = []
 const mockRegister = jest.fn(async (_: string) => null)
 const mockAnswer = jest.fn(async (_: unknown, logged: () => Promise<unknown>) => { await logged(); return 'logged' })
+const mockAhead = jest.fn(async () => 0)
 const mockWidget = jest.fn(async (_: unknown) => {})
 const mockRefetch = jest.fn(async (_: string) => [])
 jest.mock('expo-router/entry', () => ({}))
@@ -12,7 +13,7 @@ jest.mock('../app/_layout', () => { throw new Error('a background start does not
 jest.mock('../src/features/widget/register', () => ({}))
 jest.mock('../src/features/widget', () => ({ widget: { refresh: (o: unknown) => mockWidget(o) } }))
 jest.mock('../src/data/client', () => ({ store: { refetch: (t: string) => mockRefetch(t) } }))
-jest.mock('../src/features/quicklog/index', () => ({ quickLogs: { handleResponse: (r: unknown, l: () => Promise<unknown>) => mockAnswer(r, l) } }))
+jest.mock('../src/features/quicklog/index', () => ({ quickLogs: { handleResponse: (r: unknown, l: () => Promise<unknown>) => mockAnswer(r, l), planAhead: () => mockAhead() } }))
 jest.mock('expo-task-manager', () => ({ defineTask: (n: string, f: (body: unknown) => Promise<void>) => { mockTasks.set(n, f) } }))
 jest.mock('expo-notifications', () => ({
   registerTaskAsync: (n: string) => mockRegister(n),
@@ -24,7 +25,7 @@ const tap = { actionIdentifier: 'ql:water:250', notification: { request: { ident
 const phone = Platform.OS
 const state = AppState.currentState
 beforeAll(() => { Platform.OS = 'android'; require('../index') })
-beforeEach(() => { mockAnswer.mockClear() })
+beforeEach(() => { mockAnswer.mockClear(); mockAhead.mockClear() })
 afterAll(() => { Platform.OS = phone; AppState.currentState = state })
 
 it('the entry file alone defines and registers the task, and a tap is logged and shown on the widget', async () => {
@@ -32,6 +33,7 @@ it('the entry file alone defines and registers the task, and a tap is logged and
   await mockTasks.get(TASK)!({ data: tap, error: null })
   expect(mockAnswer).toHaveBeenCalledWith(tap, expect.any(Function))
   expect(mockWidget).toHaveBeenCalledWith({ force: true })
+  expect(mockAhead).toHaveBeenCalledTimes(1) // and the reminders of the days after are planned
 })
 
 it('other notifications do not count as an answer', async () => {

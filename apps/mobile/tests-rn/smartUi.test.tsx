@@ -1,5 +1,5 @@
 import { AppState } from 'react-native'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -10,7 +10,7 @@ import { SmartUiHost } from '../src/features/smart/SmartUiHost'
 import { SetupChecklist } from '../src/features/smart/SetupChecklist'
 import { BannerPreferencesCard } from '../src/features/smart/BannerPreferencesCard'
 import { SmartToastHost, resetSmartToasts, showSmartToast } from '../src/features/smart/SmartToast'
-import { bannerStore, clearLocalBanners, openSmartModal, publishFeed, startBannerStore, stopBannerStore, closeSmartModal, bannerActions, ACCOUNT_WAIT_MS } from '../src/features/smart/state'
+import { bannerStore, clearLocalBanners, openSmartModal, publishFeed, pushLocalBanner, useLocalBanners, startBannerStore, stopBannerStore, closeSmartModal, bannerActions, ACCOUNT_WAIT_MS } from '../src/features/smart/state'
 import { normalizeBanner } from '@lifetrack/core/banners'
 import { addDays, todayStr } from '@lifetrack/utils'
 import type { Banner } from '../src/features/smart/types'
@@ -157,6 +157,11 @@ describe('BannerSlot', () => {
     await settle()
     await choose(b({ kind: 'maintenance', severity: 'critical', source: 'announcement', title: 'Back in ten minutes' }))
     expect(screen.getByText('Back in ten minutes')).toBeTruthy()
+  })
+  it('a message of the app itself is the answer to something just done, unless it says that it can wait', async () => {
+    const { result } = await renderHook(() => useLocalBanners())
+    await act(async () => { pushLocalBanner({ key: 'done', kind: 'success', title: 'Saved' }); pushLocalBanner({ key: 'missed', kind: 'reminder', title: 'Missed', source: 'signal' }) })
+    expect(result.current.map((m) => [m.key, m.source])).toEqual([['done', 'local'], ['missed', 'signal']])
   })
   it('is empty until the engine has chosen something, then shows it; dismissing records it', async () => {
     await render(wrap(<BannerSlot />))

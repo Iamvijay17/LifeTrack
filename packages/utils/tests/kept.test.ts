@@ -1,6 +1,6 @@
 // Days, offsets, formatters and comparers are worked out once and kept. These hold that nothing an answer says depends on that.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, clockInTz, compareNames, compareText, dateStrInTz, diffDays, fmtMl, formatNumber, groupBy, isValidDay, startOfWeek, weekday, zonedToMs } from '../src'
+import { addDays, timeStrInTz, compareNames, compareText, dateStrInTz, diffDays, fmtMl, formatNumber, groupBy, isValidDay, startOfWeek, weekday, zonedToMs } from '../src'
 
 let seed = 7
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -64,12 +64,12 @@ describe('day arithmetic', () => {
   })
 })
 
-describe('clockInTz', () => {
+describe('timeStrInTz', () => {
   it('reads a clock in the person’s own time zone, and midnight as 00:00', () => {
     const ms = Date.parse('2026-12-16T04:00:00Z')
-    expect(clockInTz(ms, 'Asia/Kolkata')).toBe('09:30')
-    expect(clockInTz('2026-12-16T04:00:00Z', 'UTC')).toBe('04:00')
-    expect(clockInTz(Date.parse('2026-12-15T18:30:00Z'), 'Asia/Kolkata')).toBe('00:00')
+    expect(timeStrInTz(ms, 'Asia/Kolkata')).toBe('09:30')
+    expect(timeStrInTz('2026-12-16T04:00:00Z', 'UTC')).toBe('04:00')
+    expect(timeStrInTz(Date.parse('2026-12-15T18:30:00Z'), 'Asia/Kolkata')).toBe('00:00')
   })
 })
 

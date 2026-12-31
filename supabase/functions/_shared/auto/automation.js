@@ -8,7 +8,7 @@
 //   edge  = { id, from, to }
 // A run walks the graph from the trigger. A condition that is not met stops that branch. Every action that is advertised here is implemented by
 // the engine; anything that is not is simply not in the catalogue.
-import { fmtDay, fmtMl, fmtTimeOfDay } from '@lifetrack/utils'
+import { asLabel, fmtDay, fmtMl, fmtTimeOfDay } from '@lifetrack/utils'
 
 export const LIMITS = {
   maxNodes: 30,
@@ -26,7 +26,7 @@ export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday',
 export const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const PRIORITIES = ['low', 'medium', 'high', 'urgent']
 const TASK_CATEGORIES = ['Learning', 'Job Search', 'Gym', 'Health', 'Personal', 'Finance', 'Routine', 'Custom']
-const opt = (list) => list.map((v) => ({ value: v, label: typeof v === 'string' ? v[0].toUpperCase() + v.slice(1) : v }))
+const opt = (list) => list.map((v) => ({ value: v, label: typeof v === 'string' ? asLabel(v) : v }))
 
 /** The summaries the "Write a summary report" action can produce (built by automationReports.js). `scope` is the calendar period it covers. */
 export const REPORTS = [

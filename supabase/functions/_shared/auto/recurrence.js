@@ -9,6 +9,7 @@ export const RECURRENCES = [
   { value: 'monthly', label: 'Every month' },
   { value: 'yearly', label: 'Every year' },
 ]
+export const recurrenceLabel = (value) => RECURRENCES.find((r) => r.value === value)?.label ?? 'Repeats'
 
 /**
  * The day of the month a monthly / yearly occurrence aims for: its own day, unless a shorter month cut it short (31st → 28 Feb), in which case the

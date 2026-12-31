@@ -12,6 +12,7 @@ if (process.env.EAS_BUILD_PROFILE === 'production') {
   for (const name of ['EAS_PROJECT_ID', 'EXPO_PUBLIC_SUPABASE_URL', 'EXPO_PUBLIC_SUPABASE_ANON_KEY', 'EXPO_PUBLIC_WEB_URL']) {
     if (!process.env[name]) throw new Error(`${name} is not set for the production build (see docs/NATIVE.md).`)
   }
+  if (process.env.PHONE_TEST_BUILD) throw new Error('PHONE_TEST_BUILD is for the checks on an emulator, never for a production build.')
   const key = `${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`
   if (/service[_-]?role|sb_secret_/i.test(key) || jwtRole(key) === 'service_role') throw new Error('A secret key was supplied as the public Supabase key.')
 }
@@ -29,7 +30,7 @@ const config: ExpoConfig = {
   name: 'LifeTrack',
   slug: 'lifetrack',
   scheme: 'lifetrack',
-  version: '2.9.76',
+  version: '2.9.77',
   // Native-compatibility fingerprint. Over-the-air JS updates are NOT enabled (no expo-updates yet): every change ships through a store build.
   runtimeVersion: { policy: 'appVersion' },
   orientation: 'portrait',
@@ -47,7 +48,9 @@ const config: ExpoConfig = {
     // The in-app update (More > App updates) hands the downloaded APK to Android's installer, which needs this permission.
     // The health permissions are read-only and asked for one by one, only when the person connects Health Connect (Sleep & Health > Health Connect).
     // The page Android shows for "why does this app want this" is in modules/health-rationale.
-    permissions: ['REQUEST_INSTALL_PACKAGES', 'android.permission.health.READ_STEPS', 'android.permission.health.READ_SLEEP', 'android.permission.health.READ_WEIGHT'],
+    // Exact alarms: without them Android 12 and later give a reminder up to three quarters of its waiting time late (an hour at most). A calendar and reminder app
+    // may have USE_EXACT_ALARM without asking (Android 13 and later); Android 12 knows only the other one, and allows it from the start.
+    permissions: ['USE_EXACT_ALARM', 'SCHEDULE_EXACT_ALARM', 'REQUEST_INSTALL_PACKAGES', 'android.permission.health.READ_STEPS', 'android.permission.health.READ_SLEEP', 'android.permission.health.READ_WEIGHT'],
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', monochromeImage: './assets/adaptive-icon-monochrome.png', backgroundColor: DARK },
     // FCM credentials for Android push. Supplied as an EAS *file* secret (GOOGLE_SERVICES_JSON); never committed.
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),
@@ -59,7 +62,8 @@ const config: ExpoConfig = {
     ['expo-local-authentication', { faceIDPermission: 'LifeTrack uses Face ID to unlock the app, so you do not have to type your PIN.' }],
     'expo-dev-client',
     // Health Connect's client library needs Android 8 (API 26); Expo's own minimum is 24.
-    ['expo-build-properties', { android: { minSdkVersion: 26 } }],
+    // PHONE_TEST_BUILD is only set for the checks on an emulator (e2e/), whose server is a local Supabase without https. A release never has it.
+    ['expo-build-properties', { android: { minSdkVersion: 26, ...(process.env.PHONE_TEST_BUILD ? { usesCleartextTraffic: true } : {}) } }],
     ['expo-splash-screen', { image: './assets/splash-icon.png', imageWidth: 180, resizeMode: 'contain', backgroundColor: '#FAFAFA', dark: { image: './assets/splash-icon.png', backgroundColor: DARK } }],
     ['expo-notifications', { icon: './assets/notification-icon.png', color: BRAND, defaultChannel: 'reminders' }],
     // The home screen widget (src/features/widget, docs/ANDROID_WIDGET.md). `name` is also the Java class and the name the code draws to: renaming it removes the
