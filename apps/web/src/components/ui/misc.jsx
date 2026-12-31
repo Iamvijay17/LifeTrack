@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { cva } from 'class-variance-authority'
 import { LayoutGroup, ease, m, spring } from '@/components/motion/primitives'
 import { cn } from '@/lib/utils'
@@ -7,7 +7,7 @@ const badge = cva('inline-flex items-center gap-1 rounded-sm px-2 py-0.5 text-xs
   variants: {
     tone: {
       neutral: 'bg-muted text-muted-foreground',
-      primary: 'bg-mod/15 text-mod-text',
+      primary: 'bg-mod/10 text-mod-text dark:bg-mod/15',
       success: 'bg-success/15 text-success',
       warning: 'bg-warning/15 text-warning',
       danger: 'bg-danger/15 text-danger',
@@ -60,14 +60,24 @@ export function Segmented({ value, onChange, options, className, 'aria-label': a
     onChange(options[next].value)
     e.currentTarget.querySelectorAll('[role=tab]')[next]?.focus()
   }
+  // Where the tabs do not fit side by side, the chosen one is brought into view: inside the row only, the page itself stays where it is.
+  const row = useRef(null)
+  useEffect(() => {
+    const el = row.current
+    const tab = el?.querySelector('[aria-selected=true]')
+    if (!tab || el.scrollWidth <= el.clientWidth) return
+    if (tab.offsetLeft < el.scrollLeft || tab.offsetLeft + tab.offsetWidth > el.scrollLeft + el.clientWidth)
+      el.scrollLeft = tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2
+  }, [value])
   return (
     <LayoutGroup id={group}>
       <div
+        ref={row}
         role="tablist"
         aria-label={ariaLabel}
         onKeyDown={onKeyDown}
         className={cn(
-          'scrollbar-none inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-surface-2/70 p-0.5',
+          'scrollbar-none relative inline-flex max-w-full overflow-x-auto rounded-lg border border-border bg-surface-2/70 p-0.5',
           className,
         )}
       >

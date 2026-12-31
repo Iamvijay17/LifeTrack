@@ -3,6 +3,7 @@
 // work (public.global_search) and the page only draws what comes back, using `resultFromRow`, `highlightParts` and `buildSuggestions`.
 // The module keys are the app's navigation modules (lib/nav.js); `tables` is what the database refuses to a locked session (moduleLocks.js).
 
+import { fmtDay } from '@lifetrack/utils'
 import { tableClosed } from './moduleLocks'
 
 export const SORTS = ['relevance', 'newest', 'oldest']
@@ -375,6 +376,9 @@ export function searchRows(tables, params, { closed = [] } = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------- the database function's rows
+
+/** A result's title as the person reads it. A journal entry is named after its day as it is stored, because that is what a search is matched with. */
+export const shownTitle = (r) => (r.kind === 'journal' && r.day ? `Journal — ${fmtDay(r.day, 'd MMM yyyy')}` : r.title)
 
 /** The database function's JSON for one record, in the same shape `searchRows` gives. */
 export function resultFromRow(r) {

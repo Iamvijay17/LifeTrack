@@ -33,7 +33,7 @@ export function PeriodNav({ period, resolved, onChange }) {
           This month
         </Button>
       )}
-      <div className="ml-auto flex min-w-28 flex-wrap items-center gap-2 max-sm:flex-1">
+      <div className="ml-auto flex min-w-36 flex-wrap items-center gap-2 max-sm:flex-1">
         {period.preset === 'custom' && (
           <>
             <Input type="date" aria-label="From date" className="w-40" value={resolved.from} onChange={setDay('from')} />

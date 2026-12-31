@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { AlertTriangle, CloudOff, RefreshCw, Check, Lock, LogIn } from 'lucide-react'
 import { toast } from 'sonner'
 import { moduleLabel, tableClosed } from '@lifetrack/core/moduleLocks'
-import { describeEntry, fieldLabel, showValue, timeAgo } from '@lifetrack/core/offlineDescribe'
+import { describeEntry, fieldLabel, showValue } from '@lifetrack/core/offlineDescribe'
 import { Button } from '@/components/ui/button'
+import { relativeTime } from '@/lib/format'
 import { Dialog } from '@/components/ui/dialog'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
 import { peek } from '@/hooks/store'
@@ -114,7 +115,7 @@ function Entry({ entry }) {
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{d.title}</p>
           <p className="text-xs text-muted-foreground">
-            {d.what} · {timeAgo(entry.createdAt)}
+            {d.what} · {relativeTime(entry.createdAt)}
           </p>
         </div>
         <span className={cn('shrink-0 text-xs font-medium', tone)}>{label}</span>
@@ -191,7 +192,7 @@ export function SyncCenter() {
       open={open}
       onOpenChange={openSyncCenter}
       title="Sync"
-      description={s.lastSyncAt ? `Last synced ${timeAgo(s.lastSyncAt)}.` : 'Changes made offline are kept here until they are saved.'}
+      description={s.lastSyncAt ? `Last synced ${relativeTime(s.lastSyncAt)}.` : 'Changes made offline are kept here until they are saved.'}
       footer={
         <Button onClick={run} loading={busy} disabled={!s.online || !s.enabled} variant="outline">
           <RefreshCw className="h-4 w-4" /> Sync now

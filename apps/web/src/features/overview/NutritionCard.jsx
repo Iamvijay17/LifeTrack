@@ -44,9 +44,9 @@ export function NutritionCard({ status, className }) {
               ['Carbs', totals.carbs_g],
               ['Fat', totals.fat_g],
             ].map(([label, value]) => (
-              <div key={label} className="rounded-md bg-surface-2/60 p-2.5">
+              <div key={label} className="rounded-md bg-surface-2/60 px-2 py-2.5">
                 <dt className="text-muted-foreground">{label}</dt>
-                <dd className="mt-0.5 font-semibold tabular-nums">{fmtGrams(value)}</dd>
+                <dd className="mt-0.5 whitespace-nowrap font-semibold tabular-nums">{fmtGrams(value)}</dd>
               </div>
             ))}
           </dl>

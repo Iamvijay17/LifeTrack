@@ -82,7 +82,7 @@ function RepeatFields({ form, kind, start }) {
                     onClick={() => toggleDay(d)}
                     className={cn(
                       'lt-press h-9 min-w-11 rounded-full border px-3 text-xs font-medium transition-colors',
-                      v.r_weekdays.includes(d) ? 'border-mod bg-mod text-white' : 'border-border hover:bg-muted',
+                      v.r_weekdays.includes(d) ? 'border-primary-solid bg-primary-solid text-white' : 'border-border hover:bg-muted',
                     )}
                   >
                     {label}

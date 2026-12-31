@@ -113,7 +113,7 @@ export function TimeGrid({
               <span
                 className={cn(
                   'grid h-7 min-w-7 place-items-center rounded-full px-1 text-sm font-semibold tabular-nums transition-colors',
-                  isToday ? 'bg-mod text-white' : 'group-hover:bg-muted',
+                  isToday ? 'bg-primary-solid text-white' : 'group-hover:bg-muted',
                 )}
               >
                 {Number(date.slice(8))}

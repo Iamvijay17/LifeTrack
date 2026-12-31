@@ -43,7 +43,8 @@ export function PrioritiesCard({ priorities, hasTasksToday, openTasks, doneTasks
                   className="flex items-center gap-1 rounded-lg border border-border bg-surface-2/50 pr-3"
                 >
                   <CheckButton done={false} onToggle={() => onComplete(t)} label={`Complete ${t.title}`} />
-                  <span className="line-clamp-2 min-w-0 flex-1 break-words py-2 text-sm">{t.title}</span>
+                  {/* The space above and below is a margin: inside the clamped text, a third line would show through its padding. */}
+                  <span className="my-2 line-clamp-2 min-w-0 flex-1 break-words text-sm">{t.title}</span>
                   <span aria-hidden className="shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">
                     {i + 1}
                   </span>

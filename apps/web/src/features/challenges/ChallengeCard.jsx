@@ -58,7 +58,7 @@ export function ChallengeCard({ card, today, onOpen, onCheckIn, onQuickCheckIn, 
               {rhythmText(c)} · {fmtDay(c.start_date, 'd MMM')} to {fmtDay(c.end_date, 'd MMM')}
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <PaceBadge pace={paused ? 'upcoming' : p.pace} />
+              {!paused && <PaceBadge pace={p.pace} />}
               {paused && <span className="text-xs text-muted-foreground">Paused days are not counted</span>}
               {!paused && p.streak > 1 && (
                 <Badge tone="warning">

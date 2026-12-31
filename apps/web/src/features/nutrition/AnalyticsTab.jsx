@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Progress, Segmented } from '@/components/ui/misc'
 import { MonthNav } from '@/features/finance/MonthNav'
 import { analyze, fmtKcal, fmtMl, healthLogsWithDrinks, viewRange, weeklyTrend } from '@/domain/nutrition'
-import { eachDay, fmtDay, monthStart } from '@/lib/dates'
+import { eachDay, fmtDay, formatNumber, monthStart } from '@/lib/dates'
 
 export const MACRO_COLOR = { protein_g: '#84CC16', carbs_g: '#F59E0B', fat_g: '#F43F5E' }
 const MACRO_NAME = { protein_g: 'Protein', carbs_g: 'Carbs', fat_g: 'Fat' }
@@ -138,7 +138,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
               {grid()}
               {xAxis({ dataKey: 'label' })}
               {yAxis({ width: 44 })}
-              {tooltip({ formatter: (v) => [`${v} kcal`, view === 'weekly' ? 'Daily average' : 'Calories'] })}
+              {tooltip({ formatter: (v) => [`${formatNumber(v)} kcal`, view === 'weekly' ? 'Daily average' : 'Calories'] })}
               {goal > 0 && <ReferenceLine y={goal} stroke={C.success} strokeDasharray="4 4" />}
               <Bar dataKey="kcal" fill={G.mod} radius={[6, 6, 2, 2]} />
             </BarChart>
@@ -186,7 +186,7 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
                       <Cell key={m.key} fill={MACRO_COLOR[m.key]} aria-label={MACRO_NAME[m.key]} />
                     ))}
                   </Pie>
-                  {tooltip({ formatter: (v, name) => [`${Math.round(v)} kcal`, name] })}
+                  {tooltip({ formatter: (v, name) => [`${formatNumber(Math.round(v))} kcal`, name] })}
                 </PieChart>
               </Chart>
             </div>
@@ -308,10 +308,14 @@ export function AnalyticsTab({ n, today, weekStartsOn, onOpenDay, waterGoal }) {
               <ul className="divide-y divide-border/60">
                 {a.top.map((f) => (
                   <li key={f.name} className="flex items-center gap-3 py-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate font-medium">{f.name}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">last {fmtDay(f.last, 'd MMM')}</span>
-                    <span className="w-14 shrink-0 text-right tabular-nums">{f.count}×</span>
-                    <span className="w-20 shrink-0 text-right tabular-nums text-muted-foreground">{Math.round(f.kcal)} kcal</span>
+                    <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+                      <span className="block min-w-0 flex-1 truncate font-medium">{f.name}</span>
+                      <span className="block shrink-0 text-xs text-muted-foreground">last {fmtDay(f.last, 'd MMM')}</span>
+                    </span>
+                    <span className="w-8 shrink-0 text-right tabular-nums sm:w-14">{f.count}×</span>
+                    <span className="w-20 shrink-0 text-right tabular-nums text-muted-foreground">
+                      {formatNumber(Math.round(f.kcal))} kcal
+                    </span>
                   </li>
                 ))}
               </ul>

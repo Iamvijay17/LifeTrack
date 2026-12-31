@@ -214,7 +214,7 @@ export default function CompanionPage() {
         <Logo showText={false} />
         <p className="sr-only">LifeTrack Companion</p>
       </div>
-      <p className="min-w-0 flex-1 truncate text-sm font-medium">{fmtDay(today, 'EEEE d MMM')}</p>
+      <p className="min-w-0 flex-1 truncate text-sm font-medium">{fmtDay(today, 'EEE, d MMM')}</p>
       <div className="flex items-center">
         <Button variant="ghost" size="icon-sm" aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'} onClick={cycleTheme}>
           {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}

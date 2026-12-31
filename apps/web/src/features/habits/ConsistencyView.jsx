@@ -22,8 +22,8 @@ import { cn } from '@/lib/utils'
 
 /** How each kind of day looks, and what it is called in the legend. Colour is never the only signal: the cell's label and the legend say it too. */
 const KINDS = {
-  done: { label: 'Done', cell: 'bg-mod text-white' },
-  recovered: { label: 'Made up', cell: 'bg-mod/55 text-white ring-1 ring-inset ring-mod' },
+  done: { label: 'Done', cell: 'bg-rose-600 text-white' },
+  recovered: { label: 'Made up', cell: 'bg-mod/55 text-foreground ring-1 ring-inset ring-mod' },
   skipped: { label: 'Skipped', cell: 'bg-muted text-muted-foreground' },
   rest: { label: 'Skipped', cell: 'bg-muted text-muted-foreground' },
   'planned-rest': { label: 'Planned rest', cell: 'bg-surface-2 text-muted-foreground ring-1 ring-inset ring-border' },
@@ -33,8 +33,8 @@ const KINDS = {
   },
   missed: { label: 'Missed', cell: 'text-muted-foreground ring-1 ring-inset ring-warning/45' },
   pending: { label: 'Today', cell: 'ring-1 ring-inset ring-foreground/60' },
-  upcoming: { label: 'Upcoming', cell: 'text-muted-foreground/50' },
-  off: { label: 'Not scheduled', cell: 'text-muted-foreground/50' },
+  upcoming: { label: 'Upcoming', cell: 'text-muted-foreground/70' },
+  off: { label: 'Not scheduled', cell: 'text-muted-foreground/70' },
   before: { label: 'Before start', cell: 'text-muted-foreground/30' },
 }
 const LEGEND = ['done', 'recovered', 'skipped', 'planned-rest', 'paused', 'missed']
@@ -62,9 +62,9 @@ function RecoveryPanel({ stats, today }) {
   if (!items.length) return null
   return (
     <Card className="border-warning/30">
-      <CardHeader>
+      <CardHeader className="flex-wrap gap-y-1">
         <CardTitle className="flex items-center gap-2">
-          <HeartHandshake className="h-4 w-4 text-warning" aria-hidden />
+          <HeartHandshake className="h-4 w-4 shrink-0 text-warning" aria-hidden />
           Pick up where you left off
         </CardTitle>
         <span className="text-xs text-muted-foreground">Last {RECOVERY_WINDOW_DAYS} days. Nothing changes unless you choose.</span>
@@ -243,7 +243,9 @@ export function ConsistencyView({ stats, habits, logs, today, weekStartsOn }) {
                   {row.unit}
                 </b>
               </span>
-              <span className="text-muted-foreground">30 days {pctText(row.rate30)}</span>
+              <span>
+                30 days <b className="tabular-nums">{pctText(row.rate30)}</b>
+              </span>
             </div>
             <button
               type="button"
