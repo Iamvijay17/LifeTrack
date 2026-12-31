@@ -10,6 +10,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.
+- **Quick-log reminders go on when you do not open LifeTrack.** They were planned for today and tomorrow only: whoever just answered the notifications got no more after two
+  days, and one for Sundays came only if the app had been open on Saturday or Sunday. Now a week is planned, and each answer plans on from there. With "usual amounts", the
+  buttons of tomorrow no longer leave out what was too much for the rest of today. Once a reminder is on, a button leads to the phone's own settings for LifeTrack.
 - The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
 - **A tap on the tab that is open brings the page back to the top.**
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).
@@ -55,7 +58,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 
 ### Changed (web and phone: quick also after years of logging)
 - LifeTrack reads your whole history each time you tick something, and that took longer with every month. With two years of data, everything on the phone's Home is now worked
-  out in a fifth of the time, the Today list and a year's report in less than a tenth. The numbers are the same.
+  out in a fifth of the time, the Today list, a year's report and a month of the Calendar in a tenth or less. The numbers are the same.
 
 ### Changed (web: PDF reports)
 - A PDF report is ready in about half the time for a month, and in a third of the time for a year. The pages are the same.

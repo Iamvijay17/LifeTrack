@@ -70,7 +70,7 @@ export function QuickLogCard() {
       </View>
       {android ? <Txt variant="small" muted>If reminders come late or not at all, your phone may be stopping LifeTrack in the background (OPPO, Xiaomi, Vivo and OnePlus do this). In the phone settings, allow LifeTrack to run in the background and to auto-start.</Txt> : null}
       {message ? <Txt variant="small">{message}</Txt> : null}
-      {blocked ? <Button title="Open phone settings" onPress={() => Linking.openSettings().catch(() => {})} /> : null}
+      {blocked || (android && items.some((i) => i.on)) ? <Button title="Open phone settings" variant={blocked ? 'primary' : 'ghost'} onPress={() => Linking.openSettings().catch(() => {})} /> : null}
       {editing ? (
         <Editor
           key={editing.item.id}

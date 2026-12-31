@@ -46,18 +46,20 @@ same list: it is saved with your account in `user_settings.habit_prefs.quick_log
 
 ## How it works on the phone
 
-`@lifetrack/core/quickLog` (pure, shared with the website) plans the moments (`planAll`) for today and tomorrow, at most 100 in all. The service
+`@lifetrack/core/quickLog` (pure, shared with the website) plans the moments (`planAll`) for a week, at most 100 in all. The service
 (`quickLogService.ts`, all device parts injected) schedules one local notification per moment (`ql-<item>-<time>`), keeps its plan in AsyncStorage, and
-re-plans only when something changed. Reminders are removed on sign-out and when everything is switched off. If a tap cannot be saved (no network, or the app lock /
+schedules again only what changed. Each tap on a button also plans the days after it (`planAhead`), with the app closed: whoever only answers the notifications gets them
+for as long as they do. Without a tap and without opening LifeTrack they end after that week. Reminders are removed on sign-out and when everything is switched off. If a tap cannot be saved (no network, or the app lock /
 a module lock refuses it) the answer is kept and added the next time the app is open and unlocked. A drink is looked for first: when only the server's answer got lost,
 it is there already.
 
 ## What was not tested (no phone here)
 
-Logic and screens are covered by unit and component tests. On an emulator (Android 12, release build, 30 December 2026) a tap with the app closed starts the task and it
-finishes; that build had no account, so it ended at "Sign in to log this", not at a saved drink. **Not run on a real device:** the button layout, the channel
-sound, and delivery on an **OPPO A9 2020**. OPPO (ColorOS) and similar stop apps in the background and can delay or drop alarms: in the phone's settings allow LifeTrack
-to run in the background and auto-start. The app plans its reminders with exact alarms. Use **Send a test reminder** (edit a reminder) to check.
+Logic and screens are covered by unit and component tests. GitHub also answers a reminder on Android 11 and 14 with the app closed, every night: it comes within half a
+minute, the drink is in the database once, and after "Force stop" the reminders are back as soon as the app was open ([`apps/mobile/e2e`](../apps/mobile/e2e/README.md)).
+**Not run on a real device:** the button layout, the channel sound, and delivery on an **OPPO A9 2020**. OPPO (ColorOS) and similar stop apps in the background and can
+delay or drop alarms: in the phone's settings allow LifeTrack to run in the background and auto-start. The app plans its reminders with exact alarms. Use **Send a test
+reminder** (edit a reminder) to check.
 
 ## Limits
 
