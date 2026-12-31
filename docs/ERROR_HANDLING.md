@@ -71,7 +71,8 @@ Returns `401` (no/incorrect secret or unset secret), `200` with counters, or `50
 
 ## 5. Backups and imports
 
-`importBackup` wraps failures as `Import stopped at "<table>": <reason> Nothing was deleted; you can import the same file again to continue.` Restore is idempotent (upsert by id).
+`importBackup` stops only for a lost connection (after three more tries), an ended session or a lock, and then says how many records are in and that the same file continues. A record the
+database refuses does not stop it: the others go in, and the refused ones come back as `[{ table, name, reason }]`, which the dialog lists. Running it again only does what is left.
 
 ## 6. Logging and monitoring
 

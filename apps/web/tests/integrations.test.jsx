@@ -23,7 +23,7 @@ vi.mock('@/hooks/store', async (orig) => ({
   useTable: (t) => ({ rows: rows[t] ?? [], loading: false }),
   refetch: vi.fn(),
 }))
-vi.mock('@/services/backup', () => ({ buildExport: async () => ({ app: 'lifetrack', version: 1, tables: {} }) }))
+vi.mock('@/services/backup', () => ({ makeBackup: async () => ({ text: '{"app":"lifetrack"}', waiting: 0, records: 0 }) }))
 
 const { default: IntegrationsPage } = await import('@/features/integrations/IntegrationsPage')
 const { ConfirmProvider } = await import('@/components/shared/Confirm')

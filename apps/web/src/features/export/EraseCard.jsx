@@ -6,7 +6,9 @@ import { TypedConfirmDialog } from '@/components/shared/TypedConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/useAction'
 import * as store from '@/hooks/store'
+import { assertUnlocked } from '@/services/backup'
 import { db } from '@/services/db'
+import * as sync from '@/sync'
 import { TABLES } from '@lifetrack/constants/schema'
 
 /** Deletes every record (children before parents) but keeps the account and settings. */
@@ -14,10 +16,13 @@ export function EraseCard() {
   const [open, setOpen] = useState(false)
   const [erase, erasing] = useAction(
     async () => {
+      await sync.syncNow() // a change that still waits here would come back later
+      await assertUnlocked()
       for (const table of [...TABLES].reverse()) {
         const ids = (await db.list(table)).map((r) => r.id)
         if (ids.length) await store.removeMany(table, ids)
       }
+      await assertUnlocked() // a table that was locked meanwhile looked empty
       await store.refetchLoaded()
       setOpen(false)
     },

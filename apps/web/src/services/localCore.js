@@ -79,6 +79,10 @@ export const createLocalAdapter = ({ read, write, notify, listen, wipe }) => ({
     return rows.sort((a, b) => (a.created_at + a.id).localeCompare(b.created_at + b.id))
   },
 
+  async count(table) {
+    return (read()[table] ?? []).length
+  },
+
   /** Same request and answer shape as the database adapter (offset or cursor, sort, filters, search, count), computed over the local rows. */
   async listPage(table, params) {
     return pageOfRows(normalizePageRequest(table, params), clone(read()[table] ?? []))

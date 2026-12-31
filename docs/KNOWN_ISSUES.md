@@ -24,7 +24,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B6 | Habits | Changing a habit's schedule re-judges past days against the new schedule | Low | documented limitation |
 | B7 | Focus / study | A running timer's length uses the device clock at stop (can only be corrected downward); focus timer state is per device | Low | documented |
 | B8 | Recurring transactions | Posted only by an open app, never by the server; nothing posts while no device is open (back-dated when one opens) | Low | by design |
-| B9 | Backup | Restore only merges: items deleted since the backup return; no mobile export; `profiles` and `device_push_tokens` not exported | Medium | by design / gap |
+| B9 | Backup | Restore only merges: items deleted since the backup return; no mobile export; sign-in, keys and logs are not exported (`NOT_IN_BACKUP`) | Medium | by design / gap |
 | B10 | Favourite foods | One JSON list: simultaneous toggles on two devices keep the later write | Low | documented |
 | B11 | Mobile exercise database | Depends on the web deployment (`EXPO_PUBLIC_WEB_URL`) being up and serving `/exercises/` | Medium | by design |
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |

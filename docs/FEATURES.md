@@ -208,7 +208,7 @@ water goal, steps goal, sleep goal), Daily-score weights, Focus break lengths, N
 
 ## 18. Data Export / Backup / Erase ✅ (web only)
 
-JSON backup of 30 tables and merge-restore, per-table CSV (28 tables, formula-injection safe, BOM for Excel), "Erase all data" (typed `ERASE`) that keeps account and settings.
+JSON backup of every table with a person's records (45) and merge-restore, per-table CSV (28 tables, formula-injection safe, BOM for Excel), "Erase all data" (typed `ERASE`) that keeps account and settings.
 See [BACKUP_RECOVERY.md](BACKUP_RECOVERY.md).
 
 ## 19. Help & Support ✅

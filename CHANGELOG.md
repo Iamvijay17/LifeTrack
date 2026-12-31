@@ -7,6 +7,18 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (backup and restore: tested on the real database structure)
+- **A backup brings every record back.** A restore used to stop for good at the first record the database did not accept, and everything after it was missing: after "Erase all data" with
+  a calendar alert in the last half hour, with a Google event or Life Map link that was there again, with a running timer, or into a second account next to the first one. Now it
+  goes on, reads your account again afterwards, and names the few records that cannot come back, with the reason.
+- **A restore that was interrupted continues.** Lost connections are tried again. If it still stops, or the page is closed, LifeTrack says so and the same file goes on where it stopped.
+- **You are told when something is missing in the file.** Changes that still wait on this device are sent first, and you are told if some are not in the file. If a module gets locked
+  meanwhile, no incomplete file is made. The page lists what a backup leaves out on purpose. Your profile photo is in it now.
+- **Years of data fit.** The limit was 50 MB; the file is smaller now and may have 250 MB (five busy years are about 41 MB). A list longer than 1000 rows cannot lose a row any more
+  when another device deletes something while it is read.
+- **A file from a newer LifeTrack with fields this one does not know is refused before anything is written**, and the restore dialog says how many records are new, different or already
+  the same.
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.

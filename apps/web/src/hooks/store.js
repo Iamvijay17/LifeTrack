@@ -232,6 +232,21 @@ export const patchGroup = (table, drop, rows) => {
 // The settings row holds many settings: what the server confirmed for one of them must not hide a change to another that is still waiting to be sent.
 export const patch = (table, rows) => upsertLocal(table, table === 'user_settings' ? sync.overlay(table, rows) : rows)
 
+let quiet = 0
+/**
+ * Runs something that writes thousands of rows past this store: their Realtime echoes would each copy and re-render a whole list. They are ignored, and
+ * everything loaded is fetched once at the end.
+ */
+export async function quietly(fn) {
+  quiet++
+  try {
+    return await tracked(fn)
+  } finally {
+    quiet--
+    await refetchLoaded()
+  }
+}
+
 const sameFields = (a, b) => Object.keys(b).every((k) => JSON.stringify(a[k]) === JSON.stringify(b[k]))
 /**
  * Apply a Realtime change straight to the cache instead of re-downloading the table.
@@ -239,6 +254,7 @@ const sameFields = (a, b) => Object.keys(b).every((k) => JSON.stringify(a[k]) ==
  * `payload` is absent for the local DEV adapter, which falls back to a refetch.
  */
 export function applyChange(table, payload) {
+  if (quiet) return
   if (isDemo()) return // live updates describe the real account; the demo shows only its own sample data
   const status = get(table).status
   if (status === 'loading') return void bump(table) // the snapshot being fetched may predate this change: fetch again when it lands

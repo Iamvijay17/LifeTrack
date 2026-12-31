@@ -231,7 +231,8 @@ All RPCs: `revoke all … from public, anon; grant execute … to authenticated`
   children (habit logs, milestones, application history, interviews, sets).
 - There is no soft delete, no audit log and no multi-user sharing. `habits.archived_at`, `routines.archived_at`, `goals.status='archived'`,
   `learning_topics.archived` are user-visible archives, not deletions.
-- Not included in JSON backups or erased by "Erase all data": `profiles`, `device_push_tokens`, the five security tables of 0012 and the two of 0014 ( `ALL_TABLES` in `packages/constants/src/schema.js` lists 30 tables).
+- Not included in JSON backups or erased by "Erase all data": the tables in `NOT_IN_BACKUP` in `packages/constants/src/schema.js` (sign-in and locks, connections and keys, logs). `ALL_TABLES` there lists the 45 that are.
+  A test compares both lists with the migrations.
 
 ## 6. Built-in data that is **not** in the database
 

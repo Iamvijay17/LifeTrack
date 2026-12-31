@@ -277,21 +277,29 @@ export const DEFAULTS = {
   task_reschedules: { title: s, source: 'recovery', from_start: null, from_end: null, to_date: null, to_start: null, to_end: null, reason: s, batch_id: null, dedupe_key: null, hide_until: null, undone_at: null },
 }
 
-/** Unique constraints (mirrors the SQL). `when` makes a constraint partial. */
+/**
+ * Unique constraints (mirrors the SQL; apps/web/tests/backupDatabase.test.js compares the two). `when` makes a constraint partial, `read` is for one that
+ * compares something made from a column. `state`: it says that only one may be running or open, not that two rows are the same record.
+ */
 export const UNIQUES = {
   user_settings: [{ cols: ['user_id'] }],
   learning_topics: [{ cols: ['user_id', 'group_name', 'name'] }],
   tasks: [{ cols: ['user_id', 'series_id', 'due_date'], when: (r) => r.series_id != null }],
   habit_logs: [{ cols: ['habit_id', 'log_date'] }],
-  habit_pauses: [{ cols: ['habit_id'], when: (r) => r.end_date == null }],
+  habit_pauses: [{ cols: ['habit_id'], when: (r) => r.end_date == null, state: true }],
   challenge_checkins: [{ cols: ['challenge_id', 'checkin_date'] }],
   life_map_links: [{ cols: ['user_id', 'from_key', 'to_key'] }],
   life_map_positions: [{ cols: ['user_id', 'node_key'] }],
-  study_sessions: [{ cols: ['user_id'], when: (r) => r.status === 'running' }],
+  study_sessions: [{ cols: ['user_id'], when: (r) => r.status === 'running', state: true }],
   exercises: [{ cols: ['user_id', 'name'] }],
   body_measurements: [{ cols: ['user_id', 'measured_on'] }],
   health_logs: [{ cols: ['user_id', 'log_date'] }],
-  sleep_sessions: [{ cols: ['user_id', 'log_date', 'start_time'] }],
+  sleep_sessions: [
+    { cols: ['user_id', 'imported'], when: (r) => r.imported != null, read: { imported: (v) => v.id } },
+    { cols: ['user_id', 'log_date', 'start_time'] },
+  ],
+  calendar_events: [{ cols: ['user_id', 'external_provider', 'external_id'], when: (r) => r.external_id != null }],
+  time_categories: [{ cols: ['user_id', 'name'], read: { name: (v) => v.replace(/^ +| +$/g, '').toLowerCase() } }],
   foods: [{ cols: ['user_id', 'base_key'], when: (r) => r.base_key != null }],
   nutrition_settings: [{ cols: ['user_id'] }],
   transactions: [{ cols: ['user_id', 'recurring_rule_id', 'recurring_date'], when: (r) => r.recurring_rule_id != null }],
@@ -300,6 +308,57 @@ export const UNIQUES = {
   notifications: [{ cols: ['user_id', 'dedupe_key'], when: (r) => r.dedupe_key != null }],
   calendar_event_exceptions: [{ cols: ['event_id', 'occurrence_date'] }],
   task_reschedules: [{ cols: ['user_id', 'dedupe_key'], when: (r) => r.dedupe_key != null && r.undone_at == null }],
-  time_entries: [{ cols: ['user_id'], when: (r) => r.end_at == null }],
+  time_entries: [{ cols: ['user_id'], when: (r) => r.end_at == null, state: true }],
   automation_executions: [{ cols: ['user_id', 'workflow_id', 'dedupe_key'], when: (r) => r.dedupe_key != null && r.workflow_id != null }],
 }
+
+/** What a unique constraint compares in a row of one account, as text; null when the row is free to repeat (also: two NULLs are never the same). */
+export const uniqueKey = ({ cols, when, read }, row) => {
+  if (when && !when(row)) return null
+  const values = cols.filter((c) => c !== 'user_id').map((c) => (row[c] != null && read?.[c] ? read[c](row[c]) : row[c]))
+  return values.some((v) => v == null) ? null : JSON.stringify(values)
+}
+
+/** Foreign keys between these tables: column -> table. A column with a null in DEFAULTS may stay empty; a row without one of the others cannot exist. */
+export const LINKS = {
+  goals: { topic_id: 'learning_topics' },
+  habit_logs: { habit_id: 'habits' },
+  habit_pauses: { habit_id: 'habits' },
+  challenges: { habit_id: 'habits' },
+  challenge_checkins: { challenge_id: 'challenges' },
+  study_sessions: { goal_id: 'goals', topic_id: 'learning_topics' },
+  application_history: { application_id: 'job_applications' },
+  interview_events: { application_id: 'job_applications' },
+  workouts: { routine_id: 'routines' },
+  exercise_logs: { workout_id: 'workouts', exercise_id: 'exercises' },
+  food_logs: { food_id: 'foods' },
+  transactions: { recurring_rule_id: 'recurring_rules' },
+  milestones: { goal_id: 'goals' },
+  focus_sessions: { task_id: 'tasks', topic_id: 'learning_topics' },
+  notes: { goal_id: 'goals', task_id: 'tasks' },
+  calendar_events: { goal_id: 'goals', topic_id: 'learning_topics', application_id: 'job_applications', routine_id: 'routines' },
+  calendar_event_exceptions: { event_id: 'calendar_events' },
+  task_reschedules: { task_id: 'tasks' },
+  automation_executions: { workflow_id: 'automation_workflows' },
+  time_entries: { custom_category_id: 'time_categories' },
+}
+export const linkOptional = (table, column) => DEFAULTS[table]?.[column] === null
+
+/**
+ * Tables with something of a person in them that a backup leaves out on purpose, by reason. The Data Export page shows the reasons. A new table with a user_id
+ * goes into TABLES or in here, or apps/web/tests/backupDatabase.test.js fails.
+ */
+export const NOT_IN_BACKUP = [
+  {
+    what: 'Your sign-in and locks: name, email, password, PIN, fingerprint, passkeys and signed-in devices',
+    tables: ['profiles', 'user_security', 'app_unlocks', 'passkeys', 'webauthn_challenges', 'password_attempts', 'device_keys', 'device_key_challenges', 'device_push_tokens', 'push_token_claims'],
+  },
+  {
+    what: 'Connections and keys: Google, AI assistants, API keys and webhooks. Connect them again after moving to another account',
+    tables: ['integrations', 'integration_tokens', 'integration_events', 'mcp_settings', 'mcp_connections', 'mcp_tokens', 'mcp_auth_requests', 'mcp_activity', 'api_keys', 'webhook_endpoints', 'webhook_secrets', 'webhook_deliveries', 'webhook_attempts'],
+  },
+  {
+    what: 'The audit history and technical logs',
+    tables: ['audit_events', 'api_request_log', 'calendar_alert_claims', 'experiment_events', 'platform_admins'],
+  },
+]
