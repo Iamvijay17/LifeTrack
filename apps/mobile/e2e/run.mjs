@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs'
 import { newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
-import { APP, ask, clear, clearLog, close, crashes, forceStop, gone, home, notified, online, open, picture, screen, scrollTo, see, shade, shell, sleep, tap, type, until, wordsOf } from './device.mjs'
+import { APP, ask, clear, clearLog, close, crashes, forceStop, gone, home, nameless, notified, online, open, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -75,14 +75,16 @@ await check(`Every page opens and shows its data (${Object.keys(PAGES).length} p
       await see(title)
       await sleep(1200)
       const read = new Set()
+      const unnamed = new Set()
       for (let part = 0; part < 6; part++) {
         const before = read.size
-        for (const w of wordsOf(await screen())) read.add(w)
+        const nodes = await screen()
+        for (const w of wordsOf(nodes)) read.add(w)
+        for (const n of nameless(nodes)) unnamed.add(n)
         if (part && read.size === before) break // the end of the page
-        shell('input swipe 500 1700 500 500 250')
-        await sleep(500)
+        await swipeUp(0.5, 250)
       }
-      const wrong = [...read].filter((w) => WRONG.test(w))
+      const wrong = [...[...read].filter((w) => WRONG.test(w)), ...unnamed]
       if (wrong.length) faults.push(`${title}: ${wrong.join(' | ')}`)
       console.log(`       ${title}: ${[...read].join(' | ').slice(0, 5000)}`)
     } catch (e) {

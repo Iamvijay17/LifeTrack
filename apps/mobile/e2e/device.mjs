@@ -22,7 +22,7 @@ export async function until(what, look, { within = 30_000, every = 700 } = {}) {
 
 // ---- the screen
 const plain = (s) => s.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
-/** What is on the screen, top to bottom: { text, label, kind, checked, x, y, box }. `label` is what TalkBack would read. */
+/** What is on the screen, top to bottom: { text, label, kind, button, checked, x, y, box }. `label` is what TalkBack would read. */
 export async function screen() {
   for (let tries = 0; ; tries++) {
     let xml = ''
@@ -31,7 +31,7 @@ export async function screen() {
       return [...xml.matchAll(/<node ([^>]*?)\/?>/g)].map(([, a]) => {
         const of = (name) => plain(new RegExp(`(?:^| )${name}="([^"]*)"`).exec(a)?.[1] ?? '')
         const [left, top, right, bottom] = of('bounds').match(/-?\d+/g)?.map(Number) ?? [0, 0, 0, 0]
-        return { text: of('text'), label: of('content-desc'), kind: of('class').split('.').pop(), checked: of('checked') === 'true', app: of('package'), box: { left, top, right, bottom }, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
+        return { text: of('text'), label: of('content-desc'), kind: of('class').split('.').pop(), button: of('clickable') === 'true', checked: of('checked') === 'true', app: of('package'), box: { left, top, right, bottom }, x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }
       }).filter((n) => n.box.right > n.box.left && n.box.bottom > n.box.top)
     }
     if (tries >= 15) throw new Error(`The screen could not be read: ${xml.slice(0, 200)}`)
@@ -40,6 +40,13 @@ export async function screen() {
 }
 const says = (n, what) => (typeof what === 'string' ? n.text === what || n.label === what : what.test(n.text) || what.test(n.label))
 export const wordsOf = (nodes) => [...new Set(nodes.flatMap((n) => [n.text, n.label]).filter(Boolean))]
+/** Buttons of the app that say nothing, neither themselves nor by what is in them: TalkBack only reads "unlabelled" there. */
+export const nameless = (nodes) => {
+  const said = nodes.filter((n) => n.text || n.label)
+  const inside = (a, b) => a.box.left >= b.box.left && a.box.right <= b.box.right && a.box.top >= b.box.top && a.box.bottom <= b.box.bottom
+  const beside = (n) => said.map((s) => [Math.hypot(s.x - n.x, s.y - n.y), s.text || s.label]).sort((a, b) => a[0] - b[0])[0]?.[1]
+  return nodes.filter((n) => n.button && n.app === APP && !said.some((s) => inside(s, n))).map((n) => `a button without a name, beside "${beside(n)}"`)
+}
 const written = async () => wordsOf(await screen()).join(' | ').slice(0, 1500)
 
 /** Waits for a text or label (a string: exactly that; or a RegExp). */
@@ -53,14 +60,19 @@ export async function tap(what, o) {
   await sleep(500)
   return n
 }
-/** Swipes up until the text is in the part of the screen that nothing lies over, and taps it there. */
+/** Moves the page up by this part of the screen's height. */
+export async function swipeUp(part = 0.35, ms = 400) {
+  const { width, height } = phone()
+  shell(`input swipe ${width / 2} ${Math.round(height * 0.7)} ${width / 2} ${Math.round(height * (0.7 - part))} ${ms}`)
+  await sleep(600)
+}
+/** Swipes up until the text is in the part of the screen that nothing lies over: below the status bar, above the tabs. */
 export async function scrollTo(what, { swipes = 12 } = {}) {
-  const [w, h] = size()
+  const { height, dp } = phone()
   for (let i = 0; i <= swipes; i++) {
-    const n = (await screen()).find((x) => says(x, what) && x.y > h * 0.08 && x.y < h * 0.9)
+    const n = (await screen()).find((x) => says(x, what) && x.y > 60 * dp && x.y < height - 100 * dp)
     if (n) return n
-    shell(`input swipe ${w / 2} ${Math.round(h * 0.7)} ${w / 2} ${Math.round(h * 0.35)} 400`)
-    await sleep(600)
+    await swipeUp()
   }
   throw new Error(`"${what}" was not found by scrolling. The screen shows: ${await written()}`)
 }
@@ -83,8 +95,16 @@ export async function clear(field, letters) {
   shell('input keyevent KEYCODE_MOVE_END')
   shell(`input keyevent ${Array(letters).fill('KEYCODE_DEL').join(' ')}`)
 }
-let wh = null
-const size = () => (wh ??= /(\d+)x(\d+)/.exec(shell('wm size').split('\n').pop()).slice(1).map(Number))
+let the = null
+/** The size of the screen in pixels, and how many of them are one dp. The last line counts: a size that was set stands below the built-in one. */
+export const phone = () => {
+  if (!the) {
+    const last = (command) => shell(command).split('\n').pop()
+    const [width, height] = last('wm size').match(/\d+/g).map(Number)
+    the = { width, height, dp: Number(last('wm density').match(/\d+/)[0]) / 160 }
+  }
+  return the
+}
 
 // ---- the app
 export const running = () => ask(`pidof ${APP}`).split(/\s+/).filter(Boolean)

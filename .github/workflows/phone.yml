@@ -28,10 +28,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { version: 11, api: 30 } # older phones
-          - { version: 14, api: 34 } # reminders, alarms and notifications have other rules since Android 12 and 13
+          - { version: 11, api: 30, screen: 720x1600, density: 320 } # an older phone with a narrow screen (360 dp)
+          - { version: 14, api: 34, screen: 1080x2400, density: 420 } # reminders, alarms and notifications have other rules since Android 12 and 13
     env:
       ANDROID_API: ${{ matrix.api }}
+      SCREEN: ${{ matrix.screen }}
+      DENSITY: ${{ matrix.density }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
