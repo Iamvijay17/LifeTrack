@@ -186,6 +186,17 @@ if (ready) {
     return note
   })
 
+  await check('A tap counts also while the app is just starting for a redraw (6 times, at other moments)', async () => {
+    for (let i = 0; i < 6; i++) { // an even number: Stretch is done again afterwards
+      const [what, wanted] = i % 2 ? ['Complete Stretch', `${today} done`] : ['Mark not done Stretch', '']
+      await close()
+      const at = await see(what)
+      shell(`(am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n ${APP}/.widget.TodayWidget --eia appWidgetIds ${placed().join()} > /dev/null &); sleep 0.${i}; input tap ${at.x} ${at.y}`)
+      await until(`round ${i + 1}: the tap on "${what}" is in the database`, async () => (await ticks(stretch)) === wanted, { within: 45_000 })
+      await sleep(3000)
+    }
+  })
+
   await check('Water is added on the widget with the app closed: once, with the right amount, also after a double tap', async () => {
     const note = await tapClosed(ADD, async () => (await drinks()).length > 1)
     await see('Water today 750 ml of 3,000 ml')
