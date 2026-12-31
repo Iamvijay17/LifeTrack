@@ -67,7 +67,6 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | T4 | No central error reporting/crash analytics ([ERROR_HANDLING.md](ERROR_HANDLING.md)) | Medium |
 | T5 | Lint covers both apps; the formatter `apps/web` only, and `packages/*` rely on `tsc` | Low |
 | T6 | ~~Unused or odd dependencies~~ The phone's unused date picker is gone, and its test runner has the version Expo uses ([DEPENDENCIES.md](DEPENDENCIES.md)) | – |
-| T7 | Actions of the CI workflows without secrets are pinned by major tag, not SHA (those with secrets are pinned: [CI.md](CI.md)) | Low |
 | T8 | Dependabot ignores all majors: Tailwind 4, Recharts 3, TypeScript 7 await manual migration | Low |
 | T9 | `supabase/setup-all.sql` and migrations must be kept in sync by `pnpm sql:build` (CI-checked) | Low |
 | T10 | `apps/web/dist` and `apps/web/dist-perf` in the working tree are stale builds (git-ignored) | Low |

@@ -94,7 +94,9 @@ import { useSecurity } from '../src/features/security/SecurityProvider'
 import { sync } from '../src/data/syncDevice'
 import { useTable } from '../src/data/useTable'
 import { QuickActionsProvider } from '../src/features/quick/QuickActions'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import { recentSearches } from '../src/features/search'
+import { errorLog } from '../src/lib/errors'
 import { AccountSection } from '../src/features/settings/parts'
 import { DataGate } from '../src/ui/controls'
 import { SavedCopyNotice } from '../src/ui/SavedCopyNotice'
@@ -289,11 +291,15 @@ describe('stays closed without a connection', () => {
     expect(home()).toBe(true)
     expect(kept().length).toBeGreaterThan(1)
     expect(await recentSearches.remember('u1', 'salary')).toEqual(['salary'])
+    const unsent = () => AsyncStorage.getItem('lifetrack:errors')
+    await errorLog.report(new Error('nobody expected this'))!.written
+    expect(await unsent()).toContain('nobody expected this')
     await act(async () => { mockPhone.tell('SIGNED_OUT', null) })
     expect(screen.getByText('Sign in')).toBeTruthy()
     await wait()
     expect(kept()).toEqual([])
     expect(await recentSearches.read('u1')).toEqual([])
+    expect(await unsent()).toBeNull()
     server.online = false
     await act(async () => { mockPhone.tell('SIGNED_IN', person('u1')) }) // and the connection goes right after signing in again
     await wait()

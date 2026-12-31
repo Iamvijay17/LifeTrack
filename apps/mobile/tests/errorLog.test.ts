@@ -41,6 +41,20 @@ describe('the error log on the phone', () => {
     await log.report(boom('d'))!.written
     expect(kept().map((r) => r.message)).toEqual(['b', 'd'])
   })
+  it('keeps nothing of somebody who signed out, also when a report was just being sent', async () => {
+    const log = createErrorLog(storage)
+    let answer = (_sent: boolean) => {}
+    const send = vi.fn(() => new Promise<boolean>((r) => { answer = r }))
+    for (const name of ['a', 'b']) await log.report(boom(name))!.written
+    void log.sendWith(send)
+    await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(1))
+    const wiped = log.wipe()
+    answer(false)
+    await wiped
+    expect([send.mock.calls.length, disk.size]).toEqual([1, 0])
+    await log.report(boom('c'))!.written // and what comes later is kept as before
+    expect(kept().map((r) => r.message)).toEqual(['c'])
+  })
   it('tells one error once, and at most ten different ones', async () => {
     const log = createErrorLog(storage)
     expect(log.report(boom('same'))).not.toBeNull()

@@ -31,10 +31,10 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   water reminder, the phone no longer says how much you drank all day when a lock covers it.
 - **"Erase all data" and deleting your account now also clear what the browser kept**: its copy of your data, recent searches and opened records, and changes that were still
   waiting for a connection. Without a connection, erasing does nothing at all.
-- **Signing out leaves no recent searches behind**, on the web and the phone, also when the sign-in was ended from another device.
+- **Signing out leaves no recent searches behind**, on the web and the phone, also when the sign-in was ended from another device. The phone also drops error reports that were not sent yet.
 - Web: the search page no longer lists the names of records you opened lately in a module that is locked.
 - The AI connection: the daily routine follows the same permissions as the overview.
-- For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows with secrets run only actions
+- For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows run only actions
   pinned to an exact version.
 
 ### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)

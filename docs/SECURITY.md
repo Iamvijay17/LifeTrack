@@ -88,8 +88,8 @@ users only), and `google-oauth-callback` (a signed state). The MCP server lets a
 ## 7. Supply chain and CI
 
 Dependabot (grouped weekly) ignores Expo SDK/React so they move together; `pnpm audit:gate` fails on a new production advisory not allow-listed with a reason and review date (`.audit-allowlist.json`: two `@expo/cli`
-build-time advisories, review by 2027-02-01); workflows request `contents: read` only, except the version bump; a workflow that gets a secret or may write runs only actions pinned to a commit and is never started by a pull request
-(`apps/web/tests/workflows.test.js`), the others are pinned by major tag ([CI.md](CI.md)); the lockfile is committed; `CODEOWNERS` exists.
+build-time advisories, review by 2027-02-01); workflows request `contents: read` only, except the version bump; every workflow runs only actions pinned to a commit, and one that gets a secret or may write is never started by a pull request
+(`apps/web/tests/workflows.test.js`, [CI.md](CI.md)); the lockfile is committed; `CODEOWNERS` exists.
 
 ## 8. Verification that exists
 
@@ -125,7 +125,6 @@ buttons, the widget, the MCP server, the new functions and migrations 0039 to 00
 1. Set and verify hosted Auth settings (including *Secure password change* and the password-verification hook); add the security contact email; consider enabling MFA when the provider flow is needed.
 2. Add `CHECK (char_length(...))` caps to unbounded text and `pg_column_size`-style limits to JSON columns.
 3. Make `application_history` write-protected (select-only policy + trigger-owned insert) and keep restore through a definer function.
-4. Pin the GitHub Actions of the remaining workflows (no secrets, read only) to commit SHAs too.
 5. Restrict the Edge Function to `POST` and add a replay window or HMAC timestamp.
 6. Remove `'unsafe-inline'` from `style-src` if the styling pipeline can emit hashed/nonced styles.
 7. Offer an encrypted backup option; add an account-activity (security events) view and sign-in alert emails (session/device management now exists).
