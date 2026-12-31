@@ -1,3 +1,4 @@
+import { MODULE_KEYS } from '@lifetrack/core/moduleLocks'
 import { describe, expect, it, vi } from 'vitest'
 import { createSnoozeAlerts, isSnoozeAlert, planSnoozeAlerts, type SnoozeAlert, type SnoozeInput } from '../src/features/notifications/snoozeAlerts'
 
@@ -6,7 +7,7 @@ const at = (time: string, day = '2026-12-24') => Date.parse(`${day}T${time}:00+0
 const NOW = at('18:00')
 const iso = (ms: number) => new Date(ms).toISOString()
 const note = (id: string, o = {}) => ({ id, title: `Title ${id}`, body: 'Text', kind: 'task', link: '/planner', priority: 'normal', read_at: null, dismissed_at: null, snoozed_until: iso(at('19:00')), ...o })
-const input = (rows: any[], o: Partial<SnoozeInput> = {}): SnoozeInput => ({ rows, tz: TZ, prefs: {}, notificationSettings: {}, ...o })
+const input = (rows: any[], o: Partial<SnoozeInput> = {}): SnoozeInput => ({ rows, tz: TZ, prefs: {}, notificationSettings: {}, covered: [], ...o })
 const quiet = { quiet: { enabled: true, from: '22:00', to: '07:00', allow_urgent: true } }
 
 describe('planSnoozeAlerts', () => {
@@ -41,6 +42,22 @@ describe('planSnoozeAlerts', () => {
     expect(plan(note('a', night), {})).toEqual([at('23:30')])
     expect(plan(note('a', night), quiet, at('23:45'))).toEqual([morning]) // looking at the app at night does not lose it
     expect(plan(note('a', night), quiet, morning)).toEqual([])
+  })
+  it('with a lock on its module it says no more than the push did; what the person wrote, and what no lock covers, keeps its words', () => {
+    const say = (kind: string, covered: string[], dedupe_key: string | null = `src:${kind}:2026-12-24`) => {
+      const [a] = planSnoozeAlerts(input([note('a', { kind, title: 'Rent is due tomorrow', body: '₹12,000', dedupe_key })], { covered }), NOW)
+      return `${a.title}|${a.body}`
+    }
+    const full = 'Rent is due tomorrow|₹12,000'
+    expect(say('bill', ['finance'])).toBe('Finance reminder|Open LifeTrack to see it')
+    expect(say('job', ['jobs'])).toBe('Jobs reminder|Open LifeTrack to see it')
+    expect(say('workout', ['fitness'])).toBe('Fitness reminder|Open LifeTrack to see it')
+    expect(say('health', ['health'])).toBe('Rent is due tomorrow|') // the title is the person's own reminder, the figures are in the text
+    expect(say('bill', ['health', 'jobs'])).toBe(full) // another module's lock
+    expect(say('bill', [])).toBe(full)
+    expect(say('task', MODULE_KEYS)).toBe(full)
+    expect(say('bill', MODULE_KEYS, 'reminder:r1:2026-12-24')).toBe(full)
+    expect(say('bill', MODULE_KEYS, null)).toBe(full)
   })
   it('keeps the first 40, soonest first', () => {
     const rows = Array.from({ length: 45 }, (_, i) => note(`n${i}`, { snoozed_until: iso(at('19:00') - i * 60_000) }))
@@ -88,6 +105,17 @@ describe('createSnoozeAlerts', () => {
     await s.sync(input([note('a', { title: '1 overdue task' })]))
     expect(p.planned()).toHaveLength(1)
     expect(p.os.get(idOf('a'))!.title).toBe('1 overdue task')
+  })
+  it('a lock that is switched on later also takes the words out of what is already planned', async () => {
+    const p = phone()
+    const s = p.make()
+    const rows = [note('a', { kind: 'bill', title: 'Rent is due tomorrow', dedupe_key: 'src:bills-tomorrow:2026-12-25' })]
+    await s.start('ann')
+    await s.sync(input(rows))
+    expect(p.os.get(idOf('a'))!.title).toBe('Rent is due tomorrow')
+    await s.sync(input(rows, { covered: ['finance'] }))
+    expect(p.planned()).toEqual([idOf('a')])
+    expect(p.os.get(idOf('a'))!.title).toBe('Finance reminder')
   })
   it('quick changes end with the last one', async () => {
     const p = phone()

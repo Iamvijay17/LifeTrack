@@ -13,7 +13,7 @@ function Search_({ map, vis, query, setQuery, onPick }) {
   const [open, setOpen] = useState(false)
   const results = useMemo(() => map.nodes.filter((n) => vis.matches.has(n.key)).slice(0, 8), [map, vis.matches])
   return (
-    <div className="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
+    <div className="relative w-full min-w-0 lg:w-auto lg:max-w-xs lg:flex-1">
       <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
       <input
         type="search"

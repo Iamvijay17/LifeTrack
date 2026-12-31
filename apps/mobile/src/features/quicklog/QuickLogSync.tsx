@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { AppState, Platform } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
+import { coveredModules } from '@lifetrack/core/moduleLocks'
 import { quickLogsOf } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
 import { DAY_MS } from '@lifetrack/core/banners'
@@ -11,6 +12,7 @@ import { tableKey } from '../../data/queryStore'
 import { db } from '../../lib/supabase'
 import { useSettings } from '../../hooks/useSettings'
 import { useToday } from '../../hooks/useToday'
+import { SecurityContext } from '../security/SecurityContext'
 import { pushLocalBanner } from '../smart/state'
 import { quickLogs } from './index'
 import type { RowOf, TableName } from '../../data/rows'
@@ -35,6 +37,8 @@ export function QuickLogSync() {
   const ready = water.ready && health.ready
   const healthLog = health.rows.find((h) => h.log_date === today) ?? null
   const waterMl: number = waterDay(water.rows, healthLog, today).total
+  const covered = coveredModules(useContext(SecurityContext)?.state)
+  const hideTotal = covered.includes('health') || covered.includes('nutrition') // the day's total is in both
 
   // Before the plan is made anew: did some never come? The person cannot see that, and only they can tell the phone to leave LifeTrack on.
   useEffect(() => {
@@ -53,8 +57,8 @@ export function QuickLogSync() {
     if (!android || !row) return // wait until the real timezone and goal have loaded
     if (!wanted) { quickLogs.cancelAll().catch(() => {}); return }
     if (!ready) return // do not plan from an empty history
-    quickLogs.sync({ user: settings, context: { waterMl, healthLog }, waterLogs: water.rows }).catch(() => {})
-  }, [android, row, wanted, ready, settings, waterMl, healthLog, water.rows, today, visit])
+    quickLogs.sync({ user: settings, context: { waterMl, healthLog }, waterLogs: water.rows, hideTotal }).catch(() => {})
+  }, [android, row, wanted, ready, settings, waterMl, healthLog, water.rows, hideTotal, today, visit])
 
   useEffect(() => {
     if (!android) return

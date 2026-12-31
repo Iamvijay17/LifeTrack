@@ -43,6 +43,7 @@ jest.mock('../src/features/quicklog/QuickLogCard', () => ({ QuickLogCard: () => 
 jest.mock('../src/features/smart/BannerPreferencesCard', () => ({ BannerPreferencesCard: () => null }))
 
 const { queryClient, store } = require('../src/data/client')
+const { SecurityContext } = require('../src/features/security/SecurityProvider')
 const { ThemeProvider } = require('../src/providers/ThemeProvider')
 const { Accent } = require('../src/ui/accent')
 const { SmartToastHost, resetSmartToasts } = require('../src/features/smart/SmartToast')
@@ -57,7 +58,8 @@ const note = (o = {}) => ({ id: ID, title: 'Pay rent', kind: 'bill', body: 'Befo
 const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString()
 const press = async (name: string | RegExp) => { await fireEvent.press(await screen.findByRole('button', { name })) }
 const alerts = () => [...mockOs.values()]
-const show = () => render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><QueryClientProvider client={queryClient}><Accent module="notifications"><NotificationsBootstrap /><Notifications /><SmartToastHost /></Accent></QueryClientProvider></ThemeProvider></SafeAreaProvider>)
+const app = (lock: any = null) => <SecurityContext.Provider value={{ state: lock }}><SafeAreaProvider initialMetrics={metrics}><ThemeProvider><QueryClientProvider client={queryClient}><Accent module="notifications"><NotificationsBootstrap /><Notifications /><SmartToastHost /></Accent></QueryClientProvider></ThemeProvider></SafeAreaProvider></SecurityContext.Provider>
+const show = () => render(app())
 
 beforeEach(() => {
   mockListFails = false
@@ -127,13 +129,21 @@ it('turning push off for this phone, and signing out, cancel it', async () => {
   await act(async () => { await signOutCleanly() })
   expect(alerts()).toHaveLength(0)
 })
-it('while the app is open it says so itself, and Open goes there and marks it read; on the lock screen the phone shows it', async () => {
-  const notification = { request: { identifier: 'snooze-1', content: { title: 'Pay rent now', body: 'Before noon', data: { notificationId: ID, link: '/finance', snoozeEnded: true } } } }
+it('once the app lock is on, the alert no longer says what the bill is', async () => {
+  mockTables.notifications = [note({ snoozed_until: inAnHour(), dedupe_key: 'src:bills-tomorrow:2026-12-25' })]
+  const view = await show()
+  await waitFor(() => expect(alerts().map((a) => a.content.title)).toEqual(['Pay rent']))
+  await view.rerender(app({ appLockEnabled: true, lockScope: 'app', sessionUnlocked: true }))
+  await waitFor(() => expect(alerts().map((a) => [a.content.title, a.content.body])).toEqual([['Finance reminder', 'Open LifeTrack to see it']]))
+})
+it('while the app is open it says so itself, in full, and Open goes there and marks it read; on the lock screen the phone shows it', async () => {
+  const notification = { request: { identifier: 'snooze-1', content: { title: 'Finance reminder', body: 'Open LifeTrack to see it', data: { notificationId: ID, link: '/finance', snoozeEnded: true } } } }
   const view = await show()
   await screen.findByText('Pay rent')
   expect((await mockHandler.handleNotification(notification)).shouldShowBanner).toBe(false)
   await act(async () => { mockReceived!(notification) })
-  expect(screen.getByText('Pay rent now')).toBeTruthy()
+  expect(screen.getAllByText('Pay rent')).toHaveLength(2) // the row, and the message about it
+  expect(screen.queryByText('Finance reminder')).toBeNull()
   await press('Open')
   expect(mockPush).toHaveBeenCalledWith('/finance')
   await waitFor(() => expect(mockTables.notifications[0].read_at).toBeTruthy())

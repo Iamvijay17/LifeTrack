@@ -10,6 +10,7 @@ import { useConfirmedDelete } from '@/hooks/useConfirmedDelete'
 import { isReminderOverdue, kindLabel, repeatLabel } from '@/domain/reminders'
 import { fmtDay, fmtTimeOfDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { lowerFirst } from './notificationFormat'
 import { PRIORITY_STYLE } from './notificationTheme'
 
 /** `reminders` is sortReminders(): active first, then by date and time. `today` and `nowTime` ('HH:MM') are in the person's timezone. */
@@ -35,18 +36,18 @@ export function RemindersTab({ reminders, today, nowTime, onCreate, onEdit, onRe
             <li key={r.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/30 md:px-5">
               <Switch checked={r.active} onChange={() => onToggle(r)} label={`${r.active ? 'Disable' : 'Enable'} ${r.title}`} />
               <div className={cn('min-w-0 flex-1', !r.active && 'opacity-60')}>
-                <p className="truncate text-sm font-medium">{r.title}</p>
+                <p className="line-clamp-2 text-sm font-medium sm:line-clamp-1">{r.title}</p>
                 <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   <Badge tone="primary">{kindLabel(r.kind)}</Badge>
                   {PRIORITY_STYLE[p]?.show && <Badge tone={PRIORITY_STYLE[p].tone}>{priorityLabel(p)}</Badge>}
                   {overdue && <Badge tone="warning">Overdue</Badge>}
                   <span>
                     {fmtDay(r.remind_date, 'EEE, d MMM yyyy')} · {fmtTimeOfDay(r.remind_time)}
-                    {r.repeat !== 'none' && ` · ${repeatLabel(r.repeat).toLowerCase()}`}
+                    {r.repeat !== 'none' && ` · ${lowerFirst(repeatLabel(r.repeat))}`}
                     {!r.active && ' · done'}
                   </span>
                 </p>
-                {r.body && <p className="mt-0.5 truncate text-xs text-muted-foreground/80">{r.body}</p>}
+                {r.body && <p className="mt-0.5 truncate text-xs text-muted-foreground">{r.body}</p>}
               </div>
               <Menu
                 label={`Actions for ${r.title}`}

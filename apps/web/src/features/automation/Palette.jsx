@@ -21,7 +21,7 @@ function Item({ type, kind, label, onAdd }) {
       <span className={cn('grid h-6 w-6 shrink-0 place-items-center rounded-md', st.chip)}>
         <Icon className="h-3.5 w-3.5" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <span className="min-w-0 flex-1 leading-tight">{label}</span>
       <Plus
         className="h-3.5 w-3.5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
         aria-hidden

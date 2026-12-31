@@ -14,7 +14,8 @@ import { useSettings } from '@/hooks/useSettings'
 import { cn } from '@/lib/utils'
 import { Templates } from './Templates'
 import { WorkflowCard } from './WorkflowCard'
-import { ago, statusMeta } from './format'
+import { relativeTime } from '@/lib/format'
+import { statusMeta } from './format'
 import { useAutomationData } from './useAutomation'
 import { useWorkflowActions } from './useWorkflowActions'
 
@@ -28,7 +29,7 @@ function Stat({ icon: Icon, label, value, tone = 'bg-mod/15 text-mod-text' }) {
         <p className="text-xl font-semibold leading-none tracking-tight tabular-nums">
           <AnimatedValue value={value} />
         </p>
-        <p className="mt-1 truncate text-xs text-muted-foreground">{label}</p>
+        <p className="mt-1 text-xs leading-tight text-muted-foreground">{label}</p>
       </div>
     </div>
   )
@@ -86,7 +87,7 @@ export default function AutomationPage() {
                 {paused
                   ? 'Nothing new starts until you resume. Runs already started finish.'
                   : lastServerRun
-                    ? `Routines run on schedule even when the app is closed (last server run ${ago(lastServerRun)}), in your timezone (${settings.timezone}).`
+                    ? `Routines run on schedule even when the app is closed (last server run ${relativeTime(lastServerRun)}), in your timezone (${settings.timezone}).`
                     : 'They run while LifeTrack is open on any of your devices, in your timezone (' +
                       settings.timezone +
                       '). To run them with the app closed, schedule the run-automations function (see docs/ROUTINE_AUTOMATION.md).'}
@@ -112,7 +113,7 @@ export default function AutomationPage() {
           {tab === 'templates' ? (
             <Templates />
           ) : (
-            <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
               <section aria-label="Workflows" className="space-y-2.5">
                 {workflows.length === 0 ? (
                   <EmptyState
@@ -155,7 +156,7 @@ export default function AutomationPage() {
                               <span className="block truncate font-medium">{e.workflow_name || 'Deleted workflow'}</span>
                               <span className="block truncate text-xs text-muted-foreground">{e.trigger_info?.label || s.label}</span>
                             </span>
-                            <span className="shrink-0 text-[11px] text-muted-foreground">{ago(e.created_at)}</span>
+                            <span className="shrink-0 text-[11px] text-muted-foreground">{relativeTime(e.created_at)}</span>
                           </Link>
                         </li>
                       )

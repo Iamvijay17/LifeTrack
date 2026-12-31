@@ -4,7 +4,7 @@ import { validateSnooze } from '@lifetrack/core/notifications'
 import { FormDialog } from '@/components/shared/FormDialog'
 import { Field, Input } from '@/components/ui/form'
 import { toAppError } from '@/services/errors'
-import { formatWhen } from './notificationFormat'
+import { formatWhen, midSentence } from './notificationFormat'
 import { useNotificationSettings } from './useNotificationSettings'
 
 /**
@@ -89,7 +89,7 @@ export function SnoozeDialog({ open, onOpenChange, title, description, confirmLa
       ) : (
         !problem && (
           <p className="text-xs text-muted-foreground">
-            {confirmLabel === 'Snooze' ? 'It comes back' : 'It will go off'} {formatWhen(ms, tz)}.
+            {confirmLabel === 'Snooze' ? 'It comes back' : 'It will go off'} {midSentence(formatWhen(ms, tz))}.
           </p>
         )
       )}

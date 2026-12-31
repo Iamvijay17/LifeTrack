@@ -190,6 +190,18 @@ describe('a button tap', () => {
     expect(presented).toEqual([{ id: 'ql-1', title: 'Logged 250 ml', body: '1,750 ml of 3,000 ml today.' }]) // same id: it replaces the reminder
     expect(dismissed).toEqual(['ql-1']) // and is cleared after a few seconds
   })
+  it('with a lock on water it says what was logged, not how much it was all day; the goal still ends the reminders', async () => {
+    const { svc, presented, scheduled } = make({ rpc: async () => ok({ water_ml: 3100 }) })
+    await svc.sync(input([water()], { hideTotal: true }))
+    expect(await svc.handleResponse(tap('ql:water:250'))).toBe('logged')
+    expect(presented).toEqual([{ id: 'ql-1', title: 'Logged 250 ml', body: '' }])
+    expect([...scheduled.values()].every((s) => s.atMs >= startOf('2026-12-11'))).toBe(true)
+  })
+  it('nor does it when nothing is known here about a lock', async () => {
+    const { svc, presented } = make()
+    await svc.handleResponse(tap('ql:water:250'))
+    expect(presented).toEqual([{ id: 'ql-1', title: 'Logged 250 ml', body: '' }])
+  })
   it('uses the day in the person’s timezone, not the phone’s', async () => {
     const { svc, rpcCalls } = make({ now: () => zonedToMs('2026-12-10', '23:50', tz) })
     await svc.sync(input([water()]))

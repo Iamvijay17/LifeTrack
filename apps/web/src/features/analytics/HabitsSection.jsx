@@ -21,7 +21,7 @@ export function HabitsSection({ habits: h }) {
               <li key={x.habit.id}>
                 <div className="mb-1 flex justify-between text-sm">
                   <span className="truncate">{x.habit.name}</span>
-                  <span className="text-muted-foreground">
+                  <span className="shrink-0 whitespace-nowrap text-muted-foreground">
                     {pctText(x.rate)} · {x.done}/{x.expected}
                   </span>
                 </div>

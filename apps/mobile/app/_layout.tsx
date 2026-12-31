@@ -12,6 +12,7 @@ import { isConfigured } from '../src/lib/supabase'
 import { pathFromUrl, rememberPending, takePending } from '../src/lib/deepLinks'
 import { appIsShown } from '../src/lib/errors'
 import { LockScreen, SecurityUnavailable } from '../src/features/security/LockScreen'
+import { NewPassword } from '../src/features/security/NewPassword'
 import { ActivityCapture, SecurityProvider, useSecurity } from '../src/features/security/SecurityProvider'
 import { WidgetSync } from '../src/features/widget/WidgetSync'
 import { Screen, Txt } from '../src/ui'
@@ -20,7 +21,7 @@ import { Beside, ScreenError } from '../src/ui/ScreenError'
 SplashScreen.preventAutoHideAsync().catch(() => {})
 
 function Gate() {
-  const { session, loading } = useAuth()
+  const { session, loading, recovery, setRecovery } = useAuth()
   const sec = useSecurity()
   const { colors, scheme } = useTheme()
   const router = useRouter()
@@ -36,11 +37,11 @@ function Gate() {
   // A link opened while signed out (e.g. tapping a notification) is remembered, then followed once sign-in completes (and the app is unlocked).
   useEffect(() => { if (!loading && !session) rememberPending(pathFromUrl(url)) }, [loading, session, url])
   useEffect(() => {
-    if (!loading && session && !waiting && !locked) {
+    if (!loading && session && !waiting && !locked && !recovery) {
       const target = takePending()
       if (target) setTimeout(() => router.push(target as never), 0) // after the protected stack has mounted
     }
-  }, [loading, session, waiting, locked, router])
+  }, [loading, session, waiting, locked, recovery, router])
   if (!isConfigured) {
     return (
       <Screen>
@@ -49,6 +50,8 @@ function Gate() {
       </Screen>
     )
   }
+  // From the emailed link: first the new password. It shows nothing of the app, so it does not wait for the lock: that one takes the password too ("Forgot PIN?").
+  if (session && recovery) return <NewPassword onDone={() => setRecovery(false)} />
   if (loading || waiting) return null // native splash stays visible while the stored session is read and the lock state is fetched
   // The app lock. While the server says this session is locked, or cannot be asked, the app (every screen, the realtime channel, the reminder runner) is NOT
   // mounted at all: the lock screen replaces the whole navigator. Unlocking mounts it afresh, back at the home tab.

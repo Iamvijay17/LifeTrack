@@ -60,25 +60,27 @@ export function AnalyticsPanel({ analytics: a, cards, today }) {
         </CardHeader>
         <CardContent>
           <div
-            className="flex h-36 items-end gap-2"
+            className="flex h-36 items-end gap-1 sm:gap-2"
             role="img"
             aria-label={`Check-ins per week for the last ${a.activity.length} weeks: ${a.activity.map((w) => w.count).join(', ')}`}
           >
             {a.activity.map((w, i) => (
-              <div key={w.from} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+              <div key={w.from} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
                 <span className="text-[11px] tabular-nums text-muted-foreground">{w.count || ''}</span>
                 <div
                   className="w-full max-w-10 rounded-t-md bg-gradient-to-t from-mod to-mod-2 transition-[height] duration-700"
                   style={{ height: `${(w.count / peak) * 100}%`, minHeight: w.count ? 4 : 2, opacity: w.count ? 1 : 0.25 }}
                 />
-                <span className="text-[10px] text-muted-foreground">{i === a.activity.length - 1 ? 'Now' : fmtDay(w.from, 'd MMM')}</span>
+                <span className="text-center text-[10px] leading-tight text-muted-foreground">
+                  {i === a.activity.length - 1 ? 'Now' : fmtDay(w.from, 'd MMM')}
+                </span>
               </div>
             ))}
           </div>
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Progress by challenge</CardTitle>
@@ -152,7 +154,7 @@ export function CalendarPanel({ challenges, checkins, habitLogs, today, onOpen }
   }, [markers])
   const day = byDay.get(selected) ?? []
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <Card>
         <CardContent>
           <MonthCalendar
@@ -242,7 +244,7 @@ export function HistoryPanel({ cards, onOpen, onRepeat }) {
             <Card className="p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span aria-hidden className="h-10 w-1.5 shrink-0 rounded-full" style={{ background: c.color }} />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-[calc(100%-2rem)] sm:basis-0">
                   <button
                     type="button"
                     onClick={() => onOpen(c.id)}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ChevronDown, RotateCcw, Workflow } from 'lucide-react'
 import { PageHeader } from '@/components/shared/PageHeader'
+import { ShowMore } from '@/components/shared/ShowMore'
 import { DataGate, EmptyState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -190,11 +191,7 @@ export default function HistoryPage() {
             {rows.slice(0, shown).map((e) => (
               <Row key={e.id} e={e} tz={tz} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />
             ))}
-            {rows.length > shown && (
-              <Button variant="outline" className="w-full" onClick={() => setShown((n) => n + PAGE)}>
-                Show more
-              </Button>
-            )}
+            <ShowMore more={rows.length - shown} step={PAGE} onClick={() => setShown((n) => n + PAGE)} />
           </div>
         )}
       </DataGate>

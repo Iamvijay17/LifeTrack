@@ -9,7 +9,7 @@ jest.mock('../src/lib/supabase', () => {
   const { createTestServer } = jest.requireActual('@lifetrack/data/testing/offlineDevice')
   const server = createTestServer('u1')
   ;(globalThis as any).__server = server
-  return { db: server.db, supabase: null, authService: { deleteAccount: async () => { (globalThis as any).__deleted = true }, updatePassword: async () => {} } }
+  return { db: server.db, supabase: null, authService: { deleteAccount: async () => { (globalThis as any).__deleted = true } } }
 })
 jest.mock('../src/lib/security', () => ({ security: null }))
 jest.mock('../src/lib/signOut', () => ({ signOutCleanly: jest.fn(async () => {}) }))

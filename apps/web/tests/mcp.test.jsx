@@ -249,7 +249,7 @@ describe('server state', () => {
     expect(fact('Server version')).toHaveTextContent('1.4.0')
     expect(fact('Last heartbeat')).toHaveTextContent(stamp(status.last_seen_at))
     expect(fact('Authorised connections')).toHaveTextContent(/^2$/) // the unfinished and the expired one do not count
-    expect(fact('Last successful connection')).toHaveTextContent('ChatGPT, 5 min ago')
+    expect(fact('Last successful connection')).toHaveTextContent('ChatGPT, 5m ago')
     expect(fact('Last activity')).toHaveTextContent('get_goals by ChatGPT, just now')
     await user.click(screen.getByRole('button', { name: 'Copy URL' }))
     expect(await navigator.clipboard.readText()).toBe('https://mcp.example.com/mcp')

@@ -94,6 +94,7 @@ import { useSecurity } from '../src/features/security/SecurityProvider'
 import { sync } from '../src/data/syncDevice'
 import { useTable } from '../src/data/useTable'
 import { QuickActionsProvider } from '../src/features/quick/QuickActions'
+import { recentSearches } from '../src/features/search'
 import { AccountSection } from '../src/features/settings/parts'
 import { DataGate } from '../src/ui/controls'
 import { SavedCopyNotice } from '../src/ui/SavedCopyNotice'
@@ -287,10 +288,12 @@ describe('stays closed without a connection', () => {
     await start()
     expect(home()).toBe(true)
     expect(kept().length).toBeGreaterThan(1)
+    expect(await recentSearches.remember('u1', 'salary')).toEqual(['salary'])
     await act(async () => { mockPhone.tell('SIGNED_OUT', null) })
     expect(screen.getByText('Sign in')).toBeTruthy()
     await wait()
     expect(kept()).toEqual([])
+    expect(await recentSearches.read('u1')).toEqual([])
     server.online = false
     await act(async () => { mockPhone.tell('SIGNED_IN', person('u1')) }) // and the connection goes right after signing in again
     await wait()

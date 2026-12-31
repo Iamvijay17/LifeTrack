@@ -1,11 +1,12 @@
 import { AppState } from 'react-native'
-import { QueryClient, focusManager, isCancelledError } from '@tanstack/react-query'
+import { QueryClient, focusManager, isCancelledError, notifyManager } from '@tanstack/react-query'
 import { createApi } from '@lifetrack/data'
 import { createQueryStore, type DbAdapter, type Row } from './queryStore'
 import { whileReachable } from './ask'
 import { connection } from './connection'
 import type { Api } from './apiTypes'
 import { createDownloads } from './downloads'
+import { inOneGo } from './inOneGo'
 import type { TableStore } from './rows'
 import { failedTables } from './lostConnection'
 import { createTableLister, shouldRetry } from './missingTables'
@@ -13,6 +14,8 @@ import { createFirstLoad } from './savedCopy'
 import { savedCopy } from './savedCopyDevice'
 import { sync } from './syncDevice'
 import { db } from '../lib/supabase'
+
+notifyManager.setScheduler(inOneGo())
 
 // A screen shows cached rows at once and re-pulls them in the background only if they are older than staleTime. Each re-pull is a whole-table download, so on
 // a slow phone 30 s meant almost every screen visit started one. Realtime, the foreground catch-up and the app's own writes keep the cache current meanwhile.

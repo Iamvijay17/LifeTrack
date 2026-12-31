@@ -71,6 +71,7 @@ Changed: `hooks/store.js` (queue instead of roll back on connection loss, overla
     - If WebCrypto or IndexedDB is missing, the feature **switches itself off** (online-only as before); nothing is ever stored in the clear.
     - The cache is wiped on **sign-out, app lock, and any module-lock change** ("locked means gone" holds on disk too). Hydration, and the copy the Dashboard opens with, happen only after the lock gate, and the lock itself needs the server, so a locked app cannot be opened offline.
     - Unsent changes survive sign-out (so nothing is lost), stay encrypted, are tied to the user id, and never go out under another account.
+    - **Erase all data** and **deleting the account** remove the copies and the waiting changes of this browser too (`wipeAll`): a change sent later would bring back what was just deleted. Another device that still has unsent changes sends them when it is back: open it once before you erase.
     - Service worker never caches the database/auth API.
 12. **Loading / offline / error / recovery states** – existing skeletons unchanged; offline banner wording; Sync pill and Sync Center states; a table with no saved copy offline shows the existing error state with Try again; failures show the server's reason.
 13. **Performance** – snapshot writes are debounced (500 ms) and per table; the outbox writes only the changed entry; an empty sync round is never announced; the offline layer is a no-op when nothing is queued; no extra requests while online except a conflict check per queued edit.

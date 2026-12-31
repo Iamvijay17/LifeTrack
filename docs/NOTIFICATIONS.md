@@ -219,7 +219,9 @@ are the shared ones above; the phone adds only the screens.
     Dismissed, brought back, read, deleted or moved: the old one is cancelled.
   * None for a category that is off, for a phone where push was turned off, or without the permission (it never asks). In quiet hours it waits until they
     end, unless it is urgent and urgent ones may come through.
-  * While the unlocked app is open it is a message at the bottom of the screen, with Open. On the lock screen it shows the same text as a push does.
+  * While the unlocked app is open it is a message at the bottom of the screen, with Open. On the phone's lock screen it says no more than a push does: for
+    what LifeTrack has worked out itself about Finance, Jobs, Fitness or Health, with the whole-app lock or a lock on that module, only "Finance reminder:
+    Open LifeTrack to see it", also while the module is unlocked. A lock that was switched on elsewhere counts from the next time the app is open.
   * Signing out cancels all of them. After a sign-in that only expired they stay, and are cancelled as soon as someone else signs in on that phone.
 * Tapping a notification opens its screen through `src/lib/deepLinks.ts`. "Dismiss read" replaces the old "Clear read", which deleted for good.
 * Quiet hours, smart notifications and categories are the account's own settings, so a change reaches the website. A save is built on the newest stored value

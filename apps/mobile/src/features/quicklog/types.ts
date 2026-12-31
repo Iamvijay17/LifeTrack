@@ -23,4 +23,6 @@ export interface QuickInput {
   context: { waterMl: number; healthLog: Cols<'health_logs', 'mood' | 'sleep_minutes'> | null }
   /** the water_logs rows, used for "your usual amounts" */
   waterLogs: Cols<'water_logs', 'log_date' | 'amount_ml'>[]
+  /** Water is behind a lock: the message after a tap, which whoever holds the phone can read, does not say how much it was all day. */
+  hideTotal?: boolean
 }

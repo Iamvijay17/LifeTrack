@@ -8,12 +8,16 @@ import { useAction } from '@/hooks/useAction'
 import { useAuth } from '@/hooks/useAuth'
 import { auth } from '@/services/auth'
 import { useDemo } from '@/services/demo'
+import * as offline from '@/sync'
 
 export function AccountCard() {
   const { user } = useAuth()
   const demo = useDemo()
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const [deleteAccount, deleting] = useAction(() => auth.deleteAccount())
+  const [deleteAccount, deleting] = useAction(async () => {
+    await auth.deleteAccount()
+    await offline.wipeAll(user.id) // nobody can send what was still waiting here
+  })
 
   return (
     <SettingsSection headingAs="h3" icon={ShieldCheck} title="Account" desc={user?.email}>

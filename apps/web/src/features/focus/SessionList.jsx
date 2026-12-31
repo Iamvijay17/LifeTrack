@@ -3,7 +3,7 @@ import { EmptyState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { newestFirst, sessionTitle } from '@/domain/focus'
-import { timeStrInTz } from '@/lib/dates'
+import { fmtTimeOfDay, timeStrInTz } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 export function SessionList({ sessions, tasks, topics, tz, onDelete }) {
@@ -36,7 +36,7 @@ export function SessionList({ sessions, tasks, topics, tz, onDelete }) {
                       {note ? ` — ${note}` : ''}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {timeStrInTz(s.started_at, tz)} · {Math.round(s.actual_seconds / 60)} of {s.planned_minutes} min
+                      {fmtTimeOfDay(timeStrInTz(s.started_at, tz))} · {Math.round(s.actual_seconds / 60)} of {s.planned_minutes} min
                       {s.completed ? '' : ' (stopped early)'}
                     </p>
                   </div>

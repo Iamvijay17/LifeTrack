@@ -132,14 +132,21 @@ export function ProgressTimeline({ card, today, className }) {
           <span
             key={m.pct}
             title={`${m.title} (${m.pct}%)${m.reachedOn ? `, reached ${fmtDay(m.reachedOn, 'd MMM')}` : ''}`}
-            className="absolute top-0 -translate-x-1/2 text-[10px] tabular-nums"
-            style={{ left: `${m.pct}%`, color: m.reached ? c.color : undefined }}
+            className={cn(
+              'absolute top-0 text-[10px] tabular-nums text-muted-foreground',
+              m.pct >= 100 ? 'right-0' : '-translate-x-1/2', // the last one ends with the bar instead of sticking out of it
+            )}
+            style={m.pct >= 100 ? undefined : { left: `${m.pct}%` }}
           >
             <span
-              className={cn('mx-auto mb-0.5 block h-2 w-2 rounded-full border', !m.reached && 'border-muted-foreground/50')}
+              className={cn(
+                m.pct >= 100 ? 'ml-auto' : 'mx-auto',
+                'mb-0.5 block h-2 w-2 rounded-full border',
+                !m.reached && 'border-muted-foreground/50',
+              )}
               style={m.reached ? { background: c.color, borderColor: c.color } : undefined}
             />
-            <span className={cn(!m.reached && 'text-muted-foreground')}>{m.pct}%</span>
+            {m.pct}%
           </span>
         ))}
       </div>

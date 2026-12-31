@@ -132,6 +132,36 @@ speed, and the signed release build. Nothing has been run on an iPhone.
   phone; signing in without a connection says "Nothing was saved yet".
 - To repeat it: `expo prebuild -p android`, `gradlew assembleDebug -PreactNativeArchitectures=x86_64`, and an `EXPO_PUBLIC_SUPABASE_URL` that points at a local server.
 
+## How fast the app opens
+Measured on 31 December 2026 on GitHub's Android emulators, from the tap on the icon, with the app's process ended before each opening. **An emulator is not a phone**: these times say which version is
+faster, not how long your phone takes. It was not measured on a real phone. How it is measured: [`apps/mobile/e2e`](../apps/mobile/e2e/README.md#how-fast-the-app-opens).
+
+The middle one of 12 openings with the server beside the app, and of 6 with a slow network (300 ms there and back), in milliseconds:
+
+| | Android 11 before | after | Android 14 before | after |
+|---|---|---|---|---|
+| First frame | 2491 | 1948 | 2479 | 1846 |
+| Home shows its rows (the saved copy) | 3184 | 2267 | 2973 | 2174 |
+| The server's rows are there, and the app is at rest | 4456 | 3184 | 4580 | 3180 |
+| First frame, slow network | 2846 | 2303 | 2769 | 2225 |
+| Home shows its rows, slow network | 3286 | 2620 | 3066 | 2559 |
+| The server's rows are there, slow network | 5445 | 5361 (no clear gain) | 6134 | 5175 |
+
+What made the difference, each measured on top of the one before:
+
+| Change | Gain with the server beside it (Android 11 / 14) |
+|---|---|
+| A module runs when it is first used, not all 2,300 at the start (`inlineRequires` in `metro.config.js`) | first frame 431 / 594 ms earlier; Home's rows not earlier |
+| The sign-in is read from the key store once and then kept in memory (`remembering` in `chunkedStorage.ts`). Before, every request read and decrypted it again, in the same queue in which the server's answers wait | rows 513 / 422 ms earlier |
+| Home's saved copy is read as soon as the lock has been answered, and the server is asked after that, half a second later at most (`openFor` and `read` in `savedCopy.ts`) | rows 429 / 304 ms earlier; with the slow network no clear gain |
+| Answers that come together are drawn together (`inOneGo.ts`). Before, Home was drawn again for each of its tables | at rest 935 / 1142 ms earlier |
+
+The app lock is as strict as before: nothing is mounted, read or decrypted before it has been answered. While the app runs, the sign-in now stays in its memory between
+two requests; signing out removes it there and in the key store.
+
+**What is left:** about a second passes before the app's own code begins (Android starting the process and React Native), and most of the rest is the question to the server whether a lock is on, which must
+come first. The release build already shrinks its native code (R8), so there is nothing to gain there.
+
 ## Device test checklist (for a real phone)
 - [ ] Icon looks right on the home screen (iOS), in a circle and squircle launcher, and themed (Android 13+); splash dark/light.
 - [ ] Notifications → Preferences → **Enable push** shows the OS prompt; granting registers the device (row in `device_push_tokens`).

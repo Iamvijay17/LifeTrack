@@ -77,9 +77,9 @@ export function CompareView({ entries, categories, today, tz, weekStartsOn, nowM
                   <th scope="row" className="py-2.5 text-left font-normal">
                     {row.label}
                   </th>
-                  <td className="py-2.5 text-right tabular-nums">{mins(row.cur)}</td>
-                  <td className="py-2.5 text-right tabular-nums text-muted-foreground">{mins(row.prev)}</td>
-                  <td className="py-2.5 text-right">
+                  <td className="whitespace-nowrap py-2.5 text-right tabular-nums">{mins(row.cur)}</td>
+                  <td className="whitespace-nowrap py-2.5 pl-3 text-right tabular-nums text-muted-foreground">{mins(row.prev)}</td>
+                  <td className="py-2.5 pl-3 text-right">
                     <Delta row={m(row)} />
                   </td>
                 </tr>
@@ -92,7 +92,7 @@ export function CompareView({ entries, categories, today, tz, weekStartsOn, nowM
                 <td className="py-2.5 text-right tabular-nums text-muted-foreground">
                   {cmp.productivity.prev == null ? '—' : `${cmp.productivity.prev}%`}
                 </td>
-                <td className="py-2.5 text-right">
+                <td className="py-2.5 pl-3 text-right">
                   <Delta row={pts(cmp.productivity)} />
                 </td>
               </tr>
@@ -108,12 +108,17 @@ export function CompareView({ entries, categories, today, tz, weekStartsOn, nowM
         <Panel title="By category" hint="Average per logged day.">
           <ul className="divide-y divide-border">
             {cmp.categories.map((c) => (
-              <li key={c.key} className="flex flex-wrap items-center gap-3 py-2.5 text-sm">
-                <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
-                <span className="min-w-[8rem] flex-1">{c.label}</span>
-                <span className="tabular-nums">{mins(c.cur)}</span>
-                <span className="w-20 text-right tabular-nums text-muted-foreground">{mins(c.prev)}</span>
-                <Delta row={m(c)} />
+              <li key={c.key} className="flex items-center gap-3 py-2.5 text-sm">
+                <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: c.color }} />
+                <span className="min-w-0 flex-1">{c.label}</span>
+                <span className="shrink-0 text-right tabular-nums">
+                  {mins(c.cur)}
+                  <span className="block text-xs text-muted-foreground sm:hidden">was {mins(c.prev)}</span>
+                </span>
+                <span className="hidden w-20 shrink-0 text-right tabular-nums text-muted-foreground sm:block">{mins(c.prev)}</span>
+                <span className="flex w-[5.5rem] shrink-0 justify-end">
+                  <Delta row={m(c)} />
+                </span>
               </li>
             ))}
           </ul>

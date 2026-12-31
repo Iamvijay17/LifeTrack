@@ -104,6 +104,15 @@ export function closedModules(state) {
   return normalizeModules(state.lockedModules)
 }
 
+/**
+ * Which modules the person has put behind a lock, open right now or not; the whole-app lock covers all of them. For what is seen without opening
+ * LifeTrack, such as a notification on the phone's lock screen.
+ */
+export const coveredModules = (state) => {
+  if (!state?.appLockEnabled) return []
+  return state.lockScope === 'modules' ? normalizeModules(state.lockedModules) : MODULE_KEYS
+}
+
 /** Is this table one of those the database closes for the given closed modules? */
 export const tableClosed = (closed, table) => (closed ?? []).some((k) => BY_KEY.get(k)?.tables.includes(table))
 
