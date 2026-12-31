@@ -84,7 +84,7 @@ async function start() {
   const stub = (text: string) => () => <Text>{text}</Text>
   const tabs = '(app)/(tabs)'
   await renderRouter({
-    '(app)/_layout': { unstable_settings: { initialRouteName: '(tabs)' }, default: () => <Stack screenOptions={{ headerShown: false }} /> },
+    '(app)/_layout': { unstable_settings: { anchor: '(tabs)' }, default: () => <Stack screenOptions={{ headerShown: false }} /> },
     [`${tabs}/_layout`]: TabsLayout, [`${tabs}/index`]: stub('the dashboard'), [`${tabs}/planner`]: Planner, [`${tabs}/habits`]: Habits, [`${tabs}/finance`]: Finance, [`${tabs}/more`]: stub('more'),
     '(app)/module/search': stub('the results'),
     ...SCREENS,

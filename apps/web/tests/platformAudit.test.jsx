@@ -16,6 +16,7 @@ const svc = vi.hoisted(() => ({
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), message: vi.fn() }) }))
 vi.mock('@/services/platform', async (orig) => ({ ...(await orig()), ...svc }))
 vi.mock('@/services/auditLog', () => ({ logAudit: vi.fn() }))
+vi.mock('@/lib/device', async (orig) => ({ ...(await orig()), deviceZone: () => 'Asia/Kolkata' }))
 
 const { default: AuditPage } = await import('@/features/audit/AuditPage')
 const { ConfirmProvider } = await import('@/components/shared/Confirm')
@@ -126,6 +127,23 @@ describe('Audit History page', () => {
     expect(await screen.findByText(/needs a supabase project/i)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /export csv/i })).toBeNull()
     expect(svc.listAuditEvents).not.toHaveBeenCalled()
+  })
+  it('names the exported file after the day it is here, also between midnight and 05:30, when UTC is a day behind', async () => {
+    svc.exportAuditEvents.mockResolvedValue([ev({ id: 'x' })])
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x')
+    const names = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function () {
+      names.push(this.download)
+    })
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T18:40:00Z') }) // 1 January, 00:10 in India
+    try {
+      open()
+      await userEvent.click(await screen.findByRole('button', { name: /export csv/i }))
+      await waitFor(() => expect(names).toEqual(['lifetrack-audit-2027-01-01.csv']))
+    } finally {
+      vi.useRealTimers()
+      click.mockRestore()
+    }
   })
   it('verifies the history and exports the log', async () => {
     svc.exportAuditEvents.mockResolvedValue([ev({ id: 'x' })])

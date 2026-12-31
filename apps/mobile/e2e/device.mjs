@@ -147,11 +147,13 @@ export function picture(name) {
   const file = `${OUT}/${name}.png`
   try { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6, timeout: 30_000 })) } catch { /* a report without the picture */ }
 }
-export const clearLog = () => ask('logcat -c')
+let since = ''
+/** From now on only what comes later counts. The time as well: Android 11 sometimes keeps its old lines and does not say so. */
+export const clearLog = () => { ask('logcat -c'); since = ask('date +%s') }
 /** What is in front, and what Android last wrote about the app: started, closed, killed, and why. */
 export const aboutApp = () => [
   ask('dumpsys activity activities').split('\n').find((l) => /ResumedActivity/.test(l))?.trim() ?? 'nothing in front',
   ...ask(`logcat -d -v time ActivityTaskManager:I ActivityManager:I '*:S'`).split('\n').filter((l) => l.includes(APP)).slice(-12).map((l) => l.slice(0, 220)),
 ]
 /** Crashes of the app since the log was cleared, and errors its JavaScript reported. */
-export const crashes = () => ask(`logcat -d -v brief AndroidRuntime:E ReactNativeJS:E libc:F '*:S'`).split('\n').filter((l) => /FATAL|ReactNativeJS|Exception|signal \d+/.test(l) && !/beginning of/.test(l)).slice(0, 15)
+export const crashes = () => ask(`logcat -d ${since && `-T ${since}.000 `}-v brief AndroidRuntime:E ReactNativeJS:E libc:F '*:S'`).split('\n').filter((l) => /FATAL|ReactNativeJS|Exception|signal \d+/.test(l) && !/beginning of/.test(l)).slice(0, 15)

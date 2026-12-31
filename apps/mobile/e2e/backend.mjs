@@ -1,4 +1,6 @@
 // The account the checks use, and what the phone saved for it: read and written through the same public API as the app. Only a local Supabase, never the real project.
+import { execFileSync } from 'node:child_process'
+
 const url = process.env.SUPABASE_URL ?? ''
 const key = process.env.SUPABASE_ANON_KEY ?? ''
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(url) || !key) throw new Error('SUPABASE_URL and SUPABASE_ANON_KEY must be those of a local Supabase (supabase start).')
@@ -23,4 +25,11 @@ export async function newAccount() {
     /** Rows with the same columns; gives them back as they were stored. */
     add: (table, list) => call(`/rest/v1/${table}`, { method: 'POST', body: list.map((row) => ({ user_id: user.id, ...row })), token, prefer: 'return=representation' }),
   }
+}
+
+/** The error log (System Health). Nobody but an administrator of LifeTrack may read it, so this one looks into the local database itself. */
+export function errorsTold() {
+  const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', timeout: 30_000 }).trim()
+  const [database] = docker('ps', '-q', '--filter', 'name=supabase_db_').split('\n')
+  return docker('exec', database, 'psql', '-U', 'postgres', '-At', '-c', "select concat_ws(' · ', message, route, release) from public.app_errors").split('\n').filter(Boolean)
 }

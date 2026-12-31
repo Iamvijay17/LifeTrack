@@ -2,12 +2,13 @@ import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { security } from '@/services/security'
+import { todayStr } from '@/lib/dates'
 import { db, freshBackend, renderApp, signedInUser } from '../components/helpers'
 
 // A locked module must not hand out data or actions through the right-click menu.
 vi.setConfig({ testTimeout: 60_000 })
 const PIN = '2486'
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => todayStr('Asia/Kolkata') // the account's day, not the UTC one
 const rightClick = (el) => fireEvent.contextMenu(el, { clientX: 120, clientY: 90 })
 
 beforeEach(async () => {
