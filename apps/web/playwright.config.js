@@ -29,7 +29,7 @@ export default defineConfig({
   projects: [
     { name: 'desktop', testIgnore: /responsive|visual/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'mobile', use: { ...devices['Pixel 7'] }, testMatch: /responsive/ },
-    // Screenshot comparisons: run on purpose (pnpm test:visual), not with the functional suite.
+    // The pictures of every page, for the comparison with main: only scripts/look.sh runs them, `pnpm test:e2e` does not.
     { name: 'visual', testMatch: /visual\.spec/, use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
   ],
   // Builds in DEV mode (no Supabase env) so the suite is hermetic.
