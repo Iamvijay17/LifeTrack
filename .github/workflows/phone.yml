@@ -63,7 +63,13 @@ jobs:
           echo "SUPABASE_ANON_KEY=$(grep '^ANON_KEY=' /tmp/sb.env | cut -d= -f2- | tr -d '"')" >> "$GITHUB_ENV"
           rm /tmp/sb.env
 
+      - uses: actions/cache@v6 # TRYING OUT, goes before the merge: the same app is not built twice
+        id: built
+        with:
+          path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          key: phone-apk-${{ hashFiles('pnpm-lock.yaml', 'packages/**', 'apps/mobile/src/**', 'apps/mobile/app/**', 'apps/mobile/modules/**', 'apps/mobile/*.ts', 'apps/mobile/package.json') }}
       - name: Build the app (release, for the emulator)
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: apps/mobile
         env:
           PHONE_TEST_BUILD: '1' # may talk to a server without https: the local Supabase
@@ -91,10 +97,10 @@ jobs:
       - name: Install the app
         run: adb install apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 
-      - name: Use the app
+      - name: Use the widget
         env:
           OUT: ${{ runner.temp }}/phone-report
-        run: node apps/mobile/e2e/run.mjs
+        run: node apps/mobile/e2e/widget.mjs
 
       - name: What Android wrote, on failure
         if: failure()
