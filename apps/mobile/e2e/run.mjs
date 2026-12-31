@@ -253,6 +253,7 @@ await check('An unexpected error leaves the app open, says so, and is written do
   await see('Break the page')
   expect('The app that runs', running().join(), before)
   await until(() => `Not all three errors are in the database: ${errorsTold().join(' | ')}`, () => ['in a tap', 'in a promise', 'while it was drawn'].every((how) => errorsTold().some((line) => line.startsWith(`The fault page broke ${how} · (app)/module/fault · phone `))))
+  await sleep(1500) // the log is cut at a whole second
   clearLog() // these three were meant to be
   await home()
 })

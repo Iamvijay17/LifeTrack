@@ -17,6 +17,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   time you open LifeTrack it says how many did not come, and a button leads to the phone's own settings for it.
 - **One fault no longer closes the whole app.** When a page cannot be shown, it says so, with "Try again" and the way back, and everything else goes on. An error behind a button
   says that something went wrong and leaves the page as it is. Until now Android closed LifeTrack in both cases. What went wrong is written down and shows up in System Health.
+- **The first tap on a new home screen widget counts.** It was used to measure the widget and then thrown away, so the first tick or drink was not saved. A tap in the moment when the
+  widget was just being drawn again could be lost too.
+- **A link opens its page also when Android had ended LifeTrack in the background.** A name on the widget or a reminder opened the Dashboard then.
 - The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
 - **A tap on the tab that is open brings the page back to the top.**
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).

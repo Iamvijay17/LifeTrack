@@ -1,7 +1,8 @@
 name: Phone app on Android
 
 # Builds the phone app the way it is released (minified, Hermes), starts it on an Android emulator beside a local Supabase, and uses it like a person: signs in, opens
-# every page, ticks a habit, answers a reminder while the app is closed, loses the connection. What it covers and how it works: apps/mobile/e2e/README.md.
+# every page, ticks a habit, answers a reminder while the app is closed, loses the connection, taps the home
+# screen widget, restarts the phone. What it covers and how it works: apps/mobile/e2e/README.md.
 # It takes about half an hour, so it is not one of the checks a pull request waits for: it runs at night, on demand, and when the phone app itself changes.
 on:
   schedule:
@@ -10,6 +11,7 @@ on:
   pull_request:
     paths:
       - 'apps/mobile/**'
+      - 'patches/**'
       - '.github/workflows/phone.yml'
 
 concurrency:
@@ -21,15 +23,18 @@ permissions:
 
 jobs:
   android:
-    name: The phone app on Android ${{ matrix.version }}
+    name: The ${{ matrix.what }} on Android ${{ matrix.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { version: 11, api: 30, screen: 720x1600, density: 320 } # an older phone with a narrow screen (360 dp)
-          - { version: 14, api: 34, screen: 1080x2400, density: 420 } # reminders, alarms and notifications have other rules since Android 12 and 13
+          - { what: phone app, script: run, version: 11, api: 30, screen: 720x1600, density: 320 } # an older phone with a narrow screen (360 dp)
+          - { what: phone app, script: run, version: 14, api: 34, screen: 1080x2400, density: 420 } # reminders, alarms and notifications have other rules since Android 12 and 13
+          # The widget and the restart of the phone are jobs of their own: together with the pages it would take too long.
+          - { what: widget, script: widget, version: 11, api: 30, screen: 720x1600, density: 320 }
+          - { what: widget, script: widget, version: 14, api: 34, screen: 1080x2400, density: 420 }
     env:
       ANDROID_API: ${{ matrix.api }}
       SCREEN: ${{ matrix.screen }}
@@ -97,7 +102,7 @@ jobs:
       - name: Use the app
         env:
           OUT: ${{ runner.temp }}/phone-report
-        run: node apps/mobile/e2e/run.mjs
+        run: node apps/mobile/e2e/${{ matrix.script }}.mjs
 
       - name: What Android wrote, on failure
         if: failure()
@@ -108,7 +113,7 @@ jobs:
       - uses: actions/upload-artifact@v7 # a picture of every page, and on failure what the screen showed and Android's log
         if: always()
         with:
-          name: phone-report-${{ matrix.version }}
+          name: phone-report-${{ matrix.script }}-${{ matrix.version }}
           path: ${{ runner.temp }}/phone-report
           if-no-files-found: ignore
           retention-days: 7
