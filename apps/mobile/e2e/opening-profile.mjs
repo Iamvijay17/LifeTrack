@@ -1,6 +1,5 @@
 // TEMPORARY: which modules cost time while the app opens.  patch <app> <ids file> | read <ids file>
 import { appendFileSync, globSync, readFileSync, writeFileSync } from 'node:fs'
-import { execFileSync } from 'node:child_process'
 const [, , mode, a, b] = process.argv
 if (mode === 'patch') {
   for (const f of globSync('node_modules/.pnpm/metro-runtime@*/node_modules/metro-runtime/src/polyfills/require.js')) {
@@ -23,9 +22,24 @@ if (mode === 'patch') {
   const home = `${a}/app/(app)/(tabs)/index.tsx`
   writeFileSync(home, readFileSync(home, 'utf8').replace("useEffect(() => { said('home') }, [])", `useEffect(() => { said('home') }, [])
   useEffect(() => { if (loading) return; setTimeout(() => { const all = (globalThis as any).__mods.all as number[][]; for (let i = 0; i < all.length; i += 80) console.info('[mods] ' + all.slice(i, i + 80).map((x) => x[0] + ':' + x.slice(1).map((n) => n!.toFixed(2)).join(':')).join(' ')) }, 1500) }, [loading])`))
+  const edit = (file, was, now) => { const f = `${a}/${file}`, t = readFileSync(f, 'utf8'); if (!t.includes(was)) throw new Error(`${file}: no ${was}`); writeFileSync(f, t.replace(was, () => now)) }
+  const log = (what) => `console.info('[step] ' + ${what});`
+  appendFileSync(`${a}/opening-first.ts`, `let last = performance.now()\nsetInterval(() => { const n = performance.now(); if (n - last > 40) console.info('[step]        busy for ' + Math.round(n - last)); last = n }, 5)\n`)
+  edit('src/lib/supabase.ts', 'connection.watched((input, init) => fetch(input, init))', `connection.watched(async (input, init) => { const w = String(input).split('?')[0]!.slice(-28); ${log("'ask ' + w")} const r = await fetch(input, init); ${log("'answer ' + w")} return r })`)
+  edit('src/providers/AuthProvider.tsx', '      setUserId(id)', `      ${log("'told who is signed in'")}\n      setUserId(id)`)
+  edit('src/data/savedCopy.ts', "    const c = await key()\n    if (!c || mine !== epoch) return waiting", `    ${log("'copy: wanted ' + tables.length")}\n    const c = await key()\n    ${log("'copy: key ' + !!c")}\n    if (!c || mine !== epoch) return waiting`)
+  edit('src/data/savedCopy.ts', '    if (!found || mine !== epoch) return waiting', `    ${log("'copy: files read'")}\n    if (!found || mine !== epoch) return waiting`)
+  edit('src/data/savedCopy.ts', '        const saved = JSON.parse(await c.open(bytes, boundTo(uid, table)))', `        const text = await c.open(bytes, boundTo(uid, table)); ${log("'copy: opened ' + table + ' ' + text.length")}\n        const saved = JSON.parse(text)`)
+  edit('src/data/savedCopy.ts', '      let any = false\n', `      ${log("'copy: all opened'")}\n      let any = false\n`)
+  edit('app/(app)/(tabs)/index.tsx', '  const d = useMemo(() => dashboardData(', `  ${log("'Home renders, loading ' + loading")}\n  const d = useMemo(() => dashboardData(`)
+  edit('app/(app)/(tabs)/index.tsx', '  const cur = settings.currency', `  useEffect(() => { ${log("'Home committed'")} })\n  const cur = settings.currency`)
+  edit('app/(app)/_layout.tsx', '  const segments = useSegments() as string[]', `  ${log("'app layout renders'")}\n  const segments = useSegments() as string[]`)
+} else if (mode === 'steps') {
+  const lines = readFileSync(a, 'utf8').split('\n').filter((l) => /\[(step|opening)\]|START u0|Displayed/.test(l)).map((l) => [Number(/^\s*(\d+\.\d+)/.exec(l)?.[1]) * 1000, l.replace(/^.*?ReactNativeJS\s*: /, '').slice(0, 150)])
+  for (const [t, l] of lines) console.log(String(Math.round(t - lines[0][0])).padStart(6), l)
 } else {
   const names = Object.fromEntries(readFileSync(a, 'utf8').trim().split('\n').map((l) => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1).replace(/.*node_modules\//, '').replace(/.*\/LifeTrack\/LifeTrack\//, '')]))
-  const log = execFileSync('adb', ['logcat', '-d', '-s', 'ReactNativeJS'], { encoding: 'utf8', maxBuffer: 1e8 })
+  const log = readFileSync(b, 'utf8')
   const mods = [...log.matchAll(/\[mods\] (.*)/g)].flatMap(([, l]) => l.trim().split(' ').map((x) => x.split(':'))).map(([id, self, total, at]) => ({ name: names[id] ?? id, self: +self, total: +total, at: +at }))
   console.log(`${mods.length} of ${Object.keys(names).length} modules ran, ${Math.round(mods.reduce((s, m) => s + m.self, 0))} ms in all`)
   const by = {}

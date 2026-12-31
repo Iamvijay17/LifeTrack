@@ -36,7 +36,8 @@ jobs:
       ANDROID_API: ${{ matrix.api }}
       SCREEN: ${{ matrix.screen }}
       DENSITY: ${{ matrix.density }}
-      COMPARE: ${{ inputs.versions || 'old=95aff72 inline=HEAD' }}
+      COMPARE: ${{ inputs.versions || 'inline=HEAD' }}
+      ROUNDS: 1
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -100,13 +101,15 @@ jobs:
             versions="$versions $name=$out/$name.apk"
           done
           # TEMPORARY: which modules cost time
-          for pair in $COMPARE; do
+          for pair in ${COMPARE##* }; do
             name=${pair%%=*}; ref=$(git rev-parse "${pair#*=}^{commit}")
+            echo "PROFILES=$name" >> "$GITHUB_ENV"
             source_of "$ref"; node "$out/opening-profile.mjs" patch apps/mobile "$out/$name.ids"
             gradle :app:createBundleReleaseJsAndAssets --rerun; with_js "profile-$name"; clean
           done
           (cd apps/mobile/android && ./gradlew --stop) # the memory is needed for Android
           echo "VERSIONS=$versions" >> "$GITHUB_ENV"
+          echo "OUT=$out" >> "$GITHUB_ENV"
 
       - name: Start Android
         run: |
@@ -129,17 +132,8 @@ jobs:
       - name: Which modules cost time (TEMPORARY)
         if: always()
         run: |
-          out="$RUNNER_TEMP/opening"
-          node -e "import('$PWD/apps/mobile/e2e/slow-line.mjs').then((m) => m.slowLine(54399, 54321))" & 
-          sleep 2
-          for pair in $COMPARE; do
-            name=${pair%%=*}; adb install -r "$out/profile-$name.apk" > /dev/null
-            for i in 1 2; do
-              adb shell am force-stop com.iamvijay.lifetrack; adb logcat -c; adb shell am start -W -n com.iamvijay.lifetrack/.MainActivity; sleep 15
-            done
-            echo "=== $name"; node apps/mobile/e2e/opening-profile.mjs read "$out/$name.ids"
-          done
-          kill %1 || true
+          for name in $PROFILES; do for i in 1 2 3; do echo "=== $name $i"; node apps/mobile/e2e/opening-profile.mjs steps "$OUT/$name-$i.log"; done
+          node apps/mobile/e2e/opening-profile.mjs read "$OUT/$name.ids" "$OUT/$name-2.log"; done
 
       - name: What Android wrote, on failure
         if: failure()

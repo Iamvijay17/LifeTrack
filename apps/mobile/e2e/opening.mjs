@@ -1,7 +1,7 @@
 // How long it takes from the tap on the icon until Home shows the rows, for several builds of the phone app taking turns on the same emulator.
 // Started by .github/workflows/phone-opening.yml; README.md here says how it works. VERSIONS="old=/path/old.apk new=/path/new.apk"
 import { execFileSync } from 'node:child_process'
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, writeFileSync } from 'node:fs'
 import { newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
 import { slowLine } from './slow-line.mjs'
@@ -25,6 +25,7 @@ const STEPS = {
 }
 const line = await slowLine(Number(process.env.LINE_PORT ?? 54399), Number(new URL(process.env.SUPABASE_URL).port))
 
+let lastLog = []
 /** One cold start: what Android's log says about it, in milliseconds since the tap. */
 async function opening() {
   await close()
@@ -38,6 +39,7 @@ async function opening() {
   await sleep(4000) // the saved copy is written a little later
   const log = ask('logcat -d -v epoch').split('\n')
   const at = (what) => { const l = log.find((x) => what.test(x)); return l ? Number(/^\s*(\d+\.\d+)/.exec(l)[1]) * 1000 : NaN }
+  lastLog = log
   const start = at(new RegExp(`START u0 .*${APP}/`))
   const times = Object.fromEntries(Object.keys(STEPS).map((s) => [s, Math.round(at(s === 'running' ? /Running "main"/ : s === 'frame' ? new RegExp(`Displayed ${APP}/`) : new RegExp(`\\[opening\\] ${s}\\b`)) - start)]))
   const asked = (await line.asked()).map((a) => ({ ...a, at: Math.round(a.at + ahead - start) }))
@@ -51,6 +53,7 @@ const account = await newAccount()
 await line.delay(0)
 const count = await addSample(account, new Date().toISOString().slice(0, 10))
 install(versions[0].apk)
+ask('logcat -G 8M')
 ask(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`)
 open()
 await see('Welcome back', { within: 120_000 })
@@ -61,6 +64,11 @@ await see('Dashboard', { within: 60_000 }).catch((e) => { picture('sign-in'); th
 await sleep(8000)
 console.log(`Signed in, ${count} rows of sample data. ${versions.map((v) => v.name).join(', ')}: ${ROUNDS} rounds.`)
 
+// TEMPORARY
+for (const name of (process.env.PROFILES ?? '').split(/\s+/).filter(Boolean)) {
+  install(`${process.env.OUT}/profile-${name}.apk`)
+  for (const [i, ms] of [[0, 0], [1, 0], [2, 0], [3, 300]]) { await line.delay(ms); console.log(name, i, JSON.stringify(await opening().catch((e) => e.message))); writeFileSync(`${process.env.OUT}/${name}-${i}.log`, lastLog.join('\n')) }
+}
 const got = [] // { version, line, times }
 const lastAsked = new Map()
 for (let round = 0; round < ROUNDS; round++) {
