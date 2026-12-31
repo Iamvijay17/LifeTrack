@@ -4,7 +4,7 @@ import { router, Stack } from 'expo-router'
 import { act, cleanup, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { DEFAULTS } from '@lifetrack/constants/schema'
-import { addDays, fmtDay, setDisplayPrefs, todayStr, zonedToIso } from '@lifetrack/utils'
+import { addDays, fmtDay, setDisplayPrefs, timeStrInTz, todayStr, zonedToIso } from '@lifetrack/utils'
 
 // Home and the Planner with the real router, screens, cache and shared operations: only the server and the phone's files are replaced.
 const mockServer: { rows: Record<string, any[]>; hold: Promise<void> | null; writes: any[]; n: number } = { rows: {}, hold: null, writes: [], n: 0 }
@@ -235,18 +235,20 @@ describe('the Planner', () => {
 describe('the date and time format of the account', () => {
   const change = (appearance_prefs: object) => act(async () => { store.patch('user_settings', settings({ appearance_prefs })) })
   it('is followed on Home, also when it changes while Home is on screen', async () => {
-    await start({ tasks: [task(10, 'Call bank', { start_time: '18:05:00' })], reminders: [row('reminders', 50, { title: 'Water plants', kind: 'custom', remind_date: addDays(TODAY, 1), remind_time: '15:30:00', repeat: 'none', priority: 'normal', active: true })] })
-    expect(await screen.findByText('6:05 PM', {}, T8)).toBeTruthy()
-    expect(screen.getByText('Tomorrow, 3:30 PM')).toBeTruthy()
+    // Not in the hour that it is now: Home's own clock is written the same way, and is there before the rows are.
+    const [h24, h12] = timeStrInTz(new Date(), TZ).startsWith('18') ? ['19:05', '7:05 PM'] : ['18:05', '6:05 PM']
+    await start({ tasks: [task(10, 'Call bank', { start_time: `${h24}:00` })], reminders: [row('reminders', 50, { title: 'Water plants', kind: 'custom', remind_date: addDays(TODAY, 1), remind_time: '15:30:00', repeat: 'none', priority: 'normal', active: true })] })
+    expect(await screen.findByText(h12, {}, T8)).toBeTruthy()
+    expect(await screen.findByText('Tomorrow, 3:30 PM', {}, T8)).toBeTruthy()
     expect(screen.getByLabelText(/^Current time \d+:\d\d [AP]M$/)).toBeTruthy()
     await change({ time_format: '24h', date_format: 'dmy' })
-    expect(await screen.findByText('18:05')).toBeTruthy()
-    expect(screen.getByText('Tomorrow, 15:30')).toBeTruthy()
+    expect(await screen.findByText(h24)).toBeTruthy()
+    expect(await screen.findByText('Tomorrow, 15:30')).toBeTruthy()
     expect(screen.getByLabelText(/^Current time \d\d:\d\d$/)).toBeTruthy()
     expect(screen.getByText(fmtDay(TODAY, 'EEEE, d MMMM yyyy'))).toBeTruthy()
     expect(fmtDay(TODAY, 'd MMM yyyy')).toMatch(/^\d\d\/\d\d\/\d{4}$/)
     await change({})
-    expect(await screen.findByText('6:05 PM')).toBeTruthy()
+    expect(await screen.findByText(h12)).toBeTruthy()
   })
   it('reaches what a screen worked out from its rows and kept', async () => {
     const next = addDays(TODAY, 100)
