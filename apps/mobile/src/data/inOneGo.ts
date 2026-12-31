@@ -4,14 +4,13 @@
  */
 export function inOneGo(): (tell: () => void) => void {
   let waiting: (() => void)[] = []
-  return (tell) => {
-    if (waiting.push(tell) > 1) return
-    setTimeout(() => {
-      const all = waiting
-      waiting = []
-      for (const one of all) {
-        try { one() } catch (e) { setTimeout(() => { throw e }) } // the others are told all the same
-      }
-    })
+  const tellAll = () => {
+    const all = waiting
+    waiting = []
+    for (const one of all) {
+      try { one() } catch (e) { setTimeout(() => { throw e }) } // the others are told all the same
+    }
   }
+  // Each has a timer of its own, and the first one that rings speaks for all: with a single timer nobody would hear anything again if that one got lost.
+  return (tell) => { waiting.push(tell); setTimeout(tellAll) }
 }
