@@ -24,6 +24,18 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - A notification about a failed routine opens its history, where it can be retried, no longer the Dashboard.
 - TalkBack reads what a row says (date, amount, progress), what a rating is for, and colours by name. Small buttons are as large as a thumb.
 
+### Fixed (backup and restore: tested on the real database structure)
+- **A backup brings every record back.** A restore used to stop for good at the first record the database did not accept, and everything after it was missing: after "Erase all data" with
+  a calendar alert in the last half hour, with a Google event or Life Map link that was there again, with a running timer, or into a second account next to the first one. Now it
+  goes on, reads your account again afterwards, and names the few records that cannot come back, with the reason.
+- **A restore that was interrupted continues.** Lost connections are tried again. If it still stops, or the page is closed, LifeTrack says so and the same file goes on where it stopped.
+- **You are told when something is missing in the file.** Changes that still wait on this device are sent first, and you are told if some are not in the file. If a module gets locked
+  meanwhile, no incomplete file is made. The page lists what a backup leaves out on purpose. Your profile photo is in it now.
+- **Years of data fit.** The limit was 50 MB; the file is smaller now and may have 250 MB (five busy years are about 41 MB). A list longer than 1000 rows cannot lose a row any more
+  when another device deletes something while it is read.
+- **A file from a newer LifeTrack with fields this one does not know is refused before anything is written**, and the restore dialog says how many records are new, different or already
+  the same.
+
 ### Security (web, phone and the AI connection: everything since 17 December looked through)
 - **Phone: setting a new password asks for the current one**, as on the web, and your other devices are signed out. If you forgot it, a button sends you a link by email, and
   after a tap on that link LifeTrack asks for the new password first.

@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { useAction } from '@/hooks/useAction'
 import { useAuth } from '@/hooks/useAuth'
 import * as store from '@/hooks/store'
+import { assertUnlocked } from '@/services/backup'
 import { db } from '@/services/db'
 import { useDemo } from '@/services/demo'
+import { markRestore } from '@/services/restoreMarker'
 import * as offline from '@/sync'
 import { clearQueries, clearViewed } from '@/features/search/history'
 import { TABLES } from '@lifetrack/constants/schema'
@@ -21,6 +23,7 @@ export function EraseCard() {
   const [erase, erasing] = useAction(
     async () => {
       const tables = [...TABLES].reverse()
+      await assertUnlocked()
       await db.list(tables[0]) // without a connection this fails, and nothing is deleted anywhere
       if (!demo) {
         // What this browser keeps goes first: sent later, a change that is still waiting would bring back what is deleted now.
@@ -32,6 +35,8 @@ export function EraseCard() {
         const ids = (await db.list(table)).map((r) => r.id)
         if (ids.length) await store.removeMany(table, ids)
       }
+      await assertUnlocked() // a table that was locked meanwhile looked empty
+      markRestore(null) // a restore that was stopped before this has nothing to continue
       await store.refetchLoaded()
       setOpen(false)
     },

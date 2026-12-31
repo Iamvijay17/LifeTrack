@@ -26,6 +26,8 @@ export const PROVIDERS = {
   },
 }
 
+const MAX_REQUEST = 25 * 1024 * 1024 // what the function accepts
+
 async function call(body) {
   if (isDemo()) throw new AppError('Integrations are not available in demo mode: they would act on your real Google account.')
   if (!supabase)
@@ -54,7 +56,11 @@ export const integrations = {
   disconnect: (provider) => call({ action: 'disconnect', provider }),
   calendars: async () => (await call({ action: 'calendars', provider: 'google_calendar' })).calendars,
   syncCalendar: (calendarId, resolutions) => call({ action: 'calendar-sync', provider: 'google_calendar', calendarId, resolutions }),
-  backup: async (text) => (await call({ action: 'drive-backup', provider: 'google_drive', text })).file,
+  backup: async (text) => {
+    if (new Blob([JSON.stringify(text)]).size > MAX_REQUEST - 1024)
+      throw new AppError('Your backup is too large for Google Drive backup (25 MB). Download it from Data Export and keep that file.')
+    return (await call({ action: 'drive-backup', provider: 'google_drive', text })).file
+  },
   backups: async () => (await call({ action: 'drive-list', provider: 'google_drive' })).files,
   downloadBackup: async (fileId) => (await call({ action: 'drive-download', provider: 'google_drive', fileId })).text,
 }

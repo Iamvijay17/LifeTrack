@@ -22,6 +22,7 @@ vi.mock('@/features/finance/useRecurringRunner', () => ({ useRecurringRunner: jo
 vi.mock('@/features/calendar/useCalendarAlerts', () => ({ useCalendarAlerts: job('calendar alerts') }))
 vi.mock('@/features/automation/useAutomation', () => ({ useAutomationRunner: job('automations') }))
 vi.mock('@/features/companion/useCompanionShortcut', () => ({ useCompanionShortcut: job('companion') }))
+vi.mock('@/features/export/useUnfinishedRestore', () => ({ useUnfinishedRestore: job('unfinished restore') }))
 vi.mock('@/features/notifications/NotificationDrawer', () => ({ NotificationDrawer: part('drawer') }))
 vi.mock('@/components/sync/SyncCenter', () => ({ SyncCenter: part('sync window') }))
 vi.mock('@/features/onboarding/OnboardingFlow', () => ({ OnboardingFlow: part('setup') }))
@@ -32,7 +33,7 @@ vi.mock('@/lib/errorReporting', () => ({ reportError }))
 
 import { AfterFirstPaint } from '@/components/layout/AfterFirstPaint'
 
-const JOBS = ['reminders', 'smart notifications', 'delivery', 'bills', 'calendar alerts', 'automations', 'companion']
+const JOBS = ['reminders', 'smart notifications', 'delivery', 'bills', 'calendar alerts', 'automations', 'companion', 'unfinished restore']
 const PARTS = ['drawer', 'sync window', 'setup', 'tours', 'banners']
 const swallow = (e) => e.preventDefault()
 beforeEach(() => {

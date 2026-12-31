@@ -373,7 +373,7 @@ export const GUIDES = [
     summary: 'Download, back up, restore or erase your data.',
     steps: [
       'Download a JSON backup of everything, or export individual tables as CSV.',
-      'To restore, choose a backup file. It is merged into this account and never deletes what you already have.',
+      'To restore, choose a backup file. It is merged into this account and never deletes what you already have. If it is stopped half way, choose the same file again.',
       'Erase all data clears your records, and what this browser still had to send, but keeps your account and settings.',
     ],
     tips: [
@@ -515,7 +515,7 @@ export const FAQ = [
   {
     cat: 'Data & privacy',
     q: 'What happens when I restore a backup?',
-    a: 'The backup is merged into your account. Nothing you already have is deleted, so restoring is safe to try.',
+    a: 'The backup is merged into your account. Records you have changed since go back to the backup’s values, deleted ones come back, and nothing you added is deleted. If a record cannot be restored, you are told which one and why.',
   },
   {
     cat: 'Data & privacy',
