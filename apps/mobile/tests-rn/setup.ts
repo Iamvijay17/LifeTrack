@@ -1,6 +1,8 @@
 jest.mock('expo-haptics', () => ({ impactAsync: jest.fn(), notificationAsync: jest.fn(), selectionAsync: jest.fn(), ImpactFeedbackStyle: {}, NotificationFeedbackType: {} }))
 // Icons load a native font, which doesn't exist under Jest, and they're decorative: the components' accessible names are what the tests check.
 jest.mock('@expo/vector-icons', () => ({ Ionicons: () => null }))
+// The phone's own small storage: preferences, and errors that wait to be sent.
+jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 // The files and the key of the changes that wait for a connection: those need a phone (tests/waiting.test.ts covers them).
 jest.mock('../src/data/waitingDevice', () => {
   const files = new Map<string, string>()
