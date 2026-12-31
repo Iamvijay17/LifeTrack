@@ -39,13 +39,17 @@ Status rules are in `packages/core/src/systemHealth.js` (error rate ≥ 2% degra
 
 (The three admin functions are Postgres RPCs, the convention of this project — LifeTrack has no custom REST server — so they are `POST /rest/v1/rpc/<name>`.)
 
-Nothing returned exposes connection strings, keys, or stack traces to ordinary users; error stacks are only in the administrator-only RPC and come from browsers, trimmed to 8 lines with tokens scrubbed.
+Nothing returned exposes connection strings, keys, or stack traces to ordinary users; error stacks are only in the administrator-only RPC and come from browsers and phones, trimmed to 8 lines with tokens scrubbed.
 
 ## Structured logging, correlation, slow requests
 
 * The gateway logs one structured line per failure (`api: <request id> <code> <message ≤ 200 chars>`; never bodies, headers or keys), and returns the request id in `X-Request-Id` and every error body.
 * Slow requests: a request slower than `API_SLOW_MS` (default 1000) is counted as slow.
 * Browser errors: `window.onerror`, unhandled rejections, render errors and permanently failed sync operations are reported (`apps/web/src/lib/errorReporting.js`): at most 10 distinct per page load, 20 per person per 10 minutes on the server, secrets scrubbed.
+* Phone errors go the same way, under the same limits, with `phone <version>` as their release (`apps/mobile/src/lib/errorLog.ts`). They are first written down on the phone and sent once someone is signed in and
+  there is a connection, so an error that ended the app is sent by the next start. What the app does about an error: a page that cannot be drawn is replaced by a message with "Try again"
+  (`src/ui/ScreenError.tsx`); a part beside the pages, such as the planning of reminders, goes away without them; an error in a tap or a timer is told in a message. The app goes on in all three. Only before the
+  first page is there does it end, as Android is used to it. An error in the phone's native code still ends the app and is not reported; the Play Console shows those.
 
 ## Retention (no unbounded storage)
 

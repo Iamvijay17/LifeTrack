@@ -5,7 +5,16 @@ import { ALL_TABLES, linkOptional, LINKS, NOT_IN_BACKUP, TABLES, uniqueKey, UNIQ
 import { rowSchemas } from '@lifetrack/schemas'
 import * as store from '@/hooks/store'
 import { postDueRecurring, seedDefaults } from '@/services/api'
-import { analyzeBackup, assertUnlocked, backupText, buildExport, importBackup, makeBackup, MAX_BACKUP_BYTES, parseBackup } from '@/services/backup'
+import {
+  analyzeBackup,
+  assertUnlocked,
+  backupText,
+  buildExport,
+  importBackup,
+  makeBackup,
+  MAX_BACKUP_BYTES,
+  parseBackup,
+} from '@/services/backup'
 import { otherId } from '@/services/restorePlan'
 import { unfinishedRestore } from '@/services/restoreMarker'
 import { setUserId } from '@/services/session'

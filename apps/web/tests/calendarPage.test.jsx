@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { setAppearance } from '@/hooks/useAppearance'
@@ -18,6 +18,7 @@ beforeEach(async () => {
   await signedInUser()
   TODAY = todayStr(TZ)
 })
+afterEach(() => vi.useRealTimers())
 
 const open = async (path = '/calendar') => {
   const utils = renderApp(path)
@@ -190,18 +191,19 @@ describe('events', () => {
   })
 
   it('a daily event shows on every day of the week, and deleting only one day leaves the others', async () => {
+    // A Wednesday: on a Sunday today is the last day of the week, and nothing would be left after deleting it.
+    vi.useFakeTimers({ toFake: ['Date'], now: zonedToMs('2027-01-06', '08:00', TZ) })
     const user = userEvent.setup()
     await open('/calendar?view=week')
     await newItem(user, { title: 'Stretch', repeat: 'daily' })
-    // today's column, and every later day of this week, carry it
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Event: Stretch/ }).length).toBeGreaterThanOrEqual(1))
-    const before = screen.getAllByRole('button', { name: /Event: Stretch/ }).length
+    // today's column, and every later day of this week, carry it: Wednesday to Sunday
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Event: Stretch/ })).toHaveLength(5))
     await user.click(screen.getAllByRole('button', { name: /Event: Stretch/ })[0])
     await user.click(await screen.findByRole('button', { name: 'Delete' }))
     const scope = await screen.findByRole('dialog', { name: 'Delete repeating event' })
     await user.click(within(scope).getByRole('radio', { name: /This event/ }))
     await user.click(within(scope).getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Event: Stretch/ }).length).toBe(before - 1))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /Event: Stretch/ })).toHaveLength(4))
     const exceptions = await db.list('calendar_event_exceptions')
     expect(exceptions).toHaveLength(1)
     expect(exceptions[0]).toMatchObject({ status: 'cancelled' })
