@@ -6,6 +6,7 @@ import { fmtDay } from '@lifetrack/utils'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
 import { api, store } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
+import { useToTop } from '../../../src/lib/toTop'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
@@ -61,6 +62,7 @@ function TaskRow({ task, today, showDue, onMenu }: { task: RowOf<'tasks'>; today
 }
 
 export default function Planner() {
+  const page = useToTop<SectionList<RowOf<'tasks'>, { title: string; data: RowOf<'tasks'>[]; showDue?: boolean }>>('planner')
   const { colors } = useTheme()
   const today = useToday()
   const [date, setDate] = useState<string | null>(null)
@@ -103,6 +105,7 @@ export default function Planner() {
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
       {/* One list for everything, heading included: fixed above it, the heading and a banner left a small screen only a third of its height for the tasks. */}
       <SectionList
+        ref={page}
         sections={ready && view === 'day' ? sections.list : []}
         keyExtractor={(t) => t.id}
         refreshControl={pullToRefresh(refreshing, refetch)}

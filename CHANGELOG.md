@@ -7,6 +7,14 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: found by using the app on a real Android system)
+- **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
+  came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.
+- The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
+- **A tap on the tab that is open brings the page back to the top.**
+- The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).
+- TalkBack reads the rows under More by their name, without a pause for the picture in front.
+
 ### Changed (web and phone: one clock, one way to write amounts)
 - **Times look the same everywhere.** Half of LifeTrack wrote "7:00 PM" and the other half "19:00": some pages, the time pickers, the phone's home screen widget, bedtimes and
   notifications did not follow your setting. Now all of them do. It is 12-hour unless you choose the 24-hour clock, and the calendar's own setting is the same one.

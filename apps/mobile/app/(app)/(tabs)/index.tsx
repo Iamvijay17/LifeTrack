@@ -32,6 +32,7 @@ import { AnimatedNumber, CheckCircle, FadeIn, Hero, IconTile, PressableScale, St
 import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 import type { Agenda, AgendaItem, DashboardData } from '../../../src/lib/coreTypes'
+import { useToTop } from '../../../src/lib/toTop'
 import type { ModuleName } from '@lifetrack/design-tokens'
 import { useHabitRows } from '../../../src/features/habits/useHabitRows'
 
@@ -118,6 +119,7 @@ export default function Home() {
 }
 
 function Dashboard() {
+  const page = useToTop('index')
   const { colors, radius } = useTheme()
   const router = useRouter()
   const today = useToday()
@@ -342,7 +344,7 @@ function Dashboard() {
   }
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView ref={page} refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <BannerSlot />
         <FadeIn>
           <Hero>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Linking, Text, View } from 'react-native'
 import { useRouter } from 'expo-router'
-import { TIMEZONES, todayStr } from '@lifetrack/utils'
+import { TIMEZONES, fmtDay, todayStr } from '@lifetrack/utils'
 import { keepTouched } from '@lifetrack/core/healthWellness'
 import { SCORE_CATEGORIES, normalizeWeights, validateScoreWeights } from '@lifetrack/core/score'
 import { MAX_SLEEP_GOAL_MINUTES, MIN_SLEEP_GOAL_MINUTES, sleepGoalOf } from '@lifetrack/core/sleep'
@@ -92,7 +92,7 @@ export function PreferencesSection() {
     <Field label={label} value={String(values[k] ?? '')} onChangeText={(t) => set(k, t)} error={errors[k]} keyboardType="number-pad" />
   return (
     <Section title="Preferences" desc="All dates and daily totals use this timezone on every device.">
-      <SelectField label={`Timezone (today there: ${todayStr(values.timezone)})`} value={values.timezone} options={(tzs as string[]).map((t) => ({ value: t, label: t }))} onChange={(v) => set('timezone', v)} error={errors.timezone} />
+      <SelectField label={`Timezone (today there: ${fmtDay(todayStr(values.timezone))})`} value={values.timezone} options={(tzs as string[]).map((t) => ({ value: t, label: t }))} onChange={(v) => set('timezone', v)} error={errors.timezone} />
       <ChipGroup label="Currency" value={values.currency} options={Object.keys(CURRENCIES).map((c) => ({ value: c as 'INR' | 'USD' | 'EUR', label: `${c} (${CURRENCIES[c].symbol})` }))} onChange={(v) => set('currency', v)} />
       <ChipGroup label="Week starts on" value={String(values.week_starts_on)} options={[{ value: '1', label: 'Monday' }, { value: '0', label: 'Sunday' }]} onChange={(v) => set('week_starts_on', v)} />
       {num('daily_study_target_minutes', 'Daily study target (minutes)')}

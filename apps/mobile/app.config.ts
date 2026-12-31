@@ -48,7 +48,9 @@ const config: ExpoConfig = {
     // The in-app update (More > App updates) hands the downloaded APK to Android's installer, which needs this permission.
     // The health permissions are read-only and asked for one by one, only when the person connects Health Connect (Sleep & Health > Health Connect).
     // The page Android shows for "why does this app want this" is in modules/health-rationale.
-    permissions: ['REQUEST_INSTALL_PACKAGES', 'android.permission.health.READ_STEPS', 'android.permission.health.READ_SLEEP', 'android.permission.health.READ_WEIGHT'],
+    // Exact alarms: without them Android 12 and later give a reminder up to three quarters of its waiting time late (an hour at most). A calendar and reminder app
+    // may have USE_EXACT_ALARM without asking (Android 13 and later); Android 12 knows only the other one, and allows it from the start.
+    permissions: ['USE_EXACT_ALARM', 'SCHEDULE_EXACT_ALARM', 'REQUEST_INSTALL_PACKAGES', 'android.permission.health.READ_STEPS', 'android.permission.health.READ_SLEEP', 'android.permission.health.READ_WEIGHT'],
     adaptiveIcon: { foregroundImage: './assets/adaptive-icon.png', monochromeImage: './assets/adaptive-icon-monochrome.png', backgroundColor: DARK },
     // FCM credentials for Android push. Supplied as an EAS *file* secret (GOOGLE_SERVICES_JSON); never committed.
     ...(process.env.GOOGLE_SERVICES_JSON ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON } : {}),

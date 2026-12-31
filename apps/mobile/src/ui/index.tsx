@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { ActivityIndicator, Animated, codegenNativeCommands, Keyboard, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import type { ScrollPage } from '../lib/toTop'
 import { useTheme } from '../providers/ThemeProvider'
 import { FadeIn, Gradient, PressableScale, useEntrance } from './motion'
 
 /** Safe-area aware screen. `scroll` + keyboard avoidance keep inputs visible on both platforms (Android draws edge to edge, so the system no longer makes room by itself). */
-export function Screen({ children, scroll = true, edges = ['top', 'left', 'right'] as const, style }: { children: ReactNode; scroll?: boolean; edges?: readonly ('top' | 'bottom' | 'left' | 'right')[]; style?: ViewStyle }) {
+export function Screen({ children, scroll = true, scrollRef, edges = ['top', 'left', 'right'] as const, style }: { children: ReactNode; scroll?: boolean; scrollRef?: Ref<ScrollPage>; edges?: readonly ('top' | 'bottom' | 'left' | 'right')[]; style?: ViewStyle }) {
   const { colors, spacing } = useTheme()
   const inner = scroll
-    ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, flexGrow: 1 }}><FadeIn style={{ gap: spacing.md, flexGrow: 1 }}>{children}</FadeIn></ScrollView>
+    ? <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, flexGrow: 1 }}><FadeIn style={{ gap: spacing.md, flexGrow: 1 }}>{children}</FadeIn></ScrollView>
     : <View style={{ flex: 1, padding: spacing.lg, gap: spacing.md }}>{children}</View>
   return (
     <SafeAreaView edges={[...edges]} style={[{ flex: 1, backgroundColor: colors.background }, style]}>

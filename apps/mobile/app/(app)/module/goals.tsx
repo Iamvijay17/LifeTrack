@@ -92,7 +92,7 @@ export default function Goals() {
             <StatTile label="Active" value={sum.active} sub={`${sum.overdue} overdue`} />
             <StatTile label="Completed" value={sum.completed} sub={sum.completedShare != null ? `${sum.completedShare}% of closed goals` : undefined} />
             <StatTile label="Average progress" value={sum.avgProgress == null ? '—' : `${sum.avgProgress}%`} progress={sum.avgProgress} />
-            <StatTile label="Milestones done" value={`${sum.milestonesDone}/${sum.milestonesTotal}`} />
+            <StatTile label="Milestones done" value={sum.milestonesTotal ? `${sum.milestonesDone}/${sum.milestonesTotal}` : '—'} sub={sum.milestonesTotal ? undefined : 'none set'} />
           </View>
           <Segmented value={tab} onChange={setTab} options={[{ value: 'active', label: 'Active' }, { value: 'history', label: 'History' }, { value: 'dashboard', label: 'Dashboard' }]} />
           {tab === 'dashboard' ? <GoalsDashboard goals={data.goals} milestones={data.milestones} sessions={data.study_sessions} today={today} settings={settings} /> : (<>
@@ -123,7 +123,7 @@ export default function Goals() {
                     </View>
                   </Pressable>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: !!open[goal.id] }} onPress={() => setOpen((o) => ({ ...o, [goal.id]: !o[goal.id] }))} style={{ minHeight: 44, justifyContent: 'center' }}>
-                    <Text style={{ color: colors.secondary, fontWeight: '600' }}>Milestones ({ms.filter((m) => m.done).length}/{ms.length}) {open[goal.id] ? '▴' : '▾'}</Text>
+                    <Text style={{ color: colors.secondary, fontWeight: '600' }}>{ms.length ? `Milestones (${ms.filter((m) => m.done).length}/${ms.length})` : 'Milestones'} {open[goal.id] ? '▴' : '▾'}</Text>
                   </Pressable>
                   {open[goal.id] ? <Milestones goal={goal} milestones={data.milestones} /> : null}
                 </Card>

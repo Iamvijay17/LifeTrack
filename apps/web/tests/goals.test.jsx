@@ -327,9 +327,9 @@ describe('GoalStats', () => {
         summary={{ active: 0, overdue: 0, completed: 0, completedShare: null, avgProgress: null, milestonesDone: 0, milestonesTotal: 0 }}
       />,
     )
-    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.getAllByText('—')).toHaveLength(2) // average progress, and the milestones nobody has set
+    expect(screen.getByText('none set')).toBeInTheDocument()
     expect(screen.queryByText(/of closed goals/)).toBeNull()
-    expect(screen.getByText('0/0')).toBeInTheDocument()
   })
   it('shows the completion share of closed goals', () => {
     render(

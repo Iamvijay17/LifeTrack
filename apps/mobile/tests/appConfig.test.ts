@@ -19,6 +19,10 @@ describe('app.config.ts', () => {
     expect(c.android.permissions).toContain('REQUEST_INSTALL_PACKAGES')
     expect(c.ios.infoPlist).not.toHaveProperty('REQUEST_INSTALL_PACKAGES')
   })
+  it('may ring its reminders at their minute (Android 12 and later delay them otherwise)', async () => {
+    const c: any = await load()
+    expect(c.android.permissions).toEqual(expect.arrayContaining(['USE_EXACT_ALARM', 'SCHEDULE_EXACT_ALARM']))
+  })
   it('may read steps, sleep and weight from Health Connect, and nothing else: no writing, no background or older history', async () => {
     const c: any = await load()
     expect(c.android.permissions.filter((p: string) => p.includes('health'))).toEqual(IMPORT_TYPES.map((t) => `android.permission.health.READ_${t.recordType.replace('Session', '').toUpperCase()}`))

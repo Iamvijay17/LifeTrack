@@ -57,7 +57,7 @@ it is there already.
 Logic and screens are covered by unit and component tests. On an emulator (Android 12, release build, 30 December 2026) a tap with the app closed starts the task and it
 finishes; that build had no account, so it ended at "Sign in to log this", not at a saved drink. **Not run on a real device:** the button layout, the channel
 sound, and delivery on an **OPPO A9 2020**. OPPO (ColorOS) and similar stop apps in the background and can delay or drop alarms: in the phone's settings allow LifeTrack
-to run in the background and auto-start. Android may deliver an alarm a few minutes late (the app does not use exact alarms; a one-minute timer came 45 s late on an emulator). Use **Send a test reminder** (edit a reminder) to check.
+to run in the background and auto-start. The app plans its reminders with exact alarms. Use **Send a test reminder** (edit a reminder) to check.
 
 ## Limits
 

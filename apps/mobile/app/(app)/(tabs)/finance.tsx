@@ -30,11 +30,13 @@ import { Button, Card, Field, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 import type { RowOf } from '../../../src/data/rows'
 import type { MoneyStats, Period } from '../../../src/lib/coreTypes'
+import { useToTop } from '../../../src/lib/toTop'
 
 const PAGE = 40
 type TxType = 'expense' | 'income' | 'savings'
 
 export default function Finance() {
+  const page = useToTop('finance')
   const { colors } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
@@ -133,7 +135,7 @@ export default function Finance() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={pullToRefresh(refreshing, () => { refetch(); refetchRules() })} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView ref={page} refreshControl={pullToRefresh(refreshing, () => { refetch(); refetchRules() })} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <BannerSlot />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">Finance</Txt>

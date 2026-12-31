@@ -33,12 +33,17 @@ const today = local().slice(0, 10)
 const account = await newAccount()
 await account.settings({ timezone, water_goal_ml: 3000 })
 const sampleRows = await addSample(account, today)
+// A habit that was paused on the web four days ago, after twelve days in a row.
+const day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
+const [paused] = await account.add('habits', [{ name: 'Walk the dog', color: '#22C55E', frequency: 'daily', start_date: day(-16) }])
+await account.add('habit_logs', Array.from({ length: 12 }, (_, i) => ({ habit_id: paused.id, log_date: day(i - 16), status: 'done' })))
+await account.add('habit_pauses', [{ habit_id: paused.id, start_date: day(-4) }])
 console.log(`An account in ${timezone} (now ${local().slice(11, 16)}) with ${sampleRows} rows of sample data.`)
 
 const drinksBefore = (await account.rows('water_logs')).length
 const drinks = async () => (await account.rows('water_logs', 'order=created_at')).slice(drinksBefore)
 
-shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`)
+ask(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`) // Android 13 and later; before that nobody has to allow them
 
 await check('A wrong password is refused, the right one opens Home', async () => {
   open()
@@ -57,11 +62,11 @@ await check('A wrong password is refused, the right one opens Home', async () =>
 const PAGES = {
   'module/calendar': 'Calendar', 'module/goals': 'Goals & Milestones', 'module/learning': 'Career & Learning', 'module/focus': 'Focus Timer', 'module/jobs': 'Job Switch',
   'module/fitness': 'Gym & Fitness', 'module/health': 'Sleep & Health', 'module/nutrition': 'Food & Nutrition', 'module/notes': 'Notes & Journal', 'module/time': 'Time Audit',
-  'module/routines': 'Routines', 'module/then-now': 'Then vs Now', 'module/analytics': 'Analytics', 'module/notifications': 'Notifications', 'module/search': 'Search',
+  'module/routines': 'Routines', 'module/then-now': 'Then vs Now', 'module/analytics': 'Analytics', 'module/notifications': 'Notifications', 'module/search': 'Search all of LifeTrack',
   'module/settings': 'Settings', 'module/security': 'Security & Privacy', 'module/health-connect': 'Health Connect', 'module/app-update': 'App updates', help: 'Help & Support',
   'sync-check': 'Account & sync check', planner: 'Planner', habits: 'Habits', finance: 'Finance', more: 'More',
 }
-const WRONG = /\bNaN\b|\bundefined\b|\[object |Invalid Date|Something went wrong|Could not load|Unmatched Route|doesn.t exist/i
+const WRONG = /\bNaN\b|\bundefined\b|\[object |Invalid Date|Something went wrong|Could not load|Unmatched Route|doesn.t exist|\b20\d\d-\d\d-\d\d\b|\b(0\d|1[3-9]|2[0-4]):[0-5]\d\b(?! [AP]M)/i // the last two: a date, and a time of the 24-hour clock, as a computer writes them
 await check(`Every page opens and shows its data (${Object.keys(PAGES).length} pages)`, async () => {
   const faults = []
   for (const [link, title] of Object.entries(PAGES)) {
@@ -70,14 +75,16 @@ await check(`Every page opens and shows its data (${Object.keys(PAGES).length} p
       await see(title)
       await sleep(1200)
       const read = new Set()
-      for (let part = 0; part < 3; part++) {
+      for (let part = 0; part < 6; part++) {
+        const before = read.size
         for (const w of wordsOf(await screen())) read.add(w)
-        shell('input swipe 500 1500 500 700 250')
+        if (part && read.size === before) break // the end of the page
+        shell('input swipe 500 1700 500 500 250')
         await sleep(500)
       }
       const wrong = [...read].filter((w) => WRONG.test(w))
       if (wrong.length) faults.push(`${title}: ${wrong.join(' | ')}`)
-      console.log(`       ${title}: ${[...read].slice(0, 60).join(' | ').slice(0, 900)}`)
+      console.log(`       ${title}: ${[...read].join(' | ').slice(0, 5000)}`)
     } catch (e) {
       picture(`page-${link.replace(/\W/g, '-')}`)
       faults.push(`${title}: ${e.message}`)
@@ -86,8 +93,16 @@ await check(`Every page opens and shows its data (${Object.keys(PAGES).length} p
   if (faults.length) throw new Error(faults.join('\n'))
 })
 
+/** The page of a tab, from its start: a tap on the tab that is open brings it back up. */
+const tab = async (link, name) => { open(link); await see(name); await tap(name); await sleep(800) }
+
+await check('A habit paused on the web keeps its streak', async () => {
+  await tab('habits', 'Habits')
+  await scrollTo(/^12d · /)
+})
+
 await check('A habit is made and ticked, and the tick is taken back', async () => {
-  open('habits')
+  await tab('habits', 'Habits') // the check before has left it further down
   await tap('＋ New')
   await type('Name', 'Stretch')
   await tap('Create habit')
@@ -102,7 +117,7 @@ await check('A habit is made and ticked, and the tick is taken back', async () =
 })
 
 await check('A task is added and done', async () => {
-  open('planner')
+  await tab('planner', 'Planner')
   await tap('＋ New')
   await type('Title', 'Water the plants')
   await tap('Add task')
@@ -114,15 +129,19 @@ await check('A task is added and done', async () => {
 })
 
 const QUESTION = 'How much water did you drink?'
-const remindAt = async (times) => {
+/** A reminder so many minutes from now, on the minute; gives that moment back. */
+const remindIn = async (minutes) => {
   const [{ habit_prefs }] = await account.rows('user_settings')
-  const item = { id: 'drinks', type: 'water', on: true, question: QUESTION, values: [250, 500], skip: true, schedule: { mode: 'times', times }, days: [0, 1, 2, 3, 4, 5, 6] }
+  const item = { id: 'drinks', type: 'water', on: true, question: QUESTION, values: [250, 500], skip: true, schedule: { mode: 'times', times: [local(minutes).slice(11, 16)] }, days: [0, 1, 2, 3, 4, 5, 6] }
   await account.settings({ habit_prefs: { ...habit_prefs, quick_logs: [item] } })
+  return Math.floor(Date.now() / 60_000 + minutes) * 60_000
 }
 /** The reminders Android will show at their time, with or without the app. */
 const alarms = () => ask('dumpsys alarm').split('Alarm{').slice(1).filter((a) => a.slice(0, 700).includes(APP) && a.slice(0, 700).includes('expo.modules.notifications')).length
-const answered = async (button, before) => {
-  await until('the reminder came', () => notified(QUESTION), { within: 10 * 60_000, every: 3000 })
+/** Waits for the reminder, answers it with the app closed, and looks at what was saved. */
+const answer = async (button, { due, before, amount }) => {
+  await until('the reminder came', () => notified(QUESTION), { within: 10 * 60_000, every: 1000 })
+  const late = Math.max(0, Math.round((Date.now() - due) / 1000))
   await close() // showing the reminder has started a part of the app: end it again, so that the tap finds nothing running
   await shade(true)
   if (!(await screen()).some((n) => n.text === button)) await tap(/^Expand/).catch(() => {})
@@ -132,21 +151,23 @@ const answered = async (button, before) => {
   await shade(false)
   const now = await drinks()
   expect('Drinks after one tap', now.length - before, 1)
-  return now.at(-1).amount_ml
+  expect('Millilitres saved', now.at(-1).amount_ml, amount)
+  if (late > 30) throw new Error(`The drink was saved, but the reminder came ${late} s late.`)
+  return `It came ${late} s after its minute.`
 }
 
 await check('A reminder is answered with the app closed: the drink is saved, once', async () => {
-  await remindAt([local(4).slice(11, 16)])
+  const due = await remindIn(3)
   forceStop()
   open()
   await see('Dashboard', { within: 60_000 })
   await until('the reminder is planned', () => alarms() > 0, { within: 60_000 })
   await close()
-  expect('Millilitres saved', await answered('+250 ml', 0), 250)
+  return answer('+250 ml', { due, before: 0, amount: 250 })
 })
 
 await check('After "Force stop" the next reminder comes once the app was open again, and the second button works', async () => {
-  await remindAt([local(6).slice(11, 16)])
+  const due = await remindIn(4)
   open()
   await see('Dashboard', { within: 60_000 })
   await sleep(5000)
@@ -156,11 +177,11 @@ await check('After "Force stop" the next reminder comes once the app was open ag
   await see('Dashboard', { within: 60_000 })
   await until('the reminder is planned again', () => alarms() > 0, { within: 60_000 })
   await close()
-  expect('Millilitres saved', await answered('+500 ml', 1), 500)
+  return answer('+500 ml', { due, before: 1, amount: 500 })
 })
 
 await check('Without a connection a tick is kept, also when the app is closed, and saved once later', async () => {
-  open('habits')
+  await tab('habits', 'Habits')
   const [habit] = await account.rows('habits', 'name=eq.Stretch')
   const ticks = () => account.rows('habit_logs', `habit_id=eq.${habit.id}`)
   await scrollTo('Complete Stretch')

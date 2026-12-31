@@ -100,7 +100,7 @@ export function GoalCard({ row, today, onEdit, cardProps }) {
           aria-expanded={expanded}
           className="-mb-2 mt-1 flex w-full items-center justify-between rounded-md py-2 text-xs font-medium text-mod-text"
         >
-          Milestones ({milestones.filter((m) => m.done).length}/{milestones.length})
+          Milestones{milestones.length > 0 && ` (${milestones.filter((m) => m.done).length}/${milestones.length})`}
           <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', expanded && 'rotate-180')} aria-hidden />
         </button>
         <Collapse open={expanded}>{expanded && <Milestones goal={g} milestones={milestones} />}</Collapse>

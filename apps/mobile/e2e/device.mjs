@@ -57,7 +57,7 @@ export async function tap(what, o) {
 export async function scrollTo(what, { swipes = 12 } = {}) {
   const [w, h] = size()
   for (let i = 0; i <= swipes; i++) {
-    const n = (await screen()).find((x) => says(x, what) && x.y > h * 0.1 && x.y < h * 0.82)
+    const n = (await screen()).find((x) => says(x, what) && x.y > h * 0.08 && x.y < h * 0.9)
     if (n) return n
     shell(`input swipe ${w / 2} ${Math.round(h * 0.7)} ${w / 2} ${Math.round(h * 0.35)} 400`)
     await sleep(600)
