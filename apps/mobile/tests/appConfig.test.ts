@@ -61,6 +61,14 @@ describe('app.config.ts', () => {
     expect(JSON.parse(read('../package.json')).main).toBe('index.ts')
     expect(read('../index.ts')).toMatch(/import 'expo-router\/entry'[\s\S]*features\/widget\/register/)
   })
+  it('a link opens its page also after Android has ended the app: MainActivity keeps the newest link, and a changed template stops the build', async () => {
+    expect(((await load()) as any).plugins).toContain('./plugins/withOpenedLink.js')
+    const { addTo } = (await import('../plugins/withOpenedLink.js')).default as unknown as { addTo: (code: string) => string }
+    const activity = addTo('class MainActivity : ReactActivity() {\n  override fun onCreate() {}\n}')
+    expect(activity).toMatch(/onNewIntent\(intent: android\.content\.Intent\) \{\s+setIntent\(intent\)[^\n]*\s+super\.onNewIntent\(intent\)/)
+    expect(addTo(activity)).toBe(activity)
+    expect(() => addTo('class MainActivity : SomethingElse() {}')).toThrow(/looks different/)
+  })
   it('only ever reads PUBLIC values into the bundle', async () => {
     vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'anon'); vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'SERVICE-SECRET')
     const c: any = await load()
