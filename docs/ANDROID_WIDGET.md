@@ -67,6 +67,8 @@ The library is patched (`patches/react-native-android-widget@0.26.1.patch`; pnpm
 
 - It measures the widget's real size with the first tap and used to throw that tap away. Now the tap counts when the size was off by 16 dp or less; the widget is drawn again as before. With a
   larger difference the tap may have hit something else, so it is still not used.
+- A launcher that starts again may tell other numbers for the same widget. The library then threw every tap away without a word, and did not draw the widget again, until the next half-hourly
+  update. Now such a tap counts under the same rule of 16 dp; if it cannot count, the widget is drawn again at once, so that the next one does. Android's log says which (`RNWidget: Tap used`).
 - A tap that came while the app was just starting for a redraw was dropped, because React Native had no JavaScript running yet. Now it waits for it.
 
 A name on the widget is a link. After Android has ended the app in the background, it starts it with the intent from back then and hands the link over later: `plugins/withOpenedLink.js` and

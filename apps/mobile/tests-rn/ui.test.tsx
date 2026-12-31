@@ -105,7 +105,10 @@ describe('TimeField', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Start: 6:05 PM' }))
     expect(screen.getByRole('button', { name: '6 PM' })).toBeSelected()
     await fireEvent.press(screen.getByRole('button', { name: '12 AM' }))
-    expect(onChange).toHaveBeenCalledWith('00:05')
+    expect(onChange).not.toHaveBeenCalled() // on the way to 12:30 AM there is a time nobody chose
+    await fireEvent.press(screen.getByRole('button', { name: '30' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }))
+    expect(onChange.mock.calls).toEqual([['00:30']])
   })
   it('is written on the 24-hour clock when chosen', async () => {
     setDisplayPrefs({ time: '24h' })

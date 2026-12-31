@@ -1,11 +1,11 @@
 import { useCallback } from 'react'
-import { Linking } from 'react-native'
 import { useRouter } from 'expo-router'
 import { sectionOf, skipKey } from '@lifetrack/core/setupCompletion'
 import { api, store } from '../../data/client'
 import { saveSettings, type Settings } from '../../hooks/useSettings'
 import { authService } from '../../lib/supabase'
 import { webLinkToRoute } from '../../lib/deepLinks'
+import { openLink } from '../../lib/openLink'
 import { showSmartToast } from './SmartToast'
 import { bannerActions, openSmartModal } from './state'
 import type { Banner, BannerAction, SetupOp } from './types'
@@ -26,7 +26,7 @@ export function useBannerActions() {
     if (!action) return
     switch (action.type) {
       case 'route': router.push(webLinkToRoute(action.to) as never); break
-      case 'url': void Linking.openURL(action.href).catch(() => {}); break
+      case 'url': openLink(action.href); break
       case 'modal': openSmartModal({ modal: action.modal, section: action.section }); break
       case 'drawer': router.push('/module/notifications' as never); break
       case 'skip': {

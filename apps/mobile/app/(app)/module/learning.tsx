@@ -16,6 +16,7 @@ import { BarChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
+import { details } from '../../../src/ui/details'
 import { Badge, DataGate, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, Hero, ProgressRing } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
@@ -23,6 +24,7 @@ import type { RowOf } from '../../../src/data/rows'
 import type { TopicTotal } from '../../../src/lib/coreTypes'
 
 type Tab = 'overview' | 'goals' | 'topics' | 'sessions'
+const PAGE = 100
 type Menu = { kind: 'goal'; item: RowOf<'goals'> } | { kind: 'topic'; item: RowOf<'learning_topics'> } | { kind: 'session'; item: RowOf<'study_sessions'> }
 
 export default function Learning() {
@@ -35,7 +37,8 @@ export default function Learning() {
   const [sessForm, setSessForm] = useState<{ open: boolean; session: RowOf<'study_sessions'> | null }>({ open: false, session: null })
   const [topicForm, setTopicForm] = useState<{ open: boolean; topic: RowOf<'learning_topics'> | null }>({ open: false, topic: null })
   const [menu, setMenu] = useState<Menu | null>(null)
-  const [del] = useAction((table: string, id: string) => store.remove(table, id))
+  const [limit, setLimit] = useState(PAGE)
+  const [del] = useAction((table: string, id: string) => store.remove(table, id), { errorTitle: 'Could not delete' })
 
   const topics = data.learning_topics.filter((t) => !t.archived)
   const sessions = data.study_sessions
@@ -138,18 +141,24 @@ export default function Learning() {
 
           {tab === 'sessions' ? (o.history.length === 0
             ? <EmptyState title="No completed sessions yet" description="Use the timer or log a session manually. Running timers don't count until you save them." />
-            : o.history.slice(0, 100).map((s) => (
-              <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Session actions: ${sessionName(s, data.goals, topics)}`} onPress={() => setMenu({ kind: 'session', item: s })}>
-                <Card>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                    <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '600', flex: 1 }}>{sessionName(s, data.goals, topics)}</Text>
-                    <Text style={{ color: colors.foreground, fontVariant: ['tabular-nums'] }}>{fmtDuration(s.duration_seconds / 60)}</Text>
-                  </View>
-                  <Txt variant="small" muted>{fmtDay(s.session_date)} · {s.source === 'timer' ? 'Timer' : 'Manual'}{s.problems_solved > 0 ? ` · ${plural(s.problems_solved, 'problem')}` : ''}</Txt>
-                  {s.notes ? <Txt variant="small" muted>{s.notes}</Txt> : null}
-                </Card>
-              </Pressable>
-            ))) : null}
+            : (<>
+              {o.history.slice(0, limit).map((s) => {
+                const name = sessionName(s, data.goals, topics), length = fmtDuration(s.duration_seconds / 60), problems = s.problems_solved > 0 && plural(s.problems_solved, 'problem')
+                return (
+                  <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`Session actions: ${name}`} accessibilityValue={details(length, fmtDay(s.session_date), problems, s.notes)} onPress={() => setMenu({ kind: 'session', item: s })}>
+                    <Card>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                        <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '600', flex: 1 }}>{name}</Text>
+                        <Text style={{ color: colors.foreground, fontVariant: ['tabular-nums'] }}>{length}</Text>
+                      </View>
+                      <Txt variant="small" muted>{fmtDay(s.session_date)} · {s.source === 'timer' ? 'Timer' : 'Manual'}{problems ? ` · ${problems}` : ''}</Txt>
+                      {s.notes ? <Txt variant="small" muted>{s.notes}</Txt> : null}
+                    </Card>
+                  </Pressable>
+                )
+              })}
+              {o.history.length > limit ? <Button title={`Show more (${o.history.length - limit})`} variant="ghost" onPress={() => setLimit(limit + PAGE)} /> : null}
+            </>)) : null}
         </DataGate>
       </ScrollView>
       <ActionSheet visible={!!menu} title={!menu ? '' : menu.kind === 'session' ? 'Session' : menu.kind === 'goal' ? menu.item.title : menu.item.name} onClose={() => setMenu(null)} actions={menuActions} />

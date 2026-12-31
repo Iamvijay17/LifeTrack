@@ -3,6 +3,7 @@ import { ActivityIndicator, Animated, codegenNativeCommands, Keyboard, KeyboardA
 import { SafeAreaView } from 'react-native-safe-area-context'
 import type { ScrollPage } from '../lib/toTop'
 import { useTheme } from '../providers/ThemeProvider'
+import { FieldError } from './faults'
 import { FadeIn, Gradient, PressableScale, useEntrance } from './motion'
 
 /** Safe-area aware screen. `scroll` + keyboard avoidance keep inputs visible on both platforms (Android draws edge to edge, so the system no longer makes room by itself). */
@@ -80,7 +81,7 @@ export function Field({ label, error, inputRef, style, autoFocus, ...input }: { 
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>{label}</Text>
       <TextInput ref={setRef} autoFocus={autoFocus && !late} accessibilityLabel={label} placeholderTextColor={colors.mutedForeground} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
         style={[{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : focus ? colors.primary : colors.border, backgroundColor: colors.surface2, color: colors.foreground, paddingHorizontal: 12, fontSize: 16 }, style]} {...input} />
-      {error ? <FadeIn y={-4}><Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text></FadeIn> : null}
+      <FieldError>{error}</FieldError>
     </View>
   )
 }

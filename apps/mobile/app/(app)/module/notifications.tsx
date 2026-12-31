@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router'
 import { fmtDay, fmtTimeOfDay, timeStrInTz } from '@lifetrack/utils'
 import { isReminderOverdue, kindLabel, repeatLabel, sortReminders } from '@lifetrack/core/reminders'
 import { countUnread, isSnoozed, normalizePriority, priorityLabel } from '@lifetrack/core/notifications'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useNow } from '../../../src/hooks/useNow'
 import { useAction } from '../../../src/hooks/useAction'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { PushDeviceCard } from '../../../src/features/notifications/PushDeviceCard'
 import { NotificationPreferences } from '../../../src/features/notifications/NotificationPreferences'
@@ -25,7 +26,8 @@ import { ReminderForm } from '../../../src/features/reminders/ReminderForm'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, DataGate, EmptyState, SavedSwitch, Segmented, pullToRefresh } from '../../../src/ui/controls'
+import { details } from '../../../src/ui/details'
 import { Button, Card, Txt } from '../../../src/ui'
 import type { RowOf } from '../../../src/data/rows'
 
@@ -44,7 +46,7 @@ export default function Notifications() {
   const [form, setForm] = useState<{ open: boolean; reminder: RowOf<'reminders'> | null }>({ open: false, reminder: null })
   const [menu, setMenu] = useState<RowOf<'reminders'> | null>(null) // the reminder whose menu is open
   const [snoozing, setSnoozing] = useState<Notice | null>(null)
-  const [delR] = useAction((id: string) => store.remove('reminders', id))
+  const [delR] = useRemove('reminders')
   const [toggle] = useAction((r: RowOf<'reminders'>) => api.toggleReminder(r))
   useOpenRecord({ loading, unconfirmed, error, refetch }, { reminder: { rows: data.reminders, open: (r) => { setTab('reminders'); setMenu(r) } } })
 
@@ -73,13 +75,14 @@ export default function Notifications() {
             : reminders.map((r) => {
               const priority = normalizePriority(r.priority) as keyof typeof PRIORITY_TONE
               const overdue = isReminderOverdue(r, today, nowTime)
+              const facts = [kindLabel(r.kind), fmtDay(r.remind_date, 'EEE, d MMM yyyy'), fmtTimeOfDay(r.remind_time), r.repeat !== 'none' && (repeatLabel(r.repeat) ?? r.repeat).toLowerCase(), !r.active && 'done'].filter(Boolean) as string[]
               return (
                 <Card key={r.id}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Switch accessibilityLabel={`${r.active ? 'Disable' : 'Enable'} ${r.title}`} value={r.active} onValueChange={() => { toggle(r) }} trackColor={{ true: colors.primary }} />
-                    <Pressable accessibilityRole="button" accessibilityLabel={[`Options for ${r.title}`, priority !== 'normal' && `${priorityLabel(priority)} priority`, overdue && 'Overdue'].filter(Boolean).join(', ')} onPress={() => setMenu(r)} style={{ flex: 1, opacity: r.active ? 1 : 0.6, gap: 2 }}>
+                    <SavedSwitch label={`${r.active ? 'Disable' : 'Enable'} ${r.title}`} value={r.active} onChange={() => toggle(r)} />
+                    <Pressable accessibilityRole="button" accessibilityLabel={[`Options for ${r.title}`, priority !== 'normal' && `${priorityLabel(priority)} priority`, overdue && 'Overdue'].filter(Boolean).join(', ')} accessibilityValue={details(...facts)} onPress={() => setMenu(r)} style={{ flex: 1, minHeight: 44, justifyContent: 'center', opacity: r.active ? 1 : 0.6, gap: 2 }}>
                       <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{r.title}</Text>
-                      <Txt variant="small" muted>{kindLabel(r.kind)} · {fmtDay(r.remind_date, 'EEE, d MMM yyyy')} · {fmtTimeOfDay(r.remind_time)}{r.repeat !== 'none' ? ` · ${(repeatLabel(r.repeat) ?? r.repeat).toLowerCase()}` : ''}{!r.active ? ' · done' : ''}</Txt>
+                      <Txt variant="small" muted>{facts.join(' · ')}</Txt>
                       {priority !== 'normal' || overdue ? (
                         <View style={{ flexDirection: 'row', gap: 8 }}>
                           {priority !== 'normal' ? <Badge tone={PRIORITY_TONE[priority]}>{`${priorityLabel(priority)} priority`}</Badge> : null}

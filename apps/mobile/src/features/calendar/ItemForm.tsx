@@ -12,7 +12,9 @@ import { useTables } from '../../hooks/useTables'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
+import { COLOR_NAMES } from '../../ui/colorNames'
 import { Chip, ChipGroup, DateField, Segmented, SelectField, TimeField } from '../../ui/controls'
+import { FieldError } from '../../ui/faults'
 import { Button, Field, Txt } from '../../ui'
 import { useScope } from './ScopeSheet'
 import type { CalendarItem, CalendarPrefs } from '../../lib/coreTypes'
@@ -23,24 +25,19 @@ export type FormState = { item: CalendarItem } | { item?: undefined; date: strin
 type Values = z.input<typeof calendarItemFormSchema>
 type FormProps = { values: Values; errors: Record<string, string>; set: <K extends keyof Values>(key: K, value: Values[K]) => void }
 
-const COLOR_NAMES: Record<string, string> = { '#8B5CF6': 'Violet', '#6366F1': 'Indigo', '#38BDF8': 'Sky blue', '#14B8A6': 'Teal', '#10B981': 'Green', '#84CC16': 'Lime', '#F59E0B': 'Amber', '#F97316': 'Orange', '#EF4444': 'Red', '#EC4899': 'Pink', '#94A3B8': 'Grey' }
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const UNITS = [['daily', 'day'], ['weekly', 'week'], ['monthly', 'month'], ['yearly', 'year']] as const
 const ENDS: { value: Values['ends']; label: string }[] = [{ value: 'never', label: 'Never' }, { value: 'on', label: 'On a date' }, { value: 'after', label: 'After a number of times' }]
 const toggled = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 const longDate = (d: string) => fmtDay(d, 'd MMM yyyy')
 
-function Problem({ text }: { text?: string }) {
-  const { colors } = useTheme()
-  return text ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{text}</Text> : null
-}
 function Group({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
   const { colors } = useTheme()
   return (
     <View style={{ gap: 6 }}>
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>{label}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View>
-      <Problem text={error} />
+      <FieldError>{error}</FieldError>
     </View>
   )
 }
@@ -92,7 +89,7 @@ const ColorField = memo(function ColorField({ value, auto, set }: { value: strin
       <Chip label="Match category" color={auto} selected={!value} onPress={() => set('color', '')} />
       {EVENT_COLORS.map((c: string) => (
         <Pressable key={c} accessibilityRole="button" accessibilityLabel={COLOR_NAMES[c] ?? c} accessibilityState={{ selected: value === c }} onPress={() => set('color', c)}
-          style={{ width: 44, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: value === c ? colors.foreground : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: c }} />
           </View>
@@ -136,7 +133,7 @@ const LinkFields = memo(function LinkFields({ type, id, error, set }: { type: Va
 export function ItemForm({ state, prefs, today, onClose }: { state: FormState | null; prefs: CalendarPrefs; today: string; onClose: (savedOn?: string) => void }) {
   const item = state?.item ?? null
   const initial = useMemo(() => (item ? valuesFromItem(item) : blankValues({ kind: 'event', at: { date: state && 'date' in state ? state.date : today }, prefs, today })) as Values, [state]) // eslint-disable-line react-hooks/exhaustive-deps -- once per opening, so typing is never overwritten
-  const { values, errors, set, reset, validate, edit } = useZodForm(calendarItemFormSchema, initial)
+  const { values, errors, set, reset, validate, edit, guard } = useZodForm(calendarItemFormSchema, initial)
   const v = values
   useEffect(() => { if (state) reset(initial, item?.row) }, [state]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [askScope, scopeSheet] = useScope()
@@ -169,10 +166,10 @@ export function ItemForm({ state, prefs, today, onClose }: { state: FormState | 
   }
   const f: FormProps = { values: v, errors, set }
   return (
-    <Sheet visible title={`${item ? 'Edit' : 'New'} ${event ? 'event' : 'task'}`} onClose={() => onClose()}
+    <Sheet visible title={`${item ? 'Edit' : 'New'} ${event ? 'event' : 'task'}`} onClose={() => onClose()} {...guard} saving={pending}
       footer={(
         <View style={{ gap: 6 }}>
-          {Object.keys(errors).length ? <Problem text="Check the fields marked above." /> : null}
+          {Object.keys(errors).length ? <FieldError>Check the fields marked above.</FieldError> : null}
           <Button title={item ? 'Save changes' : event ? 'Add event' : 'Add task'} onPress={() => { save() }} loading={pending} />
         </View>
       )}>

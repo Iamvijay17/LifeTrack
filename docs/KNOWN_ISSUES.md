@@ -24,7 +24,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B6 | Habits | Changing a habit's schedule re-judges past days against the new schedule | Low | documented limitation |
 | B7 | Focus / study | A running timer's length uses the device clock at stop (can only be corrected downward); focus timer state is per device | Low | documented |
 | B8 | Recurring transactions | Posted only by an open app, never by the server; nothing posts while no device is open (back-dated when one opens) | Low | by design |
-| B9 | Backup | Restore only merges: items deleted since the backup return; no mobile export; `profiles` and `device_push_tokens` not exported | Medium | by design / gap |
+| B9 | Backup | Restore only merges: items deleted since the backup return; no mobile export; sign-in, keys and logs are not exported (`NOT_IN_BACKUP`) | Medium | by design / gap |
 | B10 | Favourite foods | One JSON list: simultaneous toggles on two devices keep the later write | Low | documented |
 | B11 | Mobile exercise database | Depends on the web deployment (`EXPO_PUBLIC_WEB_URL`) being up and serving `/exercises/` | Medium | by design |
 | B12 | Exercise catalog | 3 of 876 exercises have no photos | Low | upstream |
@@ -67,7 +67,6 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | T4 | No central error reporting/crash analytics ([ERROR_HANDLING.md](ERROR_HANDLING.md)) | Medium |
 | T5 | Lint covers both apps; the formatter `apps/web` only, and `packages/*` rely on `tsc` | Low |
 | T6 | ~~Unused or odd dependencies~~ The phone's unused date picker is gone, and its test runner has the version Expo uses ([DEPENDENCIES.md](DEPENDENCIES.md)) | – |
-| T7 | CI actions pinned by major tag, not SHA | Low |
 | T8 | Dependabot ignores all majors: Tailwind 4, Recharts 3, TypeScript 7 await manual migration | Low |
 | T9 | `supabase/setup-all.sql` and migrations must be kept in sync by `pnpm sql:build` (CI-checked) | Low |
 | T10 | `apps/web/dist` and `apps/web/dist-perf` in the working tree are stale builds (git-ignored) | Low |

@@ -5,13 +5,14 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg'
 import { compareText, fmtDay, fmtDuration, fmtTimeOfDay, plural, timeStrInTz } from '@lifetrack/utils'
 import { completedCount, dailyFocus, fmtClock, focusMinutes, nextBreak, PRESETS, weekRange } from '@lifetrack/core/focus'
 import { FOCUS_MODE_LABEL, focusMinutesFor, focusRecord, focusSessionName, isValidFocusMinutes, parseFocusTarget } from '@lifetrack/core/focusTimer'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
 import { useFocusTimer, type FocusState } from '../../../src/hooks/useFocusTimer'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { BarChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
@@ -77,7 +78,7 @@ export default function Focus() {
     timer.start({ mode, plannedMinutes: minutes, ...parseFocusTarget(target), label })
     page.current?.scrollTo({ y: 0 }) // on a small screen Start is below the clock
   }
-  const [remove] = useAction((id: string) => store.remove('focus_sessions', id))
+  const [remove] = useRemove('focus_sessions')
 
   const { from, to } = weekRange(today, settings.week_starts_on)
   const week = useMemo(() => dailyFocus(data.focus_sessions, from, to).map((d) => ({ label: fmtDay(d.date, 'EEE'), value: d.minutes })), [data.focus_sessions, from, to])
@@ -141,15 +142,15 @@ export default function Focus() {
           <Card>
             <Txt variant="heading">Today&apos;s sessions</Txt>
             {todays.length === 0 ? <EmptyState title="No focus sessions yet today" description="Start a 25-minute block — short, distraction-free work adds up." /> : [...todays].sort((a, b) => compareText(b.started_at, a.started_at)).map((s) => {
-              const name = focusSessionName(s, data.tasks, data.learning_topics)
+              const name = focusSessionName(s, data.tasks, data.learning_topics), at = fmtTimeOfDay(timeStrInTz(s.started_at, settings.timezone))
               return (
                 <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
                   <View accessibilityLabel={s.completed ? 'completed' : 'stopped early'} style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: s.completed ? colors.success : colors.warning }} />
                   <View style={{ flex: 1 }}>
                     <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{name || 'Focus'}{s.label && s.label !== name ? ` — ${s.label}` : ''}</Text>
-                    <Txt variant="small" muted>{fmtTimeOfDay(timeStrInTz(s.started_at, settings.timezone))} · {Math.round(s.actual_seconds / 60)} of {s.planned_minutes} min{s.completed ? '' : ' (stopped early)'}</Txt>
+                    <Txt variant="small" muted>{at} · {Math.round(s.actual_seconds / 60)} of {s.planned_minutes} min{s.completed ? '' : ' (stopped early)'}</Txt>
                   </View>
-                  <Button title="Delete" variant="ghost" onPress={async () => { if (await confirm('Delete this session?')) remove(s.id) }} />
+                  <Button title="Delete" accessibilityLabel={`Delete ${name || 'Focus'}, ${at}`} variant="ghost" onPress={async () => { if (await confirm('Delete this session?', `${name || 'Focus'}, ${at}`)) remove(s.id) }} />
                 </View>
               )
             })}

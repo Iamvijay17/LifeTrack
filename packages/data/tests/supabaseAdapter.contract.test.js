@@ -44,13 +44,13 @@ describe('supabaseAdapter specifics', () => {
     await expect(adapter.list('tasks')).rejects.toMatchObject({ message: expect.stringMatching(/permission|sign in/i) })
     await expect(adapter.insert('tasks', [{ title: 'y' }])).rejects.toBeTruthy()
   })
-  it('pages with order + range in 1000-row steps and stops on a short page', async () => {
+  it('pages with order + range, every page starting with the last row of the one before, and stops on a short page', async () => {
     await adapter.insert('tasks', Array.from({ length: 2000 }, (_, i) => ({ title: `t${i}`, due_date: '2026-11-02' })))
     const calls = []
     const spy = { ...client, from: (t) => { const q = client.from(t); const orig = q.range.bind(q); q.range = (a, b) => { calls.push([a, b]); return orig(a, b) }; return q } }
     const rows = await createSupabaseAdapter(spy).list('tasks')
     expect(rows).toHaveLength(2000)
-    expect(calls).toEqual([[0, 999], [1000, 1999], [2000, 2999]]) // the final empty page ends the loop
+    expect(calls).toEqual([[0, 999], [999, 1998], [1998, 2997]])
   })
   it('removeMany deletes a long id list in slices of 100 (the ids travel in the URL)', async () => {
     const rows = await adapter.insert('tasks', Array.from({ length: 250 }, (_, i) => ({ title: `t${i}`, due_date: '2026-11-02' })))
@@ -72,13 +72,30 @@ describe('supabaseAdapter specifics', () => {
     expect(await adapter.list('tasks')).toHaveLength(1)
     await adapter.remove('tasks', 'already-gone') // a row that is simply not there any more is fine
   })
-  it('a row seen on two pages (offset paging during an insert) is returned once', async () => {
-    await adapter.insert('tasks', Array.from({ length: 1000 }, (_, i) => ({ title: `t${i}`, due_date: '2026-11-02' })))
-    let first = true
-    const spy = { ...client, from: (t) => { const q = client.from(t); const orig = q.range.bind(q); q.range = (a, b) => (first ? ((first = false), orig(a, b)) : orig(a - 1, b)); return q } }
-    const rows = await createSupabaseAdapter(spy).list('tasks')
+  // What another device does between two pages. `change` runs before every page but the first.
+  const listWhile = (change) => {
+    let pages = 0
+    const spy = { ...client, from: (t) => { const q = client.from(t); const orig = q.range.bind(q); q.range = (a, b) => { if (pages++) change(pages); return orig(a, b) }; return q } }
+    return createSupabaseAdapter(spy).list('tasks')
+  }
+  const store = () => client.tables.tasks
+  it('a row deleted while the pages are read does not hide another one: it starts again', async () => {
+    await adapter.insert('tasks', Array.from({ length: 1500 }, (_, i) => ({ title: `t${i}`, due_date: '2026-11-02' })))
+    const first = (await adapter.list('tasks'))[0].id
+    const rows = await listWhile((n) => { if (n === 2) store().splice(store().findIndex((r) => r.id === first), 1) })
+    expect(rows).toHaveLength(1499)
+    expect(new Set(rows.map((r) => r.id)).size).toBe(1499)
+  })
+  it('a list that never stands still ends after a few tries, with every row once', async () => {
+    await adapter.insert('tasks', Array.from({ length: 1500 }, (_, i) => ({ title: `t${i}`, due_date: '2026-11-02' })))
+    const base = store()[0]
+    const rows = await listWhile((n) => store().push({ ...base, id: `new-${n}`, created_at: '2000-01-01T00:00:00Z' }))
+    expect(rows.length).toBeGreaterThanOrEqual(1500)
     expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
-    expect(rows).toHaveLength(1000)
+  })
+  it('count is the number the database gives, not the length of a page', async () => {
+    await adapter.insert('tasks', Array.from({ length: 1200 }, (_, i) => ({ title: `t${i}`, due_date: '2026-11-02' })))
+    expect(await adapter.count('tasks')).toBe(1200)
   })
   it('application_history is paged by changed_at (it has no created_at)', async () => {
     const order = []

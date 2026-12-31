@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
@@ -10,10 +10,13 @@ import { useToday } from '../../../src/hooks/useToday'
 import { useFormDay } from '../../../src/hooks/useFormDay'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useAction } from '../../../src/hooks/useAction'
+import { useRemove } from '../../../src/hooks/useRemove'
+import type { ScrollPage } from '../../../src/lib/toTop'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { NotesDashboard } from '../../../src/features/dashboards/NotesDashboard'
 import { Journal } from '../../../src/features/notes/Journal'
 import { NoteForm } from '../../../src/features/notes/NoteForm'
+import { AsksBeforeLeaving } from '../../../src/ui/LeaveGuard'
 import { Markdown } from '../../../src/ui/Markdown'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet, Sheet, afterSheetClose } from '../../../src/ui/Sheet'
@@ -22,10 +25,17 @@ import { Badge, Chip, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } 
 import { Button, Card, Field, Txt } from '../../../src/ui'
 import type { RowOf } from '../../../src/data/rows'
 
-export default function Notes() {
+export default function NotesPage() {
+  return <AsksBeforeLeaving><Notes /></AsksBeforeLeaving>
+}
+
+function Notes() {
   const { colors } = useTheme()
   const today = useToday()
   const [tab, setTab] = useState<'notes' | 'journal' | 'dashboard'>('notes')
+  const [written, setWritten] = useState(false) // the journal has been open: from then on it is hidden, not taken away, so that its text stays
+  if (tab === 'journal' && !written) setWritten(true)
+  const page = useRef<ScrollPage>(null)
   const { settings } = useSettings()
   const [day, setDate, keepDay] = useFormDay(today)
   const [q, setQ] = useState('')
@@ -43,7 +53,9 @@ export default function Notes() {
   const [limit, setLimit] = useState(40) // render in pages: a few thousand notes must not mount at once
   const list = useMemo((): RowOf<'notes'>[] => filterNotes(data.notes, { q, category, tag }), [data.notes, q, category, tag])
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('notes', id, p))
-  const [del] = useAction((id: string) => store.remove('notes', id))
+  const [del] = useRemove('notes')
+  // Its form is at the top of the page, above the list the day is chosen from.
+  const openDay = async (d: string) => { if (await setDate(d)) page.current?.scrollTo({ y: 0, animated: true }) }
   useOpenRecord<{ note: RowOf<'notes'>; journal: { id: string } }>({ loading, unconfirmed, error, refetch }, {
     note: { rows: data.notes, open: (n) => { setTab('notes'); setView(n) } },
     journal: (d) => { setTab('journal'); setDate(d ?? null) }, // an entry is written on its day, not in a sheet
@@ -56,13 +68,16 @@ export default function Notes() {
 
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={tab === 'journal' ? pullToRefresh(pulling, reloadJournal) : pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView ref={page} refreshControl={tab === 'journal' ? pullToRefresh(pulling, reloadJournal) : pullToRefresh(refreshing, refetch)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <ModuleHeader title="Notes & Journal" action={tab === 'notes' ? <Button title="＋ New" onPress={() => setForm({ open: true, note: null })} /> : undefined} />
         <Segmented value={tab} onChange={setTab} options={[{ value: 'notes', label: 'Notes' }, { value: 'journal', label: 'Journal' }, { value: 'dashboard', label: 'Dashboard' }]} />
-        {tab === 'journal' ? (<>
-          <DateNav date={day} today={today} onChange={setDate} />
-          <Journal date={day} keepDay={keepDay} />
-        </>) : tab === 'dashboard' ? (
+        {written ? (
+          <View style={{ gap: 14, display: tab === 'journal' ? 'flex' : 'none' }}>
+            <DateNav date={day} today={today} onChange={setDate} />
+            <Journal date={day} keepDay={keepDay} onOpen={openDay} />
+          </View>
+        ) : null}
+        {tab === 'journal' ? null : tab === 'dashboard' ? (
           <DataGate loading={loading} error={error} onRetry={refetch}>
             <NotesDashboard notes={data.notes} today={today} settings={settings} onCategory={(category) => showNotes({ category })} onTag={(tag) => showNotes({ tag })} />
           </DataGate>

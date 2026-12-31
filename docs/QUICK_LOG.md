@@ -55,6 +55,9 @@ either, and without opening LifeTrack, they end after that week.
 opened (`takeMissed`): a reminder that is long due and still on Android's list was never shown. A message at the top of the next page says how many did not come, and leads to
 the phone's own settings for LifeTrack.
 
+After a tap on a drink the phone says how much it was all day. With the whole-app lock, or a lock on Health or Nutrition, it says only what was logged: whoever holds the
+phone can read a notification.
+
 Reminders are removed on sign-out and when everything is switched off. If a tap cannot be saved (no network, or the app lock / a module lock refuses it) the answer is kept
 and added the next time the app is open and unlocked. A drink is looked for first: when only the server's answer got lost, it is there already.
 

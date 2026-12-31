@@ -7,6 +7,53 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (phone: every screen gone through, one after the other)
+- **What you typed is no longer lost by accident.** Back, or a tap beside a form, closed it with everything in it. Now it asks first, as on the web; Cancel still closes at
+  once. The health log, the mood check-in, the journal, reminders and Settings ask too when you leave the page or choose another day, and keep their text when you look at another tab.
+- **Ticks and switches change at once**, not when the answer has come, and go back if saving failed. While one was being saved, a tap on the next row did nothing at all; now each
+  row is saved on its own. "Rest day" and an exercise from the database can no longer be there twice when the answer got lost.
+- **A refused Save shows why.** The field at fault was often out of sight, and the button seemed dead: now the form goes to it.
+- The keyboard has "Next" between fields that belong together. "Add to Lunch" stays in reach while you choose a food, and Back returns to the foods that were found.
+- A time is only changed with Done; Cancel really leaves it as it was.
+- **Undo in more places**: a ticked task in the calendar, a duplicated transaction, a quickly added food.
+- Finance: while you filter, "Show in list" goes straight to the matches. Habits: today's habits come before the numbers.
+- Tapping a day in the health history, or an entry below the journal, opens it. Before, nothing seemed to happen. Long lists of study sessions and workouts have "Show more".
+- The health log, check-ins, reminders, Settings and a changed password say that they are saved. A delete that fails says so, no longer "Could not save", and a link that nothing on
+  the phone opens is said too. "Try again" in Settings works.
+- Time Audit goes to the new day after midnight; before, "Add time" went on writing to yesterday.
+- A notification about a failed routine opens its history, where it can be retried, no longer the Dashboard.
+- TalkBack reads what a row says (date, amount, progress), what a rating is for, and colours by name. Small buttons are as large as a thumb.
+
+### Fixed (backup and restore: tested on the real database structure)
+- **A backup brings every record back.** A restore used to stop for good at the first record the database did not accept, and everything after it was missing: after "Erase all data" with
+  a calendar alert in the last half hour, with a Google event or Life Map link that was there again, with a running timer, or into a second account next to the first one. Now it
+  goes on, reads your account again afterwards, and names the few records that cannot come back, with the reason.
+- **A restore that was interrupted continues.** Lost connections are tried again. If it still stops, or the page is closed, LifeTrack says so and the same file goes on where it stopped.
+- **You are told when something is missing in the file.** Changes that still wait on this device are sent first, and you are told if some are not in the file. If a module gets locked
+  meanwhile, no incomplete file is made. The page lists what a backup leaves out on purpose. Your profile photo is in it now.
+- **Years of data fit.** The limit was 50 MB; the file is smaller now and may have 250 MB (five busy years are about 41 MB). A list longer than 1000 rows cannot lose a row any more
+  when another device deletes something while it is read.
+- **A file from a newer LifeTrack with fields this one does not know is refused before anything is written**, and the restore dialog says how many records are new, different or already
+  the same.
+
+### Security (web, phone and the AI connection: everything since 17 December looked through)
+- **Phone: setting a new password asks for the current one**, as on the web, and your other devices are signed out. If you forgot it, a button sends you a link by email, and
+  after a tap on that link LifeTrack asks for the new password first.
+- **Phone: with a lock, the alert at the end of a snooze says no more than the first one did** ("Finance reminder: Open LifeTrack to see it"). After a tap on a
+  water reminder, the phone no longer says how much you drank all day when a lock covers it.
+- **"Erase all data" and deleting your account now also clear what the browser kept**: its copy of your data, recent searches and opened records, and changes that were still
+  waiting for a connection. Without a connection, erasing does nothing at all.
+- **Signing out leaves no recent searches behind**, on the web and the phone, also when the sign-in was ended from another device. The phone also drops error reports that were not sent yet.
+- Web: the search page no longer lists the names of records you opened lately in a module that is locked.
+- The AI connection: the daily routine follows the same permissions as the overview.
+- For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows run only actions
+  pinned to an exact version.
+
+### Faster (phone)
+- **The app opens faster.** From the tap on the icon until Home shows your rows it took 2.0 to 2.3 seconds on the test phones (emulators with Android 14 and 11), now 1.7. The first
+  picture comes after 1.5 seconds instead of 1.9, and Home is up to date and quiet after 2.3 to 2.4 instead of 3.2 to 3.4. With a slow network your rows come 0.2 to 0.4 seconds
+  earlier. The app lock is as strict as before. Not measured on a real phone; how and what: `docs/NATIVE.md`, "How fast the app opens".
+
 ### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
 - **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
   the widget list fits.
@@ -31,6 +78,7 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   says that something went wrong and leaves the page as it is. Until now Android closed LifeTrack in both cases. What went wrong is written down and shows up in System Health.
 - **The first tap on a new home screen widget counts.** It was used to measure the widget and then thrown away, so the first tick or drink was not saved. A tap in the moment when the
   widget was just being drawn again could be lost too.
+- **The buttons of the widget go on working when the home screen has started again.** Taps could then be ignored for up to half an hour, until the widget was drawn anew.
 - **A link opens its page also when Android had ended LifeTrack in the background.** A name on the widget opened the Dashboard then. The links in the emails for a new
   password and for confirming your address go the same way.
 - The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
@@ -437,5 +485,6 @@ The Dashboard appears before its cards are built, so arriving on it no longer fr
 
 ### Changed (motion, web and phone)
 Cards now arrive one after another; ticking a task or habit throws sparks and draws the strike-through; finished streaks and goals get a bigger celebration; numbers, bars and charts grow into place; lists animate add and delete. All of it stays off with "Reduce motion", which the phone now also reads from the account setting. No new dependency, no migration.
+
 ### Fixed (December 2026 bug hunt)
 No migration. **Redeploy `run-automations`**, or the report fix below does not reach the server job.

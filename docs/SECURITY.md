@@ -5,9 +5,10 @@ Statuses: ✅ in place and covered by code/tests · 🟡 in place but depends on
 
 ## 1. Security model in one paragraph
 
-Clients hold only the public Supabase URL and anon key. Every user table has Row Level Security (`user_id = auth.uid()`), enforced by the database even if the client is modified. There is no
-application server to attack: the attack surface is Supabase Auth, PostgREST (limited by RLS), the RPC functions (8 originals, plus the app-lock and session functions of migration 0012), and three Edge Functions:
-`send-reminders` (protected by a shared secret), `webauthn` (web passkeys) and `device-key` (phone fingerprint / face unlock), the last two for signed-in users only. The optional **app lock** adds a second, per-session gate on the most private tables; see [APP_SECURITY.md](APP_SECURITY.md).
+Clients hold only the public Supabase URL and anon key. Every user table has Row Level Security (`user_id = auth.uid()`), enforced by the database even if the client is modified. The attack surface
+is Supabase Auth, PostgREST (limited by RLS), the RPC functions, eight Edge Functions and the MCP server. The functions: `send-reminders` and `run-automations` (a shared secret), `webhook-dispatch` (that
+secret, or a signed-in user), `api` (the person's own API keys, [WEBHOOKS_API.md](WEBHOOKS_API.md)), `webauthn` (web passkeys), `device-key` (phone fingerprint / face unlock) and `google-integration` (signed-in
+users only), and `google-oauth-callback` (a signed state). The MCP server lets an AI client in with tokens and permissions of its own ([MCP.md](MCP.md)). The optional **app lock** adds a second, per-session gate on the most private tables; see [APP_SECURITY.md](APP_SECURITY.md).
 
 ## 2. Authentication
 
@@ -22,8 +23,8 @@ application server to attack: the attack surface is Supabase Auth, PostgREST (li
 | Session storage | Web: supabase-js `localStorage` (default). Mobile: OS keychain/keystore via `expo-secure-store`, chunked because sessions exceed the per-value limit | ✅ |
 | Token refresh | `autoRefreshToken: true`; JWT lifetime 3600 s in the local config | ✅ |
 | Sign-out / account switch | `resetStore()` clears the in-memory cache when the user id changes; mobile `signOutCleanly` | ✅ |
-| Password reset | Email link → `PASSWORD_RECOVERY` (web) / `lifetrack://reset-password?code=` (mobile) → `updateUser`. Invalid/expired links show a generic message | ✅ |
-| Change password | `/security`: asks for the current password (checked by GoTrue on a throwaway client), then signs the other devices out. GoTrue itself lets any valid session change the password: turn on *Secure password change* ([APP_SECURITY.md §3](APP_SECURITY.md)) | ✅ app · 🟡 server setting |
+| Password reset | Email link → `PASSWORD_RECOVERY` (web) / `lifetrack://reset-password?code=` (mobile) → `updateUser`. The form shows only after such a link has been accepted, never for a session that merely exists. Invalid/expired links show a generic message | ✅ |
+| Change password | `/security`, on the phone Settings → Account: asks for the current password (checked by GoTrue on a throwaway client), then signs the other devices out. GoTrue itself lets any valid session change the password: turn on *Secure password change* ([APP_SECURITY.md §3](APP_SECURITY.md)) | ✅ app · 🟡 server setting |
 | Per-account password lockout | `hook_password_verification_attempt` (0012): 5 wrong passwords block sign-in for 1 min, doubling to 15 min. **Inactive until the hook is enabled in the dashboard** | 🟡 |
 | App lock (PIN), auto-lock, lock when returning | `user_security`, `app_unlocks`, restrictive policy `app_lock_gate` on finance, journal and notes; bcrypt PIN; progressive lockout that ends the session. Enforced by the database per session | ✅ |
 | Fingerprint / face unlock (web) | WebAuthn passkeys verified by the `webauthn` Edge Function (single-use challenges, origin / RP ID / UV / signature / counter checks). Needs the function deployed and configured | 🟡 |
@@ -35,15 +36,15 @@ application server to attack: the attack surface is Supabase Auth, PostgREST (li
 
 ## 3. Authorisation
 
-- Policy `owner_all` (`for all to authenticated using/with check (user_id = (select auth.uid()))`) on 31 of the 32 tables (`profiles` is keyed on `id`); `device_push_tokens` has SELECT and DELETE policies only.
+- Policy `owner_all` (`for all to authenticated using/with check (user_id = (select auth.uid()))`) on every table of the person's own records (`profiles` is keyed on `id`). `device_push_tokens` has SELECT and DELETE policies only, and what only functions may touch (locks, keys, tokens, logs) has read-only policies or none. `supabase/tests/pglite/catalog.test.ts` reads the catalog after all migrations: no table without RLS, no right for `anon`, no definer function without a fixed `search_path`.
 - `enable` + `force row level security` (the table owner is also subject to policies); `revoke all … from anon` on every table.
 - **Cross-table ownership**: RLS only looks at a row's own `user_id`, so a child row could point at another user's parent. Triggers `check_fk_owner` / `check_same_owner` reject that (10 tables, 11+ foreign
   keys; `supabase/tests/pglite` fails for any new foreign key without a fixture).
 - **App-lock gate (0012):** a RESTRICTIVE policy `app_lock_gate` on `transactions`, `budgets`, `savings_goals`, `recurring_rules`, `journal_entries` and `notes` asks `app_session_unlocked()` on every query. It only ever takes access away, and only from a session that has the lock on and has not unlocked. The five lock tables (`user_security`, `app_unlocks`, `passkeys`, `webauthn_challenges`, `password_attempts`) have RLS and **no policies**: clients reach them only through functions; the `pk_*` functions are callable by the service role alone.
 - RPCs: `revoke all … from public, anon`, `grant execute … to authenticated`. Four of the originals are `SECURITY DEFINER` and set `search_path = ''`; all check `auth.uid()` (or are trigger-only). The 0012 functions follow the same rules.
   `register_push_token` re-assigns a token to the caller so a shared phone moves between accounts without opening a write policy. Since `0039` it does so only for the phone that registered it: the app sends a secret kept in the keychain, and only hashes are stored (`push_token_claims`, no policies). Not covered: a token that no new app build has registered yet can still be claimed by someone who knows it.
-- The service-role key is used only inside the Edge Function (injected by Supabase). `scripts/check-no-secrets.mjs` scans client sources and the web **and** mobile bundles in CI; production mobile builds throw if the public
-  key looks like a secret (`/service[_-]?role|sb_secret_/`).
+- The service-role key is used only by the Edge Functions (injected by Supabase) and by the two steps of the phone app's release that talk to Storage. The MCP server has none; what it has to guard is the key that signs its database tokens ([MCP.md](MCP.md)). `scripts/check-no-secrets.mjs` scans client sources and the web **and** mobile bundles in CI; every build of the
+  phone app stops if the public key is a secret one (`/service[_-]?role|sb_secret_/`, or a JWT with that role).
 - There are no roles beyond "authenticated user": no admin, no sharing, no organisation model.
 
 ## 4. API and transport security
@@ -59,7 +60,8 @@ application server to attack: the attack surface is Supabase Auth, PostgREST (li
 | Edge Function `webauthn` | JWT verification **on**, and the user is re-checked with GoTrue (the session must still exist); CORS only for `WEBAUTHN_ORIGINS`; **fails closed** (`not_configured`) without `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGINS`; decisions tested in Node ([APP_SECURITY.md §5](APP_SECURITY.md)) | ✅ (not run under Deno or against a live project 🟡) |
 | Edge Function `device-key` | JWT verification **on**, and the user is re-checked with GoTrue (the session must still exist, and the token must carry one); no secrets or configuration; **native apps only**: a request with an `Origin` header is refused and no CORS header is sent; decisions tested in Node ([APP_SECURITY.md §9.2](APP_SECURITY.md)) | ✅ (not run under Deno or against a live project 🟡) |
 | Edge Function secret handling | Scheduler stores the secret in Supabase Vault (`vault.create_secret`) per [NATIVE.md](NATIVE.md); not part of any migration | 🟡 manual step |
-| Mobile permissions | Notifications and vibration only; no location, camera, contacts or microphone | ✅ |
+| Mobile permissions | Notifications, exact alarms, vibration, fingerprint / face, opening the installer for an update, and, only if the person connects Health Connect, reading steps, sleep and weight (`apps/mobile/app.config.ts`); no location, camera, contacts or microphone | ✅ |
+| Updates of the phone app | Built and signed on GitHub from `main` after CI has passed; private bucket, read with the administrator's own session; name, version, size and SHA-256 are checked before Android's installer opens, and Android refuses another signature ([NATIVE.md](NATIVE.md)) | ✅ |
 
 ## 5. Input validation and output encoding
 
@@ -72,12 +74,12 @@ application server to attack: the attack surface is Supabase Auth, PostgREST (li
 | CSV export | Cells starting with `= + - @ TAB CR` are prefixed with `'` to prevent spreadsheet formula injection (`services/csv.js`) |
 | Backup import | `parseBackup`: ≤ 50 MB, ≤ 200,000 rows per table, `app === 'lifetrack'`, version ≤ current, only known tables, each row needs an `id`; **ownership is re-stamped** (`user_id` stripped), RLS and CHECKs still apply |
 | Routing | The app only navigates to paths it builds itself; `react-router` is on 7.18+ (open-redirect advisory fixed) |
-| Deep links | `lifetrack://auth-callback?code=` only accepts a PKCE code that Supabase validates; unknown links go to a not-found screen |
+| Deep links | `lifetrack://auth-callback?code=` and `lifetrack://reset-password?code=` only accept a PKCE code that Supabase validates; unknown links go to a not-found screen. A link in a notification goes through a list of allowed pages (`src/lib/deepLinks.ts`), and a record only by its UUID |
 
 ## 6. Data protection
 
 - **At rest/in transit:** provided by Supabase (TLS, encrypted storage). The repository adds no application-level encryption; notes, journal and finance data are stored in plaintext columns.
-- **Local storage:** web — Supabase session, preferences, recent searches and an encrypted copy of your rows with the changes waiting to be sent; mobile — session in SecureStore, preferences, recent searches (plain text, per account, wiped on sign-out) and an encrypted copy of the last rows of each table (AES-256-GCM, in the app's private cache folder, left out of phone backups, with its key in the Keychain / Keystore). Modules with a lock of their own are never in the phone's copy, and signing out removes the files and the key. On the phone the copy stays on disk, unopened, while the app is locked; the web removes its copy. Changes that wait for a connection are kept apart from the copy on both, encrypted and tied to the account; on the phone each account has a key of its own. They stay after signing out, until the same account signs in again on that device or is deleted. Details in [OFFLINE_SYNC.md](OFFLINE_SYNC.md). The PWA's service worker never caches API responses.
+- **Local storage:** web — Supabase session, preferences, recent searches and an encrypted copy of your rows with the changes waiting to be sent; mobile — session in SecureStore, preferences, recent searches (plain text, per account, wiped on sign-out) and an encrypted copy of the last rows of each table (AES-256-GCM, in the app's private cache folder, left out of phone backups, with its key in the Keychain / Keystore). Modules with a lock of their own are never in the phone's copy, and signing out removes the files and the key. On the phone the copy stays on disk, unopened, while the app is locked; the web removes its copy. Changes that wait for a connection are kept apart from the copy on both, encrypted and tied to the account; on the phone each account has a key of its own. They stay after signing out, until the same account signs in again on that device or is deleted. "Erase all data" and deleting the account remove all of it from the device they are done on, and signing out removes the recent searches and recently opened titles on the web too. Details in [OFFLINE_SYNC.md](OFFLINE_SYNC.md). The PWA's service worker never caches API responses.
 - **Privacy:** no analytics, tracking or advertising SDKs in the dependency lists. Store data-safety answers are drafted in `docs/legal/STORE_DATA_SAFETY.md`.
 - **Data minimisation for push:** the Edge Function sends the notification title, body and link only.
 - **Export/erase:** user-initiated JSON/CSV export and erase are web-only ([BACKUP_RECOVERY.md](BACKUP_RECOVERY.md)).
@@ -86,13 +88,17 @@ application server to attack: the attack surface is Supabase Auth, PostgREST (li
 ## 7. Supply chain and CI
 
 Dependabot (grouped weekly) ignores Expo SDK/React so they move together; `pnpm audit:gate` fails on a new production advisory not allow-listed with a reason and review date (`.audit-allowlist.json`: two `@expo/cli`
-build-time advisories, review by 2027-02-01); workflows request `contents: read` only; actions are pinned by major tag, **not by SHA** ([CI.md](CI.md)); the lockfile is committed; `CODEOWNERS` exists.
+build-time advisories, review by 2027-02-01); workflows request `contents: read` only, except the version bump; every workflow runs only actions pinned to a commit, and one that gets a secret or may write is never started by a pull request
+(`apps/web/tests/workflows.test.js`, [CI.md](CI.md)); the lockfile is committed; `CODEOWNERS` exists.
 
 ## 8. Verification that exists
 
 `supabase/tests` (RLS isolation for every table and FK, anonymous role denied, concurrency, migration-safety rules), `check:secrets` (sources + bundles), `verify:bundles` (no dev backend in production),
 `check:migrations` (no destructive SQL without a marker), Deno tests for the function, `e2e/auth.spec.js`, `a11y.spec.js`, and `apps/web/tests/noSecrets.test.js`, `legalReady.test.js`. See [TESTING.md](TESTING.md).
 No external penetration test or threat model has been performed.
+
+Reviews of the code, by reading it and with failing tests first: 16 December 2026 (the whole application), and 31 December 2026 (what came after: the copies and waiting changes on both apps, notifications and their
+buttons, the widget, the MCP server, the new functions and migrations 0039 to 0044, the release and update path of the phone app). What the second one found is under *Security* in the [changelog](../CHANGELOG.md).
 
 ## 9. Known limitations and risks
 
@@ -119,7 +125,6 @@ No external penetration test or threat model has been performed.
 1. Set and verify hosted Auth settings (including *Secure password change* and the password-verification hook); add the security contact email; consider enabling MFA when the provider flow is needed.
 2. Add `CHECK (char_length(...))` caps to unbounded text and `pg_column_size`-style limits to JSON columns.
 3. Make `application_history` write-protected (select-only policy + trigger-owned insert) and keep restore through a definer function.
-4. Pin GitHub Actions to commit SHAs after the first green run.
 5. Restrict the Edge Function to `POST` and add a replay window or HMAC timestamp.
 6. Remove `'unsafe-inline'` from `style-src` if the styling pipeline can emit hashed/nonced styles.
 7. Offer an encrypted backup option; add an account-activity (security events) view and sign-in alert emails (session/device management now exists).

@@ -139,7 +139,9 @@ describe('supersets in a workout', () => {
   it('is not offered for a single exercise, and one left alone in its group is no superset any more', async () => {
     await form({ from: { ...paired, exercises: paired.exercises.slice(0, 2) } })
     expect(screen.getByTestId('superset')).toBeTruthy() // it came with the routine
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation((_t, _m, buttons) => { buttons!.find((b) => b.text === 'Remove')!.onPress!() })
     await fireEvent.press(card(2).getByText('Remove'))
+    ask.mockRestore()
     expect(screen.queryByTestId('superset')).toBeNull()
     expect(screen.queryByLabelText(/^Superset/)).toBeNull()
     await save()

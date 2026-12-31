@@ -5,10 +5,11 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router'
 import { asLabel, fmtDay } from '@lifetrack/utils'
 import { recurrenceLabel } from '@lifetrack/core/recurrence'
 import { groupTasksForDay, taskFlags } from '@lifetrack/core/tasks'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { haptics } from '../../../src/lib/haptics'
 import { useToTop } from '../../../src/lib/toTop'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -20,6 +21,7 @@ import { useCompleteTask, useMoveToToday } from '../../../src/features/planner/t
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
 import { Badge, DataGate, DateNav, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
+import { details } from '../../../src/ui/details'
 import { CheckCircle, StrikeText } from '../../../src/ui/motion'
 import { Button, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
@@ -33,6 +35,9 @@ function TaskRow({ task, today, showDue, onMenu }: { task: RowOf<'tasks'>; today
   const [complete, completing] = useCompleteTask(today)
   const [reopen, reopening] = useAction(() => api.setTaskStatus(task, 'pending', today))
   const pending = completing || reopening
+  const due = (showDue || overdue) && task.due_date ? `${overdue ? 'Overdue · ' : ''}${fmtDay(task.due_date, 'd MMM')}` : null
+  const status = task.status === 'in_progress' ? 'In progress' : inactive ? asLabel(task.status) : null
+  const repeats = task.recurrence !== 'none' ? recurrenceLabel(task.recurrence) : null
   const mark = done ? '✓' : inactive ? '✕' : task.status === 'in_progress' ? '◐' : ''
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, opacity: pending ? 0.6 : 1 }}>
@@ -44,18 +49,16 @@ function TaskRow({ task, today, showDue, onMenu }: { task: RowOf<'tasks'>; today
           </View>
         </Pressable>
       ) : (
-        <CheckCircle done={done} disabled={pending} onPress={() => (done ? reopen() : complete(task))} label={done ? `Mark ${task.title} as not done` : `Complete ${task.title}`} />
+        <CheckCircle done={done} onPress={() => (done ? reopen() : complete(task))} label={done ? `Mark ${task.title} as not done` : `Complete ${task.title}`} />
       )}
-      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`} onPress={() => onMenu(task)} style={{ flex: 1, gap: 4 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${task.title}`} accessibilityValue={details(due, status, task.category, task.priority !== 'medium' && `${asLabel(task.priority)} priority`, repeats && `repeats ${repeats.toLowerCase()}`)} onPress={() => onMenu(task)} style={{ flex: 1, gap: 4 }}>
         <StrikeText done={done || inactive} numberOfLines={2} style={{ color: done || inactive ? colors.mutedForeground : colors.foreground, fontSize: 16 }}>{task.title}</StrikeText>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           <Badge tone="primary">{task.category}</Badge>
           {task.priority !== 'medium' ? <Badge tone={PRIORITY_TONE[task.priority]}>{asLabel(task.priority)}</Badge> : null}
-          {task.status === 'in_progress' ? <Badge tone="warning">In progress</Badge> : null}
-          {task.status === 'skipped' ? <Badge>Skipped</Badge> : null}
-          {task.status === 'cancelled' ? <Badge>Cancelled</Badge> : null}
-          {task.recurrence !== 'none' ? <Badge>↻ {recurrenceLabel(task.recurrence)}</Badge> : null}
-          {(showDue || overdue) && task.due_date ? <Badge tone={overdue ? 'danger' : 'neutral'}>{overdue ? 'Overdue · ' : ''}{fmtDay(task.due_date, 'd MMM')}</Badge> : null}
+          {status ? <Badge tone={inactive ? 'neutral' : 'warning'}>{status}</Badge> : null}
+          {repeats ? <Badge>↻ {repeats}</Badge> : null}
+          {due ? <Badge tone={overdue ? 'danger' : 'neutral'}>{due}</Badge> : null}
         </View>
       </Pressable>
     </View>
@@ -76,7 +79,7 @@ export default function Planner() {
   const [menuTask, setMenuTask] = useState<RowOf<'tasks'> | null>(null)
   const [setStatus] = useAction((t: RowOf<'tasks'>, s: RowOf<'tasks'>['status']) => api.setTaskStatus(t, s, today))
   const [moveToToday] = useMoveToToday(today)
-  const [del] = useAction((id: string) => store.remove('tasks', id))
+  const [del] = useRemove('tasks')
   useOpenRecord({ loading, unconfirmed, error, refetch }, { task: { rows: data.tasks, open: (r) => { setView('day'); goTo(r.due_date); setMenuTask(r) } } })
   const router = useRouter()
   const asked = useLocalSearchParams<{ day?: string }>()?.day // the overdue row on Home asks for today

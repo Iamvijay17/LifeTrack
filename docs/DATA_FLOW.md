@@ -148,6 +148,6 @@ since the person looked, or the index refuses the row, nothing is added. A queue
 
 ## 8. Backup / restore flow
 
-Export reads every table straight from the database (not the cache) into `{app, version, exported_at, tables}`. Restore validates the envelope with Zod
-(≤ 50 MB, ≤ 200,000 rows per table), re-stamps ownership, merges rows by `id` in parent-before-child order (`TABLES`), remaps foreign keys for tables with a
-natural unique key (topics, exercises, foods) and never deletes. See [BACKUP_RECOVERY.md](BACKUP_RECOVERY.md).
+Export reads every table straight from the database (not the cache) into `{app, version, app_version, exported_at, profile, tables}`
+and checks each table against the database's own count. Restore validates the envelope with Zod (≤ 250 MB), compares the file with the account (`services/restorePlan.js`),
+writes what is missing or different in parent-before-child order (`TABLES`), reads it back, and never deletes. See [BACKUP_RECOVERY.md](BACKUP_RECOVERY.md).

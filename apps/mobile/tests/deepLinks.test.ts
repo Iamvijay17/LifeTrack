@@ -18,6 +18,9 @@ describe('webLinkToRoute (notification.link → mobile route)', () => {
     expect(webLinkToRoute('/module/jobs')).toBe('/module/jobs')
     expect(webLinkToRoute('/search?q=tea')).toBe('/module/search')
   })
+  it('a routine that failed opens the history it can be retried from', () => {
+    expect(['/automation/history', '/automation', '/time', '/then-now', '/security'].map(webLinkToRoute)).toEqual(['/module/routines?tab=history', '/module/routines', '/module/time', '/module/then-now', '/module/security'])
+  })
   it('a calendar alert opens the calendar on its day', () => {
     expect(webLinkToRoute('/calendar')).toBe('/module/calendar')
     expect(webLinkToRoute('/calendar?view=day&date=2026-12-24')).toBe('/module/calendar?date=2026-12-24')

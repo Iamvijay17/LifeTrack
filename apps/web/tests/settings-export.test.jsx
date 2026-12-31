@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { MemoryRouter } from 'react-router-dom'
 import { DEFAULT_WEIGHTS, weightShares, normalizeWeights } from '@/domain/score'
 import { TABLES } from '@lifetrack/constants/schema'
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   refetchLoaded: vi.fn(),
   peek: vi.fn(),
   dbList: vi.fn(),
+  assertUnlocked: vi.fn(),
   tableToCsv: vi.fn(),
   download: vi.fn(),
   applyTheme: vi.fn(),
@@ -45,6 +47,7 @@ vi.mock('@/hooks/store', () => ({
   refetchLoaded: mocks.refetchLoaded,
 }))
 vi.mock('@/services/db', () => ({ db: { list: mocks.dbList }, isDevMode: false }))
+vi.mock('@/services/backup', async (orig) => ({ ...(await orig()), assertUnlocked: mocks.assertUnlocked }))
 vi.mock('@/services/csv', async (orig) => ({ ...(await orig()), tableToCsv: mocks.tableToCsv, download: mocks.download }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -73,6 +76,8 @@ const baseSettings = {
 const submitIn = (card) => card.querySelector('button[type=submit]')
 
 beforeEach(() => {
+  toast.success.mockClear()
+  toast.error.mockClear()
   Object.values(mocks).forEach((m) => typeof m?.mockReset === 'function' && m.mockReset())
   mocks.settings = { ...baseSettings }
   mocks.row = { id: 'r1', updated_at: 'v1' }
@@ -334,6 +339,17 @@ describe('AppearanceCard', () => {
 })
 
 describe('EraseCard', () => {
+  it('deletes nothing while a module is locked, and says so', async () => {
+    const user = userEvent.setup()
+    mocks.assertUnlocked.mockRejectedValue(new Error('Finance is locked'))
+    render(<EraseCard />)
+    await user.click(screen.getByRole('button', { name: /Erase all data/ }))
+    await user.type(screen.getByLabelText('Type ERASE to confirm'), 'ERASE')
+    await user.click(screen.getByRole('button', { name: 'Erase everything' }))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Finance is locked'))
+    expect(mocks.removeMany).not.toHaveBeenCalled()
+    expect(toast.success).not.toHaveBeenCalled()
+  })
   it('erases only after typing ERASE, children before parents, skipping empty tables, then refreshes', async () => {
     const user = userEvent.setup()
     mocks.dbList.mockImplementation(async (t) => (['notes', 'tasks', 'workouts'].includes(t) ? [{ id: `${t}-1` }, { id: `${t}-2` }] : []))

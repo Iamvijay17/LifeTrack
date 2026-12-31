@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useRouter } from 'expo-router'
@@ -8,6 +8,7 @@ import { QUICK_KINDS, WIDGETS, WIDGETS_NEEDING_DATA, dashboardData, isBrandNew, 
 import { signFor } from '@lifetrack/core/finance'
 import { dueLabel } from '@lifetrack/core/upcoming'
 import { nextTimed } from '@lifetrack/core/agenda'
+import { fmtKcal } from '@lifetrack/core/nutrition'
 import { timeStrInTz } from '@lifetrack/utils'
 import { api, store } from '../../../src/data/client'
 import { FreshOnly } from '../../../src/data/freshOnly'
@@ -18,6 +19,7 @@ import { useNow } from '../../../src/hooks/useNow'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
+import { useWanted } from '../../../src/hooks/useWanted'
 import { useAuth } from '../../../src/providers/AuthProvider'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { itemRoute } from '../../../src/features/dashboard/links'
@@ -26,7 +28,8 @@ import { useCompleteTask } from '../../../src/features/planner/taskActions'
 import { useQuick } from '../../../src/features/quick/QuickActions'
 import { BarChart } from '../../../src/ui/charts'
 import { Sheet } from '../../../src/ui/Sheet'
-import { DataGate, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
+import { CardLink, DataGate, ProgressBar, SavedSwitch, StatTile, pullToRefresh } from '../../../src/ui/controls'
+import { details } from '../../../src/ui/details'
 import { Accent } from '../../../src/ui/accent'
 import { AnimatedNumber, CheckCircle, FadeIn, Hero, IconTile, PressableScale, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
@@ -66,7 +69,7 @@ const AGENDA_ICON: Record<string, IconName> = { event: 'calendar-outline', task:
 const GUIDE_ROUTE: Record<string, string> = { habit: '/habits', goal: '/module/goals', health: '/module/health' }
 const GUIDE_QUICK: Record<string, string> = { task: 'task', money: 'expense' }
 
-type AgendaProps = { agenda: Agenda; nowTime: string; money: (p: number) => string; onToggle: (i: AgendaItem) => void; onOpen: (i: AgendaItem) => void }
+type AgendaProps = { agenda: Agenda; nowTime: string; money: (p: number) => string; onToggle: (i: AgendaItem) => unknown; onOpen: (i: AgendaItem) => void }
 /** One ordered list of the whole day: a time rail first, then "Anytime", then what is done. */
 function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) {
   const { colors } = useTheme()
@@ -74,6 +77,7 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
   const row = (i: AgendaItem) => {
     const completable = i.kind === 'task' || i.kind === 'habit'
     const time = fmtTimeOfDay(i.time)
+    const amount = i.amount_paise != null ? `${signFor(i.txnType)}${money(i.amount_paise)}` : null
     return (
       <Accent key={i.id} module={AGENDA_MODULE[i.kind]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 48, backgroundColor: next?.id === i.id ? colors.muted : 'transparent', borderRadius: 12 }}>
@@ -82,9 +86,9 @@ function TodayAgenda({ agenda, nowTime, money, onToggle, onOpen }: AgendaProps) 
           ) : (
             <View style={{ width: 44, alignItems: 'center' }}><IconTile name={AGENDA_ICON[i.kind]} size={26} soft /></View>
           )}
-          <Pressable accessibilityRole="link" accessibilityLabel={i.kind === 'event' ? `Event: ${i.title}${time ? `, ${time}` : ''}` : i.title} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
+          <Pressable accessibilityRole="link" accessibilityLabel={i.kind === 'event' ? `Event: ${i.title}${time ? `, ${time}` : ''}` : i.title} accessibilityValue={i.kind === 'event' ? undefined : details(amount, time)} onPress={() => onOpen(i)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingRight: 8 }}>
             <StrikeText done={i.done} containerStyle={{ flex: 1 }} style={{ fontSize: 16, color: i.done ? colors.mutedForeground : colors.foreground }}>{i.title}</StrikeText>
-            {i.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{signFor(i.txnType)}{money(i.amount_paise)}</Text> : null}
+            {amount ? <Text style={{ color: colors.foreground, fontSize: 13 }}>{amount}</Text> : null}
             {time ? <Text style={{ color: colors.mutedForeground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{time}</Text> : null}
           </Pressable>
         </View>
@@ -144,7 +148,7 @@ function Dashboard() {
     if (i.kind === 'task') return i.done ? api.setTaskStatus(await store.current('tasks', i.source), 'pending', today) : complete(i.source)
     return api.setHabitStatus(i.refId, today, i.done ? null : 'done')
   })
-  const [toggleWidget] = useAction((k: string, v: boolean) => save({ dashboard_widgets: { ...settings.dashboard_widgets, [k]: v } }))
+  const [toggleWidget] = useAction((k: string, v: boolean) => save({ dashboard_widgets: { ...settings.dashboard_widgets, [k]: v } }), { per: (k) => k })
   const cur = settings.currency
   const money = (p: number) => formatMoney(p, cur)
 
@@ -164,8 +168,9 @@ function Dashboard() {
     if (lastRemaining.current != null && lastRemaining.current > 0 && remaining === 0 && d.agenda.total > 0) confetti.fire()
     lastRemaining.current = remaining
   }, [remaining]) // eslint-disable-line react-hooks/exhaustive-deps -- as it happens: only a change of the count
-  const order: string[] = widgetOrder(settings.dashboard_widgets)
-  const [reorder] = useAction((next: string[]) => save({ dashboard_widgets: { ...settings.dashboard_widgets, order: next } }))
+  const saved: string[] = useMemo(() => widgetOrder(settings.dashboard_widgets), [settings.dashboard_widgets])
+  const [order, wantOrder] = useWanted(saved)
+  const [reorder] = useAction((next: string[]) => save({ dashboard_widgets: { ...settings.dashboard_widgets, order: next } }), { per: (next) => next.join() })
   const move = (key: string, by: number) => {
     const at = order.indexOf(key)
     const to = at + by
@@ -173,7 +178,7 @@ function Dashboard() {
     const next = [...order]
     next.splice(at, 1)
     next.splice(to, 0, key)
-    reorder(next)
+    wantOrder(next, reorder(next)) // the next move counts from this one, also while it is being saved
   }
   const labelOf = (key: string) => WIDGETS.find((w) => w.key === key)?.label ?? key
 
@@ -220,7 +225,7 @@ function Dashboard() {
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Txt variant="heading">Top priorities</Txt>
-                <Pressable accessibilityRole="link" onPress={() => router.navigate('/planner')} hitSlop={8}><Text style={{ color: colors.secondary }}>Planner</Text></Pressable>
+                <CardLink title="Planner" onPress={() => router.navigate('/planner')} />
               </View>
               <Txt variant="small" muted>{d.openToday} pending · {d.doneTodayTasks} completed today</Txt>
               {d.topTasks.length === 0
@@ -240,7 +245,7 @@ function Dashboard() {
                 <Txt variant="small" muted>next 7 days</Txt>
               </View>
               {d.upcoming.items.length === 0 ? <Txt muted>Nothing due. Interviews, deadlines and reminders will show up here.</Txt> : d.upcoming.items.map((u) => (
-                <Pressable key={u.id} accessibilityRole="link" onPress={() => router.navigate(itemRoute(u, today) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
+                <Pressable key={u.id} accessibilityRole="link" accessibilityLabel={u.title} accessibilityValue={details(u.amount_paise != null && `${signFor(u.txnType)}${money(u.amount_paise)}`, dueLabel(u, today, (x: string) => fmtDay(x, 'd MMM')))} onPress={() => router.navigate(itemRoute(u, today) as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}>
                   <Ionicons name={UPCOMING_ICON[u.kind]} size={18} color={u.overdue ? colors.danger : colors.mutedForeground} />
                   <Text numberOfLines={1} style={{ color: colors.foreground, flex: 1 }}>{u.title}</Text>
                   {u.amount_paise != null ? <Text style={{ color: colors.foreground, fontSize: 13, fontVariant: ['tabular-nums'] }}>{signFor(u.txnType)}{money(u.amount_paise)}</Text> : null}
@@ -266,7 +271,7 @@ function Dashboard() {
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Txt variant="heading">Goal progress</Txt>
-                <Pressable accessibilityRole="link" onPress={() => router.push('/module/goals')} hitSlop={8}><Text style={{ color: colors.secondary }}>All goals</Text></Pressable>
+                <CardLink title="All goals" onPress={() => router.push('/module/goals')} />
               </View>
               {d.activeGoals.length === 0 ? <Txt muted>No active goals yet.</Txt> : d.activeGoals.map(({ g, p }) => (
                 <View key={g.id} style={{ gap: 4, paddingVertical: 4 }}>
@@ -280,7 +285,7 @@ function Dashboard() {
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Txt variant="heading">Spending this month</Txt>
-                <Pressable accessibilityRole="link" onPress={() => router.navigate('/finance')} hitSlop={8}><Text style={{ color: colors.secondary }}>Finance</Text></Pressable>
+                <CardLink title="Finance" onPress={() => router.navigate('/finance')} />
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <AnimatedNumber value={money(d.month.expense)} style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }} />
@@ -296,15 +301,15 @@ function Dashboard() {
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <Txt variant="heading">Food today</Txt>
-                <Pressable accessibilityRole="link" onPress={() => router.navigate('/module/nutrition')} hitSlop={8}><Text style={{ color: colors.secondary }}>{d.nutrition.logged ? 'Nutrition' : 'Log food'}</Text></Pressable>
+                <CardLink title={d.nutrition.logged ? 'Nutrition' : 'Log food'} onPress={() => router.navigate('/module/nutrition')} />
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <AnimatedNumber value={`${Math.round(d.nutrition.totals.kcal).toLocaleString('en-IN')} kcal`} style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }} />
-                {d.nutrition.goals.kcal ? <Txt variant="small" muted>of {formatNumber(d.nutrition.goals.kcal)} kcal</Txt> : null}
+                <AnimatedNumber value={fmtKcal(d.nutrition.totals.kcal)} style={{ color: colors.foreground, fontSize: 24, fontWeight: '700', letterSpacing: -0.5 }} />
+                {d.nutrition.goals.kcal ? <Txt variant="small" muted>of {fmtKcal(d.nutrition.goals.kcal)}</Txt> : null}
               </View>
               {d.nutrition.percent != null && d.nutrition.remaining != null ? (<>
                 <ProgressBar value={Math.min(100, d.nutrition.percent)} color={d.nutrition.remaining < 0 ? colors.danger : colors.primary} label="Calories today" />
-                <Txt variant="small" muted>{Math.round(d.nutrition.percent)}% of target · {d.nutrition.remaining >= 0 ? `${Math.round(d.nutrition.remaining)} kcal left` : `${Math.round(-d.nutrition.remaining)} kcal over`}</Txt>
+                <Txt variant="small" muted>{Math.round(d.nutrition.percent)}% of target · {fmtKcal(Math.abs(d.nutrition.remaining))} {d.nutrition.remaining >= 0 ? 'left' : 'over'}</Txt>
               </>) : <Txt variant="small" muted>{d.nutrition.logged ? `${d.nutrition.count} ${d.nutrition.count === 1 ? 'entry' : 'entries'} logged.` : 'Nothing logged yet.'} Set a calorie target in Nutrition to track it.</Txt>}
               {d.nutrition.logged ? <Txt variant="small" muted>Protein {Math.round(d.nutrition.totals.protein_g)} g · Carbs {Math.round(d.nutrition.totals.carbs_g)} g · Fat {Math.round(d.nutrition.totals.fat_g)} g</Txt> : null}
             </Card>
@@ -383,7 +388,7 @@ function Dashboard() {
             <Pressable accessibilityRole="button" accessibilityLabel={`Move ${labelOf(key)} down`} accessibilityState={{ disabled: at === order.length - 1 }} disabled={at === order.length - 1} hitSlop={4} onPress={() => move(key, 1)} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center', opacity: at === order.length - 1 ? 0.3 : 1 }}>
               <Ionicons name="chevron-down" size={18} color={colors.mutedForeground} />
             </Pressable>
-            <Switch accessibilityLabel={labelOf(key)} value={isWidgetOn(settings.dashboard_widgets, key)} onValueChange={(v) => { toggleWidget(key, v) }} trackColor={{ true: colors.primary }} />
+            <SavedSwitch label={labelOf(key)} value={isWidgetOn(settings.dashboard_widgets, key)} onChange={(v) => toggleWidget(key, v)} />
           </View>
         ))}
       </Sheet>

@@ -74,7 +74,7 @@ export function createMemorySupabase({ currentUser = getUserId, links = false } 
 
   class Query {
     constructor(table) { this.table = table; this.op = 'select'; this.filters = []; this.sort = []; this.returning = false; this.one = false; this.from = 0; this.to = null }
-    select() { if (this.op === 'select') this.op = 'select'; else this.returning = true; return this }
+    select(_columns, { count } = {}) { this.counted = !!count; if (this.op === 'select') this.op = 'select'; else this.returning = true; return this }
     insert(payload) { this.op = 'insert'; this.payload = Array.isArray(payload) ? payload : [payload]; return this }
     update(patch) { this.op = 'update'; this.patch = patch; return this }
     upsert(payload, opts = {}) { this.op = 'upsert'; this.payload = Array.isArray(payload) ? payload : [payload]; this.opts = opts; return this }
@@ -82,6 +82,7 @@ export function createMemorySupabase({ currentUser = getUserId, links = false } 
     eq(col, val) { this.filters.push((r) => r[col] === val); return this }
     in(col, vals) { this.filters.push((r) => vals.includes(r[col])); return this }
     order(col, { ascending = true } = {}) { this.sort.push({ col, ascending }); return this }
+    limit(n) { return this.range(this.from, this.from + n - 1) }
     range(from, to) { this.from = from; this.to = to; return this }
     single() { this.one = true; return this }
     maybeSingle() { this.one = 'maybe'; return this }
@@ -151,9 +152,10 @@ export function createMemorySupabase({ currentUser = getUserId, links = false } 
       } else {
         out = mine()
         for (const { col, ascending } of [...this.sort].reverse()) out = [...out].sort((a, b) => (a[col] < b[col] ? -1 : a[col] > b[col] ? 1 : 0) * (ascending ? 1 : -1))
+        const count = this.counted ? out.length : null
         const upper = this.to == null ? MAX_ROWS - 1 : Math.min(this.to, this.from + MAX_ROWS - 1) // PostgREST never returns more than its max-rows
         out = out.slice(this.from, upper + 1)
-        return this.finish(out.map(clone))
+        return { ...this.finish(out.map(clone)), count }
       }
       if (!this.returning) return { data: null, error: null }
       return this.finish(out.map(clone))

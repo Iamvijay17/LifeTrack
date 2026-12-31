@@ -44,6 +44,7 @@ jest.mock('../src/lib/supabase', () => ({
   authService: null,
 }))
 jest.mock('expo-router', () => ({
+  usePreventRemove: () => {},
   useRouter: () => ({ push: jest.fn(), navigate: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }),
   useSegments: () => [],
   useLocalSearchParams: () => ({}),

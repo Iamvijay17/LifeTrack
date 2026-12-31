@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { Linking, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { PRIORITY_META, alertLabel, categoryMeta } from '@lifetrack/core/calendar'
 import { describeRule } from '@lifetrack/core/calendarRecurrence'
@@ -11,11 +11,13 @@ import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTables } from '../../hooks/useTables'
 import { webLinkToRoute } from '../../lib/deepLinks'
 import { MODULES } from '../../lib/modules'
+import { openLink } from '../../lib/openLink'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
 import { Badge } from '../../ui/controls'
 import { Button, Txt } from '../../ui'
+import { useCompleteTask } from '../planner/taskActions'
 import { KIND_LABEL } from './DayList'
 import { useScope } from './ScopeSheet'
 import type { CalendarItem, CalendarPrefs } from '../../lib/coreTypes'
@@ -34,9 +36,13 @@ function Line({ icon, label, children }: { icon: IconName; label: string; childr
   )
 }
 
+function Link({ title, onPress }: { title: string; onPress: () => void }) {
+  const { colors } = useTheme()
+  return <Pressable accessibilityRole="link" onPress={onPress} hitSlop={{ top: 10, bottom: 14 }}><Text style={{ color: colors.secondary, fontSize: 16 }}>{title}</Text></Pressable>
+}
+
 /** The goal, topic, application or routine an event is about. Rendered only for linked events, so the others never load these tables. */
 function LinkedRecord({ row, onNavigate }: { row: RowOf<'calendar_events'>; onNavigate: (route: string) => void }) {
-  const { colors } = useTheme()
   const { data } = useTables('goals', 'learning_topics', 'job_applications', 'routines')
   const byId = <T extends { id: string }>(rows: T[], id: string | null) => rows.find((r) => r.id === id)
   const goal = byId(data.goals, row.goal_id), topic = byId(data.learning_topics, row.topic_id), app = byId(data.job_applications, row.application_id), routine = byId(data.routines, row.routine_id)
@@ -49,16 +55,21 @@ function LinkedRecord({ row, onNavigate }: { row: RowOf<'calendar_events'>; onNa
   const { label, route, name } = links.find((l) => l.id)!
   return (
     <Line icon="link-outline" label="Linked to">
-      {name != null ? <Text accessibilityRole="link" onPress={() => onNavigate(route)} style={{ color: colors.secondary, fontSize: 16 }}>{label}: {name}</Text> : <Txt muted>{label} (no longer available)</Txt>}
+      {name != null ? <Link title={`${label}: ${name}`} onPress={() => onNavigate(route)} /> : <Txt muted>{label} (no longer available)</Txt>}
     </Line>
   )
 }
 
 /** One item and what can be done with it. Tasks and events are edited, finished and deleted here; everything else opens the screen it belongs to. */
 export function ItemDetails({ item, prefs, today, onClose, onEdit, onNavigate }: { item: CalendarItem | null; prefs: CalendarPrefs; today: string; onClose: () => void; onEdit: (i: CalendarItem) => void; onNavigate: (route: string) => void }) {
-  const { colors } = useTheme()
   const [askScope, scopeSheet] = useScope()
-  const [toggle, toggling] = useSheetSave(item, onClose, async () => { if (item?.kind !== 'task') return; await api.setTaskStatus(item.row, item.done ? 'pending' : 'done', today); return true })
+  const [complete] = useCompleteTask(today)
+  const [toggle, toggling] = useSheetSave(item, onClose, async () => {
+    if (item?.kind !== 'task') return
+    if (!item.done) return complete(item.row)
+    await api.setTaskStatus(item.row, 'pending', today)
+    return true
+  })
   // The question is asked over this sheet, and the sheet closes only once the delete has gone through.
   const [remove, removing] = useSheetSave(item, onClose, async () => {
     if (!item) return
@@ -110,7 +121,7 @@ export function ItemDetails({ item, prefs, today, onClose, onEdit, onNavigate }:
       {item.location ? (
         <Line icon="location-outline" label="Where">
           {/^https?:\/\/\S+$/i.test(item.location)
-            ? <Text accessibilityRole="link" onPress={() => { Linking.openURL(item.location).catch(() => {}) }} style={{ color: colors.secondary, fontSize: 16 }}>{item.location}</Text>
+            ? <Link title={item.location} onPress={() => openLink(item.location)} />
             : <Txt>{item.location}</Txt>}
         </Line>
       ) : null}

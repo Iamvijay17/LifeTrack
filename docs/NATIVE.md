@@ -55,7 +55,7 @@ Custom scheme `lifetrack://` (https universal links are not set up; they would n
 | Link | Opens |
 |---|---|
 | `lifetrack://planner`, `/habits`, `/finance` | the tab |
-| `lifetrack://module/<learning\|jobs\|fitness\|health\|focus\|notes\|goals\|analytics\|settings\|notifications>` | that screen (with the tabs underneath, so Back works) |
+| `lifetrack://module/<learning\|jobs\|fitness\|health\|focus\|notes\|goals\|analytics\|settings\|notifications\|routines\|time\|then-now\|security>` | that screen (with the tabs underneath, so Back works) |
 | `lifetrack://auth-callback?code=…`, `lifetrack://reset-password?code=…` | email confirmation / password reset |
 | anything else | not-found screen |
 
@@ -131,6 +131,37 @@ speed, and the signed release build. Nothing has been run on an iPhone.
 - **Small things:** opened without a connection, Home says "Could not load" for a moment before the saved data shows; the journal says "Saved" while the entry only waits on the
   phone; signing in without a connection says "Nothing was saved yet".
 - To repeat it: `expo prebuild -p android`, `gradlew assembleDebug -PreactNativeArchitectures=x86_64`, and an `EXPO_PUBLIC_SUPABASE_URL` that points at a local server.
+
+## How fast the app opens
+Measured on 31 December 2026 on GitHub's Android emulators, from the tap on the icon, with the app's process ended before each opening. **An emulator is not a phone**: these times say which version is
+faster, not how long your phone takes. It was not measured on a real phone. How it is measured: [`apps/mobile/e2e`](../apps/mobile/e2e/README.md#how-fast-the-app-opens).
+
+`main` against the finished change: the middle one of 16 openings with the server beside the app, and of 8 with a slow network (300 ms there and back), in milliseconds:
+
+| | Android 11 before | after | Android 14 before | after |
+|---|---|---|---|---|
+| First frame | 1882 | 1531 | 1832 | 1482 |
+| Home shows its rows (the saved copy) | 2326 | 1732 | 2018 | 1674 |
+| The server's rows are there, and the app is at rest | 3246 | 2359 | 3410 | 2331 |
+| First frame, slow network | 2303 | 1959 | 2134 | 1868 |
+| Home shows its rows, slow network | 2630 | 2206 | 2263 | 2024 |
+| The server's rows are there, slow network | 4794 | 4826 (no gain) | 4622 | 4553 (no clear gain) |
+
+What made the difference, each measured on top of the one before. These come from an earlier run on slower machines (12 openings each; Home's rows after 3184 / 2973 ms before and 2267 / 2174
+after), so they add up to more than the table above:
+
+| Change | Gain with the server beside it (Android 11 / 14) |
+|---|---|
+| A module runs when it is first used, not all 2,300 at the start (`inlineRequires` in `metro.config.js`) | first frame 431 / 594 ms earlier; Home's rows not earlier |
+| The sign-in is read from the key store once and then kept in memory (`remembering` in `chunkedStorage.ts`). Before, every request read and decrypted it again, in the same queue in which the server's answers wait | rows 513 / 422 ms earlier |
+| Home's saved copy is read as soon as the lock has been answered, and the server is asked after that, half a second later at most (`openFor` and `read` in `savedCopy.ts`) | rows 429 / 304 ms earlier; with the slow network no clear gain |
+| Answers that come together are drawn together (`inOneGo.ts`). Before, Home was drawn again for each of its tables | at rest 935 / 1142 ms earlier |
+
+The app lock is as strict as before: nothing is mounted, read or decrypted before it has been answered. While the app runs, the sign-in now stays in its memory between
+two requests; signing out removes it there and in the key store.
+
+**What is left:** 0.7 to 1 second passes before the app's own code begins (Android starting the process and React Native), and most of the rest is the question to the server whether a lock is on, which must
+come first. The release build already shrinks its native code (R8), so there is nothing to gain there.
 
 ## Device test checklist (for a real phone)
 - [ ] Icon looks right on the home screen (iOS), in a circle and squircle launcher, and themed (Android 13+); splash dark/light.

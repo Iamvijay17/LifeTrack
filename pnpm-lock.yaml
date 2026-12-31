@@ -18,7 +18,7 @@ overrides:
 
 patchedDependencies:
   react-native-android-widget@0.26.1:
-    hash: efe8492d0e4d7cf05bdba120e3526cd35d6ded3b3b08e8729f7d7dce753babc3
+    hash: 5dab96a4b73d83545942acf4b9310dbd7c5a8a34af4add9ed416ebc8c7d276ba
     path: patches/react-native-android-widget@0.26.1.patch
 
 importers:
@@ -211,7 +211,7 @@ importers:
         version: 0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0)
       react-native-android-widget:
         specifier: 0.26.1
-        version: 0.26.1(patch_hash=efe8492d0e4d7cf05bdba120e3526cd35d6ded3b3b08e8729f7d7dce753babc3)(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
+        version: 0.26.1(patch_hash=5dab96a4b73d83545942acf4b9310dbd7c5a8a34af4add9ed416ebc8c7d276ba)(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
       react-native-health-connect:
         specifier: 5.2.0
         version: 5.2.0(@expo/config-plugins@58.0.11(typescript@5.9.3))(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
@@ -15361,7 +15361,7 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-android-widget@0.26.1(patch_hash=efe8492d0e4d7cf05bdba120e3526cd35d6ded3b3b08e8729f7d7dce753babc3)(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0):
+  react-native-android-widget@0.26.1(patch_hash=5dab96a4b73d83545942acf4b9310dbd7c5a8a34af4add9ed416ebc8c7d276ba)(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0)

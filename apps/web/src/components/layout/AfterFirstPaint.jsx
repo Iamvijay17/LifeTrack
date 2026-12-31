@@ -13,6 +13,7 @@ import { OnboardingFlow } from '@/features/onboarding/OnboardingFlow'
 import { SmartUiHost } from '@/features/smart/SmartUiHost'
 import { Tours } from '@/features/tour/Tours'
 import { useSeedDefaults } from '@/hooks/useSeedDefaults'
+import { useUnfinishedRestore } from '@/features/export/useUnfinishedRestore'
 
 /**
  * The background jobs that run while the app is open. They read the data tables (tasks, reminders, notifications…), so each lives in a component of its
@@ -26,6 +27,7 @@ const RUNNERS = [
   useCalendarAlerts,
   useAutomationRunner,
   useCompanionShortcut,
+  useUnfinishedRestore,
 ].map(
   (useJob) =>
     function Runner() {

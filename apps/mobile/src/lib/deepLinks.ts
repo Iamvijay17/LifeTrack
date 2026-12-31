@@ -2,11 +2,13 @@
 
 /** Web-style link paths (what the server stores in notifications.link) → mobile routes. Unknown links fall back to the dashboard. */
 const TABS = new Set(['/planner', '/habits', '/finance'])
-const MODULES = new Set(['calendar', 'learning', 'jobs', 'fitness', 'health', 'nutrition', 'focus', 'notes', 'goals', 'analytics', 'settings', 'notifications', 'search'])
+const MODULES = new Set(['calendar', 'learning', 'jobs', 'fitness', 'health', 'nutrition', 'focus', 'notes', 'goals', 'analytics', 'settings', 'notifications', 'search', 'routines', 'time', 'then-now', 'security'])
 /** The screens that open on the section a link names. */
 const OPENS_ON_TAB = new Set(['health', 'notifications'])
-// Web pages that have no mobile screen yet map to the closest useful place.
-const FALLBACK: Record<string, string> = { '/reports': '/module/analytics', '/export': '/module/settings' }
+// Web pages that have no mobile screen yet map to the closest useful place, and the automations to their screen here, which has another name.
+const FALLBACK: Record<string, string> = {
+  '/reports': '/module/analytics', '/export': '/module/settings', '/automation': '/module/routines', '/automation/history': '/module/routines?tab=history',
+}
 
 /** Pages whose web link can name one record: the query parameter it is in, and the kind of record it is (the kinds of @lifetrack/core/globalSearch). */
 const NAMED: Record<string, [param: string, kind: string]> = { notes: ['note', 'note'], jobs: ['app', 'application'] }
@@ -44,7 +46,7 @@ export function webLinkToScreen(link: string | null | undefined): string {
   if (path === '/finance' && /\?(?:[^#]*&)?view=bills(?:[&#]|$)/.test(link)) return '/finance?view=bills'
   if (TABS.has(path)) return path
   if (FALLBACK[path]) return FALLBACK[path]
-  const m = /^\/(?:module\/)?([a-z]+)$/.exec(path)
+  const m = /^\/(?:module\/)?([a-z-]+)$/.exec(path)
   if (!m || !MODULES.has(m[1])) return '/'
   // A calendar alert names the day it is about.
   if (m[1] === 'calendar' && date) return `/module/calendar?date=${date}`

@@ -54,7 +54,7 @@ original path in router state. A DB trigger creates `profiles` and `user_setting
 | Sign in, sign out | ✅ | same |
 | Forgot / reset password | ✅ | `ForgotPasswordPage`, `ResetPasswordPage`; recovery event in `useAuth` |
 | Change display name (updates auth metadata and `profiles`) | ✅ | `settings/ProfileCard.jsx` |
-| Change password (current password checked, strength rules and meter, other devices signed out) | ✅ web | `security/PasswordCard.jsx` (Settings links to it) |
+| Change password (current password checked, other devices signed out; strength rules and meter on the web) | ✅ | `security/PasswordCard.jsx` (Settings links to it), phone: `AccountSection` in `settings/parts.tsx` |
 | App lock, fingerprint / face unlock, sessions | ✅ web and mobile | §22 |
 | Delete account (typed confirmation, RPC `delete_my_account`) | ✅ web and mobile | `AccountCard.jsx`, `TypedConfirmDialog.jsx` |
 | Social / SSO / MFA | ❌ | — |
@@ -208,7 +208,7 @@ water goal, steps goal, sleep goal), Daily-score weights, Focus break lengths, N
 
 ## 18. Data Export / Backup / Erase ✅ (web only)
 
-JSON backup of 30 tables and merge-restore, per-table CSV (28 tables, formula-injection safe, BOM for Excel), "Erase all data" (typed `ERASE`) that keeps account and settings.
+JSON backup of every table with a person's records (45) and merge-restore, per-table CSV (28 tables, formula-injection safe, BOM for Excel), "Erase all data" (typed `ERASE`) that keeps account and settings.
 See [BACKUP_RECOVERY.md](BACKUP_RECOVERY.md).
 
 ## 19. Help & Support ✅

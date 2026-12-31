@@ -3,9 +3,10 @@ import { Alert, Pressable, Text, View } from 'react-native'
 import { fmtDay } from '@lifetrack/utils'
 import { BILL_FILTERS, SUBSCRIPTION_CATEGORY, billGroups, billTotals, isBill, monthlyPaise, paidOn } from '@lifetrack/core/bills'
 import { frequencyLabel, nextRecurringDate } from '@lifetrack/core/recurring'
-import { api, store } from '../../data/client'
+import { api } from '../../data/client'
 import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
+import { useRemove } from '../../hooks/useRemove'
 import { useTheme } from '../../providers/ThemeProvider'
 import { ActionSheet } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
@@ -41,8 +42,8 @@ export function Bills({ transactions, today, money, openId, onOpened }: { transa
   const [toggle] = useAction((rule: RowOf<'recurring_rules'>) => api.toggleRecurringRule(rule, today))
   const [cancel] = useAction((rule: RowOf<'recurring_rules'>) => api.cancelRecurringRule(rule, today))
   const [restart] = useAction((rule: RowOf<'recurring_rules'>) => api.restartRecurringRule(rule, today))
-  const [remove] = useAction((id: string) => store.remove('recurring_rules', id))
-  const [pay, paying] = useAction(async (rule: RowOf<'recurring_rules'>) => {
+  const [remove] = useRemove('recurring_rules')
+  const [pay, , paying] = useAction(async (rule: RowOf<'recurring_rules'>) => {
     const { posted } = await api.payRecurring(rule, today)
     if (!posted) Alert.alert('Already recorded', 'That charge was already recorded, so nothing was added.')
   })
@@ -96,7 +97,7 @@ export function Bills({ transactions, today, money, openId, onOpened }: { transa
                     {b.rule.frequency !== 'monthly' ? <Txt variant="small" muted>≈ {money(monthlyPaise(b.rule))} a month</Txt> : null}
                   </View>
                 </Pressable>
-                {b.canPay ? <Button title="Mark paid" accessibilityLabel={`Mark ${b.title} as paid`} variant="ghost" disabled={paying} onPress={() => askPay(b)} /> : null}
+                {b.canPay ? <Button title="Mark paid" accessibilityLabel={`Mark ${b.title} as paid`} variant="ghost" disabled={paying(b.rule.id)} onPress={() => askPay(b)} /> : null}
               </View>
             ))}
           </Card>

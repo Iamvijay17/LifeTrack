@@ -40,15 +40,16 @@ jobs:
       SCREEN: ${{ matrix.screen }}
       DENSITY: ${{ matrix.density }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22, cache: pnpm }
-      - uses: supabase/setup-cli@v3
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with: { version: latest }
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
-      - uses: actions/cache/restore@v6 # the caches the release build has saved on main; nothing is saved from here
+      # The caches the release build has saved on main; nothing is saved from here
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
@@ -92,7 +93,11 @@ jobs:
           image="system-images;android-$ANDROID_API;google_apis;x86_64"
           (yes || true) | "$tools/sdkmanager" --install platform-tools emulator "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
-          printf 'hw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$HOME/.android/avd/phone.avd/config.ini"
+          # The screen belongs to the emulator itself. Set later with `wm size`, it is forgotten when the phone restarts: the launcher then measures the widget on
+          # another screen, and its buttons have no height once the screen is changed back.
+          config="$HOME/.android/avd/phone.avd/config.ini"
+          sed -i -E '/^(hw\.lcd\.|skin\.|showDeviceFrame|hw\.keyboard=|disk\.dataPartition\.size=)/d' "$config"
+          printf 'hw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' "${SCREEN%x*}" "${SCREEN#*x}" "$DENSITY" >> "$config"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 -cores 3 > emulator.log 2>&1 &
           bash apps/mobile/e2e/start.sh
 
@@ -110,7 +115,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/phone-report"
           adb logcat -d -v time > "$RUNNER_TEMP/phone-report/logcat.txt" || true
           grep -E 'ReactNativeJS|FATAL|E/AndroidRuntime|E/expo' "$RUNNER_TEMP/phone-report/logcat.txt" | tail -60 || tail -40 emulator.log || true
-      - uses: actions/upload-artifact@v7 # a picture of every page, and on failure what the screen showed and Android's log
+      # A picture of every page, and on failure what the screen showed and Android's log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: phone-report-${{ matrix.script }}-${{ matrix.version }}

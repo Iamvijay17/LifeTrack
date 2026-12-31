@@ -1,27 +1,41 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, Pressable, RefreshControl, Text, View } from 'react-native'
+import { Animated, Easing, Pressable, RefreshControl, Switch, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { withAlpha, type ModuleName } from '@lifetrack/design-tokens'
-import { addDays, addMonths, fmtClock, fmtDay, fmtTimeOfDay, isValidDay, parseDay, uses12Hour } from '@lifetrack/utils'
+import { addDays, addMonths, fmtClock, fmtDay, fmtTimeOfDay, isValidDay, parseDay, todayStr, uses12Hour } from '@lifetrack/utils'
 import { useTheme } from '../providers/ThemeProvider'
 import { useSettings } from '../hooks/useSettings'
+import { useWanted } from '../hooks/useWanted'
 import { Button, Txt } from './index'
 import { Sheet } from './Sheet'
 import { Accent, useAccent } from './accent'
+import { FieldError } from './faults'
 import { AnimatedNumber, FadeIn, IconTile, PressableScale, Skeleton, useEntrance } from './motion'
 
-export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
-export function Chip({ label, selected, onPress, color }: { label: string; selected?: boolean; onPress: () => void; color?: string }) {
+/** `about`: what a chip stands for that its own words do not say, for a screen reader: "4, Energy level". */
+export function Chip({ label, about, selected, onPress, color }: { label: string; about?: string; selected?: boolean; onPress: () => void; color?: string }) {
   const { colors } = useTheme()
   const accent = useAccent()
   const tint = color ?? accent.from
   return (
-    <PressableScale accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress} hitSlop={4}
+    <PressableScale accessibilityRole="button" accessibilityLabel={about && label} accessibilityValue={about ? { text: about } : undefined} accessibilityState={{ selected: !!selected }} onPress={onPress} hitSlop={4}
       style={{ minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: selected ? tint : colors.border, backgroundColor: selected ? withAlpha(tint, 0.15) : 'transparent', justifyContent: 'center' }}>
       <Text style={{ color: selected ? colors.foreground : colors.mutedForeground, fontWeight: selected ? '600' : '400' }}>{label}</Text>
     </PressableScale>
   )
+}
+
+/** A switch that is saved as soon as it is moved. `onChange` gives the save back: the switch stays where it was put while that runs, and goes back if it fails. */
+export function SavedSwitch({ label, value, disabled, onChange }: { label: string; value: boolean; disabled?: boolean; onChange: (on: boolean) => unknown }) {
+  const { colors } = useTheme()
+  const [on, want, saving] = useWanted(value)
+  return <Switch accessibilityLabel={label} value={on} disabled={disabled} onValueChange={(next) => { if (!saving) want(next, onChange(next)) }} trackColor={{ true: colors.primary }} />
+}
+
+/** The link beside a card's title. */
+export function CardLink({ title, onPress }: { title: string; onPress: () => void }) {
+  const { colors } = useTheme()
+  return <Pressable accessibilityRole="link" onPress={onPress} hitSlop={13}><Text style={{ color: colors.secondary }}>{title}</Text></Pressable>
 }
 
 /** Single-choice chips. */
@@ -139,11 +153,12 @@ const pad2 = (n: number) => String(n).padStart(2, '0')
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 /** In-app month calendar sheet. `value` / result are 'yyyy-MM-dd'. */
-function CalendarSheet({ visible, title, value, today = ymd(new Date()), onClose, onPick, onClear }: { visible: boolean; title: string; value: string; today?: string; onClose: () => void; onPick: (v: string) => void; onClear?: () => void }) {
+function CalendarSheet({ visible, title, value, today: given, onClose, onPick, onClear }: { visible: boolean; title: string; value: string; today?: string; onClose: () => void; onPick: (v: string) => void; onClear?: () => void }) {
   const { colors } = useTheme()
   const { settings } = useSettings()
   const weekStart = Number(settings.week_starts_on) === 0 ? 0 : 1
-  const base = isValidDay(value) ? parseDay(value) : new Date()
+  const today = given ?? todayStr(settings.timezone) // the day in the app's time zone, which need not be the phone's
+  const base = parseDay(isValidDay(value) ? value : today)
   const [view, setView] = useState({ y: base.getFullYear(), m: base.getMonth() })
   useEffect(() => { if (visible) setView({ y: base.getFullYear(), m: base.getMonth() }) }, [visible]) // eslint-disable-line react-hooks/exhaustive-deps -- the month is chosen on opening only, so paging through months is not undone
   const shift = (dm: number) => setView((v) => { const d = new Date(v.y, v.m + dm, 1); return { y: d.getFullYear(), m: d.getMonth() } })
@@ -210,7 +225,7 @@ export function DateField({ label, value, onChange, error, clearable }: { label:
         </Pressable>
         {clearable && value ? <Button title="Clear" variant="ghost" onPress={() => onChange('')} /> : null}
       </View>
-      {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text> : null}
+      <FieldError>{error}</FieldError>
       <CalendarSheet visible={open} title={label} value={value} onClose={() => setOpen(false)} onPick={(v) => { onChange(v); setOpen(false) }} onClear={clearable && value ? () => { onChange(''); setOpen(false) } : undefined} />
     </View>
   )
@@ -232,7 +247,7 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
       {options.map((o) => {
         const on = o.value === value
         return (
-          <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)}
+          <Pressable key={o.value} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onChange(o.value)} hitSlop={{ top: 3, bottom: 3 }}
             style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md }}>
             <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ color: on ? colors.foreground : colors.mutedForeground, fontWeight: on ? '600' : '400', fontSize: 14 }}>{o.label}</Text>
           </Pressable>
@@ -256,7 +271,7 @@ export function SelectField({ label, value, options, onChange, placeholder = 'Se
         style={{ minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : colors.border, backgroundColor: colors.surface2, paddingHorizontal: 12, justifyContent: 'center' }}>
         <Text numberOfLines={1} style={{ color: current ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>{current?.label ?? placeholder}  ▾</Text>
       </Pressable>
-      {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text> : null}
+      <FieldError>{error}</FieldError>
       <SelectSheet visible={open} title={label} groups={groups} options={options} value={value} onClose={() => setOpen(false)} onPick={(v) => { onChange(v); setOpen(false) }} />
     </View>
   )
@@ -284,11 +299,11 @@ function SelectSheet({ visible, title, groups, options, value, onClose, onPick }
 const HOURS = Array.from({ length: 24 }, (_, i) => pad2(i))
 const MINUTES = Array.from({ length: 12 }, (_, i) => pad2(i * 5))
 
-/** Time field with our own hour / minute sheet; value is 'HH:mm' ('' = empty). */
+/** Time field with our own hour / minute sheet; value is 'HH:mm' ('' = empty). Done takes the time that is shown, 9:00 to begin with; Cancel and Back leave the old one. */
 export function TimeField({ label, value, onChange, error, clearable }: { label: string; value: string; onChange: (v: string) => void; error?: string; clearable?: boolean }) {
   const { colors, radius } = useTheme()
-  const [open, setOpen] = useState(false)
-  const [h, m] = (value || '09:00').split(':')
+  const [draft, setDraft] = useState<string | null>(null) // set while the sheet is open
+  const [h, m] = (draft ?? '09:00').split(':')
   const minutes = MINUTES.includes(m) ? MINUTES : [...MINUTES, m].sort()
   const hour = (v: string) => (uses12Hour() ? fmtClock(Number(v) * 60).replace(':00', '') : v) // "6 PM" or "18"
   const grid = (items: string[], current: string, pick: (v: string) => void, name: string, text = (v: string) => v) => (
@@ -301,16 +316,16 @@ export function TimeField({ label, value, onChange, error, clearable }: { label:
     <View style={{ gap: 6, flex: 1 }}>
       <Text style={{ color: colors.foreground, fontWeight: '500' }}>{label}</Text>
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${fmtTimeOfDay(value) || 'not set'}`} onPress={() => setOpen(true)}
+        <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${fmtTimeOfDay(value) || 'not set'}`} onPress={() => setDraft(value || '09:00')}
           style={{ flex: 1, minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: error ? colors.danger : colors.border, backgroundColor: colors.surface2, paddingHorizontal: 12, justifyContent: 'center' }}>
           <Text style={{ color: value ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>{fmtTimeOfDay(value) || 'Not set'}</Text>
         </Pressable>
         {clearable && value ? <Button title="Clear" variant="ghost" onPress={() => onChange('')} /> : null}
       </View>
-      {error ? <Text accessibilityLiveRegion="polite" style={{ color: colors.danger, fontSize: 13 }}>{error}</Text> : null}
-      <Sheet visible={open} title={label} onClose={() => setOpen(false)} footer={<Button title="Done" onPress={() => setOpen(false)} />}>
-        {grid(HOURS, h, (v) => onChange(`${v}:${m}`), 'Hour', hour)}
-        {grid(minutes, m, (v) => onChange(`${h}:${v}`), 'Minute')}
+      <FieldError>{error}</FieldError>
+      <Sheet visible={draft !== null} title={label} onClose={() => setDraft(null)} footer={<Button title="Done" onPress={() => { if (draft && draft !== value) onChange(draft); setDraft(null) }} />}>
+        {grid(HOURS, h, (v) => setDraft(`${v}:${m}`), 'Hour', hour)}
+        {grid(minutes, m, (v) => setDraft(`${h}:${v}`), 'Minute')}
       </Sheet>
     </View>
   )

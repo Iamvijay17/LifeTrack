@@ -14,7 +14,7 @@ import type { RowOf } from '../../data/rows'
 
 export function NoteForm({ visible, note, goals, tasks, categories, onClose }: { visible: boolean; note: RowOf<'notes'> | null; goals: RowOf<'goals'>[]; tasks: RowOf<'tasks'>[]; categories: string[]; onClose: () => void }) {
   const { colors } = useTheme()
-  const { values, errors, set, reset, validate, edit } = useZodForm(noteFormSchema, blankNote())
+  const { values, errors, set, reset, validate, edit, guard } = useZodForm(noteFormSchema, blankNote())
   const [mode, setMode] = useState<'write' | 'preview'>('write')
   useEffect(() => { if (visible) { setMode('write'); reset(note ? noteToForm(note) : blankNote(), note) } }, [visible, note?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
@@ -26,7 +26,7 @@ export function NoteForm({ visible, note, goals, tasks, categories, onClose }: {
   })
   const cats = [...new Set([...NOTE_CATEGORIES, ...categories, values.category])].filter(Boolean)
   return (
-    <Sheet visible={visible} title={note ? 'Edit note' : 'New note'} onClose={onClose} footer={<Button title={note ? 'Save changes' : 'Save note'} onPress={save} loading={pending} />}>
+    <Sheet visible={visible} title={note ? 'Edit note' : 'New note'} onClose={onClose} {...guard} saving={pending} footer={<Button title={note ? 'Save changes' : 'Save note'} onPress={save} loading={pending} />}>
       <Field label="Title" value={values.title} onChangeText={(t) => set('title', t)} error={errors.title} placeholder="Untitled" maxLength={160} />
       <Segmented value={mode} onChange={setMode} options={[{ value: 'write', label: 'Write' }, { value: 'preview', label: 'Preview' }]} />
       {mode === 'write'

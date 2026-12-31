@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AppState, Keyboard, Platform, View } from 'react-native'
 import * as Device from 'expo-device'
 import * as LocalAuthentication from 'expo-local-authentication'
@@ -20,6 +20,7 @@ import { createDeviceKeys, type BiometricSupport, type DeviceKeys, type UnlockRe
 import { lastAnswer } from './lastAnswerDevice'
 import { createLockController, type LockController, type LockSnapshot } from './lockController'
 import type { PinResult, SecurityState } from './lockPolicy'
+import { SecurityContext as Ctx } from './SecurityContext'
 
 // The app lock on this phone. It DISPLAYS the lock; the database decides it (docs/APP_SECURITY.md §2). While the server says this session is locked the
 // app is not mounted at all (see Gate in app/_layout.tsx), cached rows are dropped, and before the first answer arrives nothing renders either, unless the
@@ -44,8 +45,7 @@ export interface SecurityValue extends LockSnapshot {
   userId: string | null
 }
 
-const Ctx = createContext<SecurityValue | null>(null)
-export const SecurityContext = Ctx
+export { SecurityContext } from './SecurityContext'
 export function useSecurity(): SecurityValue {
   const v = useContext(Ctx)
   if (!v) throw new Error('useSecurity must be used inside SecurityProvider')
@@ -97,6 +97,12 @@ function build() {
   return { controller, deviceKeys, api }
 }
 
+/** The app lock has been passed, or there is none. */
+const passed = (s: LockSnapshot) => !s.locked && (s.status === 'unchecked' || s.status === 'ready' || s.status === 'unsupported')
+/** The modules with a lock of their own. */
+const modulesLocked = ({ state }: LockSnapshot): string[] => (state?.appLockEnabled && state.lockScope === 'modules' ? normalizeModules(state.lockedModules) : [])
+const closedBy = (modules: string[]) => (table: string) => tableClosed(modules, table)
+
 export function SecurityProvider({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   const userId = session?.user?.id ?? null
@@ -107,8 +113,15 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
   const api = built.current?.api ?? null
   const snap = useSyncExternalStore(controller?.subscribe ?? inert.subscribe, controller?.getSnapshot ?? inert.getSnapshot)
 
+  // The copy saved on this phone is read from the moment the lock has been answered, not only once the first screen has been drawn: see `open` below.
+  const askedFor = useRef<string | null>(null)
+  useEffect(() => controller?.subscribe(() => {
+    const now = controller.getSnapshot()
+    if (askedFor.current && passed(now)) savedCopy.openFor(askedFor.current, closedBy(modulesLocked(now)))
+  }), [controller])
+
   // Who is signed in, and which session: a new sign-in (even by the same person) starts a fresh look.
-  useEffect(() => { controller?.setUser(userId) }, [controller, userId, session])
+  useEffect(() => { askedFor.current = userId; controller?.setUser(userId) }, [controller, userId, session])
   useEffect(() => () => controller?.dispose(), [controller])
 
   // Leaving the app and coming back. 'inactive' (iOS: the notification shade, the app switcher, a system prompt) is not leaving.
@@ -126,12 +139,12 @@ export function SecurityProvider({ children }: { children: ReactNode }) {
 
   // The rows saved on this phone are opened only once the lock has been passed. A module with a lock of its own is never saved, even while it is unlocked.
   const unchecked = snap.status === 'unchecked'
-  const open = !!userId && !snap.locked && (unchecked || snap.status === 'ready' || snap.status === 'unsupported')
-  const lockedModules = snap.state?.appLockEnabled && snap.state.lockScope === 'modules' ? normalizeModules(snap.state.lockedModules).join() : ''
+  const open = !!userId && passed(snap)
+  const lockedModules = modulesLocked(snap).join()
   useEffect(() => {
     const keys = lockedModules ? lockedModules.split(',') : []
     sync.setAccess(open, unchecked ? () => { void controller?.refresh() } : undefined)
-    savedCopy.setAccess({ open, closed: (table) => tableClosed(keys, table) })
+    savedCopy.setAccess({ open, closed: closedBy(keys) })
     if (keys.length) void savedCopy.forget(tablesOf(keys))
   }, [open, unchecked, lockedModules, userId, controller])
 

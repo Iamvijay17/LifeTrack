@@ -1,10 +1,15 @@
 // Tells the person when a snooze ends, with the app closed too: one local notification per snoozed notification, planned on this phone. The server
 // (send-reminders) pushes a notification only when it is made, never when it comes back. Dependencies injected for tests; the device wiring is in ./index.ts.
 import { categoryEnabled, mayInterrupt, normalizePriority, notificationSettings, quietEndsAtMs, safeLink } from '@lifetrack/core/notifications'
+import { lockedPush, SOURCE_MODULES } from '@lifetrack/core/notificationSources'
 import type { Cols } from '../../data/rows'
 
-type Notice = Cols<'notifications', 'id' | 'kind' | 'title' | 'body' | 'link' | 'priority' | 'read_at' | 'snoozed_until' | 'dismissed_at'>
-export interface SnoozeInput { rows: Notice[]; tz: string; prefs: Record<string, boolean>; notificationSettings: unknown }
+type Notice = Cols<'notifications', 'id' | 'kind' | 'title' | 'body' | 'link' | 'priority' | 'read_at' | 'snoozed_until' | 'dismissed_at' | 'dedupe_key'>
+export interface SnoozeInput {
+  rows: Notice[]; tz: string; prefs: Record<string, boolean>; notificationSettings: unknown
+  /** The modules behind a lock, open right now or not (coveredModules): the phone shows the alert to whoever holds it. */
+  covered: readonly string[]
+}
 export interface SnoozeAlert { id: string; atMs: number; title: string; body: string; data: Record<string, unknown> }
 export interface SnoozeAlertDeps {
   /** Schedule for a moment in time; the same id again replaces it. */
@@ -22,10 +27,19 @@ const MAX = 40 // iOS keeps at most 64 scheduled notifications for the whole app
 export const isSnoozeAlert = (data: unknown) => !!data && typeof data === 'object' && (data as { snoozeEnded?: unknown }).snoozeEnded === true
 
 /**
+ * What the alert says: with a lock on its module no more than the push did (supabase/functions/send-reminders/smart.js). As there, only what LifeTrack works
+ * out by itself is held back; a reminder the person wrote keeps its words.
+ */
+const wordsOf = (n: Notice, covered: readonly string[]) => {
+  const module = SOURCE_MODULES[n.kind as keyof typeof SOURCE_MODULES]
+  return n.dedupe_key?.startsWith('src:') && covered.includes(module) ? lockedPush(n) : { title: n.title, body: n.body ?? '' }
+}
+
+/**
  * The alerts to have scheduled now. As everywhere: nothing for a category that is off, and during quiet hours only an urgent one (if allowed). Any other
  * waits until quiet hours end, as on the web, and is dropped if it has been read by then.
  */
-export function planSnoozeAlerts({ rows, tz, prefs, notificationSettings: raw }: SnoozeInput, nowMs: number): SnoozeAlert[] {
+export function planSnoozeAlerts({ rows, tz, prefs, notificationSettings: raw, covered }: SnoozeInput, nowMs: number): SnoozeAlert[] {
   const settings = notificationSettings(raw)
   const out: SnoozeAlert[] = []
   for (const n of rows) {
@@ -36,7 +50,7 @@ export function planSnoozeAlerts({ rows, tz, prefs, notificationSettings: raw }:
     if (atMs <= nowMs) continue
     out.push({
       // The time is in the id: a tap is acted on once per id, and the same notification can be snoozed again.
-      id: `${PREFIX}${n.id}-${until}`, atMs, title: n.title, body: n.body ?? '',
+      id: `${PREFIX}${n.id}-${until}`, atMs, ...wordsOf(n, covered),
       data: { notificationId: n.id, kind: n.kind, link: safeLink(n.link), priority: normalizePriority(n.priority), snoozeEnded: true },
     })
   }

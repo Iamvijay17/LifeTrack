@@ -5,7 +5,7 @@ and what they do **not** do. The wider security review is [SECURITY.md](SECURITY
 
 | What | Where | Status |
 | --- | --- | --- |
-| Change password with the current one checked, strength rules and a live meter | `/security`, sign-up, reset | ✅ |
+| Change password with the current one checked; on the web also strength rules and a live meter | `/security`, sign-up, reset; phone: Settings → Account | ✅ |
 | Lockout after repeated wrong passwords | database hook (you switch it on, §3) | 🟡 needs a dashboard step |
 | App lock: 4 or 6 digit PIN, auto-lock, lock now, lock when returning | `/security`, lock screen | ✅ |
 | Server-enforced: Finance, Journal and Notes refuse a locked session | RLS policy `app_lock_gate` | ✅ (Supabase builds) |
@@ -71,7 +71,7 @@ clears toasts, and renders nothing until the first answer arrives. The phone fol
 | Storage | GoTrue's bcrypt. The app never sees or stores it. |
 | New password strength | At least 8 characters, at most 72 **bytes** (bcrypt ignores the rest); not one of the most common passwords or a small variation (`Password1!`, `p@ssw0rd`, `Welcome2024!`); not built from the name or email; not mostly runs or repeats (`abcd1234`, `aaaaaaaa`). A live meter explains. One module, `packages/core/src/security.js`, used by every form. |
 | Where it applies | Sign-up, reset, change. **Signing in is never checked**, so older accounts with weaker passwords keep working. |
-| Change password | `/security`. Asks for the current password, checks it with GoTrue on a **throwaway client** (signing in on the live client would replace the session, and the unlock is bound to the session), updates it, then signs every **other** device out. |
+| Change password | `/security`. Asks for the current password, checks it with GoTrue on a **throwaway client** (signing in on the live client would replace the session, and the unlock is bound to the session), updates it, then signs every **other** device out. The phone does the same under Settings → Account. Setting a password **without** the current one is only for the emailed reset link, on both: "Forgot PIN?" takes the password, so anything else would be a way past the PIN on a device that lies open. |
 | Lockout | Supabase has per-IP limits but no per-account lockout. `hook_password_verification_attempt` (0012) adds one: every 5th wrong password in a row blocks password sign-in for 1 min, doubling to 15 min; a right password during the lockout is refused too. **It does nothing until you enable it:** Dashboard → Authentication → Hooks → *Password verification attempt* → Postgres function → `public.hook_password_verification_attempt` (local: `[auth.hook.password_verification_attempt]` in `config.toml`). Hosted projects need a plan that includes auth hooks. |
 | Re-authentication | The "type your current password" step is made by the app, and GoTrue checks that password; but GoTrue itself lets **any valid session** call `updateUser({ password })`, so a thief holding a token could skip the form. The server-side counterpart is the dashboard's **Secure password change** (email provider settings): GoTrue then refuses a password change from a session older than 24 hours unless it is re-authenticated. Turn it on; the form copes (it signs in afresh with the password it just checked and retries). |
 | Sessions and logout | Sign out (this device), and from the Security page: one other device, all other devices, everywhere (§6). |
@@ -121,11 +121,11 @@ Choose under Security & Privacy → App lock → *What to lock*. It reuses the s
   (`app_lock_gate` on the two legacy modules, `module_lock_gate` on the others). A session that has not entered the PIN reads nothing from a locked module and cannot write to it. Choosing what to lock (`set_lock_modules`) needs an
   **unlocked** session and the app lock on, so a locked device cannot edit its own list. Going back to "the whole app" keeps the list; turning the app lock off forgets it.
 - **Tables per module** (`packages/core/src/moduleLocks.js` and the end of the migration; a test compares them): Finance `transactions, budgets, savings_goals, recurring_rules` · Journal & notes `notes, journal_entries` ·
-  Health `health_logs, body_measurements` · Fitness `workouts, exercise_logs` · Nutrition `food_logs, nutrition_settings, water_logs` · Jobs `job_applications, application_history, interview_events`.
+  Health `health_logs, body_measurements, sleep_sessions` · Fitness `workouts, exercise_logs` · Nutrition `food_logs, nutrition_settings, water_logs` · Jobs `job_applications, application_history, interview_events`.
   Under the **whole-app** lock only the first two modules are closed on the server, exactly as before; the others are closed on the server only when you lock them as a module.
 - **What the page does while a module is locked.** The dashboard computes every figure from data with the locked modules' tables emptied (so the Life Score, activity, upcoming and Today figures leave them out, and a line says so
   with an *Unlock* button), the sidebar shows a padlock, **Quick add** asks to unlock instead of opening a form the database would refuse, and **Data Export** waits until everything is unlocked (a backup or erase made
-  meanwhile would silently skip the locked modules). On unlock, or lock, the page drops what it loaded and reloads.
+  meanwhile would silently skip the locked modules). **Search** and the command palette do not list what was opened lately in it. On unlock, or lock, the page drops what it loaded and reloads.
   A change in a locked module that is not saved yet (made without a connection) stays out of every page, and the **Sync Center** only names the module, with an *Unlock* button.
 - **Server functions.** They use the service role, which passes every row-level policy, so each one that hands data out asks for the lock itself. The **Google Integration** refuses a locked session (with module locks only, listing calendars and syncing the calendar still work,
   because a Drive backup holds every table). The **webhook delivery log** hides rows that carry a locked module's data (migration `0038_webhook_delivery_locks.sql`). The **server routine runner** does not read a module-locked table while Journal & notes is open,

@@ -8,6 +8,7 @@ import { useTable } from '../../data/useTable'
 import { useAction } from '../../hooks/useAction'
 import { useFormDay } from '../../hooks/useFormDay'
 import { useTheme } from '../../providers/ThemeProvider'
+import { toastSaved } from '../smart/SmartToast'
 import { Heatmap } from '../../ui/Heatmap'
 import { LineChart } from '../../ui/charts'
 import { Chip, ChipGroup, DateNav, Segmented } from '../../ui/controls'
@@ -43,6 +44,7 @@ export function WellnessTab({ logs, today, settings }: { logs: RowOf<'health_log
   const [save, saving] = useAction(async () => {
     await api.saveHealth(day, wellnessPayload(form, log), wellnessPayload(wellnessToForm(log), log))
     if (shownDay.current === day) baseline.current = form
+    toastSaved('Check-in saved')
   })
   const series: WellnessPoint[] = wellnessSeries(logs, { today, by, periods: 12, weekStartsOn: settings.week_starts_on })
   const consistency = energyConsistency(logs, { today })

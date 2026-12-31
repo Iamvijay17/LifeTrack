@@ -1,5 +1,6 @@
 // Midnight passes while something is being entered: what was typed stays, and is saved on the day (or month) it was entered for.
 // (The forms in sheets are in sheetSaves.test.tsx and moneySaves.test.tsx.)
+import { Alert } from 'react-native'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 
 const mockClock = { today: '2026-12-24', hear: new Set<() => void>() }
@@ -11,10 +12,10 @@ jest.mock('../src/hooks/useToday', () => {
   const subscribe = (f: () => void) => { mockClock.hear.add(f); return () => { mockClock.hear.delete(f) } }
   return { useToday: () => useSyncExternalStore(subscribe, () => mockClock.today) }
 })
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
+jest.mock('expo-router', () => ({ usePreventRemove: () => {}, useRouter: () => ({ push: jest.fn(), back: jest.fn(), setParams: jest.fn(), canGoBack: () => true }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
 
 import { server } from '@lifetrack/data/testing/tableServer'
-import { TODAY, endClean, open, row, tap, type, value } from './savesKit'
+import { TODAY, endClean, open, press, row, tap, type, value } from './savesKit'
 import Finance from '../app/(app)/(tabs)/finance'
 import Health from '../app/(app)/module/health'
 import Notes from '../app/(app)/module/notes'
@@ -48,13 +49,29 @@ describe('the journal', () => {
     await itIs(TOMORROW)
     screen.getByText('How was Friday?')
   })
-  it('another day that is chosen is shown, whatever was typed', async () => {
+  it('another day that is chosen asks before it replaces what was typed', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+    const answer = (label: string) => act(async () => { alert.mock.lastCall![2]!.find((b) => b.text === label)!.onPress!() })
     await journal()
     await type('Reflection', 'A long day')
     await itIs(TOMORROW)
-    await tap('Next day')
+    await press('Next day')
+    await answer('Keep editing')
+    screen.getByText('How was Thursday?')
+    expect(value('Reflection')).toBe('A long day')
+    await press('Next day')
+    await answer('Discard')
     screen.getByText('How was Friday?')
     expect(value('Reflection')).toBe('')
+    expect(alert).toHaveBeenCalledTimes(2)
+    alert.mockRestore()
+  })
+  it('its text is still there after a look at the notes', async () => {
+    await journal()
+    await type('Reflection', 'A long day')
+    await fireEvent.press(screen.getByRole('tab', { name: 'Notes' }))
+    await fireEvent.press(screen.getByRole('tab', { name: 'Journal' }))
+    expect(value('Reflection')).toBe('A long day')
   })
 })
 

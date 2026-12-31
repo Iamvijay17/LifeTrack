@@ -117,7 +117,7 @@ function Breakdown({ group, rows, money, names }: { group: string; rows: Breakdo
           <Change m={{ ...r, kind: def.kind, key: undefined }} money={money} />
         </View>
       ))}
-      {rows.length > 5 ? <Pressable accessibilityRole="button" onPress={() => setAll((v) => !v)} style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color: colors.primary, fontWeight: '600' }}>{all ? 'Show fewer' : `Show all ${rows.length}`}</Text></Pressable> : null}
+      {rows.length > 5 ? <Pressable accessibilityRole="button" onPress={() => setAll((v) => !v)} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: colors.primary, fontWeight: '600' }}>{all ? 'Show fewer' : `Show all ${rows.length}`}</Text></Pressable> : null}
     </View>
   )
 }

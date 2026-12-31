@@ -5,6 +5,7 @@ import { FREQUENCIES } from '@lifetrack/core/recurring'
 import { CURRENCIES, parseMoney } from '@lifetrack/utils'
 import { blankRecurringRule, blankSavingsGoal, blankTransaction, parseAmountOrThrow, recurringRuleFormSchema, recurringRuleToForm, recurringRuleToPayload, savingsGoalFormSchema, savingsGoalToForm, savingsGoalToPayload, transactionFormSchema, transactionToForm, transactionToPayload } from '@lifetrack/schemas'
 import { api } from '../../data/client'
+import { useFieldChain } from '../../hooks/useFieldChain'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useSettings } from '../../hooks/useSettings'
 import { useZodForm } from '../../hooks/useZodForm'
@@ -40,7 +41,7 @@ function CategoryPicker({ type, value, onChange }: { type: TxType; value: string
 export function TransactionForm({ visible, txn, defaultType, today, onClose }: { visible: boolean; txn: RowOf<'transactions'> | null; defaultType: TxType; today: string; onClose: () => void }) {
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
-  const { values, errors, set, reset, validate, edit } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
+  const { values, errors, set, reset, validate, edit, guard } = useZodForm(transactionFormSchema, blankTransaction(defaultType, first(defaultType), today))
   // Not again when the day changes while it is open: that would clear what has been typed.
   useEffect(() => { if (visible) reset(txn ? transactionToForm(txn) : blankTransaction(defaultType, first(defaultType), today), txn) }, [visible, txn?.id, defaultType]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
@@ -52,7 +53,7 @@ export function TransactionForm({ visible, txn, defaultType, today, onClose }: {
   })
   const type = values.type as TxType
   return (
-    <Sheet visible={visible} title={txn ? 'Edit transaction' : 'Add transaction'} onClose={onClose} footer={<Button title={txn ? 'Save changes' : 'Add'} onPress={save} loading={pending} />}>
+    <Sheet visible={visible} title={txn ? 'Edit transaction' : 'Add transaction'} onClose={onClose} {...guard} saving={pending} footer={<Button title={txn ? 'Save changes' : 'Add'} onPress={save} loading={pending} />}>
       <Segmented value={type} options={TX_TYPES as { value: TxType; label: string }[]} onChange={(v) => { set('type', v); if (!(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[v].includes(values.category)) set('category', first(v)) }} />
       <Field label={`Amount (${CURRENCIES[settings.currency]?.symbol ?? '₹'})`} value={values.amount} onChangeText={(t) => set('amount', t)} error={errors.amount} keyboardType="decimal-pad" placeholder="0.00" autoFocus={!txn} />
       <DateField label="Date" value={values.txn_date} onChange={(v) => set('txn_date', v)} error={errors.txn_date} />
@@ -68,7 +69,7 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   const { settings } = useSettings()
   const first = (t: TxType) => (CATEGORIES_BY_TYPE as Record<TxType, string[]>)[t][0]
   const blank = () => blankRecurringRule(category ?? first('expense'), today)
-  const { values, errors, set, reset, validate, edit } = useZodForm<typeof recurringRuleFormSchema, RowOf<'recurring_rules'>>(recurringRuleFormSchema, blank())
+  const { values, errors, set, reset, validate, edit, guard } = useZodForm<typeof recurringRuleFormSchema, RowOf<'recurring_rules'>>(recurringRuleFormSchema, blank())
   useEffect(() => { if (visible) reset(rule ? recurringRuleToForm(rule) : blank(), rule) }, [visible, rule?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
     const v = validate()
@@ -80,7 +81,7 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
   })
   const type = values.type as TxType
   return (
-    <Sheet visible={visible} title={`${rule ? 'Edit' : 'New'} ${bill ? 'bill' : 'recurring rule'}`} onClose={onClose} footer={<Button title={rule ? 'Save changes' : bill ? 'Add bill' : 'Create rule'} onPress={save} loading={pending} />}>
+    <Sheet visible={visible} title={`${rule ? 'Edit' : 'New'} ${bill ? 'bill' : 'recurring rule'}`} onClose={onClose} {...guard} saving={pending} footer={<Button title={rule ? 'Save changes' : bill ? 'Add bill' : 'Create rule'} onPress={save} loading={pending} />}>
       {bill ? null : <Segmented value={type} options={TX_TYPES as { value: TxType; label: string }[]} onChange={(v) => { set('type', v); if (!(CATEGORIES_BY_TYPE as Record<TxType, string[]>)[v].includes(values.category)) set('category', first(v)) }} />}
       <Field label={`Amount (${CURRENCIES[settings.currency]?.symbol ?? '₹'})`} value={values.amount} onChangeText={(t) => set('amount', t)} error={errors.amount} keyboardType="decimal-pad" placeholder="0.00" autoFocus={!rule} />
       <ChipGroup label="Repeats" value={values.frequency} options={FREQUENCIES as { value: typeof values.frequency; label: string }[]} onChange={(v) => set('frequency', v)} />
@@ -95,7 +96,7 @@ export function RecurringRuleForm({ visible, rule, today, onClose, bill = false,
 }
 
 export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; goal: RowOf<'savings_goals'> | null; onClose: () => void }) {
-  const { values, errors, set, reset, validate, edit } = useZodForm(savingsGoalFormSchema, blankSavingsGoal())
+  const { values, errors, set, reset, validate, edit, guard } = useZodForm(savingsGoalFormSchema, blankSavingsGoal())
   // The values the sheet opened with: an unchanged "saved so far" is left out of the update, so money another device added meanwhile stays.
   const opened = useRef<ReturnType<typeof savingsGoalToForm> | null>(null)
   useEffect(() => {
@@ -110,11 +111,12 @@ export function SavingsGoalForm({ visible, goal, onClose }: { visible: boolean; 
     if (goal) await api.saveEdit('savings_goals', edit((x) => savingsGoalToPayload(x)), row); else await api.addRow('savings_goals', newId, row)
     return true
   })
+  const chain = useFieldChain(['name', 'target', 'saved'])
   return (
-    <Sheet visible={visible} title={goal ? 'Edit savings goal' : 'New savings goal'} onClose={onClose} footer={<Button title={goal ? 'Save changes' : 'Create goal'} onPress={save} loading={pending} />}>
-      <Field label="What are you saving for?" value={values.name} onChangeText={(t) => set('name', t)} error={errors.name} placeholder="e.g. Emergency fund" autoFocus={!goal} maxLength={80} />
-      <Field label="Target amount" value={values.target} onChangeText={(t) => set('target', t)} error={errors.target} keyboardType="decimal-pad" />
-      <Field label="Saved so far" value={values.saved} onChangeText={(t) => set('saved', t)} error={errors.saved} keyboardType="decimal-pad" placeholder="0" />
+    <Sheet visible={visible} title={goal ? 'Edit savings goal' : 'New savings goal'} onClose={onClose} {...guard} saving={pending} footer={<Button title={goal ? 'Save changes' : 'Create goal'} onPress={save} loading={pending} />}>
+      <Field label="What are you saving for?" {...chain('name')} value={values.name} onChangeText={(t) => set('name', t)} error={errors.name} placeholder="e.g. Emergency fund" autoFocus={!goal} maxLength={80} />
+      <Field label="Target amount" {...chain('target')} value={values.target} onChangeText={(t) => set('target', t)} error={errors.target} keyboardType="decimal-pad" />
+      <Field label="Saved so far" {...chain('saved')} value={values.saved} onChangeText={(t) => set('saved', t)} error={errors.saved} keyboardType="decimal-pad" placeholder="0" />
       <DateField label="Target date (optional)" value={values.target_date} onChange={(v) => set('target_date', v)} error={errors.target_date} clearable />
     </Sheet>
   )
@@ -134,7 +136,7 @@ export function AmountSheet({ visible, title, description, label, initial = '', 
     return true
   })
   return (
-    <Sheet visible={visible} title={title} onClose={onClose} footer={<Button title={submitLabel} onPress={submit} loading={pending} />}>
+    <Sheet visible={visible} title={title} onClose={onClose} unsaved={v !== opened} saving={pending} footer={<Button title={submitLabel} onPress={submit} loading={pending} />}>
       {description ? <Txt muted>{description}</Txt> : null}
       <Field label={label} value={v} onChangeText={(t) => { setV(t); setError('') }} error={error} keyboardType="decimal-pad" placeholder="0.00" autoFocus />
     </Sheet>

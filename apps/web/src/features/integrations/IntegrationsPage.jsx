@@ -15,7 +15,7 @@ import * as store from '@/hooks/store'
 import { fmtDateTime } from '@/lib/dates'
 import { deviceZone } from '@/lib/device'
 import { PROVIDERS, integrations } from '@/services/integrations'
-import { buildExport } from '@/services/backup'
+import { makeBackup } from '@/services/backup'
 import { download } from '@/services/csv'
 
 const ago = (iso) => {
@@ -215,8 +215,14 @@ function DriveControls() {
       destructive: false,
     })
     if (!ok) return
-    const file = await integrations.backup(JSON.stringify(await buildExport()))
-    toast.success('Backup saved to Google Drive', { description: file.name })
+    const made = await makeBackup()
+    const file = await integrations.backup(made.text)
+    if (made.waiting)
+      toast.warning('Backup saved to Google Drive, but not complete', {
+        description: `${made.waiting} change(s) made here have not reached the server yet and are not in it. Open the Sync Center, then back up again.`,
+        duration: 15_000,
+      })
+    else toast.success('Backup saved to Google Drive', { description: file.name })
     await load()
   })
   const [fetchIt, fetching] = useAction(

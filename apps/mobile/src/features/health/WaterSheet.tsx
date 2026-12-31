@@ -42,7 +42,7 @@ export function WaterSheet({ visible, onClose, date, current, goal }: { visible:
   const addCustom = async () => { if (canAddCustom && await add(Math.floor(n))) setCustom((now) => (now === custom ? '' : now)) } // the next amount may be typed by now
   return (
     <Sheet visible={visible} title="Log water" onClose={onClose}>
-      <Txt muted>{fmtMl(total)}{goal ? ` of ${fmtMl(goal)}` : ''} today</Txt>
+      <Txt muted>{water.loading ? 'Loading…' : `${fmtMl(total)}${goal ? ` of ${fmtMl(goal)}` : ''} today`}</Txt>
       {goal > 0 ? <ProgressBar value={(total / goal) * 100} label="Water progress" /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {WATER_PRESETS.map((ml: number) => <View key={ml} style={{ minWidth: '45%', flexGrow: 1 }}><Button title={`+${fmtMl(ml)}`} variant="ghost" disabled={pending} onPress={() => add(ml)} /></View>)}

@@ -55,6 +55,7 @@ function plain(v) {
   return Number.isNaN(ms) ? v : ms
 }
 const same = (a, b) => JSON.stringify(plain(a) ?? null, sorted) === JSON.stringify(plain(b) ?? null, sorted)
+export { same as sameValue }
 /** Columns the database owns: never part of a person's edit, never compared. */
 export const SERVER_FIELDS = ['id', 'user_id', 'created_at', 'updated_at']
 const editable = (o = {}) => Object.fromEntries(Object.entries(o).filter(([k]) => !SERVER_FIELDS.includes(k)))

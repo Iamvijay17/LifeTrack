@@ -40,9 +40,8 @@ export const createSupabaseAdapter = (supabase) => ({
 
   list: (table) =>
     guard(async () => {
-      const rows = []
-      for (let from = 0; ; from += PAGE) {
-        const data = check(
+      const page = async (from) =>
+        check(
           await supabase
             .from(table)
             .select('*')
@@ -50,12 +49,31 @@ export const createSupabaseAdapter = (supabase) => ({
             .order('id')
             .range(from, from + PAGE - 1),
         )
-        rows.push(...data)
+      let rows = []
+      for (let tries = 0; ; ) {
+        // Every page after the first starts with the last row of the one before. If it does not, a row before it was deleted or added in the meantime and
+        // everything moved: the page would leave a row out, and nobody would notice. Then it starts again.
+        const data = await page(Math.max(0, rows.length - 1))
+        const moved = rows.length > 0 && data[0]?.id !== rows.at(-1).id
+        if (moved && tries < 3) {
+          tries++
+          rows = []
+          continue
+        }
+        rows = rows.concat(rows.length && !moved ? data.slice(1) : data)
         if (data.length < PAGE) break
       }
       // Offset paging while another device inserts can return a row on two pages: keep each id once so nothing is counted twice.
       const seen = new Set()
       return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)))
+    }),
+
+  /** How many rows there are, counted by the database: what a list that must be complete is checked against. */
+  count: (table) =>
+    guard(async () => {
+      const { count, ...answer } = await supabase.from(table).select('id', { count: 'exact' }).limit(1)
+      check(answer)
+      return count
     }),
 
   /** One bounded page of a large list (offset or cursor, sort, filters, search, count). See @lifetrack/core/pagination for the request shape. */

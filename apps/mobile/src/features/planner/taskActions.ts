@@ -11,7 +11,7 @@ const putBack = (task: Task, fields: (keyof Task)[]) => store.update('tasks', ta
 
 /**
  * Completes a task and offers Undo, which puts back the status it had. A repeating task has already made its next occurrence, which Undo could not take back,
- * so as on the web it gets the message without Undo; it can still be un-ticked in the list.
+ * so as on the web it gets the message without Undo; it can still be un-ticked in the list. Gives back true once it is saved.
  */
 export function useCompleteTask(today: string) {
   const [undo] = useAction((t: Task) => putBack(t, ['status', 'started_at', 'completed_at']))
@@ -20,6 +20,7 @@ export function useCompleteTask(today: string) {
     const task: Task = await store.current('tasks', shown)
     await api.setTaskStatus(task, 'done', today)
     say(task, 'Task completed', task.recurrence && task.recurrence !== 'none' ? undefined : () => { void undo(task) })
+    return true
   })
 }
 

@@ -10,6 +10,7 @@ import { DayList } from '../../../src/features/calendar/DayList'
 import { ItemDetails } from '../../../src/features/calendar/ItemDetails'
 import { ItemForm, type FormState } from '../../../src/features/calendar/ItemForm'
 import { MonthGrid } from '../../../src/features/calendar/MonthGrid'
+import { useCompleteTask } from '../../../src/features/planner/taskActions'
 import { useAction } from '../../../src/hooks/useAction'
 import { useNow } from '../../../src/hooks/useNow'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -22,6 +23,7 @@ import { afterSheetClose } from '../../../src/ui/Sheet'
 import { DataGate, MonthNav, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Txt } from '../../../src/ui'
 import type { CalendarItem, CalendarPrefs } from '../../../src/lib/coreTypes'
+import type { RowOf } from '../../../src/data/rows'
 
 // The calendar itself needs these. The rest is context (interviews, reminders, deadlines): if one of them cannot be read, the calendar still works and says so.
 const CORE = ['tasks', 'calendar_events', 'calendar_event_exceptions'] as const
@@ -69,7 +71,9 @@ export default function Calendar() {
       setDetails(item ?? null)
     } },
   })
-  const [toggle] = useAction(async (i: CalendarItem) => { if (i.kind === 'task') await api.setTaskStatus(i.row, i.done ? 'pending' : 'done', today) })
+  const [complete] = useCompleteTask(today)
+  const [reopen] = useAction((t: RowOf<'tasks'>) => api.setTaskStatus(t, 'pending', today))
+  const toggle = (i: CalendarItem) => (i.kind !== 'task' ? undefined : i.done ? reopen(i.row) : complete(i.row))
   const select = useCallback((d: string) => setPicked(d), [])
   const create = () => setForm({ date })
   const refetch = () => Promise.all([core.refetch(), context.refetch()])

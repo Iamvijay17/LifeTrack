@@ -72,7 +72,7 @@ jest.mock('expo-router', () => {
   const Stack: any = ({ children }: any) => <>{children}</>
   Stack.Protected = ({ guard, children }: any) => (guard ? <>{children}</> : null)
   Stack.Screen = ({ name }: any) => { const { App } = globalThis as any; return name === '(app)' ? <App /> : name === '(auth)' ? <Text>Sign in</Text> : null }
-  return { Stack, useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }
+  return { Stack, usePreventRemove: () => {}, useRouter: () => ({ push: jest.fn(), navigate: jest.fn() }), useSegments: () => [], useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }
 })
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default)
 jest.mock('expo-linking', () => ({ useLinkingURL: () => null, createURL: (p: string) => `lifetrack://${p}` }))
@@ -94,6 +94,9 @@ import { useSecurity } from '../src/features/security/SecurityProvider'
 import { sync } from '../src/data/syncDevice'
 import { useTable } from '../src/data/useTable'
 import { QuickActionsProvider } from '../src/features/quick/QuickActions'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { recentSearches } from '../src/features/search'
+import { errorLog } from '../src/lib/errors'
 import { AccountSection } from '../src/features/settings/parts'
 import { DataGate } from '../src/ui/controls'
 import { SavedCopyNotice } from '../src/ui/SavedCopyNotice'
@@ -172,7 +175,7 @@ describe('no app lock at the server\'s last word', () => {
     expect(screen.getByText(/^Can’t reach the server. Home shows data saved /)).toBeTruthy()
     await tick('Complete Water plants')
     await press('Complete habit')
-    await press('○ Walk')
+    await press('Walk, not done')
     await press('Close')
     await press('Add task')
     await fireEvent.changeText(screen.getByLabelText('Title'), 'Buy milk')
@@ -287,10 +290,16 @@ describe('stays closed without a connection', () => {
     await start()
     expect(home()).toBe(true)
     expect(kept().length).toBeGreaterThan(1)
+    expect(await recentSearches.remember('u1', 'salary')).toEqual(['salary'])
+    const unsent = () => AsyncStorage.getItem('lifetrack:errors')
+    await errorLog.report(new Error('nobody expected this'))!.written
+    expect(await unsent()).toContain('nobody expected this')
     await act(async () => { mockPhone.tell('SIGNED_OUT', null) })
     expect(screen.getByText('Sign in')).toBeTruthy()
     await wait()
     expect(kept()).toEqual([])
+    expect(await recentSearches.read('u1')).toEqual([])
+    expect(await unsent()).toBeNull()
     server.online = false
     await act(async () => { mockPhone.tell('SIGNED_IN', person('u1')) }) // and the connection goes right after signing in again
     await wait()

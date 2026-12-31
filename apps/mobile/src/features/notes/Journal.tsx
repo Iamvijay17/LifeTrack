@@ -11,8 +11,8 @@ import { confirm } from '../../ui/confirm'
 import { Chip, DataGate, EmptyState } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 
-/** `keepDay`: from useFormDay, so that midnight does not take the text away. */
-export function Journal({ date, keepDay }: { date: string; keepDay?: (unsaved: boolean) => void }) {
+/** `keepDay`: from useFormDay, so that midnight does not take the text away. `onOpen`: shows the day of an earlier entry, which is cut off in the list. */
+export function Journal({ date, keepDay, onOpen }: { date: string; keepDay?: (unsaved: boolean) => void; onOpen?: (date: string) => void }) {
   const { colors } = useTheme()
   const { rows, loading, error, refetch } = useTable('journal_entries')
   const entry = rows.find((r) => r.entry_date === date)
@@ -20,7 +20,7 @@ export function Journal({ date, keepDay }: { date: string; keepDay?: (unsaved: b
   const dirty = journalDirty(form, entry)
   useKeepDay(keepDay, dirty)
   const [save, pending] = useAction(() => api.saveJournal(date, journalDraft(entry), form))
-  const [clear] = useAction(async () => { if (entry) await store.remove('journal_entries', entry.id) })
+  const [clear] = useAction(async () => { if (entry) await store.remove('journal_entries', entry.id) }, { errorTitle: 'Could not delete' })
   const past = [...rows].sort((a, b) => compareText(b.entry_date, a.entry_date)).filter((r) => r.entry_date !== date).slice(0, 8)
   return (
     // Nothing to write in before the entry is there: text typed into a form that only looks empty would replace it.
@@ -40,7 +40,7 @@ export function Journal({ date, keepDay }: { date: string; keepDay?: (unsaved: b
       </Card>
       <Txt variant="small" muted>RECENT ENTRIES</Txt>
       {past.length === 0 ? <EmptyState title="No other entries yet" description="Short daily notes build a useful record over time." /> : past.map((e) => (
-        <Card key={e.id}><Txt variant="small" muted>{fmtDay(e.entry_date, 'EEE, d MMM')}</Txt><Text numberOfLines={3} style={{ color: colors.foreground }}>{e.content || e.wins || '—'}</Text></Card>
+        <Card key={e.id} onPress={onOpen && (() => onOpen(e.entry_date))}><Txt variant="small" muted>{fmtDay(e.entry_date, 'EEE, d MMM')}</Txt><Text numberOfLines={3} style={{ color: colors.foreground }}>{e.content || e.wins || '—'}</Text></Card>
       ))}
     </DataGate>
   )

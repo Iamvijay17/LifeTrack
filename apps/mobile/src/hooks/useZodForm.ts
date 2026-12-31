@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import type { z } from 'zod'
-import { formBaseline } from '@lifetrack/core/formChanges'
+import { formBaseline, sameValue } from '@lifetrack/core/formChanges'
 import type { FormEdit } from '../data/apiTypes'
 
 /**
@@ -10,6 +10,7 @@ import type { FormEdit } from '../data/apiTypes'
 export function useZodForm<S extends z.ZodType<object, object>, R extends { id: string } = { id: string }>(schema: S, initial: z.input<S>) {
   const [values, setValues] = useState<z.input<S>>(initial)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [refused, setRefused] = useState(0)
   const set = useCallback(<K extends keyof z.input<S>>(key: K, value: z.input<S>[K]) => {
     setValues((v: z.input<S>) => ({ ...(v as object), [key]: value } as z.input<S>))
     setErrors((e) => { if (!(key as string in e)) return e; const { [key as string]: _drop, ...rest } = e; return rest })
@@ -26,8 +27,10 @@ export function useZodForm<S extends z.ZodType<object, object>, R extends { id: 
     if (r.success) { setErrors({}); return r.data }
     const out: Record<string, string> = {}
     for (const i of r.error.issues) { const k = String(i.path[0] ?? '_'); if (!(k in out)) out[k] = i.message }
-    setErrors(out)
+    setErrors(out); setRefused((n) => n + 1)
     return null
   }, [schema, values])
-  return { values, errors, set, reset, validate, edit }
+  /** For its Sheet: whether there is input that closing it would lose, and how many saves were refused because of a field. */
+  const guard = { unsaved: Object.keys(values).some((k) => !sameValue(values[k as keyof typeof values], filled.values[k as keyof typeof values])), refused }
+  return { values, errors, set, reset, validate, edit, guard }
 }

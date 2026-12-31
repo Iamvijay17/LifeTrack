@@ -158,6 +158,20 @@ describe('permissions', () => {
     // Goal progress is still right, although study time itself is not shared.
     expect((await h.call(client, 'get_dashboard_summary')).data.goals[0].percent).toBe(50)
   })
+
+  it('names the planned workout of the day only where Sleep & Health may be read (the plan is a setting, not a record)', async () => {
+    const me = await h.person()
+    await me.insert('habits', { name: 'Read a book', start_date: today })
+    const plan = Object.fromEntries([0, 1, 2, 3, 4, 5, 6].map((d) => [d, crypto.randomUUID()]))
+    await me.rows('update public.user_settings set workout_plan = $1 returning user_id', [plan])
+    const lines = async (...tools: string[]) => {
+      const client = await h.connect((await me.token(tools)).token)
+      return Promise.all(tools.slice(0, 2).map(async (name) => (await h.call(client, name)).data.anytime.map((i: any) => i.title)))
+    }
+    expect(await lines('get_daily_routine', 'get_today_overview')).toEqual([['Read a book'], ['Read a book']])
+    const both = ['Read a book', 'Workout']
+    expect(await lines('get_daily_routine', 'get_today_overview', 'get_sleep_summary')).toEqual([both, both])
+  })
 })
 
 describe('one person can never reach another', () => {

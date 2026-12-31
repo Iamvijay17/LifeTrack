@@ -19,7 +19,7 @@ const reminderRow = (v: Parameters<typeof reminderToPayload>[0]) => withAnchorDa
 
 export function ReminderForm({ visible, reminder, today, onClose }: { visible: boolean; reminder: RowOf<'reminders'> | null; today: string; onClose: () => void }) {
   const { settings } = useSettings()
-  const { values, errors, set, reset, validate, edit } = useZodForm(reminderFormSchema, blankReminder(today))
+  const { values, errors, set, reset, validate, edit, guard } = useZodForm(reminderFormSchema, blankReminder(today))
   // Not again when the day changes while it is open: that would clear what has been typed.
   useEffect(() => { if (visible) reset(reminder ? reminderToForm(reminder) : blankReminder(today), reminder) }, [visible, reminder?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const [save, pending] = useSheetSave(visible, onClose, async (newId) => {
@@ -33,7 +33,7 @@ export function ReminderForm({ visible, reminder, today, onClose }: { visible: b
     return true
   })
   return (
-    <Sheet visible={visible} title={reminder ? 'Edit reminder' : 'New reminder'} onClose={onClose} footer={<Button title={reminder ? 'Save changes' : 'Set reminder'} onPress={save} loading={pending} />}>
+    <Sheet visible={visible} title={reminder ? 'Edit reminder' : 'New reminder'} onClose={onClose} {...guard} saving={pending} footer={<Button title={reminder ? 'Save changes' : 'Set reminder'} onPress={save} loading={pending} />}>
       <Field label="Remind me to" value={values.title} onChangeText={(t) => set('title', t)} error={errors.title} placeholder="e.g. Pay electricity bill" autoFocus={!reminder} maxLength={160} />
       <ChipGroup label="Type" value={values.kind} options={REMINDER_KINDS as { value: typeof values.kind; label: string }[]} onChange={(v) => set('kind', v)} />
       <ChipGroup label="Repeat" value={values.repeat} options={REPEATS as { value: typeof values.repeat; label: string }[]} onChange={(v) => set('repeat', v)} />

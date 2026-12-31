@@ -34,16 +34,18 @@ On every pull request that can change the web app, the job *The look, compared w
   spec. Do not make the comparison less strict.
 
 ## Secrets and variables
-No workflow needs the Supabase service-role key. Per-Environment values are listed in DEPLOY.md; `EXPO_TOKEN` in NATIVE.md.
-Workflows request `contents: read` only.
+Only `android-release.yml` gets the Supabase service-role key, in the two steps that talk to Storage. Per-Environment values are listed in DEPLOY.md; `EXPO_TOKEN` in NATIVE.md.
+Workflows request `contents: read` only, except `version-bump.yml`, which commits the new version.
 
 ## Dependencies
 Dependabot opens grouped weekly PRs. Expo SDK packages and React are deliberately **ignored**: they must move together
 (`npx expo install --check`, then the mobile tests and `expo export`). Upgrade them as one planned change.
 
 ## Pinning actions
-Actions are referenced by major tag (`actions/checkout@v4`) so the first runs are not blocked by a typo'd hash. Once the pipeline is green, pin
-each to its full commit SHA (Dependabot keeps SHA-pinned actions updated) to protect against a moved tag.
+A tag like `v7` can be moved to other code by whoever owns it. So every workflow names each action by its full commit SHA, with the
+version, and nothing else, behind it: `actions/checkout@3d3c42e… # v7.0.1`. `apps/web/tests/workflows.test.js` checks this, and that no pull request starts a workflow that gets a secret or
+may write (`android-release`, `db-migrate`, `deploy-functions`, `version-bump`). Dependabot raises SHA and comment together. The Supabase CLI is always the newest one: it comes from the
+company that holds the database anyway.
 
 ## When CI fails
 - *Typecheck / unit*: run the same command locally; the log names the file.

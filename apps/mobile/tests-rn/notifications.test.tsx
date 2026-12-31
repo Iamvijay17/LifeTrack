@@ -222,6 +222,7 @@ describe('the settings', () => {
     await waitFor(() => expect(stored().quiet.allow_urgent).toBe(false))
     await press('From: 10:00 PM')
     await press('9 PM')
+    await press('Done')
     await waitFor(() => expect(stored().quiet).toMatchObject({ enabled: true, from: '21:00', allow_urgent: false }))
   })
   it('explains times that make no sense, does not save them, and saves both once they do', async () => {
@@ -229,11 +230,12 @@ describe('the settings', () => {
     await tab('Settings')
     await press('Morning summary: 8:00 AM')
     await press('9 PM')
+    await press('Done')
     expect(screen.getByText('The evening nudge has to be later than the morning one')).toBeTruthy()
     expect(stored()).toEqual({ later: 'keep me' })
-    await press('Done')
     await press('Evening check-in: 8:00 PM')
     await press('10 PM')
+    await press('Done')
     await waitFor(() => expect(stored()).toMatchObject({ morning: '21:00', evening: '22:00' }))
   })
   it('sends only what was changed, so newer quiet hours set on another device are kept', async () => {
