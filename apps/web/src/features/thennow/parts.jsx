@@ -65,8 +65,10 @@ export function ChangeBadge({ m, money, className }) {
         className,
       )}
     >
-      <Icon className="h-3 w-3 shrink-0" aria-hidden />
-      <span>{c.text}</span>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <Icon className="h-3 w-3 shrink-0" aria-hidden />
+        <span>{c.text}</span>
+      </span>
       {!unavailable && word !== c.text && <span className="font-normal">· {word}</span>}
     </span>
   )
@@ -295,7 +297,7 @@ export function BreakdownTable({ group, rows, money, names }) {
                     <ChangeBadge
                       m={{ ...r, kind: def.kind }}
                       money={money}
-                      className="max-sm:max-w-[6.25rem] max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-0" // the word goes under the figure
+                      className="max-sm:max-w-[7rem] max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-0" // the word goes under the figure
                     />
                   </td>
                 </tr>

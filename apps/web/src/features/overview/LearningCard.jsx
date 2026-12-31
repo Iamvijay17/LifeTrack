@@ -22,7 +22,7 @@ export function LearningCard({ snap, className }) {
           </WidgetEmpty>
         ) : (
           <>
-            <FactGrid money>
+            <FactGrid>
               <Fact label="Total learning" value={fmtDuration(snap.totalMinutes)} sub="all time" />
               <Fact label="This week" value={fmtDuration(snap.weekMinutes)} />
               <Fact label="Active goals" value={snap.courses.length} />
