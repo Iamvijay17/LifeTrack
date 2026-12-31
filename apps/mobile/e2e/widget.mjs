@@ -76,12 +76,15 @@ const drawn = async (within = 60_000) => {
   let last = ''
   await until(() => `The button for water is not violet but ${last}.`, () => { last = colourAt(b.box.left + Math.round(6 * phone().dp), b.y); return VIOLET.every((c, i) => Math.abs(c - last[i]) < 16) }, { within: 15_000 })
 }
+/** The size the launcher has named, and the one the widget's library has measured at a tap. */
+const sizes = () => `${(ask('dumpsys appwidget').match(/appWidget(Min|Max)(Width|Height)=\d+|appWidgetSizes=\[[^\]]*\]/g) ?? []).join(' ')} measured: ${ask(`cat /data/data/${APP}/shared_prefs/rnwidget.measured_sizes.xml`).match(/name="[^"]*"( value="\d+")?/g)?.join(' ') ?? 'nothing yet'}`
 /** One tap on the widget with nothing of the app running, until `saved`. A tap that did nothing is a fault, also when the next one works. */
 const tapClosed = async (what, saved) => {
   await close()
   await see(what)
   expect('Parts of the app that run before the tap', running().length, 0)
   const from = Date.now()
+  console.log(`       Sizes before the tap: ${sizes()}`)
   await tap(what)
   try { await until(`${what} is in the database`, saved, { within: 60_000 }) }
   catch {
@@ -91,6 +94,7 @@ const tapClosed = async (what, saved) => {
     await until(`${what} is not in the database after a second tap either`, saved, { within: 60_000 })
     throw new Error(`The first tap on "${what}" did nothing. The second one was saved.`)
   }
+  console.log(`       Sizes after it: ${sizes()}`)
   return `Saved ${Math.round((Date.now() - from) / 1000)} s after the tap.`
 }
 
@@ -133,11 +137,17 @@ const ready = await check('Signing in', async () => {
   const WIDGET = /^LifeTrack today/
   const found = await bring(/^LifeTrack/)
   if (!(await inView(WIDGET))) { shell(`input tap ${found.x} ${found.y}`); await sleep(1500) } // Android 12 and later: the app's widgets are folded away
-  const cell = await bring(WIDGET)
   await tell('LifeTrack in the list')
-  shell(`input draganddrop ${cell.x} ${cell.y} ${w / 2} ${Math.round(h * 0.45)} 3000`)
-  await sleep(2000)
-  await tell('After the drag')
+  // Held until the launcher lets go of the list, then moved in steps: `input draganddrop` starts too early for Android 14 and only scrolls the list.
+  for (const higher of [0, 70 * phone().dp]) { // on its name, then on its picture
+    const cell = await bring(WIDGET)
+    const [x, y, toX, toY] = [cell.x, Math.round(cell.y - higher), w / 2, Math.round(h * 0.45)]
+    const steps = [0.1, 0.3, 0.6, 0.9, 1].map((part) => `input motionevent MOVE ${Math.round(x + (toX - x) * part)} ${Math.round(y + (toY - y) * part)}`)
+    shell([`input motionevent DOWN ${x} ${y}`, 'sleep 2', ...steps, 'sleep 1', `input motionevent MOVE ${toX} ${toY + 4}`, `input motionevent UP ${toX} ${toY + 4}`].join('; '))
+    await sleep(2500)
+    await tell('After the drag')
+    if (placed().length) break
+  }
   await until('the widget is on the home screen', () => placed().length === 1, { within: 15_000 })
   await home() // away from the frame for its size
   await drawn(90_000)
