@@ -1,5 +1,5 @@
-// Android may end the app in the background and keep only its place in the list of recent apps. When a link opens it again (a row of the home screen widget, a
-// reminder), Android starts MainActivity with the intent from back then and hands the link over afterwards, in onNewIntent. React Native asks the activity for its
+// Android may end the app in the background and keep only its place in the list of recent apps. When a link opens it again (a name on the home screen widget, the
+// email for a new password), Android starts MainActivity with the intent from back then and hands the link over afterwards, in onNewIntent. React Native asks the activity for its
 // first intent, so without this the link was lost and the app opened on the Dashboard.
 const { withMainActivity } = require('expo/config-plugins')
 

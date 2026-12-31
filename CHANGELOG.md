@@ -8,9 +8,21 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
 ### Faster (phone)
-- **The app opens faster.** From the tap on the icon until Home shows your rows it took about 3.1 seconds on the test phones (emulators with Android 11 and 14), now 2.2. The first picture comes after
-  1.9 seconds instead of 2.5, and Home is up to date and quiet after 3.2 instead of 4.5. The app lock is as strict as before. Not measured on a real phone; how and what:
-  `docs/NATIVE.md`, "How fast the app opens".
+- **The app opens faster.** From the tap on the icon until Home shows your rows it took 2.0 to 2.3 seconds on the test phones (emulators with Android 14 and 11), now 1.7. The first
+  picture comes after 1.5 seconds instead of 1.9, and Home is up to date and quiet after 2.3 to 2.4 instead of 3.2 to 3.4. With a slow network your rows come 0.2 to 0.4 seconds
+  earlier. The app lock is as strict as before. Not measured on a real phone; how and what: `docs/NATIVE.md`, "How fast the app opens".
+
+### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
+- **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
+  the widget list fits.
+- **The same thing is written the same way everywhere**: times follow your 12 or 24 hour clock also under Focus, "5m ago" is one wording, days read "15 Dec" and never
+  "2026-12-15", calories and rupees have their separators, a challenge in rupees reads "₹0 of ₹10,000", and job statuses have their names.
+- **Weekday charts in Insights start on the day your week starts.**
+- **Words that were cut or broke in two** are whole again: tables in Time Audit and Then vs Now, the automation steps, the labels of figures, the search window's hints.
+- **Easier to read**: the bell's number no longer covers the bell, today in the calendar, chips and small numbers have enough contrast, and the icons of Developers, Audit
+  History and System Health are visible in the dark theme.
+- **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
+- **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
 
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
@@ -20,13 +32,20 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   buttons of tomorrow no longer leave out what was too much for the rest of today.
 - **LifeTrack tells you when reminders did not come.** Some phones (OPPO, Xiaomi, Vivo, OnePlus) stop apps to save battery, and the reminders with them, without a word. The next
   time you open LifeTrack it says how many did not come, and a button leads to the phone's own settings for it.
+- **One fault no longer closes the whole app.** When a page cannot be shown, it says so, with "Try again" and the way back, and everything else goes on. An error behind a button
+  says that something went wrong and leaves the page as it is. Until now Android closed LifeTrack in both cases. What went wrong is written down and shows up in System Health.
 - **The first tap on a new home screen widget counts.** It was used to measure the widget and then thrown away, so the first tick or drink was not saved. A tap in the moment when the
   widget was just being drawn again could be lost too.
-- **A link opens its page also when Android had ended LifeTrack in the background.** A name on the widget or a reminder opened the Dashboard then.
+- **A link opens its page also when Android had ended LifeTrack in the background.** A name on the widget opened the Dashboard then. The links in the emails for a new
+  password and for confirming your address go the same way.
 - The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
 - **A tap on the tab that is open brings the page back to the top.**
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).
 - TalkBack reads the rows under More by their name, without a pause for the picture in front.
+
+### Fixed (phone: Food & Nutrition without daily targets)
+- The bars for protein, carbs, fat and fibre stood empty at 0 %, whatever you had eaten. Now they show how much of the day's calories came from each, and fibre is measured
+  against a general guide of 30 g, as on the web.
 
 ### Changed (web and phone: one clock, one way to write amounts)
 - **Times look the same everywhere.** Half of LifeTrack wrote "7:00 PM" and the other half "19:00": some pages, the time pickers, the phone's home screen widget, bedtimes and
@@ -36,6 +55,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - **A habit streak says what it counts and whose it is**: "3 weeks · Run". Before it was a bare number over "days / weeks", and 11 days counted for more than 3 weeks.
 - Dates inside sentences are written like the others ("5 Nov 2026", no longer "2026-11-05").
 - Tasks, goals and interviews say "High", "Every week" and "Completed" in the words of their forms, no longer "high", "weekly" and "completed". A finished goal says so once.
+
+### Fixed (web: one broken part no longer takes the page with it)
+- A fault in the reminders, the bell, a banner or another part beside the page used to replace the whole of LifeTrack with an error page. Now only that part is missing until you load the page again.
 
 ### Fixed (web: small faults, found by looking at every page on a phone and a laptop)
 - **Text of the page showed through the header when you scrolled on a laptop.** The header is meant to be frosted glass, but the blur was lost when LifeTrack was built, in Chrome.

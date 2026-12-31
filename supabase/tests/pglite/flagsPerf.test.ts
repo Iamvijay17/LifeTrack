@@ -197,7 +197,6 @@ describe('feature flags', () => {
 })
 
 describe('experiments', () => {
-  const evalFlag = async (who: any) => (await who((q: Q) => one(q, `select evaluate_flags('production') r`))).r.flags['exp.checkout']
   let uids: string[] = []
   beforeAll(async () => {
     await asAdmin((q) => q(`select admin_flag_create('exp.checkout', 'Checkout', '', 'experiment')`))

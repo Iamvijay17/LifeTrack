@@ -25,6 +25,7 @@ const COVERS = {
   study: 'Study reminders and topics to revise',
   job: 'Interview heads-ups and job follow-ups',
   goal: 'Goals and milestones that are due',
+  health: 'The evening nudge to log your sleep and health',
 }
 const LEADS = { 15: '15 minutes before', 30: '30 minutes before', 60: '1 hour before', 120: '2 hours before', 1440: '1 day before' }
 
@@ -225,7 +226,7 @@ export function PreferencesTab({ settings, prefs, tz, onSettings, onCategory }) 
                   </span>
                   <div className="min-w-0">
                     <p className="text-sm font-medium">{c.label}</p>
-                    <p className="truncate text-xs text-muted-foreground">{COVERS[c.value]}</p>
+                    <p className="text-xs text-muted-foreground">{COVERS[c.value]}</p>
                   </div>
                 </div>
                 <Switch checked={isKindEnabled(categories, c.value)} onChange={(v) => saveCategory(c.value, v)} label={c.label} />

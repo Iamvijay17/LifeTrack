@@ -7,7 +7,8 @@ import { reloadFresh, reloadIfStale } from '@/lib/chunkReload'
 /**
  * Catches render-time exceptions so one broken component can't white-screen the app.
  * `resetKey` (e.g. the pathname) clears the error when it changes, so navigating away recovers automatically.
- * `variant="page"` fills the viewport (root); `variant="section"` renders inside the shell (route).
+ * `variant="page"` fills the viewport (root); `variant="section"` renders inside the shell (route); `variant="beside"` is for what runs beside the page, such as
+ * the reminders or the bell: when it breaks, it goes away and the page stays.
  */
 export class ErrorBoundary extends Component {
   state = { error: null }
@@ -29,6 +30,7 @@ export class ErrorBoundary extends Component {
 
   render() {
     if (!this.state.error) return this.props.children
+    if (this.props.variant === 'beside') return null
     const page = this.props.variant === 'page'
     return (
       <div

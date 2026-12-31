@@ -1,3 +1,5 @@
+import colors from 'tailwindcss/colors'
+
 const c = (n) => `rgb(var(--${n}) / <alpha-value>)`
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -20,7 +22,7 @@ export default {
         'primary-solid-2': c('primary-solid-2'),
         'primary-foreground': c('primary-foreground'),
         secondary: c('secondary'),
-        indigo: c('indigo'),
+        indigo: { ...colors.indigo, DEFAULT: c('indigo') }, // keeps Tailwind's own indigo-50 … indigo-950, which a single colour would hide
         success: c('success'),
         warning: c('warning'),
         danger: c('danger'),

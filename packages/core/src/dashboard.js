@@ -1,11 +1,11 @@
 // Everything the Dashboard shows, computed from raw table rows. Shared by web and mobile so both render identical numbers.
-import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, weekday, plural } from '@lifetrack/utils'
+import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, plural } from '@lifetrack/utils'
 import { habitStats } from './habits'
 import { activeDates, dailyProgress } from './progress'
 import { addedCardioSteps, gymStatus, planValue, stepsForDay } from './fitness'
 import { averageScore, scoresByDay } from './score'
 import { goalList, goalRows, visibleGoals } from './goals'
-import { appliedInWeek } from './jobs'
+import { STATUS_LABEL as JOB_STATUS_LABEL, appliedInWeek } from './jobs'
 import { budgetForMonth, summarize } from './finance'
 import { upcomingItems } from './upcoming'
 import { todayAgenda } from './agenda'
@@ -142,6 +142,7 @@ export function dashboardGoals(goals, milestones, sessions, limit = 4) {
  * The latest things you did, newest first. `kind` tells the UI which icon to use:
  * task | study | workout | money | job | habit | sleep.
  */
+const jobStatus = (s) => JOB_STATUS_LABEL[s] ?? s
 export function recentActivity(
   { tasks, sessions, workouts, transactions, history, applications, habitLogs, habits, healthLogs = [], currency },
   limit = 8,
@@ -170,7 +171,7 @@ export function recentActivity(
     )
   for (const h of history) {
     const app = appOf.get(h.application_id)
-    if (app) pass(h.changed_at, 'job', () => `${app.company}: ${h.from_status ? `${h.from_status} → ` : 'added as '}${h.to_status}`)
+    if (app) pass(h.changed_at, 'job', () => `${app.company}: ${h.from_status ? `${jobStatus(h.from_status)} → ` : 'added as '}${jobStatus(h.to_status)}`)
   }
   for (const l of habitLogs) {
     const habit = l.status === 'done' && habitOf.get(l.habit_id)

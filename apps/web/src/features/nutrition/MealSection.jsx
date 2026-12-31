@@ -1,5 +1,5 @@
 import { Coffee, Copy, Moon, Pencil, Plus, Sun, Sunset, Trash2 } from 'lucide-react'
-import { fmtTimeOfDay } from '@/lib/dates'
+import { fmtTimeOfDay, formatNumber } from '@/lib/dates'
 import { AnimatePresence, ease, m } from '@/components/motion/primitives'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -39,7 +39,7 @@ export function EntryRow({ entry, onEdit, onDuplicate, onDelete, ctxProps }) {
         </p>
       </button>
       <span className="shrink-0 text-sm font-semibold tabular-nums">
-        {Math.round(entry.kcal)}
+        {formatNumber(Math.round(entry.kcal))}
         <span className="ml-0.5 text-[11px] font-normal text-muted-foreground">kcal</span>
       </span>
       <Menu
@@ -69,7 +69,7 @@ export function MealSection({ meal, onAdd, onEdit, onDuplicate, onDelete, entryP
           <p className="text-xs tabular-nums text-muted-foreground">
             {empty
               ? 'Nothing logged'
-              : `${Math.round(meal.totals.kcal)} kcal · P ${Math.round(meal.totals.protein_g)} · C ${Math.round(meal.totals.carbs_g)} · F ${Math.round(meal.totals.fat_g)}`}
+              : `${formatNumber(Math.round(meal.totals.kcal))} kcal · P ${Math.round(meal.totals.protein_g)} · C ${Math.round(meal.totals.carbs_g)} · F ${Math.round(meal.totals.fat_g)}`}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => onAdd(meal.id)} aria-label={`Add food to ${meal.label}`}>

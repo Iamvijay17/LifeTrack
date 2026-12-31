@@ -116,7 +116,7 @@ export function DayView({ day, date, setDate, today, tz, byId, onAdd, onEdit, on
                     <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
                     {c.label}
                   </span>
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">
                     {mins(c.minutes)} · {shareOf(c.minutes)}
                   </span>
                 </li>

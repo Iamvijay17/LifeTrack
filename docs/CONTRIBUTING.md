@@ -42,9 +42,15 @@ Product invariants (also in the PR template): **money in integer paise; dates as
 
 ## 3. Code style
 
-Prettier (`.prettierrc.json`: single quotes, no semicolons, trailing commas, 140 columns); ESLint 9 (`apps/web/eslint.config.js`: React + hooks rules, `eqeqeq`, `no-console` except `warn`/`error`). The phone has the same rules plus `typescript-eslint` (`apps/mobile/eslint.config.js`),
-where `any` is an error: use the row types in `src/data/rows.ts` and the shapes in `src/lib/coreTypes.ts`. A left-out hook dependency needs its reason next to
-the `eslint-disable` line. The formatter covers `apps/web` only; the packages rely on `tsc --noEmit` (`pnpm typecheck`). Mobile is TypeScript. Prefer small pure functions and JSDoc on exported helpers.
+Prettier (`.prettierrc.json`: single quotes, no semicolons, trailing commas, 140 columns) covers `apps/web` only. `pnpm lint` runs ESLint 9 over everything, with the same basic
+rules (no unused names, `eqeqeq`, `no-console` except `warn`/`error`) in three files: `apps/web/eslint.config.js` and `apps/mobile/eslint.config.js` add those for React and hooks, and
+`eslint.config.mjs` at the root is for all the rest: `packages/*`, the MCP server, the Edge Functions, the database tests and the scripts. A left-out hook dependency needs its
+reason next to the `eslint-disable` line. Prefer small pure functions and JSDoc on exported helpers.
+
+The phone, the MCP server, each Edge Function's `index.ts` and `packages/{design-tokens,schemas,types,utils}` are TypeScript, where `any` is an error outside tests. Rows have their
+types in `@lifetrack/types`. `packages/core` and `packages/data` are JavaScript, so what their functions give and take is written down by hand: `@lifetrack/types/core` and
+`@lifetrack/types/api` (on the phone `src/lib/coreTypes.ts` and `src/data/apiTypes.ts` pass them on). A type written there needs a line in `packages/types/src/core.check.ts`,
+which compares it with what the function really returns: a field that gets another name then fails the typecheck.
 
 ## 4. Tests
 

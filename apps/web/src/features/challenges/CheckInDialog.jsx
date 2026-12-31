@@ -4,8 +4,8 @@ import { FormDialog } from '@/components/shared/FormDialog'
 import { Button } from '@/components/ui/button'
 import { Field, Input, Textarea } from '@/components/ui/form'
 import { useAction } from '@/hooks/useAction'
-import { fmtDay, formatNumber } from '@/lib/dates'
-import { MAX_EVIDENCE, checkinProblem, cleanEvidence, effectiveCheckins } from '@/domain/challenges'
+import { fmtDay } from '@/lib/dates'
+import { MAX_EVIDENCE, amountText, checkinProblem, cleanEvidence, effectiveCheckins } from '@/domain/challenges'
 import { celebrate } from '@/lib/celebrate'
 import { toast } from 'sonner'
 import { checkInChallenge, updateCheckin } from '@/services/challengesApi'
@@ -43,7 +43,6 @@ export function CheckInDialog({ open, onOpenChange, card, habitLogs, checkins, t
         : null
       : checkinProblem(c, day, today, map, needsAmount ? amountNum : 1)
   const evidence = cleanEvidence(links)
-  const unit = c?.unit ? ` ${c.unit}` : ''
 
   const [save, pending] = useAction(
     async () => {
@@ -92,12 +91,12 @@ export function CheckInDialog({ open, onOpenChange, card, habitLogs, checkins, t
       </Field>
       {needsAmount && (
         <Field
-          label={`Amount${unit ? ` (${c.unit})` : ''}`}
+          label={`Amount${c?.unit ? ` (${c.unit})` : ''}`}
           error={existing ? problem : undefined}
           hint={
             c.kind === 'daily'
-              ? `The day counts once it reaches ${formatNumber(c.target)}${unit}.`
-              : `Adds to your total towards ${formatNumber(c.target)}${unit}.`
+              ? `The day counts once it reaches ${amountText(c.target, c.unit)}.`
+              : `Adds to your total towards ${amountText(c.target, c.unit)}.`
           }
         >
           <Input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} />

@@ -2,7 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { todayStr } from '@/lib/dates'
+import { addDays, dateStrInTz, todayStr, zonedToMs } from '@/lib/dates'
 import { db, freshBackend, renderApp, signedInUser } from '../components/helpers'
 
 // Right-click menus through the real app and the in-browser backend: what a person does, and what ends up stored.
@@ -156,16 +156,14 @@ describe('Calendar', () => {
     await screen.findByTestId('calendar', {}, { timeout: 40_000 })
     await waitFor(() => expect(screen.queryByRole('status', { name: /loading/i })).toBeNull())
   }
-  const at = (h) => {
-    const d = new Date()
-    d.setHours(h, 0, 0, 0)
-    return d
-  }
+  // Hours and days are the account's, wherever the test runs.
+  const at = (time) => new Date(zonedToMs(TODAY, time, TZ)).toISOString()
+  const startDay = async () => dateStrInTz((await rows('calendar_events'))[0].starts_at, TZ)
 
   it('an empty day offers new event / new task, and an event can be edited, re-dated, given a reminder, duplicated and deleted', async () => {
     const user = userEvent.setup()
     await db.insert('calendar_events', [
-      { title: 'Standup', starts_at: at(15).toISOString(), ends_at: at(16).toISOString(), timezone: TZ, alert_minutes: [] },
+      { title: 'Standup', starts_at: at('15:00'), ends_at: at('16:00'), timezone: TZ, alert_minutes: [] },
     ])
     await openCalendar()
 
@@ -188,10 +186,10 @@ describe('Calendar', () => {
     rightClick(chip())
     await user.click(await item('Change date'))
     await user.click(await item('Tomorrow'))
-    await waitFor(async () => expect(new Date((await rows('calendar_events'))[0].starts_at).getDate()).not.toBe(new Date().getDate()))
+    await waitFor(async () => expect(await startDay()).toBe(addDays(TODAY, 1)))
     const moved = (await screen.findByText(/^Moved to/)).closest('[data-sonner-toast]')
     await user.click(within(moved).getByRole('button', { name: 'Undo' })) // and back (the earlier toast has its own Undo)
-    await waitFor(async () => expect(new Date((await rows('calendar_events'))[0].starts_at).getDate()).toBe(new Date().getDate()))
+    await waitFor(async () => expect(await startDay()).toBe(TODAY))
 
     // duplicate
     rightClick(chip())

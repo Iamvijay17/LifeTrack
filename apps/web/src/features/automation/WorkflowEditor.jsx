@@ -267,7 +267,7 @@ function EditorBody({ seed, live }) {
           value={meta.name}
           maxLength={120}
           onChange={(e) => setMeta((m) => ({ ...m, name: e.target.value }))}
-          className="min-w-0 flex-1 rounded-md border border-transparent bg-transparent px-2 py-1 text-lg font-semibold tracking-tight outline-none transition-colors hover:border-border focus:border-mod"
+          className="min-w-0 flex-1 basis-[calc(100%-7rem)] rounded-md border border-transparent bg-transparent px-2 py-1 text-lg xl:basis-0 font-semibold tracking-tight outline-none transition-colors hover:border-border focus:border-mod"
         />
         {dirty ? (
           <Badge tone="warning">Unsaved</Badge>

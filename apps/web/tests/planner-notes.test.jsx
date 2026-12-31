@@ -113,7 +113,7 @@ describe('notes helpers', () => {
   it('lists categories/tags once, sorted; previews strip Markdown symbols', () => {
     expect(noteCategories(notes)).toEqual(['General', 'Learning'])
     expect(noteTags(notes)).toEqual(['react'])
-    expect(notePreview('# Title\n- **bold** item')).toBe('Title\n bold item')
+    expect(notePreview('# Title\n- **bold** item')).toBe('Title\nbold item')
   })
 })
 

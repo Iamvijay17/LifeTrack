@@ -239,7 +239,7 @@ export function weightAverages(logs, { by = 'week', weekStartsOn = 1 } = {}) {
  * The current weekly and monthly average and how the weekly average moved over `days` (null without a weigh-in in both periods). Averages, because
  * one day's reading swings with water and food and says little about real change.
  */
-export function weightTrend(logs, today, { days = 30, weekStartsOn = 1 } = {}) {
+export function weightTrend(logs, today, { days = 30 } = {}) {
   const avgBetween = (from, to) => round(mean(weighed(logs).filter((h) => h.log_date >= from && h.log_date <= to).map((h) => Number(h.weight_kg))), 2)
   const week = avgBetween(addDays(today, -6), today)
   const then = addDays(today, -days)

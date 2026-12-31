@@ -9,7 +9,7 @@ export function GoalsCard({ rows, className }) {
     <Card data-module="goals" className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-mod-text" aria-hidden />
+          <Target className="h-4 w-4 shrink-0 text-mod-text" aria-hidden />
           Goal progress
         </CardTitle>
         <CardLink to="/goals">All goals</CardLink>

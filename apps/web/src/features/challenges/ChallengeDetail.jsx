@@ -7,10 +7,19 @@ import { useConfirm } from '@/components/shared/Confirm'
 import { usePrompt } from '@/components/shared/Prompt'
 import { useSettings } from '@/hooks/useSettings'
 import { useAction } from '@/hooks/useAction'
-import { addMonths, fmtDay, formatNumber, monthStart } from '@/lib/dates'
+import { addMonths, fmtDay, monthStart } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
-import { rhythmText, progressText, monthCells, totalForecast, templateFromChallenge, isClosed, checkinProblem } from '@/domain/challenges'
+import {
+  amountText,
+  rhythmText,
+  progressText,
+  monthCells,
+  totalForecast,
+  templateFromChallenge,
+  isClosed,
+  checkinProblem,
+} from '@/domain/challenges'
 import {
   cancelChallenge,
   completeChallenge,
@@ -182,7 +191,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
               >
                 {STATUS_LABEL[c.status]}
               </Badge>
-              {!closed && <PaceBadge pace={c.status === 'paused' ? 'upcoming' : p.pace} />}
+              {!closed && c.status !== 'paused' && <PaceBadge pace={p.pace} />}
               <Badge>{c.category}</Badge>
             </div>
             <p className="text-sm font-medium tabular-nums">{progressText(c, p)}</p>
@@ -193,8 +202,8 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
         <ProgressTimeline card={card} today={today} />
 
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Stat label="Current streak" value={`${p.streak} ${c.kind === 'weekly' ? 'wk' : 'd'}`} />
-          <Stat label="Best streak" value={`${p.bestStreak} ${c.kind === 'weekly' ? 'wk' : 'd'}`} />
+          <Stat label="Current streak" value={`${p.streak}${c.kind === 'weekly' ? 'wk' : 'd'}`} />
+          <Stat label="Best streak" value={`${p.bestStreak}${c.kind === 'weekly' ? 'wk' : 'd'}`} />
           <Stat label="Check-in days" value={p.checkinDays} />
           <Stat label={closed ? 'Result' : 'Days left'} value={closed ? `${c.final_pct ?? p.pct}%` : p.daysLeft} />
         </div>
@@ -202,12 +211,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
           <p className="rounded-xl border border-border bg-surface-2/50 p-3 text-sm">
             {forecast.perDay > 0 && (
               <>
-                Aim for about{' '}
-                <strong className="tabular-nums">
-                  {formatNumber(forecast.perDay)}
-                  {c.unit ? ` ${c.unit}` : ''}
-                </strong>{' '}
-                a day to finish on time.{' '}
+                Aim for about <strong className="tabular-nums">{amountText(forecast.perDay, c.unit)}</strong> a day to finish on time.{' '}
               </>
             )}
             {forecast.finishOn && (
@@ -273,10 +277,7 @@ export function ChallengeDetail({ card, today, open, onOpenChange, onEdit, onChe
                     <p className="font-medium">
                       {fmtDay(k.checkin_date, 'EEE d MMM')}
                       {(c.kind === 'total' || c.target > 1) && (
-                        <span className="ml-2 tabular-nums text-muted-foreground">
-                          {formatNumber(k.amount)}
-                          {c.unit ? ` ${c.unit}` : ''}
-                        </span>
+                        <span className="ml-2 tabular-nums text-muted-foreground">{amountText(k.amount, c.unit)}</span>
                       )}
                     </p>
                     {k.note && <p className="mt-0.5 whitespace-pre-wrap break-words text-muted-foreground">{k.note}</p>}

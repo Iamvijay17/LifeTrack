@@ -6,13 +6,14 @@ import { security } from '@/services/security'
 import { getUserId, setUserId } from '@/services/session'
 import { auth } from '@/services/auth'
 import { mayShowCopy } from '@/sync'
+import { todayStr } from '@/lib/dates'
 import { db, freshBackend, renderApp, signedInUser } from './components/helpers'
 
 const PIN = '2486'
 configure({ asyncUtilTimeout: 20_000 })
 vi.setConfig({ testTimeout: 60_000 })
 
-const today = () => new Date().toISOString().slice(0, 10)
+const today = () => todayStr('Asia/Kolkata') // the account's day: the UTC one is still yesterday until 05:30, and on the 1st last month
 const press = async (user, digits, scope = screen) => {
   for (const d of digits) await user.click(scope.getByRole('button', { name: d }))
 }

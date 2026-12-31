@@ -13,7 +13,7 @@ import { saveOnNewest } from '@/hooks/saveOnNewest'
 import { useSettings } from '@/hooks/useSettings'
 import { useToday } from '@/hooks/useToday'
 import { duplicateDraft, entriesOn, entryRow, foodKeyOf, guessMeal, perServing, withFavorite } from '@/domain/nutrition'
-import { timeStrInTz } from '@/lib/dates'
+import { formatNumber, timeStrInTz } from '@/lib/dates'
 import { lazyFile } from '@/lib/lazyFile'
 import { entryBulkItems, entryItems, mealSectionItems, nutritionPageItems } from './contextMenu'
 import { CalendarTab } from './CalendarTab'
@@ -92,7 +92,7 @@ export default function NutritionPage() {
           draft: duplicateDraft(entry, { date, time: '' }),
         }),
       deleteEntry: (entry) =>
-        removeEntry(entry.id, { title: 'Delete this entry?', description: `${entry.name} · ${Math.round(entry.kcal)} kcal` }),
+        removeEntry(entry.id, { title: 'Delete this entry?', description: `${entry.name} · ${formatNumber(Math.round(entry.kcal))} kcal` }),
     }),
     // nowTime closes over the timezone only.
     // eslint-disable-next-line react-hooks/exhaustive-deps

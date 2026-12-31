@@ -193,7 +193,7 @@ export function fitToFreeTime(entries, cand, nowMs) {
 }
 
 /** A readable sentence about a clash, for the form: "That overlaps Work (09:00 to 11:30)." */
-export function overlapMessage(overlaps, index, tz, nowMs) {
+export function overlapMessage(overlaps, index, tz) {
   if (!overlaps.length) return ''
   const at = (instant) => fmtTimeOfDay(timeStrInTz(instant, tz))
   const one = (o) => `${categoryOf(index, entryKey(o)).label} (${at(startMs(o))} to ${o.end_at ? at(o.end_at) : 'now'})`
@@ -217,8 +217,6 @@ export function stopTimeFor(entries, running, nowMs) {
 }
 
 // ------------------------------------------------------------------------------------------------------------ one day
-const bucket = (def) => (def.rest ? 'sleep' : def.productive ? 'productive' : 'other')
-
 /**
  * Everything the day view shows, from the entries that touch the date.
  * `nowMs` decides how much of the day has passed: a past day has all of it, today only up to now, a future day none.

@@ -5,8 +5,8 @@
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
-  "exports": { ".": "./src/index.ts" },
+  "exports": { ".": "./src/index.ts", "./core": "./src/core.ts", "./api": "./src/api.ts" },
   "scripts": { "typecheck": "tsc --noEmit" },
-  "dependencies": { "@lifetrack/schemas": "workspace:*", "zod": "^4.6.6" },
+  "dependencies": { "@lifetrack/core": "workspace:*", "@lifetrack/data": "workspace:*", "@lifetrack/schemas": "workspace:*", "zod": "^4.6.6" },
   "devDependencies": { "typescript": "^5.9.0" }
 }

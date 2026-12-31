@@ -223,20 +223,20 @@ function Palette({ open, view, setView, onOpenChange, recents, usage, clearRecen
                   )}
                 </ErrorBoundary>
                 <div className="hidden items-center gap-3 border-t border-border px-4 py-2 text-[11px] text-muted-foreground md:flex">
-                  <span className="flex items-center gap-1">
+                  <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <Key>↑</Key>
                     <Key>↓</Key> move
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <Key>Tab</Key> next group
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <Key>↵</Key> select
                   </span>
-                  <span className="flex items-center gap-1">
+                  <span className="flex shrink-0 items-center gap-1 whitespace-nowrap">
                     <Key>?</Key> shortcuts
                   </span>
-                  <span className="ml-auto truncate">Tasks, notes, goals, jobs, habits, money, food, workouts, events and pages.</span>
+                  <span className="ml-auto truncate">Finds your data and pages</span>
                 </div>
               </m.div>
             </D.Content>

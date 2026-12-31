@@ -57,11 +57,16 @@ export function macroSplit(totals) {
 }
 
 // ---------------------------------------------------------------------- goals
+/** A general fibre guide, used only to give the fibre bar a scale while no target is set. */
+export const FIBRE_GUIDE_G = 30
 /** Share of a goal reached, in percent (not capped), or null when no goal is set: a missing goal is not "0%". */
 export const percentOfGoal = (value, goal) => (goal > 0 ? (num(value) / goal) * 100 : null)
 /** Goal minus eaten. Negative means over the goal. null without a goal. */
 export const remainingOf = (value, goal) => (goal > 0 ? round(goal - num(value)) : null)
-/** The user's targets as { kcal, protein_g, ... } (null = not set), from a nutrition_settings row (or undefined). */
+/**
+ * The user's targets as { kcal, protein_g, ... } (null = not set), from a nutrition_settings row (or undefined).
+ * @type {(settings: any) => Record<'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g', number | null>}
+ */
 export const goalsOf = (settings) => Object.fromEntries(NUTRIENTS.map((k) => [k, settings?.[GOAL_FIELDS[k]] ?? null]))
 export const hasGoals = (goals) => NUTRIENTS.some((k) => goals?.[k] > 0)
 

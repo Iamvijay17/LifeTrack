@@ -127,7 +127,7 @@ export function SuggestionCard({ s, placement, check, included, onInclude, onAcc
                   aria-pressed={active}
                   className={cn(
                     'rounded-full border px-2.5 py-1 text-xs transition-colors hover:border-mod/50 hover:bg-mod/10',
-                    active ? 'border-mod bg-mod/15 text-mod-text' : 'border-border text-muted-foreground',
+                    active ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border text-muted-foreground',
                   )}
                 >
                   {when(a.date, today)} · {hm(a.start, prefs)}
