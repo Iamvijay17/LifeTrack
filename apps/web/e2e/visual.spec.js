@@ -66,6 +66,20 @@ async function picture(page, name) {
   await settled(page)
   // The sidebar's "build 261231.0930" is the minute the app was built.
   await page.getByText(/build \d{6}\.\d{4}/).evaluateAll((all) => all.forEach((el) => (el.style.visibility = 'hidden')))
+  // DEBUG
+  if (/settings|time/.test(name))
+    console.log(
+      'DEBUGTEXT',
+      name,
+      await page.evaluate(() =>
+        [...document.querySelectorAll('main *')]
+          .filter((e) => !e.children.length)
+          .map((e) => [e, e.getBoundingClientRect()])
+          .filter(([, r]) => r.width)
+          .map(([e, r]) => `${Math.round(r.y)},${Math.round(r.x)},${Math.round(r.width)}:${e.tagName} ${(e.textContent || String(e.className?.baseVal ?? e.className)).slice(0, 40)}`)
+          .join(' | '),
+      ),
+    )
   // Soft: all pages that differ are listed, not only the first.
   await expect.soft(page).toHaveScreenshot(`${name}.png`, { threshold: 0.02, maxDiffPixels: 0, timeout: 20_000 })
 }
