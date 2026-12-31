@@ -8,10 +8,11 @@ import { EmptyState, ErrorState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Input, Select } from '@/components/ui/form'
 import { useModuleLocks } from '@/features/security/useModuleLocks'
+import { asLabel } from '@lifetrack/utils'
 import { LOCKABLE_MODULES } from '@lifetrack/core/moduleLocks'
 import { cn } from '@/lib/utils'
 import { clearQueries, clearViewed, forgetQuery, readQueries, readViewed, rememberQuery, rememberViewed, HISTORY_EVENT } from './history'
-import { KIND_ICON, MultiFilter, ResultCard, ResultsSkeleton, prettify } from './parts'
+import { KIND_ICON, MultiFilter, ResultCard, ResultsSkeleton } from './parts'
 import { useDebounced, useGlobalSearch, useSuggestions } from './useSearch'
 
 const CSV = (v) => (v ? v.split(',').filter(Boolean) : [])
@@ -41,7 +42,7 @@ const STATUS = [
   'lunch',
   'snack',
   'dinner',
-].map((value) => ({ value, label: prettify(value) }))
+].map((value) => ({ value, label: asLabel(value) }))
 const CATEGORY = [
   'Learning',
   'Job Search',
@@ -61,8 +62,8 @@ const CATEGORY = [
   'personal',
 ]
   .filter((v, i, a) => a.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i)
-  .map((value) => ({ value, label: prettify(value) }))
-const PRIORITY = ['low', 'medium', 'high', 'urgent'].map((value) => ({ value, label: prettify(value) }))
+  .map((value) => ({ value, label: asLabel(value) }))
+const PRIORITY = ['low', 'medium', 'high', 'urgent'].map((value) => ({ value, label: asLabel(value) }))
 
 /** The search the address describes. The address is the single source of truth, so a result list can be bookmarked, shared and gone back to. */
 function readParams(sp) {

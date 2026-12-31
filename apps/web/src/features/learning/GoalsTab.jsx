@@ -1,4 +1,5 @@
 import { CalendarClock, Pencil, Target, Trash2 } from 'lucide-react'
+import { asLabel } from '@lifetrack/utils'
 import { EmptyState } from '@/components/shared/states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -33,7 +34,7 @@ export function GoalsTab({ goals, sessions, today, onCreate, onEdit, cardProps }
                   <p className="truncate text-sm font-medium">{g.title}</p>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     <Badge tone="primary">{g.category}</Badge>
-                    {g.status !== 'active' && <Badge tone={g.status === 'completed' ? 'success' : 'neutral'}>{g.status}</Badge>}
+                    {g.status !== 'active' && <Badge tone={g.status === 'completed' ? 'success' : 'neutral'}>{asLabel(g.status)}</Badge>}
                     {g.due_date && (
                       <Badge tone={overdue ? 'danger' : 'neutral'}>
                         <CalendarClock className="h-3 w-3" />

@@ -12,6 +12,7 @@ import Notifications from '../app/(app)/module/notifications'
 // The Notifications screen on the same data path as the app, against a small in-memory database.
 let mockTables: Record<string, any[]> = {}
 let mockFail: Record<string, Error> = {}
+let mockParams: Record<string, string> = {}
 const mockPush = jest.fn()
 jest.mock('../src/lib/supabase', () => {
   const rows = (t: string) => (mockTables[t] ??= [])
@@ -30,7 +31,7 @@ jest.mock('../src/lib/supabase', () => {
     authService: null,
   }
 })
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useFocusEffect: () => {}, useLocalSearchParams: () => ({}) }))
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn(), canGoBack: () => true }), useFocusEffect: () => {}, useLocalSearchParams: () => mockParams }))
 jest.mock('@react-native-async-storage/async-storage', () => require('@react-native-async-storage/async-storage/jest/async-storage-mock'))
 jest.mock('../src/features/notifications/PushDeviceCard', () => ({ PushDeviceCard: () => null }))
 jest.mock('../src/features/quicklog/QuickLogCard', () => ({ QuickLogCard: () => null }))
@@ -52,6 +53,7 @@ async function show() {
 
 beforeEach(() => {
   mockFail = {}
+  mockParams = {}
   mockPush.mockClear()
   resetSmartToasts()
   jest.spyOn(Alert, 'alert').mockImplementation(() => {})
@@ -126,6 +128,12 @@ describe('the views', () => {
     await press('Delete dismissed')
     await confirmAlert()
     await waitFor(() => expect(mockTables.notifications.map((n) => n.id)).toEqual(['new', 'read', 'back', 'asleep']))
+  })
+  it('opens on the part that a link names', async () => {
+    mockParams = { tab: 'prefs' }
+    await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><QueryClientProvider client={queryClient}><Notifications /></QueryClientProvider></ThemeProvider></SafeAreaProvider>)
+    expect(await screen.findByText('Quiet hours')).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Settings', selected: true })).toBeTruthy()
   })
   it('says so when there is nothing', async () => {
     mockTables.notifications = []

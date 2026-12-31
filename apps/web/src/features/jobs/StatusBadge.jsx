@@ -1,3 +1,4 @@
+import { asLabel } from '@lifetrack/utils'
 import { Badge } from '@/components/ui/misc'
 import { STATUS_LABEL } from '@/domain/jobs'
 
@@ -25,4 +26,4 @@ export const STAGE_COLOR = {
 }
 
 export const StatusBadge = ({ status }) => <Badge tone={APPLICATION_TONE[status] ?? 'neutral'}>{STATUS_LABEL[status]}</Badge>
-export const InterviewStatusBadge = ({ status }) => <Badge tone={INTERVIEW_TONE[status] ?? 'primary'}>{status}</Badge>
+export const InterviewStatusBadge = ({ status }) => <Badge tone={INTERVIEW_TONE[status] ?? 'primary'}>{asLabel(status)}</Badge>

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { asLabel } from '@lifetrack/utils'
 import { GhostBars } from '@/components/loaders/SkeletonLoader'
 import { ChartBox, PALETTE } from '@/components/shared/chartParts'
 import { RingChart } from '@/components/shared/simpleCharts'
@@ -50,7 +51,7 @@ export function FinanceCharts({ stats, rows, period, trendRows, trend, today, mo
       <div className="space-y-4 lg:col-span-2">
         <Card>
           <CardHeader>
-            <CardTitle>{noun[0].toUpperCase() + noun.slice(1)} by category</CardTitle>
+            <CardTitle>{asLabel(noun)} by category</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="relative">

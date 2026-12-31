@@ -6,7 +6,7 @@
 //  - A module is only checked when the person logged in it during the previous 7 days ("habitual"). Someone who never tracks food is never told to.
 //  - A module whose rows are unknown (`null`: locked, switched off or not loaded) is skipped. Unknown is never read as "nothing logged".
 //  - Charges that LifeTrack posts by itself from a recurring bill do not count as the person logging an expense.
-import { addDays, dateStrInTz, zonedToMs } from '@lifetrack/utils'
+import { addDays, asLabel, dateStrInTz, zonedToMs } from '@lifetrack/utils'
 import { categoryEnabled } from './notifications.js' // with the extension: the Edge Function runs this same file under Deno, which needs it
 
 /** Tables the nudge reads. The web app loads them for this nudge only when it is switched on. */
@@ -71,7 +71,7 @@ export function loggingCandidates(data, { nowMs, tz, settings, prefs = {} }) {
       kind: 'habit', // the Habits category: it is the evening check-in, and it needs no new notification type in the database
       priority: 'normal',
       title: missing.length === 1 ? `Log today’s ${names[0]}` : 'Still to log today',
-      body: missing.length === 1 ? 'You usually log it every day' : names.map((n) => n[0].toUpperCase() + n.slice(1)).join(' · '),
+      body: missing.length === 1 ? 'You usually log it every day' : names.map(asLabel).join(' · '),
       link: missing[0].link,
       dueMs: zonedToMs(today, settings.evening, tz),
       expiresMs: zonedToMs(addDays(today, 1), '00:00', tz),

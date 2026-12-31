@@ -13,11 +13,12 @@ import { widget } from '../widget'
 export const QUICK_LOG_TASK = 'lifetrack-quick-log-action'
 
 TaskManager.defineTask(QUICK_LOG_TASK, async ({ data, error }: TaskManager.TaskManagerTaskBody<unknown>) => {
-  // Also called for every other notification the app gets; only our own buttons ("ql:water:250", "ql:skip") do anything.
-  if (error || !data || typeof data !== 'object' || !('actionIdentifier' in data)) return
-  try {
-    await quickLogs.handleResponse(data as Notifications.NotificationResponse, () => widget.refresh({ force: true })) // the drink shows on the home screen widget too
-  } catch { /* nothing to tell: the notification stays as it was */ }
+  // Also called for every other notification the app gets; only our own buttons ("ql:water:250", "ql:skip") log anything.
+  const tapped = !error && !!data && typeof data === 'object' && 'actionIdentifier' in data
+  await Promise.allSettled([
+    tapped ? quickLogs.handleResponse(data as Notifications.NotificationResponse, () => widget.refresh({ force: true })) : null, // the drink shows on the home screen widget too
+    quickLogs.planAhead(), // the days after, while the confirmation is still there
+  ])
 })
 Notifications.registerTaskAsync(QUICK_LOG_TASK).catch(() => {})
 

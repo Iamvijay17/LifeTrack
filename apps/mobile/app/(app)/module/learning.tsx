@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, fmtDuration, plural } from '@lifetrack/utils'
+import { asLabel, fmtDay, fmtDuration, plural } from '@lifetrack/utils'
 import { goalProgress, isGoalOverdue, isStudyGoal, sessionName, studyOverview, topicRevision, topicTotals } from '@lifetrack/core/learning'
 import { store } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
@@ -103,7 +103,7 @@ export default function Learning() {
                   <Text style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{g.title}</Text>
                   <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: 6 }}>
                     <Badge tone="primary">{g.category}</Badge>
-                    {g.status !== 'active' ? <Badge tone={g.status === 'completed' ? 'success' : 'neutral'}>{g.status}</Badge> : null}
+                    {g.status !== 'active' ? <Badge tone={g.status === 'completed' ? 'success' : 'neutral'}>{asLabel(g.status)}</Badge> : null}
                     {g.due_date ? <Badge tone={overdue ? 'danger' : 'neutral'}>{fmtDay(g.due_date, 'd MMM')}</Badge> : null}
                   </View>
                   <ProgressBar value={p.percent ?? 0} color={(p.percent ?? 0) >= 100 ? colors.success : colors.primary} label={g.title} />
