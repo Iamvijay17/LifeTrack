@@ -15,6 +15,11 @@
     "reviewBy": "2027-02-01"
   },
   {
+    "id": "GHSA-ph72-6qx5-m2gq",
+    "reason": "glob's `includeChildMatches: false` with odd directory names, an option Expo's build tooling (the only production path to glob) never sets; glob is never bundled into the app or run on user input. The fix is glob 15.0.5, two majors past what expo asks for: drop this entry when expo picks it up.",
+    "reviewBy": "2027-02-01"
+  },
+  {
     "id": "GHSA-c859-jr93-m5j4",
     "reason": "minimatch.escape() output mismatch, reachable only through @expo/cli build tooling; never bundled into the app or run on user input. The fix is minimatch 11, a major bump inside expo's CLI: drop this entry when expo picks it up.",
     "reviewBy": "2027-02-01"
