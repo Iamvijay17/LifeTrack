@@ -83,7 +83,13 @@ async function everyPage(set, faults, told = () => {}) {
         const before = read.size
         const nodes = await screen()
         for (const w of wordsOf(nodes)) read.add(w)
-        for (const w of faults(nodes)) wrong.add(w)
+        let bad = faults(nodes)
+        if (bad.length) { // only what stays: not a message that lies over the page for some seconds, or a page that is still coming
+          await sleep(6000)
+          const still = faults(await screen())
+          bad = bad.filter((w) => still.includes(w))
+        }
+        for (const w of bad) wrong.add(w)
         if (part && read.size === before) break // the end of the page
         await swipeUp(0.5, 250)
       }
@@ -142,8 +148,10 @@ const remindIn = async (minutes) => {
   await account.settings({ habit_prefs: { ...habit_prefs, quick_logs: [item] } })
   return Math.floor(Date.now() / 60_000 + minutes) * 60_000
 }
-/** The reminders Android will show at their time, with or without the app. */
-const alarms = () => ask('dumpsys alarm').split('Alarm{').slice(1).filter((a) => a.slice(0, 700).includes(APP) && a.slice(0, 700).includes('expo.modules.notifications')).length
+/** The reminders Android will show at their time, with or without the app: `at` one moment, or all of them. */
+const alarms = (at = '') => ask('dumpsys alarm').split('Alarm{').slice(1).filter((a) => a.slice(0, 700).includes(APP) && a.slice(0, 700).includes('expo.modules.notifications') && a.slice(0, 120).includes(`hen ${at}`)).length
+/** The app has read the new reminder, and Android knows it and those of the days after. */
+const planned = (due) => until('the reminders of a week are planned', () => alarms(due) && alarms() >= 7, { within: 60_000 })
 /** Waits for the reminder, answers it with the app closed, and looks at what was saved. */
 const answer = async (button, { due, before, amount }) => {
   await until('the reminder came', () => notified(QUESTION), { within: 10 * 60_000, every: 1000 })
@@ -167,7 +175,7 @@ await check('A reminder is answered with the app closed: the drink is saved, onc
   forceStop()
   open()
   await see('Dashboard', { within: 60_000 })
-  await until('the reminders of a week are planned', () => alarms() >= 7, { within: 60_000 })
+  await planned(due)
   await close()
   return answer('+250 ml', { due, before: 0, amount: 250 })
 })
@@ -176,12 +184,12 @@ await check('After "Force stop" the next reminder comes once the app was open ag
   const due = await remindIn(4)
   open()
   await see('Dashboard', { within: 60_000 })
-  await sleep(5000)
+  await planned(due)
   forceStop()
   expect('Alarms after a force stop', alarms(), 0)
   open()
   await see('Dashboard', { within: 60_000 })
-  await until('the reminders of a week are planned again', () => alarms() >= 7, { within: 60_000 })
+  await planned(due)
   await close()
   return answer('+500 ml', { due, before: 1, amount: 500 })
 })
@@ -206,18 +214,22 @@ await check('Without a connection a tick is kept, also when the app is closed, a
 }).finally(() => online(true))
 
 await check('A reminder that did not come, because the phone had stopped the app, is told, with the way to the phone\'s settings', async () => {
-  await remindIn(5)
+  const due = await remindIn(5)
   forceStop()
   open()
   await see('Dashboard', { within: 60_000 })
-  await until('the reminders of a week are planned', () => alarms() >= 7, { within: 60_000 })
+  await planned(due)
   forceStop()
   clockAhead(30)
   open()
   await see('Dashboard', { within: 60_000 })
-  await sleep(8000)
-  open('habits') // the message waits for the next page: it does not push down the one in use
-  await see('1 reminder did not come', { within: 60_000 })
+  let turn = 0
+  const told = async () => { // the message waits for the next page: it does not push down the one in use
+    open(turn++ % 2 ? 'planner' : 'habits')
+    await sleep(3000)
+    return (await screen()).some((n) => n.text === '1 reminder did not come')
+  }
+  await until(async () => `No page tells of the reminder. The screen shows: ${wordsOf(await screen()).join(' | ').slice(0, 900)}`, told, { within: 90_000 })
   picture('reminder-did-not-come')
   await tap('What to do')
   await scrollTo('Open phone settings')

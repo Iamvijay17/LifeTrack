@@ -15,7 +15,7 @@ jest.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: undefined, 
 jest.mock('../src/features/quicklog/index', () => ({ quickLogs: { flushPending: () => mockFlush(), takeMissed: () => mockMissed(), sync: jest.fn(async () => 0), cancelAll: jest.fn(), handleResponse: jest.fn() } }))
 jest.mock('../src/features/smart/state', () => ({ pushLocalBanner: (...a: unknown[]) => mockBanner(...a) }))
 
-import { normalizeBanner } from '@lifetrack/core/banners'
+import { normalizeBanner, slotOpen } from '@lifetrack/core/banners'
 import { connection } from '../src/data/connection'
 import { QuickLogSync } from '../src/features/quicklog/QuickLogSync'
 
@@ -48,5 +48,6 @@ it('says how many reminders never came, and leads to what to do about it', async
   await render(<QuickLogSync />)
   await waitFor(() => expect(mockBanner).toHaveBeenCalledTimes(1))
   const banner = normalizeBanner(mockBanner.mock.calls[0][0]) // what the engine makes of it
+  expect(slotOpen({ banners: [banner], inUse: true, wasOpen: false })).toBe(false) // it waits for the next page: nobody asked for it just now
   expect(banner).toMatchObject({ title: '3 reminders did not come', severity: 'warning', dismissDays: 14, primary: { label: 'What to do', action: { type: 'route', to: '/notifications?tab=prefs' } } })
 })

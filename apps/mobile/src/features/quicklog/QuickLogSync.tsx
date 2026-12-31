@@ -41,7 +41,7 @@ export function QuickLogSync() {
     if (!wanted) return
     quickLogs.takeMissed().then((n) => {
       if (n > 0) pushLocalBanner({
-        key: 'reminders:missed', kind: 'reminder', dismiss_days: 14, title: `${plural(n, 'reminder')} did not come`,
+        key: 'reminders:missed', source: 'signal', kind: 'reminder', dismiss_days: 14, title: `${plural(n, 'reminder')} did not come`,
         body: 'Your phone was off, or had stopped LifeTrack in the background to save battery.', primary: { label: 'What to do', action: { type: 'route', to: '/notifications?tab=prefs' } },
       }, { ttlMs: DAY_MS })
     }).catch(() => {})
