@@ -96,7 +96,7 @@ function Row({ item, today, money, onToggle, isNext, tickReminders }) {
             {money(item.amount_paise)}
           </span>
         )}
-        {item.date && !item.done && <span className="shrink-0 text-xs text-destructive">{fmtDay(item.date)}</span>}
+        {item.date && !item.done && <span className="shrink-0 text-xs text-danger">{fmtDay(item.date)}</span>}
         {item.time && (
           <span className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
             {fmtTimeOfDay(item.time)}
