@@ -57,6 +57,8 @@ export function macroSplit(totals) {
 }
 
 // ---------------------------------------------------------------------- goals
+/** A general fibre guide, used only to give the fibre bar a scale while no target is set. */
+export const FIBRE_GUIDE_G = 30
 /** Share of a goal reached, in percent (not capped), or null when no goal is set: a missing goal is not "0%". */
 export const percentOfGoal = (value, goal) => (goal > 0 ? (num(value) / goal) * 100 : null)
 /** Goal minus eaten. Negative means over the goal. null without a goal. */
