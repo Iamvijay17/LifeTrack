@@ -19,6 +19,36 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - **A file from a newer LifeTrack with fields this one does not know is refused before anything is written**, and the restore dialog says how many records are new, different or already
   the same.
 
+### Security (web, phone and the AI connection: everything since 17 December looked through)
+- **Phone: setting a new password asks for the current one**, as on the web, and your other devices are signed out. If you forgot it, a button sends you a link by email, and
+  after a tap on that link LifeTrack asks for the new password first.
+- **Phone: with a lock, the alert at the end of a snooze says no more than the first one did** ("Finance reminder: Open LifeTrack to see it"). After a tap on a
+  water reminder, the phone no longer says how much you drank all day when a lock covers it.
+- **"Erase all data" and deleting your account now also clear what the browser kept**: its copy of your data, recent searches and opened records, and changes that were still
+  waiting for a connection. Without a connection, erasing does nothing at all.
+- **Signing out leaves no recent searches behind**, on the web and the phone, also when the sign-in was ended from another device.
+- Web: the search page no longer lists the names of records you opened lately in a module that is locked.
+- The AI connection: the daily routine follows the same permissions as the overview.
+- For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows with secrets run only actions
+  pinned to an exact version.
+
+### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
+- **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
+  the widget list fits.
+- **The same thing is written the same way everywhere**: times follow your 12 or 24 hour clock also under Focus, "5m ago" is one wording, days read "15 Dec" and never
+  "2026-12-15", calories and rupees have their separators, a challenge in rupees reads "₹0 of ₹10,000", and job statuses have their names.
+- **Weekday charts in Insights start on the day your week starts.**
+- **Words that were cut or broke in two** are whole again: tables in Time Audit and Then vs Now, the automation steps, the labels of figures, the search window's hints.
+- **Easier to read**: the bell's number no longer covers the bell, today in the calendar, chips and small numbers have enough contrast, and the icons of Developers, Audit
+  History and System Health are visible in the dark theme.
+- **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
+- **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
+
+### Faster (phone)
+- **The app opens faster.** From the tap on the icon until Home shows your rows it took about 3.1 seconds on the test phones (emulators with Android 11 and 14), now 2.2. The first picture comes after
+  1.9 seconds instead of 2.5, and Home is up to date and quiet after 3.2 instead of 4.5. The app lock is as strict as before. Not measured on a real phone; how and what:
+  `docs/NATIVE.md`, "How fast the app opens".
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.
@@ -437,5 +467,6 @@ The Dashboard appears before its cards are built, so arriving on it no longer fr
 
 ### Changed (motion, web and phone)
 Cards now arrive one after another; ticking a task or habit throws sparks and draws the strike-through; finished streaks and goals get a bigger celebration; numbers, bars and charts grow into place; lists animate add and delete. All of it stays off with "Reduce motion", which the phone now also reads from the account setting. No new dependency, no migration.
+
 ### Fixed (December 2026 bug hunt)
 No migration. **Redeploy `run-automations`**, or the report fix below does not reach the server job.

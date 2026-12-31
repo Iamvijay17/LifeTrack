@@ -1,4 +1,5 @@
 import { History, Zap } from 'lucide-react'
+import { formatNumber } from '@/lib/dates'
 
 /**
  * One-tap re-logging of foods you eat often and ate lately. `items` come from frequentFoods() / recentFoods(); tapping logs the same
@@ -30,7 +31,7 @@ export function QuickAdd({ frequent, recent, onPick }) {
                 className="lt-press shrink-0 rounded-full border border-border bg-card/70 px-3 py-2 text-left text-[13px] shadow-card transition-colors hover:border-mod/50 hover:bg-mod/10 md:py-1.5"
               >
                 <span className="font-medium">{f.name.length > 26 ? `${f.name.slice(0, 25)}…` : f.name}</span>
-                <span className="ml-1.5 tabular-nums text-muted-foreground">{Math.round(f.entry.kcal)}</span>
+                <span className="ml-1.5 tabular-nums text-muted-foreground">{formatNumber(Math.round(f.entry.kcal))}</span>
               </button>
             ))}
           </div>

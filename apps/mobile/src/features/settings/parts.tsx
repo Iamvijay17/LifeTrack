@@ -22,6 +22,7 @@ import { Sheet } from '../../ui/Sheet'
 import { ChipGroup, Segmented, SelectField } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 import { useTable } from '../../data/useTable'
+import { showSmartToast } from '../smart/SmartToast'
 import { askAndSignOut } from '../sync/leaving'
 import { useSyncStatus } from '../sync/WaitingSheet'
 import { deletionWarning } from '../sync/words'
@@ -151,13 +152,19 @@ export function AccountSection() {
   const { email, session } = useAuth()
   const uid = session?.user?.id
   const unsaved = deletionWarning(useSyncStatus().total)
-  const [pw, setPw] = useState({ a: '', b: '' })
+  const [pw, setPw] = useState({ current: '', a: '', b: '' })
+  // The current one is asked for: "Forgot PIN?" takes the password, so whoever could set a new one on a phone that lies open would get past the PIN.
   const [changePw, changing] = useAction(async () => {
     const r = passwordChangeSchema.safeParse(pw)
     if (!r.success) throw new Error(r.error.issues[0].message)
-    await authService!.updatePassword(pw.a)
-    setPw({ a: '', b: '' })
-  })
+    const { othersSignedOut } = await authService!.changePassword(pw.current, pw.a)
+    setPw({ current: '', a: '', b: '' })
+    showSmartToast({ tone: 'success', title: othersSignedOut ? 'Password changed. Your other devices were signed out.' : 'Password changed' })
+  }, { errorTitle: 'Could not change the password' })
+  const [emailLink, emailing] = useAction(async () => {
+    await authService!.sendPasswordReset(email)
+    showSmartToast({ tone: 'success', title: `A link to set a new password is on its way to ${email}. Open it on this phone.` })
+  }, { errorTitle: 'Could not send the link' })
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState('')
   const [del, deleting] = useAction(async () => {
@@ -167,9 +174,11 @@ export function AccountSection() {
   })
   return (
     <Section title="Account" desc={email}>
+      <Field label="Current password" value={pw.current} onChangeText={(current) => setPw({ ...pw, current })} secureTextEntry autoComplete="current-password" textContentType="password" />
       <Field label="New password" value={pw.a} onChangeText={(a) => setPw({ ...pw, a })} secureTextEntry autoComplete="new-password" textContentType="newPassword" />
       <Field label="Confirm password" value={pw.b} onChangeText={(b) => setPw({ ...pw, b })} secureTextEntry autoComplete="new-password" />
-      <Button title="Change password" variant="ghost" onPress={changePw} loading={changing} disabled={!pw.a} />
+      <Button title="Change password" variant="ghost" onPress={changePw} loading={changing} disabled={!pw.current || !pw.a} />
+      <Button title="Forgot it? Email me a reset link" variant="ghost" onPress={emailLink} loading={emailing} />
       <View style={{ height: 1, backgroundColor: colors.border }} />
       <Button title="Security & Privacy" variant="ghost" onPress={() => router.push('/module/security' as never)} />
       <Button title="Sign out" variant="ghost" onPress={() => { void askAndSignOut(uid) }} />

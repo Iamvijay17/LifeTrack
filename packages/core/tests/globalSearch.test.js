@@ -12,6 +12,7 @@ import {
   rankOf,
   resultFromRow,
   searchRows,
+  shownTitle,
   snippetOf,
 } from '../src/globalSearch'
 import { LOCKABLE_MODULES } from '../src/moduleLocks'
@@ -305,5 +306,12 @@ describe('buildSuggestions', () => {
     expect(buildSuggestions('  ', results)).toEqual([])
     expect(buildSuggestions('react', results).map((s) => s.text)).not.toContain('React')
     expect(buildSuggestions('rea', results, [], 2)).toHaveLength(2)
+  })
+})
+
+describe('the title a person reads', () => {
+  it('names a journal entry by its day the way every other day is written', () => {
+    expect(shownTitle({ kind: 'journal', title: 'Journal — 2026-12-15', day: '2026-12-15' })).toBe('Journal — 15 Dec 2026')
+    expect(shownTitle({ kind: 'note', title: 'Journal — 2026-12-15', day: '2026-12-15' })).toBe('Journal — 2026-12-15')
   })
 })

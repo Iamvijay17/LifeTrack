@@ -13,9 +13,10 @@ if (process.env.EAS_BUILD_PROFILE === 'production') {
     if (!process.env[name]) throw new Error(`${name} is not set for the production build (see docs/NATIVE.md).`)
   }
   if (process.env.PHONE_TEST_BUILD) throw new Error('PHONE_TEST_BUILD is for the checks on an emulator, never for a production build.')
-  const key = `${process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY}`
-  if (/service[_-]?role|sb_secret_/i.test(key) || jwtRole(key) === 'service_role') throw new Error('A secret key was supplied as the public Supabase key.')
 }
+// Everybody can read what is in an app. This looks at every build: the release from GitHub is not made by EAS and has no profile.
+const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? ''
+if (/service[_-]?role|sb_secret_/i.test(key) || jwtRole(key) === 'service_role') throw new Error('A secret key was supplied as the public Supabase key.')
 
 // A legacy Supabase key is a JWT: its role is inside the base64 payload, so "service_role" never shows in the plain text of the key.
 function jwtRole(token: string): string | null {
@@ -30,7 +31,7 @@ const config: ExpoConfig = {
   name: 'LifeTrack',
   slug: 'lifetrack',
   scheme: 'lifetrack',
-  version: '2.9.80',
+  version: '2.9.82',
   // Native-compatibility fingerprint. Over-the-air JS updates are NOT enabled (no expo-updates yet): every change ships through a store build.
   runtimeVersion: { policy: 'appVersion' },
   orientation: 'portrait',

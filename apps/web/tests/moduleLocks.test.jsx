@@ -274,6 +274,21 @@ describe('module pages and the rest of the app', () => {
     expect(screen.queryByRole('dialog', { name: /Add expense|expense/i })).toBeNull()
   })
 
+  it('Search does not name what was opened lately in a locked module', async () => {
+    localStorage.setItem(
+      `lifetrack:recents:${getUserId()}`,
+      JSON.stringify([
+        { id: 't1', kind: 'transaction', label: 'Secret lunch', to: '/finance?txn=t1', module: 'finance' },
+        { id: 'k1', kind: 'task', label: 'Water the plants', to: '/planner?task=k1', module: 'planner' },
+      ]),
+    )
+    await lockedModules(['finance'])
+    renderApp('/search')
+    const viewed = await screen.findByTestId('search-viewed', {}, { timeout: 15_000 })
+    expect(within(viewed).getByText('Water the plants')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Secret lunch/)
+  })
+
   it('Data Export waits for everything to be unlocked, so a backup is never missing a module', async () => {
     const user = userEvent.setup()
     await lockedModules(['health'])

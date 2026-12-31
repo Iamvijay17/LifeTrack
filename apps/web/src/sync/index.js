@@ -184,7 +184,9 @@ export const forgetCache = () => {
   allowCopies(false)
   return clearSnapshots(uid ?? undefined)
 }
+/** This person's data, or their account, is deleted: nothing of it stays in this browser either, neither the copies nor what was still waiting to be sent. */
 export const wipeAll = async (userId) => {
+  if (!userId) return // without one it would be everybody's
   await clearSnapshots(userId)
   await outbox.wipe(userId)
 }

@@ -54,7 +54,7 @@ original path in router state. A DB trigger creates `profiles` and `user_setting
 | Sign in, sign out | ✅ | same |
 | Forgot / reset password | ✅ | `ForgotPasswordPage`, `ResetPasswordPage`; recovery event in `useAuth` |
 | Change display name (updates auth metadata and `profiles`) | ✅ | `settings/ProfileCard.jsx` |
-| Change password (current password checked, strength rules and meter, other devices signed out) | ✅ web | `security/PasswordCard.jsx` (Settings links to it) |
+| Change password (current password checked, other devices signed out; strength rules and meter on the web) | ✅ | `security/PasswordCard.jsx` (Settings links to it), phone: `AccountSection` in `settings/parts.tsx` |
 | App lock, fingerprint / face unlock, sessions | ✅ web and mobile | §22 |
 | Delete account (typed confirmation, RPC `delete_my_account`) | ✅ web and mobile | `AccountCard.jsx`, `TypedConfirmDialog.jsx` |
 | Social / SSO / MFA | ❌ | — |

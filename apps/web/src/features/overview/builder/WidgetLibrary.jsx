@@ -78,7 +78,7 @@ export function WidgetLibrary({ open, onOpenChange, workspace, onAdd, onShow }) 
         {list.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">No widget matches “{query}”.</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {list.map((d) => {
               const has = workspace.widgets.some((w) => w.type === d.type)
               const ok = canAdd(workspace, d.type)
@@ -88,7 +88,7 @@ export function WidgetLibrary({ open, onOpenChange, workspace, onAdd, onShow }) 
                     <Wireframe type={d.type} />
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
                       <h3 className="text-sm font-semibold leading-tight">{d.label}</h3>
                       <Badge>{CATEGORIES.find((c) => c.key === d.category)?.label}</Badge>
                     </div>

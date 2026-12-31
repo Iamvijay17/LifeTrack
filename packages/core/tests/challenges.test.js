@@ -18,6 +18,7 @@ import {
   normalizeMilestones,
   openPause,
   pauseWindows,
+  amountText,
   rhythmText,
   settlement,
   templateFromChallenge,
@@ -437,6 +438,9 @@ describe('wording', () => {
   it('describes the rhythm', () => {
     expect(rhythmText(daily())).toBe('Every day')
     expect(rhythmText(daily({ target: 20, unit: 'pages' }))).toBe('20 pages every day')
+    expect(rhythmText(daily({ target: 200, unit: '₹' }))).toBe('₹200 every day') // a currency sign goes in front
+    expect(amountText(10000, '₹')).toBe('₹10,000')
+    expect(amountText(5, '')).toBe('5')
     expect(rhythmText(weekly({ target: 1 }))).toBe('1 day a week')
     expect(rhythmText(total({ target: 200000, unit: 'steps' }))).toMatch(/steps in total/)
   })

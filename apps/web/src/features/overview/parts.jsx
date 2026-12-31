@@ -6,7 +6,7 @@ const WRAP = 'sm:[@container(max-width:24rem)]:whitespace-normal'
 
 /** One labelled figure in a module widget. `value` of null reads as "not logged" rather than a zero. */
 export function Fact({ label, value, sub, tone, className }) {
-  const words = value == null || /[a-z]{4}/i.test(value) // 'not logged', 'Fairly regular', '3 workouts'; not '7h 30m' or '4 of 7'
+  const words = value == null || /[a-z]{4}|^\d{3,}h /i.test(value) // 'not logged', 'Fairly regular', '3 workouts', and '101h 30m' for its length; not '7h 30m' or '4 of 7'
   return (
     <div className={cn('min-w-0 rounded-lg bg-surface-2/60 p-2.5', className)}>
       <dt className="truncate text-[11px] text-muted-foreground">{label}</dt>

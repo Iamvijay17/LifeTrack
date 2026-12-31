@@ -52,11 +52,14 @@ copy of a backup, erase first (§4) and then restore.
 
 ## 4. Erase all data
 
-`EraseCard` (typed confirmation `ERASE`) deletes every record of the 44 data tables (children before parents) and keeps the account and `user_settings`. It applies to every signed-in device. It cannot be undone — download a JSON backup first.
+`EraseCard` (typed confirmation `ERASE`) deletes every record of all data tables (`TABLES`, children before parents) and keeps the account and `user_settings`. It applies to every signed-in device. It cannot be undone — download a JSON backup first.
+In the browser it is done in, the encrypted copies, the changes still waiting to be sent, and the lists of recent searches and opened records go too. Without a connection, or while a module is locked, it does nothing at all.
+
+**What stays:** the audit history, with the values the deleted records had, until **Erase history** on that page or the end of its time (730 days by default, [AUDIT_HISTORY.md](AUDIT_HISTORY.md)), and the log of sent webhooks for 30 days.
 
 ## 5. Delete the account
 
-Settings → Account → Delete (web and mobile) calls RPC `delete_my_account`, which deletes the user from `auth.users`; every row cascades. Then the session is signed out. There is no grace period or recovery.
+Settings → Account → Delete (web and mobile) calls RPC `delete_my_account`, which deletes the user from `auth.users`; every row cascades. Then the session is signed out, and the copies and waiting changes on that device are removed. There is no grace period or recovery.
 
 ## 6. Provider-level backup and recovery (recommended runbook)
 

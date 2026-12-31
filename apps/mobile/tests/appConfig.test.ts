@@ -85,6 +85,15 @@ describe('app.config.ts', () => {
     for (const [k, v] of Object.entries(all)) vi.stubEnv(k, k === missing ? '' : v)
     await expect(load()).rejects.toThrow(missing)
   })
+  it('no build takes a secret key for the public one, whoever makes it', async () => {
+    const jwt = (role: string) => `h.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.s`
+    for (const secret of ['sb_secret_abcdef', jwt('service_role')]) {
+      vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', secret)
+      await expect(load()).rejects.toThrow(/secret key/)
+    }
+    vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', jwt('anon'))
+    await expect(load()).resolves.toBeTruthy()
+  })
   it('a production build succeeds with everything set, and refuses a secret key in the public slot', async () => {
     vi.stubEnv('EAS_BUILD_PROFILE', 'production'); vi.stubEnv('EAS_PROJECT_ID', 'p'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_URL', 'https://x.supabase.co'); vi.stubEnv('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'anon'); vi.stubEnv('EXPO_PUBLIC_WEB_URL', 'https://app.example.com')
     await expect(load()).resolves.toBeTruthy()

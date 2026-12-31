@@ -76,7 +76,7 @@ function CheckIn({ logs, today, day, onDay, keepDay }) {
                     onClick={() => set('mood_tags', on ? tags.filter((x) => x !== t) : [...tags, t])}
                     className={cn(
                       'lt-press min-h-9 rounded-full border px-3 text-xs',
-                      on ? 'border-mod bg-mod/15 text-mod-text' : 'border-border text-muted-foreground hover:bg-muted/60',
+                      on ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border text-muted-foreground hover:bg-muted/60',
                     )}
                   >
                     {t}

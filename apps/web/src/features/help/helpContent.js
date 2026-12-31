@@ -19,7 +19,7 @@ export const QUICK_START = [
   {
     id: 'dashboard',
     title: 'Shape your dashboard',
-    body: 'Use Customize on the Dashboard to choose which widgets show and drag them into your order. It is saved to your account.',
+    body: 'Use Edit dashboard on the Dashboard to choose which widgets show and drag them into your order. It is saved to your account.',
     to: '/',
   },
   {
@@ -48,7 +48,7 @@ export const GUIDES = [
     summary: 'Your day at a glance: today’s score, priorities, upcoming items, goals, spending and food.',
     steps: [
       'Open the Dashboard to see everything due today and your daily score.',
-      'Choose Customize to switch widgets on or off and drag them into the order you like.',
+      'Choose Edit dashboard to switch widgets on or off and drag them into the order you like.',
       'Use the quick actions to add a task, log water or start studying without leaving the page.',
     ],
     tips: ['The first-run “Getting started” checklist ticks itself off as you add real data, and goes away once complete or dismissed.'],
@@ -374,7 +374,7 @@ export const GUIDES = [
     steps: [
       'Download a JSON backup of everything, or export individual tables as CSV.',
       'To restore, choose a backup file. It is merged into this account and never deletes what you already have. If it is stopped half way, choose the same file again.',
-      'Erase all data clears your records but keeps your account and settings.',
+      'Erase all data clears your records, and what this browser still had to send, but keeps your account and settings.',
     ],
     tips: [
       'A JSON backup can be restored into a different account, which is how you move your data.',
@@ -490,7 +490,7 @@ export const FAQ = [
   {
     cat: 'Basics',
     q: 'How do I change what shows on the Dashboard?',
-    a: 'Open the Dashboard and choose Customize. Switch widgets on or off and drag them into the order you want. The layout is saved to your account and follows you to other devices.',
+    a: 'Open the Dashboard and choose Edit dashboard. Switch widgets on or off and drag them into the order you want. The layout is saved to your account and follows you to other devices.',
   },
   {
     cat: 'Basics',
@@ -520,12 +520,12 @@ export const FAQ = [
   {
     cat: 'Data & privacy',
     q: 'How do I delete everything?',
-    a: 'Open Data Export and choose Erase all data. You will be asked to type a confirmation word first. It clears every record on all your devices but keeps your account and settings. It cannot be undone, so download a backup first.',
+    a: 'Open Data Export and choose Erase all data. You will be asked to type a confirmation word first. It clears every record on all your devices but keeps your account and settings. It cannot be undone, so download a backup first. Your Audit History still shows what was deleted; there you can choose Erase history as well.',
   },
   {
     cat: 'Data & privacy',
     q: 'Can I change my password?',
-    a: 'Yes. Open Settings and use the Account section to set a new password.',
+    a: 'Yes. Open Security & Privacy (on the phone: Settings, Account), enter the current password and then the new one. Your other devices are signed out. If you forgot the current one, let LifeTrack email you a reset link.',
   },
   {
     cat: 'Score & goals',

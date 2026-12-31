@@ -486,19 +486,20 @@ export function calendarMarkers(challenges, checkins, habitLogs, { from, to, tod
 
 /** Words for a pace value. */
 export const PACE_LABEL = { ahead: 'Ahead of pace', on_track: 'On track', behind: 'Behind', upcoming: 'Not started' }
+const CURRENCY_SIGN = /^[₹$€£¥]$/
+/** An amount with its unit: "20 pages", and "₹10,000" when the unit is a currency sign. */
+export const amountText = (n, unit) => (!unit ? formatNumber(n) : CURRENCY_SIGN.test(unit) ? `${unit}${formatNumber(n)}` : `${formatNumber(n)} ${unit}`)
 /** "12 of 30 pages" style text for the headline number of a card. */
 export function progressText(c, p) {
-  const unit = c.unit ? ` ${c.unit}` : ''
-  if (c.kind === 'total') return `${formatNumber(p.units)} of ${formatNumber(c.target)}${unit}`
+  if (c.kind === 'total') return `${CURRENCY_SIGN.test(c.unit) ? amountText(p.units, c.unit) : formatNumber(p.units)} of ${amountText(c.target, c.unit)}`
   if (c.kind === 'daily') return `${p.units} of ${plural(p.goal, 'day')}`
   return `${p.units} of ${plural(p.goal, 'check-in')}`
 }
 /** A short description of the rhythm: "20 pages every day", "4 days a week", "200,000 steps in total". */
 export function rhythmText(c) {
-  const unit = c.unit ? ` ${c.unit}` : ''
-  if (c.kind === 'daily') return c.target > 1 || c.unit ? `${formatNumber(c.target)}${unit} every day` : 'Every day'
+  if (c.kind === 'daily') return c.target > 1 || c.unit ? `${amountText(c.target, c.unit)} every day` : 'Every day'
   if (c.kind === 'weekly') return `${c.target} day${c.target === 1 ? '' : 's'} a week`
-  return `${formatNumber(c.target)}${unit} in total`
+  return `${amountText(c.target, c.unit)} in total`
 }
 
 // ---------------------------------------------------------------------------------------------------------------- evidence

@@ -12,7 +12,7 @@ const TONE = {
   better: 'text-success bg-success/10',
   worse: 'text-danger bg-danger/10',
   same: 'text-muted-foreground bg-muted',
-  changed: 'text-primary bg-primary/10',
+  changed: 'text-mod-text bg-mod/10',
   unavailable: 'text-muted-foreground bg-muted',
 }
 
@@ -30,7 +30,7 @@ export function Delta({ row, money, className }) {
       title={label}
       aria-label={label}
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
+        'inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
         TONE[row.verdict],
         className,
       )}
@@ -109,7 +109,7 @@ export function BarList({ items, empty }) {
         <li key={it.key ?? it.label}>
           <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
             <span className="min-w-0 truncate">{it.label}</span>
-            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{it.text}</span>
+            <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground tabular-nums">{it.text}</span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="img" aria-label={`${it.label}: ${it.text}`}>
             <div

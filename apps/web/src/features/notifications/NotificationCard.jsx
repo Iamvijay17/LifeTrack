@@ -7,7 +7,7 @@ import { m, spring } from '@/components/motion/primitives'
 import { Badge } from '@/components/ui/misc'
 import { relativeTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { formatWhen } from './notificationFormat'
+import { formatWhen, midSentence } from './notificationFormat'
 import { categoryStyle, PRIORITY_STYLE } from './notificationTheme'
 import { SnoozeMenu } from './SnoozeMenu'
 
@@ -78,7 +78,7 @@ export const NotificationCard = memo(function NotificationCard({
             unread
               ? 'border-mod/30 bg-gradient-to-r from-mod/[0.09] via-card to-card shadow-card'
               : 'border-border hover:border-border/80 hover:bg-muted/20',
-            (dismissed || snoozed) && 'opacity-80',
+            dismissed && 'opacity-80',
           )}
         >
           <span aria-hidden className={cn('absolute inset-y-3 left-0 w-[3px] rounded-r-full', pstyle.bar)} />
@@ -112,7 +112,7 @@ export const NotificationCard = memo(function NotificationCard({
                 className="shrink-0 pt-0.5 text-[11px] tabular-nums text-muted-foreground"
               >
                 {snoozed
-                  ? `Returns ${formatWhen(Date.parse(n.snoozed_until), tz, now)}`
+                  ? `Returns ${midSentence(formatWhen(Date.parse(n.snoozed_until), tz, now))}`
                   : relativeTime(n.snoozed_until && Date.parse(n.snoozed_until) <= now ? n.snoozed_until : n.created_at, now)}
               </time>
             </div>
@@ -125,17 +125,17 @@ export const NotificationCard = memo(function NotificationCard({
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <Badge>{categoryLabel(n.kind)}</Badge>
               {pstyle.show && <Badge tone={pstyle.tone}>{priorityLabel(priority)}</Badge>}
-              {missed && <Badge tone="warning">Missed · was due {formatWhen(Date.parse(n.due_at), tz, now)}</Badge>}
+              {missed && <Badge tone="warning">Missed · was due {midSentence(formatWhen(Date.parse(n.due_at), tz, now))}</Badge>}
               {snoozed && <Badge tone="primary">Snoozed</Badge>}
               {dismissed && <Badge>Dismissed</Badge>}
 
               {/* Always there on a phone; on a computer they appear when you point at or tab into the card. They share the badges' row, so they add no height. */}
-              <div className="-my-1.5 ml-auto flex items-center gap-0.5 transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100 [@media(hover:hover)]:md:opacity-0">
+              <div className="-mb-1.5 ml-auto flex items-center gap-0.5 md:-mt-1.5 transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100 [@media(hover:hover)]:md:opacity-0">
                 {n.link && view !== 'history' && (
                   <Link
                     to={safeLink(n.link)}
                     onClick={() => onOpen?.(n)}
-                    className="inline-flex h-8 items-center gap-1 rounded-md bg-mod/15 px-2.5 text-xs font-medium text-mod-text transition-colors hover:bg-mod/25"
+                    className="inline-flex h-8 items-center gap-1 rounded-md bg-mod/10 px-2.5 text-xs font-medium text-mod-text dark:bg-mod/15 transition-colors hover:bg-mod/25"
                     aria-label={`Open ${n.title}`}
                   >
                     Open <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
@@ -156,7 +156,7 @@ export const NotificationCard = memo(function NotificationCard({
                 {(view === 'history' || view === 'snoozed') && (
                   <button
                     type="button"
-                    className={cn(iconButton, 'w-auto gap-1 px-2.5 text-xs font-medium')}
+                    className={cn(iconButton, 'flex w-auto items-center gap-1 whitespace-nowrap px-2.5 text-xs font-medium')}
                     aria-label={`${snoozed ? 'Bring back' : 'Restore'} ${n.title}`}
                     onClick={() => actions.restore(n)}
                   >
