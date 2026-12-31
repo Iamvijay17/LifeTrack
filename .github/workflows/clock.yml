@@ -1,6 +1,6 @@
 name: Tests on other days
 
-# Runs the unit and component tests with the machine's clock moved: weeks ahead, a leap day, the minutes around midnight and New Year, the days on which
+# Runs the unit and component tests with the clock moved: weeks ahead, a leap day, the minutes around midnight and New Year, the days on which
 # summer time starts and ends. A test that only passes today is found here, and not on some morning on main, where it would stop the Android release.
 # It is no part of "All checks passed" (ci.yml). What to do when it is red: docs/TESTING.md, "Tests on other days".
 on:
@@ -84,12 +84,11 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
-      - name: Stop the time service
-        run: |
-          sudo timedatectl set-ntp false || true
-          sudo systemctl stop chrony systemd-timesyncd 2> /dev/null || true
-      # In parts of about a minute. Every part starts at the moment again, so all tests run close to it, and in between the clock is right,
-      # because the runner has to talk to GitHub. A part that fails does not keep the others from running.
+      # Only the tests get the moved clock (libfaketime). With the clock of the whole machine moved, the runner cannot reach GitHub any more and the job's log is lost.
+      - name: Install libfaketime
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfaketime
+      # Every process starts at the moment again, and vitest has a process for each test file, so all tests run close to it.
+      # A package that fails does not keep the others from running.
       - name: Tests with the clock moved
         env:
           AT: ${{ matrix.moment.at }}
@@ -100,13 +99,19 @@ jobs:
         run: |
           set +e
           moment=$(TZ="$ZONE" date -d "$AT" +%s) || exit 1
-          real=$(date +%s); up=$(cut -d. -f1 /proc/uptime)
-          back() { sudo date -s "@$(( real + $(cut -d. -f1 /proc/uptime) - up ))" > /dev/null; }
-          trap back EXIT
-          out="$RUNNER_TEMP/clock"; mkdir -p "$out"; failed=0; n=0
+          lib=$(dpkg -L libfaketime | grep '/libfaketime.so.1$')
+          moved=(env "TZ=$TEST_TZ" "LD_PRELOAD=$lib" "FAKETIME=$(TZ="$TEST_TZ" date -d "@$moment" '+@%Y-%m-%d %H:%M:%S')" FAKETIME_DONT_FAKE_MONOTONIC=1 NO_FAKE_STAT=1)
 
+          # The clock must really be there, in the process and in a child of it, or the run proves nothing.
+          "${moved[@]}" node -e '
+            const at = Number(process.argv[1]) * 1000
+            const child = Number(require("child_process").execFileSync(process.execPath, ["-p", "Date.now()"]))
+            console.log("The tests start at", new Date().toString())
+            process.exit([Date.now(), child].every((t) => t >= at && t < at + 60000) ? 0 : 1)' "$moment" || { echo "::error::The clock did not move"; exit 1; }
+
+          out="$RUNNER_TEMP/clock"; mkdir -p "$out"; failed=0; n=0
           part() { # package, runner, further words for the runner
-            local dir=$1 runner=$2 now code; shift 2
+            local dir=$1 runner=$2 code; shift 2
             if [ -n "$PACKAGE" ] && [ "$PACKAGE" != "$dir" ]; then return; fi
             n=$((n + 1))
             local words=("$@")
@@ -116,19 +121,13 @@ jobs:
             else
               words=(jest --config jest.config.js --passWithNoTests --json "--outputFile=$out/$n.json" "${words[@]}")
             fi
-            sudo date -s "@$moment" > /dev/null
-            echo "::group::$dir $runner $* at $(TZ="$ZONE" date)"
-            (cd "$dir" && TZ="$TEST_TZ" pnpm exec "${words[@]}" > "$out/$n.log" 2>&1); code=$?
-            now=$(date +%s)
-            back
-            cat "$out/$n.log"
+            echo "::group::$dir $runner $*"
+            (cd "$dir" && "${moved[@]}" "./node_modules/.bin/${words[0]}" "${words[@]:1}"); code=$?
             echo "::endgroup::"
-            echo "$dir $*: exit code $code after $((now - moment)) s"
-            # The clock must have stayed where it was put, or the part proves nothing.
-            if [ $((now - moment)) -lt 0 ] || [ $((now - moment)) -gt 900 ]; then echo "::error::The clock did not stay at the moment ($dir)"; failed=1; fi
+            echo "$dir $runner $*: exit code $code after $SECONDS s"
             if [ $code -ne 0 ]; then
               failed=1
-              { echo "### $dir $*"
+              { echo "### $dir $runner $*"
                 jq -r --arg root "$PWD/" '.testResults[] | select(.status == "failed") | (.name | ltrimstr($root)) as $f
                   | ([.assertionResults[] | select(.status == "failed")] | if length > 0 then .[] | "- \($f): \(.fullName)" else "- \($f): the file did not run" end)' "$out/$n.json" \
                   || echo "- no list, see the log"
@@ -136,14 +135,12 @@ jobs:
             fi
           }
 
-          for dir in packages/constants packages/design-tokens packages/utils packages/schemas packages/core packages/data apps/mcp-server supabase/tests apps/mobile; do part $dir vitest; done
-          if [ -n "$FILE" ]; then
-            part apps/web vitest
-            case "$FILE" in tests-rn/*) part apps/mobile jest ;; esac
-          else
-            for i in 1 2; do part apps/mobile jest "--shard=$i/2"; done
-            for i in 1 2 3 4; do part apps/web vitest "--shard=$i/4"; done
-          fi
+          for dir in packages/constants packages/design-tokens packages/utils packages/schemas packages/core packages/data apps/mcp-server supabase/tests apps/mobile apps/web; do part $dir vitest; done
+          # jest keeps its processes for the whole run; in two parts it stays within the two minutes before or after midnight.
+          case "$FILE" in
+            '') part apps/mobile jest --shard=1/2; part apps/mobile jest --shard=2/2 ;;
+            tests-rn/*) part apps/mobile jest ;;
+          esac
 
           if [ $n -eq 0 ]; then echo "::error::No package of this name: $PACKAGE"; exit 1; fi
           if [ -f "$out/failed.md" ]; then
