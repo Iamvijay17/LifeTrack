@@ -4,13 +4,14 @@ import { applicationFormSchema, applicationToPayload, blankApplication, sessionF
 import { countedMinutes, isStudyGoal, topicTotals } from '@lifetrack/core/learning'
 import { goalPercent } from '@lifetrack/core/goals'
 import { funnel, JOB_STATUSES } from '@lifetrack/core/jobs'
+import type { Row } from '@lifetrack/types'
+import type { TopicTotal } from '@lifetrack/types/core'
 import { addDays, dateStrInTz, timeStrInTz } from '@lifetrack/utils'
 import { day, id, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
-import type { Row } from '../services/data'
 import { defineTool, period, pick, round, type ToolContext } from './shared'
 
-const findTopic = (topics: Row[], subject: string, category?: string) => {
+const findTopic = (topics: Row<'learning_topics'>[], subject: string, category?: string) => {
   const live = topics.filter((t) => !t.archived && (!category || t.group_name.toLowerCase() === category.toLowerCase()))
   return pick(live, subject, (t) => t.name, category ? `subject in the ${category} category` : 'subject')
 }
@@ -112,7 +113,7 @@ export const careerTools = [
       })
       if (!form.success) throw new ToolError(form.error.issues.map((i) => i.message).join(' '))
       const topics = await ctx.data.rows('learning_topics')
-      let topic: Row | null = null
+      let topic: Row<'learning_topics'> | null = null
       if (args.subject) topic = findTopic(topics, args.subject, args.category)
       else if (args.category) {
         const inGroup = topics.filter((t) => !t.archived && t.group_name.toLowerCase() === args.category!.toLowerCase())
@@ -120,8 +121,8 @@ export const careerTools = [
       }
       const goal = args.goal ? pick((await ctx.data.rows('goals')).filter((g) => g.status === 'active' && isStudyGoal(g)), args.goal, (g) => g.title, 'active learning goal') : null
       const payload = sessionFormToPayload(form.data, { goal_id: goal?.id ?? null, topic_id: topic?.id ?? goal?.topic_id ?? null }, false, new Date(ctx.now).toISOString())
-      const row = (await ctx.data.api.saveRow('study_sessions', null, payload)) as Row
-      return { saved: true, session_id: row.id, date: row.session_date, minutes: round(row.duration_seconds / 60, 0), subject: topic?.name ?? null, goal: goal?.title ?? null }
+      const row = await ctx.data.api.saveRow('study_sessions', null, payload)
+      return { saved: true, session_id: row.id, date: row.session_date, minutes: round((row.duration_seconds ?? 0) / 60, 0), subject: topic?.name ?? null, goal: goal?.title ?? null }
     },
   }),
 
@@ -147,14 +148,14 @@ export const careerTools = [
     run: async (_args, ctx) => {
       const [topics, sessions] = await Promise.all([ctx.data.rows('learning_topics'), ctx.data.rows('study_sessions')])
       const dsa = topics.filter((t) => !t.archived && /^(dsa|data structures( (and|&) algorithms)?|algorithms)$/i.test(t.group_name.trim()))
-      const totals = topicTotals(dsa, sessions)
+      const totals: TopicTotal[] = topicTotals(dsa, sessions)
       const week = sessions.filter((s) => s.session_date >= addDays(ctx.today, -6) && dsa.some((t) => t.id === s.topic_id))
       return {
         has_dsa_topics: dsa.length > 0,
-        problems_solved_total: totals.reduce((a: number, t: any) => a + t.problems, 0),
-        minutes_total: round(totals.reduce((a: number, t: any) => a + t.minutes, 0), 0),
+        problems_solved_total: totals.reduce((a, t) => a + t.problems, 0),
+        minutes_total: round(totals.reduce((a, t) => a + t.minutes, 0), 0),
         minutes_last_7_days: round(countedMinutes(week), 0),
-        topics: totals.map((t: any) => ({ subject: t.topic.name, problems_solved: t.problems, minutes: round(t.minutes, 0), sessions: t.sessions })),
+        topics: totals.map((t) => ({ subject: t.topic.name, problems_solved: t.problems, minutes: round(t.minutes, 0), sessions: t.sessions })),
       }
     },
   }),
@@ -203,7 +204,7 @@ export const careerTools = [
       const payload = applicationToPayload(form.data)
       // The web form's rule: an application that is "applied" with no date was applied today.
       if (payload.status === 'applied' && !payload.applied_date) payload.applied_date = ctx.today
-      const row = (await ctx.data.api.saveRow('job_applications', null, payload)) as Row
+      const row = await ctx.data.api.saveRow('job_applications', null, payload)
       return { saved: true, application_id: row.id, company: row.company, job_title: row.job_title, status: row.status, applied_date: row.applied_date ?? null }
     },
   }),

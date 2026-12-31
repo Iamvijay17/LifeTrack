@@ -46,7 +46,6 @@ function fakeDb(seed = {}) {
   return db
 }
 const wfRow = (user, spec, extra = {}) => ({ id: crypto.randomUUID(), user_id: user, name: 'R', enabled: true, activated_at: new Date(NOW - 86_400_000).toISOString(), trigger_kind: spec.trigger.kind, graph: chain(spec), max_runs_per_day: 50, created_at: '2026-12-01T00:00:00Z', ...extra })
-const monday = { trigger: { kind: 'schedule_weekly', config: { day: 1, time: '08:00' } }, actions: [{ kind: 'create_goals', config: { period: 'weekly', category: 'Personal', titles: 'Plan the week' } }] }
 const settings = { user_id: A, timezone: TZ, week_starts_on: 1, currency: 'INR', automation_prefs: {} }
 const report = { trigger: { kind: 'schedule_month_end', config: { time: '20:00' } }, actions: [{ kind: 'generate_report', config: { report: 'monthly_finance', which: 'current', notify: 'yes' } }] }
 const goals = { trigger: { kind: 'schedule_month_end', config: { time: '20:00' } }, actions: [{ kind: 'create_goals', config: { period: 'monthly', category: 'Personal', titles: 'Plan the month' } }] }

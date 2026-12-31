@@ -80,7 +80,7 @@ export function BodyCard({ logs, latestKg, today }) {
   const { settings } = useSettings()
   const [editing, setEditing] = useState(false)
   const prefs = bodyPrefsOf(settings)
-  const trend = weightTrend(logs, today, { days: 30, weekStartsOn: settings.week_starts_on })
+  const trend = weightTrend(logs, today, { days: 30 })
   const bmi = bmiOf(latestKg, prefs.heightCm)
   const goal = targetProgress(logs, prefs, today)
   const facts = [

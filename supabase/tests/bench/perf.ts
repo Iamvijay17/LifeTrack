@@ -33,15 +33,15 @@ const QUERIES: Record<string, { table: string; sql: string; note: string }> = {
 }
 
 function seed(from: number, n: number) {
-  const days = (col: string) => `current_date - ((g * 7919) % 1500)`
+  const days = `current_date - ((g * 7919) % 1500)`
   return [
-    `insert into tasks (user_id,title,status,due_date,created_at,updated_at) select :u, 'Task '||g, (array['pending','in_progress','done','done','skipped'])[1+g%5], ${days('')}, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
-    `insert into transactions (user_id,type,amount_paise,category,txn_date,created_at,updated_at) select :u, (array['expense','expense','income','savings'])[1+g%4], 100+g%9000, 'Food', ${days('')}, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
+    `insert into tasks (user_id,title,status,due_date,created_at,updated_at) select :u, 'Task '||g, (array['pending','in_progress','done','done','skipped'])[1+g%5], ${days}, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
+    `insert into transactions (user_id,type,amount_paise,category,txn_date,created_at,updated_at) select :u, (array['expense','expense','income','savings'])[1+g%4], 100+g%9000, 'Food', ${days}, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
     `insert into habits (id,user_id,name) values ('00000000-0000-0000-0000-0000000000aa', :u, 'bench') on conflict do nothing`,
     `insert into habit_logs (user_id,habit_id,log_date,created_at,updated_at) select :u, '00000000-0000-0000-0000-0000000000aa', current_date - g, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
-    `insert into study_sessions (user_id,session_date,status,duration_seconds,created_at,updated_at) select :u, ${days('')}, 'completed', 600, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
+    `insert into study_sessions (user_id,session_date,status,duration_seconds,created_at,updated_at) select :u, ${days}, 'completed', 600, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
     `insert into job_applications (user_id,company,job_title,status,created_at,updated_at) select :u, 'Co'||g, 'Dev', (array['interested','applied','interview','rejected','selected'])[1+g%5], now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
-    `insert into workouts (user_id,workout_date,created_at,updated_at) select :u, ${days('')}, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
+    `insert into workouts (user_id,workout_date,created_at,updated_at) select :u, ${days}, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
     `insert into calendar_events (user_id,title,starts_at,ends_at,created_at,updated_at) select :u, 'Event '||g, now() + ((g%4000-2000)||' hours')::interval, now() + ((g%4000-2000)||' hours')::interval + interval '1 hour', now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
     `insert into notifications (user_id,title,kind,read_at,dismissed_at,created_at,updated_at) select :u, 'N'||g, 'task', case when g%3=0 then now() end, case when g%10<7 then now() end, now() - (g||' minutes')::interval, now() - (g||' minutes')::interval from generate_series(${from},${n}) g`,
   ]

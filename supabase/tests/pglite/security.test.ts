@@ -19,7 +19,7 @@ async function setup() {
   const user = await ctx.newUser(`sec${n}@example.com`)
   const phone = await ctx.newSession(user)
   const laptop = await ctx.newSession(user)
-  const as = <T>(session: string | undefined, sql: string, params: unknown[] = []) => ctx.asUser(user, (q) => q(sql, params), session)
+  const as = (session: string | undefined, sql: string, params: unknown[] = []) => ctx.asUser(user, (q) => q(sql, params), session)
   const call = async (session: string | undefined, sql: string, params: unknown[] = []) => (await as(session, `select ${sql} as r`, params)).rows[0].r
   const state = (session: string) => call(session, 'security_state()')
   const enable = (pin = PIN) => call(phone, 'set_pin($1)', [pin])
@@ -552,7 +552,7 @@ describe('passkey functions (Edge Function only)', () => {
   it('challenges are single-use: a recorded response cannot be replayed', async () => {
     const t = await setup()
     const ch = 'A'.repeat(43)
-    const service = <T>(sql: string, p: unknown[]) => ctx.asService((q) => q(sql, p))
+    const service = (sql: string, p: unknown[]) => ctx.asService((q) => q(sql, p))
     await service(`select pk_issue_challenge($1,$2,'authenticate',$3)`, [t.user, t.phone, ch])
     const take = async (user = t.user, session = t.phone, purpose = 'authenticate', c = ch) => (await service(`select pk_take_challenge($1,$2,$3,$4) as ok`, [user, session, purpose, c])).rows[0].ok
     expect(await take(t.user, t.laptop)).toBe(false) // another session

@@ -67,7 +67,7 @@ flowchart TD
   core["packages/core"] --> utils
   data["packages/data"] --> core & constants & utils & supa["@supabase/supabase-js"]
   schemas["packages/schemas"] --> utils & zod
-  types["packages/types"] --> schemas
+  types["packages/types"] --> schemas & core & data
   fn["supabase/functions/send-reminders"] -. "generated copies in _shared" .-> core
 ```
 

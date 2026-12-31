@@ -1,16 +1,17 @@
 // What every tool works with, and the small helpers they share.
 import type { z } from 'zod'
+import type { Row, TableName } from '@lifetrack/types'
 import { addDays, parseMoney, todayStr } from '@lifetrack/utils'
 import type { Principal } from '../auth/authorization'
 import { canRead } from '../auth/authorization'
-import type { LockModule, Row, UserData } from '../services/data'
+import type { LockModule, Settings, UserData } from '../services/data'
 import { ToolError } from '../middleware/error-handler'
 import type { Confirmations } from '../services/confirmation'
 
 export interface ToolContext {
   principal: Principal
   data: UserData
-  settings: Row
+  settings: Settings
   tz: string
   today: string
   now: number
@@ -38,7 +39,7 @@ export async function createContext(principal: Principal, data: UserData, confir
 }
 
 /** A table's rows when the connection may read that module; otherwise nothing. Used by overviews that span modules. */
-export const visible = (ctx: ToolContext, module: string, table: string): Promise<Row[]> =>
+export const visible = <T extends TableName>(ctx: ToolContext, module: string, table: T): Promise<Row<T>[]> =>
   canRead(ctx.principal, module) ? ctx.data.rows(table) : Promise.resolve([])
 export const sees = (ctx: ToolContext, module: string) => canRead(ctx.principal, module)
 
@@ -56,7 +57,7 @@ export function period(ctx: ToolContext, args: { from?: string; to?: string }, d
 export const round = (n: number | null | undefined, places = 1) => (n == null ? null : Math.round(n * 10 ** places) / 10 ** places)
 
 /** Find the one row a person meant by id or (case-insensitive) name, or say what there is to choose from. */
-export function pick(rows: Row[], ref: string, label: (r: Row) => string, what: string): Row {
+export function pick<R extends { id: string }>(rows: R[], ref: string, label: (r: R) => string, what: string): R {
   const wanted = ref.trim().toLowerCase()
   const exact = rows.filter((r) => r.id === ref || label(r).toLowerCase() === wanted)
   if (exact.length === 1) return exact[0]

@@ -60,7 +60,7 @@ export function createTimeAuditApi(store) {
     if (clashes.length) {
       const free = cand.end_at ? fitToFreeTime(entries().filter((o) => o.id !== cand.id), cand, nowMs) : null
       if (!(fit && free)) {
-        const err = new AppError(tz ? overlapMessage(clashes, categoryIndex(categories()), tz, nowMs) : overlapSentence(clashes), { code: '23P01' })
+        const err = new AppError(tz ? overlapMessage(clashes, categoryIndex(categories()), tz) : overlapSentence(clashes), { code: '23P01' })
         err.overlaps = clashes
         err.fit = free
         throw err

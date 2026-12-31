@@ -17,6 +17,7 @@ COPY packages/constants/package.json packages/constants/
 COPY packages/core/package.json packages/core/
 COPY packages/data/package.json packages/data/
 COPY packages/schemas/package.json packages/schemas/
+COPY packages/types/package.json packages/types/
 COPY packages/utils/package.json packages/utils/
 RUN pnpm install --frozen-lockfile --filter "@lifetrack/mcp-server..."
 

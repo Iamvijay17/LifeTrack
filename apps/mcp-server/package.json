@@ -20,6 +20,7 @@
     "@lifetrack/core": "workspace:*",
     "@lifetrack/data": "workspace:*",
     "@lifetrack/schemas": "workspace:*",
+    "@lifetrack/types": "workspace:*",
     "@lifetrack/utils": "workspace:*",
     "@modelcontextprotocol/server": "^2.6.0",
     "@supabase/postgrest-js": "^2.121.0",
