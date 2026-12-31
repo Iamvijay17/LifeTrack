@@ -95,7 +95,7 @@ describe('snooze, dismiss and restore', () => {
     expect(await api.markNotificationUnread(unread)).toBe(unread)
   })
   it('"mark all read" only touches what you can see: a snoozed notification stays unread for when it returns', async () => {
-    const [a, b, c, d] = await seed('a', 'b', 'c', 'd')
+    const [, b, c, d] = await seed('a', 'b', 'c', 'd')
     await api.snoozeNotification(b, Date.now() + HOUR)
     await api.dismissNotification(c)
     await api.markNotificationRead(d)

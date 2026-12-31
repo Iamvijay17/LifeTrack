@@ -5,7 +5,7 @@ import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { eachDay, fmtDay, fmtMl, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz, plural } from '@lifetrack/utils'
 import {
   analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, foodKeyOf, frequentFoods, guessMeal, missingDays,
-  categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, viewRange, waterDay, weeklyTrend, withFavorite,
+  categoriesInUse, FIBRE_GUIDE_G, healthLogsWithDrinks, macroSplit, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, viewRange, waterDay, weeklyTrend, withFavorite,
 } from '@lifetrack/core/nutrition'
 import { foodLogDraftToForm, type FoodLogForm } from '@lifetrack/schemas'
 import { api, store } from '../../../src/data/client'
@@ -29,9 +29,7 @@ import { Badge, Chip, DataGate, DateNav, EmptyState, MonthNav, ProgressBar, Segm
 import { AnimatedNumber, ProgressRing } from '../../../src/ui/motion'
 import { Button, Card, Field, Txt } from '../../../src/ui'
 import type { RowOf } from '../../../src/data/rows'
-import type { CatalogFood, DayMeal, NutritionAnalysis, NutritionPoint } from '../../../src/lib/coreTypes'
-import type { FoodDraft, Nutrition } from '../../../src/lib/coreTypes'
-import type {  } from '../../../src/lib/coreTypes'
+import type { CatalogFood, DayMeal, FoodDraft, Nutrition, NutritionAnalysis, NutritionPoint } from '../../../src/lib/coreTypes'
 import { estimateOf } from '../../../src/features/nutrition/estimate'
 
 type Tab = 'today' | 'history' | 'insights' | 'foods'
@@ -113,6 +111,7 @@ export default function Nutrition() {
   const goal = n.goals.kcal
   const percent = percentOfGoal(totals.kcal, goal)
   const left = remainingOf(totals.kcal, goal)
+  const shares = Object.fromEntries(macroSplit(totals).map((m) => [m.key, m.percent]))
   const pick = flow?.mode === 'pick' ? flow : null
   const form = flow?.mode === 'form' ? flow : null
   const ctx = pick ? { date: pick.date, meal: pick.meal, time: pick.date === today ? nowTime() : '' } : { date: today, meal: 'breakfast', time: '' }
@@ -144,15 +143,19 @@ export default function Nutrition() {
                   {!goal ? <Button title="Set daily targets" variant="ghost" onPress={() => setGoalsOpen(true)} /> : null}
                 </View>
               </View>
+              {/* Without a target a bar would stay empty, as if nothing had been eaten: as on the web it shows a share of the day's macro calories then, and fibre goes by a general guide. */}
               {([['protein_g', 'Protein'], ['carbs_g', 'Carbs'], ['fat_g', 'Fat'], ['fiber_g', 'Fibre']] as const).map(([key, label]) => {
                 const g = n.goals[key]
+                const [full, note, name] = g ? [g, ` / ${g} g`, `${label} today`]
+                  : key === 'fiber_g' ? [FIBRE_GUIDE_G, ` / ${FIBRE_GUIDE_G} g guide`, `${label} against a general guide`]
+                  : [null, ` g · ${shares[key]}%`, `${label}, share of macro calories`]
                 return (
                   <View key={key} style={{ marginTop: 8, gap: 4 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                       <Txt variant="small" muted>{label}</Txt>
-                      <Txt variant="small">{round(totals[key])}{g ? ` / ${g}` : ''} g</Txt>
+                      <Txt variant="small">{round(totals[key])}{note}</Txt>
                     </View>
-                    <ProgressBar value={percentOfGoal(totals[key], g) ?? 0} label={`${label} today`} />
+                    <ProgressBar value={percentOfGoal(totals[key], full) ?? shares[key]} label={name} />
                   </View>
                 )
               })}
@@ -213,7 +216,7 @@ function History({ n, today, weekStartsOn: _w, selected: _s, onOpenDay }: { n: R
         return (
           <Pressable key={d} accessibilityRole="button" accessibilityLabel={`${fmtDay(d, 'EEEE d MMMM')}, ${t ? `${Math.round(t.kcal)} calories` : 'nothing logged'}`} onPress={() => onOpenDay(d)} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, paddingVertical: 6 }}>
             <View><Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(d, 'EEE, d MMM')}</Text>{t ? <Txt variant="small" muted>{t.count} {t.count === 1 ? 'entry' : 'entries'}</Txt> : null}</View>
-            {t ? <Text style={{ color: goal > 0 && t.kcal > goal ? colors.danger : colors.foreground, fontWeight: '700' }}>{Math.round(t.kcal)} kcal</Text> : missing.has(d) ? <Badge tone="warning">Nothing logged</Badge> : <Txt muted>—</Txt>}
+            {t ? <Text style={{ color: goal && t.kcal > goal ? colors.danger : colors.foreground, fontWeight: '700' }}>{Math.round(t.kcal)} kcal</Text> : missing.has(d) ? <Badge tone="warning">Nothing logged</Badge> : <Txt muted>—</Txt>}
           </Pressable>
         )
       })}
@@ -272,7 +275,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
     </Card>
     <Card>
       <Txt variant="heading">Standout days</Txt>
-      {hasData ? <>{goal > 0 ? standout('Closest to your calorie goal', a.days.closest) : null}{standout('Highest calories', a.days.highest)}{standout('Lowest calories', a.days.lowest)}</> : <Txt muted>Standout days appear once you log food.</Txt>}
+      {hasData ? <>{goal ? standout('Closest to your calorie goal', a.days.closest) : null}{standout('Highest calories', a.days.highest)}{standout('Lowest calories', a.days.lowest)}</> : <Txt muted>Standout days appear once you log food.</Txt>}
     </Card>
     <Card>
       <Txt variant="heading">Food history</Txt>

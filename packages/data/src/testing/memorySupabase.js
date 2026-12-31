@@ -116,7 +116,7 @@ export function createMemorySupabase({ currentUser = getUserId, links = false } 
         for (const s of staged) if (violatesUnique(t, s, s.id)) return { data: null, error: err('23505', 'duplicate key value violates unique constraint') }
         for (const s of staged) if (orphan(t, s)) return orphan(t, s)
         for (const s of staged) if (overlaps(t, rows(t), s)) return { data: null, error: err('23P01', 'time_entry_overlap') }
-        staged.forEach((s, i) => { const idx = rows(t).findIndex((r) => r.id === s.id); if (t === 'job_applications') history(s, rows(t)[idx], uid); rows(t)[idx] = s })
+        staged.forEach((s) => { const idx = rows(t).findIndex((r) => r.id === s.id); if (t === 'job_applications') history(s, rows(t)[idx], uid); rows(t)[idx] = s })
         out = staged
         staged.forEach((row) => emit(t, uid, 'UPDATE', row)); if (staged.length && t === 'job_applications') emit('application_history', uid, 'INSERT', {})
       } else if (this.op === 'upsert') {

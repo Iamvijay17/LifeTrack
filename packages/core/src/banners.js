@@ -121,12 +121,12 @@ export function normalizeBanner(raw) {
     primary: normalizeCta(raw.primary),
     secondary: normalizeCta(raw.secondary),
     dismissible,
-    // null = a dismissal lasts for good; a number of days otherwise. 0 means "until the key changes" and is stored as a very long time.
+    // null = a dismissal lasts for good; a number of days otherwise. 0 means "until the key changes", which comes to the same: it is remembered by the key.
     dismissDays: raw.dismiss_days === null ? null : intIn(raw.dismiss_days, 0, 3650, d.dismissDays),
     priority: intIn(raw.priority, 0, 100, d.priority),
     startsAt,
     endsAt,
-    group: typeof raw.group === 'string' && /^[\w\-]{1,40}$/.test(raw.group) ? raw.group : (d.group ?? null),
+    group: typeof raw.group === 'string' && /^[\w-]{1,40}$/.test(raw.group) ? raw.group : (d.group ?? null),
     maxImpressions: raw.max_impressions === null ? null : intIn(raw.max_impressions, 1, 1000, d.maxImpressions ?? null),
     cooldownHours: intIn(raw.cooldown_hours, 0, 24 * 365, d.cooldownHours ?? 0),
     hideOn: Array.isArray(raw.hide_on) ? raw.hide_on.filter((p) => typeof p === 'string' && p.startsWith('/')).slice(0, 10) : [],
@@ -259,7 +259,6 @@ export function compareVersions(a, b) {
 
 // ------------------------------------------------------------------------------------------------------------------- state: the changes
 const touch = (s, nowMs) => ({ ...s, at: Math.max(s.at, nowMs) })
-const FOREVER_DAYS = 3650
 
 /** Hide a banner. How long depends on the banner (`dismissDays`): a number of days, or for good. */
 export function dismissBanner(state, banner, nowMs) {

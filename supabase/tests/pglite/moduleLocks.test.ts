@@ -18,7 +18,7 @@ async function setup() {
   const user = await ctx.newUser(`mod${n}@example.com`)
   const phone = await ctx.newSession(user) // the session that sets things up
   const laptop = await ctx.newSession(user) // another device
-  const as = <T>(session: string | undefined, sql: string, params: unknown[] = []) => ctx.asUser(user, (q) => q(sql, params), session)
+  const as = (session: string | undefined, sql: string, params: unknown[] = []) => ctx.asUser(user, (q) => q(sql, params), session)
   const call = async (session: string | undefined, sql: string, params: unknown[] = []) => (await as(session, `select ${sql} as r`, params)).rows[0].r
   const admin = (sql: string, params: unknown[] = []) => ctx.q(sql, params)
   /** PIN on, then only `modules` locked. The phone ends up unlocked, the laptop locked. */

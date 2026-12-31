@@ -172,11 +172,11 @@ describe('overlaps', () => {
   })
   it('words the clash for people', () => {
     const idx = categoryIndex([])
-    expect(overlapMessage([], idx, TZ, NOW)).toBe('')
-    expect(overlapMessage([a], idx, TZ, NOW)).toBe('That time is already logged as Work (9:00 AM to 11:00 AM).')
+    expect(overlapMessage([], idx, TZ)).toBe('')
+    expect(overlapMessage([a], idx, TZ)).toBe('That time is already logged as Work (9:00 AM to 11:00 AM).')
     const r = { id: 'r', category: 'travel', start_at: iso('2026-12-15', '10:30'), end_at: null }
-    expect(overlapMessage([r], idx, TZ, NOW)).toMatch(/Travel \(10:30 AM to now\)/)
-    expect(overlapMessage([a, b, a, b], idx, TZ, NOW)).toMatch(/and 1 more/)
+    expect(overlapMessage([r], idx, TZ)).toMatch(/Travel \(10:30 AM to now\)/)
+    expect(overlapMessage([a, b, a, b], idx, TZ)).toMatch(/and 1 more/)
   })
 })
 

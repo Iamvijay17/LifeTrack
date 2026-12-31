@@ -4,18 +4,19 @@ import { healthFormSchema, healthToForm, workoutFormSchema, workoutFormToPayload
 import { sleepConsistency, sleepGoalOf } from '@lifetrack/core/sleep'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { stepsForDay, workoutRows } from '@lifetrack/core/fitness'
+import type { Row, Update } from '@lifetrack/types'
 import { eachDay, sleepMinutes, timeStrInTz } from '@lifetrack/utils'
 import { day, hhmm, id, text } from '../utils/validation'
 import { ToolError } from '../middleware/error-handler'
-import type { Row } from '../services/data'
 import { defineTool, period, round, type ToolContext } from './shared'
 
 const DISCLAIMER = 'Self-recorded data, shown as recorded. Not medical advice or a diagnosis.'
 const clock = (t: string | null | undefined) => (t ? t.slice(0, 5) : null)
-const night = (l: Row) => ({
+type HealthLog = Row<'health_logs'>
+const night = (l: HealthLog) => ({
   date: l.log_date, bedtime: clock(l.bedtime), wake_time: clock(l.wake_time), sleep_minutes: l.sleep_minutes ?? null, sleep_quality_1_to_5: l.sleep_quality ?? null,
 })
-const hasSleep = (l: Row) => l.sleep_minutes != null || l.bedtime || l.wake_time || l.sleep_quality != null
+const hasSleep = (l: HealthLog) => l.sleep_minutes != null || l.bedtime || l.wake_time || l.sleep_quality != null
 
 const logsBetween = (ctx: ToolContext, from: string, to: string) =>
   ctx.data.query('health_logs', (q) => q.gte('log_date', from).lte('log_date', to).order('log_date'))
@@ -42,18 +43,18 @@ export async function sleepSummary(ctx: ToolContext, days = 7) {
   const logs = await logsBetween(ctx, range.from, range.to)
   const goalMinutes = sleepGoalOf(ctx.settings)
   const c = sleepConsistency(logs, { goalMinutes })
-  const slept = logs.filter((l) => l.sleep_minutes != null)
-  const quality = logs.filter((l) => l.sleep_quality != null)
+  const slept = logs.map((l) => l.sleep_minutes).filter((n) => n != null)
+  const quality = logs.map((l) => l.sleep_quality).filter((n) => n != null)
   return {
     ...range,
     nights_logged: c.nightsLogged,
-    average_sleep_minutes: slept.length ? round(slept.reduce((a, l) => a + l.sleep_minutes, 0) / slept.length, 0) : null,
+    average_sleep_minutes: slept.length ? round(slept.reduce((a, n) => a + n, 0) / slept.length, 0) : null,
     sleep_goal_minutes: goalMinutes,
     nights_meeting_goal: c.nightsMetGoal,
     average_bedtime: c.avgBedtime,
     average_wake_time: c.avgWake,
     schedule_regularity: c.label,
-    average_quality_1_to_5: quality.length ? round(quality.reduce((a, l) => a + l.sleep_quality, 0) / quality.length, 1) : null,
+    average_quality_1_to_5: quality.length ? round(quality.reduce<number>((a, n) => a + n, 0) / quality.length, 1) : null,
     disclaimer: DISCLAIMER,
   }
 }
@@ -94,7 +95,7 @@ export const sleepTools = [
       const [logs, water, naps] = await Promise.all([
         logsBetween(ctx, date, date), waterBetween(ctx, date, date), ctx.data.query('sleep_sessions', (q) => q.eq('log_date', date).order('start_time')),
       ])
-      const log: Row | undefined = healthLogsWithDrinks(logs, water).find((l: Row) => l.log_date === date)
+      const log = (healthLogsWithDrinks(logs, water) as HealthLog[]).find((l) => l.log_date === date)
       const drinks = water.map((w) => ({ entry_id: w.id, ml: w.amount_ml, time: clock(w.log_time) }))
       if (!log) return { date, logged: false, disclaimer: DISCLAIMER }
       return {
@@ -136,7 +137,7 @@ export const sleepTools = [
         )
       }
       // Only the sleep columns are sent, so water, steps and the rest of the day's log stay as they are. A note is added to the day's note, not over it.
-      const patch: Row = { bedtime: args.bedtime, wake_time: args.wake_time, sleep_minutes: minutes }
+      const patch: Update<'health_logs'> = { bedtime: args.bedtime, wake_time: args.wake_time, sleep_minutes: minutes }
       if (args.quality) patch.sleep_quality = args.quality
       if (args.note) patch.notes = [existing?.notes, args.note].filter(Boolean).join('\n').slice(0, 1000)
       await ctx.data.api.saveHealth(date, patch)
@@ -156,7 +157,7 @@ export const sleepTools = [
         logsBetween(ctx, range.from, range.to), waterBetween(ctx, range.from, range.to),
         ctx.data.query('workouts', (q) => q.gte('workout_date', range.from).lte('workout_date', range.to).order('workout_date')),
       ])
-      const merged: Row[] = healthLogsWithDrinks(logs, water)
+      const merged: HealthLog[] = healthLogsWithDrinks(logs, water)
       const days = eachDay(range.from, range.to).map((date) => {
         const log = merged.find((l) => l.log_date === date)
         return { date, steps: stepsForDay(log ?? null, workouts, date) || null, water_ml: log?.water_ml || null }
@@ -189,7 +190,7 @@ export const sleepTools = [
       const [existing] = await logsBetween(ctx, args.date, args.date)
       if (!existing || !hasSleep(existing)) throw new ToolError(`No sleep is logged for ${args.date}. Use add_sleep_log to record it.`, 'not_found')
       const before = night(existing)
-      const patch: Row = {}
+      const patch: Update<'health_logs'> = {}
       if (args.bedtime !== undefined || args.wake_time !== undefined) {
         const bedtime = args.bedtime ?? before.bedtime
         const wake = args.wake_time ?? before.wake_time
@@ -217,7 +218,7 @@ export const sleepTools = [
       const date = args.date ?? ctx.today
       notFuture(ctx, date, 'Water')
       const time = args.time ?? (date === ctx.today ? timeStrInTz(new Date(ctx.now), ctx.tz).slice(0, 5) : null)
-      const entry = (await ctx.data.api.logWater(date, args.ml, time)) as Row
+      const entry = await ctx.data.api.logWater(date, args.ml, time)
       return { saved: true, entry_id: entry.id, date, ml: args.ml, day_total_ml: await waterTotal(ctx, date), goal_ml: ctx.settings.water_goal_ml }
     },
   }),
@@ -257,13 +258,14 @@ export const sleepTools = [
       const date = args.date ?? ctx.today
       notFuture(ctx, date, 'Health figures')
       const columns = { steps: args.steps, weight_kg: args.weight_kg, mood: args.mood, stress: args.stress, motivation: args.motivation, wellbeing: args.wellbeing, energy_level: args.energy }
-      const patch: Row = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== undefined))
+      const patch: Update<'health_logs'> = Object.fromEntries(Object.entries(columns).filter(([, v]) => v !== undefined))
       if (!Object.keys(patch).length && !args.note) throw new ToolError('Say what to record.')
       const [existing] = await logsBetween(ctx, date, date)
       if (args.note) patch.notes = [existing?.notes, args.note].filter(Boolean).join('\n').slice(0, 1000)
       // Only the named columns are sent, so the rest of the day's log stays as it is.
       await ctx.data.api.saveHealth(date, patch)
-      const previous = Object.fromEntries(Object.keys(patch).filter((k) => k !== 'notes').map((k) => [k, existing?.[k] ?? null]))
+      const changed = (Object.keys(patch) as (keyof typeof patch)[]).filter((k) => k !== 'notes')
+      const previous = Object.fromEntries(changed.map((k) => [k, existing?.[k] ?? null]))
       return { saved: true, date, recorded: patch, previous }
     },
   }),
@@ -299,8 +301,8 @@ export const sleepTools = [
         throw new ToolError(`A workout called "${args.name}" is already logged on ${date}. Ask the person, then call again with add_another: true to log a second one.`, 'already_logged')
       }
       const rows = workoutRows(form.data.exercises, await ctx.data.rows('exercises'))
-      const saved = (await ctx.data.api.saveWorkout(workoutFormToPayload(form.data), rows)) as Row | undefined
-      return { saved: true, workout_id: saved?.id ?? null, date, name: args.name, sets_logged: rows.length }
+      const saved = await ctx.data.api.saveWorkout(workoutFormToPayload(form.data), rows, null)
+      return { saved: true, workout_id: saved.id, date, name: args.name, sets_logged: rows.length }
     },
   }),
 ]
