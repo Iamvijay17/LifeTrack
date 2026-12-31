@@ -22,7 +22,7 @@ export function BodyCard({ logs, latestKg, today }: { logs: RowOf<'health_logs'>
   const [form, setForm] = useState(() => fieldsOf(settings))
   const [from, setFrom] = useState(settings) // what the form was filled with: only what differs from it is saved
   const prefs = bodyPrefsOf(settings)
-  const trend = weightTrend(logs, today, { days: 30, weekStartsOn: settings.week_starts_on })
+  const trend = weightTrend(logs, today, { days: 30 })
   const bmi = bmiOf(latestKg, prefs.heightCm)
   const goal = targetProgress(logs, prefs, today)
   const [submit, saving] = useSheetSave(editing, () => setEditing(false), async () => {

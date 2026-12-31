@@ -8,7 +8,6 @@ import { insertSchemas, updateSchemas } from '@lifetrack/schemas'
 import { entryFromLocal } from '@lifetrack/core/timeAudit'
 
 const A = '11111111-1111-4111-8111-111111111111'
-const B = '22222222-2222-4222-8222-222222222222'
 const TZ = 'Asia/Kolkata'
 const NOW = Date.parse('2026-12-15T12:00:00+05:30')
 const block = (from, to, x = {}) => ({ ...entryFromLocal({ date: '2026-12-15', startTime: from, endTime: to }, TZ), category: 'work', ...x })
@@ -43,7 +42,6 @@ beforeEach(() => {
   store = makeStore(adapter)
   api = createApi(store)
 })
-const dump = (t) => client.dump(t)
 const save = (from, to, x = {}, opts = {}) => api.saveTimeEntry(null, block(from, to, x), { nowMs: NOW, tz: TZ, ...opts })
 const failWith = (code, table, op) => { fail = (t, o) => t === table && o === op; fail.error = Object.assign(new Error('db'), { code }) }
 

@@ -1,9 +1,8 @@
 // Snacks, tiffin-shop fried items and street food. Fried items soak up very different amounts of oil: treat these as rough guides.
-import { B, D, L, S, food, v, w, x } from './helpers.js'
+import { B, D, L, S, food, v, x } from './helpers.js'
 
 const ST = 'Street Food'
 const SN = 'Snacks'
-const VEG = ['Vegetarian']
 
 export const SNACKS = [
   // ------------------------------------------------------------------ tea-time fried snacks

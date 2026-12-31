@@ -1,5 +1,5 @@
 // Everything the Dashboard shows, computed from raw table rows. Shared by web and mobile so both render identical numbers.
-import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, weekday, plural } from '@lifetrack/utils'
+import { addDays, eachDay, fmtDay, fmtDuration, formatMoney, monthKey, monthStart, startOfWeek, plural } from '@lifetrack/utils'
 import { habitStats } from './habits'
 import { activeDates, dailyProgress } from './progress'
 import { addedCardioSteps, gymStatus, planValue, stepsForDay } from './fitness'

@@ -22,12 +22,15 @@ const equal = (a: string, b: string) => {
 }
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } })
 
+/** How one attempt went, as deliverOne (logic.js) reports it. `next`: when to try again, null when it is over. */
+interface Attempt { id: string; ok: boolean; status: number | null; error: string; durationMs: number; next: string | null; dead: boolean }
+
 const store = {
-  claim: async (limit: number, userId: string | null) => (must(await sb.rpc('claim_webhook_deliveries', { p_limit: limit, p_user: userId })) as any[]) ?? [],
-  complete: async (r: any) =>
+  claim: async (limit: number, userId: string | null) => (must(await sb.rpc('claim_webhook_deliveries', { p_limit: limit, p_user: userId })) as object[] | null) ?? [],
+  complete: async (r: Attempt) =>
     must(await sb.rpc('complete_webhook_delivery', { p_id: r.id, p_ok: r.ok, p_status: r.status, p_error: r.error, p_duration_ms: r.durationMs, p_next: r.next, p_dead: r.dead })),
   lastJobRun: async (job: string) => {
-    const rows = must(await sb.from('job_runs').select('started_at').eq('job', job).eq('status', 'ok').order('started_at', { ascending: false }).limit(1)) as any[]
+    const rows = must(await sb.from('job_runs').select('started_at').eq('job', job).eq('status', 'ok').order('started_at', { ascending: false }).limit(1)) as { started_at: string }[]
     return rows[0]?.started_at ?? null
   },
   recordJob: async (job: string, status: string, ms: number, detail: string, error: string) =>
@@ -36,8 +39,8 @@ const store = {
 }
 
 // Sends to an already checked IP; TLS still verifies the certificate against the host name.
-const post = (url: string, init: any) =>
-  pinnedPost(url, init, { connect: (o: any) => Deno.connect(o), startTls: (c: any, o: any) => Deno.startTls(c, o) })
+const post = (url: string, init: Parameters<typeof pinnedPost>[1]) =>
+  pinnedPost(url, init, { connect: (o: Deno.ConnectOptions) => Deno.connect(o), startTls: (c: Deno.TcpConn, o: Deno.StartTlsOptions) => Deno.startTls(c, o) })
 
 // Resolves a host name to its addresses (A and AAAA), so every one can be checked before anything is sent.
 const resolve = async (host: string) => {

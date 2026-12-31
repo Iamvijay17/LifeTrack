@@ -43,6 +43,10 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).
 - TalkBack reads the rows under More by their name, without a pause for the picture in front.
 
+### Fixed (phone: Food & Nutrition without daily targets)
+- The bars for protein, carbs, fat and fibre stood empty at 0 %, whatever you had eaten. Now they show how much of the day's calories came from each, and fibre is measured
+  against a general guide of 30 g, as on the web.
+
 ### Changed (web and phone: one clock, one way to write amounts)
 - **Times look the same everywhere.** Half of LifeTrack wrote "7:00 PM" and the other half "19:00": some pages, the time pickers, the phone's home screen widget, bedtimes and
   notifications did not follow your setting. Now all of them do. It is 12-hour unless you choose the 24-hour clock, and the calendar's own setting is the same one.

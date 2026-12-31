@@ -30,7 +30,7 @@ const SERVER_ONLY = new Set([
   // 0041: which calendar alerts were already raised; only a trigger on notifications reads or writes it.
   'calendar_alert_claims',
 ])
-let cols: Record<string, { name: string; nullable: boolean; hasDefault: boolean }[]> = {}
+const cols: Record<string, { name: string; nullable: boolean; hasDefault: boolean }[]> = {}
 
 beforeAll(async () => {
   // Same Supabase stand-in as the SQL suites (auth.sessions, auth.jwt(), pgcrypto): the later migrations need them, and a

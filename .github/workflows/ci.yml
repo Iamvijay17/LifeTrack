@@ -28,7 +28,7 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - name: Lint (web, mobile) and formatting (web)
+      - name: Lint (shared code, server code, scripts, web, mobile) and formatting (web)
         run: |
           pnpm lint
           pnpm format:check
@@ -106,6 +106,35 @@ jobs:
       - name: Deno tests
         working-directory: supabase/functions/send-reminders
         run: deno test --config deno.json --allow-env --allow-net --allow-read index.test.ts
+      - name: Every function typechecks
+        if: ${{ !cancelled() }}
+        working-directory: supabase/functions
+        run: |
+          failed=
+          for f in */index.ts; do
+            echo "== ${f%/index.ts}"
+            (cd "${f%/index.ts}" && deno check --config deno.json index.ts) || failed="$failed ${f%/index.ts}"
+          done
+          [ -z "$failed" ] || { echo "::error::deno check failed:$failed"; exit 1; }
+
+  # Render builds the MCP server from this Dockerfile once a change is on main, so a file that is missing in it would show only there.
+  server-image:
+    name: MCP server image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f apps/mcp-server/Dockerfile -t lifetrack-mcp .
+      - name: It starts and answers (made-up settings, no database)
+        run: |
+          docker run --detach --name mcp --publish 127.0.0.1:8787:8787 \
+            --env SUPABASE_URL=https://made-up.invalid --env SUPABASE_ANON_KEY=made-up-key-for-this-check \
+            --env SUPABASE_JWT_SECRET=made-up-secret-for-this-check-only \
+            --env MCP_PUBLIC_URL=http://localhost:8787 --env APP_URL=http://localhost:5173 lifetrack-mcp
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-all-errors http://localhost:8787/health
+      - name: What the server wrote
+        if: failure()
+        run: docker logs mcp
 
   web:
     name: Web build and bundle checks
@@ -238,7 +267,7 @@ jobs:
   passed:
     name: All checks passed
     if: always()
-    needs: [static, unit-web, unit, database, edge-function, web, e2e, mobile-bundle, security]
+    needs: [static, unit-web, unit, database, edge-function, server-image, web, e2e, mobile-bundle, security]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

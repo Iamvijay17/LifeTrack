@@ -5,12 +5,14 @@ import { dashboardData } from '@lifetrack/core/dashboard'
 import { todayList } from '@lifetrack/core/agenda'
 import { buildInsightsReport, periodFor } from '@lifetrack/core/insights'
 import { healthLogsWithDrinks } from '@lifetrack/core/nutrition'
+import type { Row, TableName } from '@lifetrack/types'
+import type { AgendaItem, DashboardData, InsightsReport, TodayList } from '@lifetrack/types/core'
 import { addDays } from '@lifetrack/utils'
 import { day, month } from '../utils/validation'
 import { defineTool, money, round, sees, visible, type ToolContext } from './shared'
 
 /** Which module a line of the day's agenda belongs to. */
-const KIND_MODULE: Record<string, string> = {
+const KIND_MODULE: Record<AgendaItem['kind'], string> = {
   task: 'goals', habit: 'habits', workout: 'health', interview: 'career', revision: 'career', followup: 'career', bill: 'finance', reminder: 'dashboard', event: 'dashboard',
 }
 
@@ -26,7 +28,7 @@ export async function agendaData(ctx: ToolContext) {
   return { tasks, habits, habitLogs, workouts, routines, interviews, applications, reminders, topics, recurringRules, events, exceptions }
 }
 
-export const agendaItem = (i: Record<string, any>) => ({
+export const agendaItem = (i: AgendaItem) => ({
   type: i.kind,
   title: i.title,
   time: i.time ?? null,
@@ -38,8 +40,8 @@ export const agendaItem = (i: Record<string, any>) => ({
 })
 
 export async function todayOverview(ctx: ToolContext) {
-  const list: any = todayList(await agendaData(ctx), { today: ctx.today, tz: ctx.tz, weekStartsOn: ctx.weekStartsOn, workoutPlan: ctx.settings.workout_plan })
-  const items = (xs: any[]) => xs.filter((i) => sees(ctx, KIND_MODULE[i.kind] ?? 'dashboard')).map(agendaItem)
+  const list: TodayList = todayList(await agendaData(ctx), { today: ctx.today, tz: ctx.tz, weekStartsOn: ctx.weekStartsOn, workoutPlan: ctx.settings.workout_plan })
+  const items = (xs: AgendaItem[]) => xs.filter((i) => sees(ctx, KIND_MODULE[i.kind])).map(agendaItem)
   return {
     date: ctx.today,
     timezone: ctx.tz,
@@ -52,7 +54,7 @@ export async function todayOverview(ctx: ToolContext) {
 }
 
 export async function dashboardSummary(ctx: ToolContext) {
-  const v = (module: string, table: string) => visible(ctx, module, table)
+  const v = <T extends TableName>(module: string, table: T) => visible(ctx, module, table)
   // A goal measured by study time needs the sessions to show its percentage, even when study figures themselves are not shared.
   const sessionsFor = sees(ctx, 'goals') ? 'goals' : 'career'
   const [
@@ -68,7 +70,7 @@ export async function dashboardSummary(ctx: ToolContext) {
   const d = dashboardData(
     { tasks, studySessions, workouts, healthLogs, transactions, budgets, applications, history, interviews, goals, milestones, habits, habitLogs, routines, reminders, topics, recurringRules },
     { settings: ctx.settings, today: ctx.today, tz: ctx.tz, nowMs: ctx.now },
-  )
+  ) as DashboardData
   const out: Record<string, unknown> = {
     date: ctx.today,
     timezone: ctx.tz,
@@ -76,12 +78,12 @@ export async function dashboardSummary(ctx: ToolContext) {
     // The score blends several modules: it is only meaningful when all of them can be read.
     daily_score: ['goals', 'habits', 'career', 'health'].every((m) => sees(ctx, m)) ? { today: d.score.score, week_average: d.weekAvg } : null,
     active_day_streak: d.streak,
-    upcoming: d.upcoming.items.map((u: any) => ({ title: u.title, date: u.date ?? null, type: u.kind })),
+    upcoming: d.upcoming.items.map((u) => ({ title: u.title, date: u.date ?? null, type: u.kind })),
     not_included: notIncluded(ctx, ['goals', 'habits', 'career', 'health', 'finance']),
   }
   if (sees(ctx, 'goals')) {
-    out.tasks_today = { open: d.openToday, done: d.doneTodayTasks, top: d.topTasks.map((t: any) => ({ task_id: t.id, title: t.title, priority: t.priority })) }
-    out.goals = d.activeGoals.map((x: any) => ({ goal_id: x.g.id, title: x.g.title, percent: x.p.percent, due_date: x.g.due_date ?? null }))
+    out.tasks_today = { open: d.openToday, done: d.doneTodayTasks, top: d.topTasks.map((t) => ({ task_id: t.id, title: t.title, priority: t.priority })) }
+    out.goals = d.activeGoals.map((x) => ({ goal_id: x.g.id, title: x.g.title, percent: x.p.percent, due_date: x.g.due_date ?? null }))
   }
   if (sees(ctx, 'habits')) out.habits_today = { due: d.habitsDue, done: d.habitsDone }
   if (sees(ctx, 'career')) out.study = { minutes_today: round(d.studyMin, 0), daily_target_minutes: ctx.settings.daily_study_target_minutes, applications_this_week: d.weekApps }
@@ -100,28 +102,31 @@ export async function dashboardSummary(ctx: ToolContext) {
   return out
 }
 
-const INSIGHT_TABLES: [string, string][] = [
-  ['habits', 'habits'], ['habits', 'habit_logs'], ['habits', 'habit_pauses'], ['career', 'study_sessions'], ['career', 'focus_sessions'],
-  ['career', 'learning_topics'], ['goals', 'goals'], ['goals', 'milestones'], ['career', 'job_applications'], ['career', 'application_history'],
-  ['career', 'interview_events'], ['health', 'workouts'], ['health', 'exercise_logs'], ['health', 'health_logs'], ['finance', 'transactions'], ['goals', 'tasks'],
-]
+/** The report's tables and the module each belongs to. */
+const INSIGHT_TABLES = {
+  habits: 'habits', habit_logs: 'habits', habit_pauses: 'habits', study_sessions: 'career', focus_sessions: 'career', learning_topics: 'career', goals: 'goals',
+  milestones: 'goals', job_applications: 'career', application_history: 'career', interview_events: 'career', workouts: 'health', exercise_logs: 'health',
+  health_logs: 'health', transactions: 'finance', tasks: 'goals',
+} satisfies { [T in TableName]?: string }
+type InsightTables = { [T in keyof typeof INSIGHT_TABLES]?: Row<T>[] }
 
 /** The web app's Insights report for a period, over only the modules this connection may read. */
 export async function insightsReport(ctx: ToolContext, kind: 'week' | 'month', anchor: string) {
-  const raw: Record<string, any[]> = {}
-  await Promise.all(INSIGHT_TABLES.map(async ([module, table]) => (raw[table] = await visible(ctx, module, table))))
+  const raw: InsightTables = {}
+  const load = async (table: keyof InsightTables) => void Object.assign(raw, { [table]: await visible(ctx, INSIGHT_TABLES[table], table) })
+  await Promise.all((Object.keys(INSIGHT_TABLES) as (keyof InsightTables)[]).map(load))
   // As in the dashboard: goal progress needs study time even when study figures are not shared (the callers leave those figures out).
   if (sees(ctx, 'goals') && !sees(ctx, 'career')) raw.study_sessions = await ctx.data.rows('study_sessions')
-  if (sees(ctx, 'health')) raw.health_logs = healthLogsWithDrinks(raw.health_logs, await ctx.data.rows('water_logs'))
+  if (sees(ctx, 'health')) raw.health_logs = healthLogsWithDrinks(raw.health_logs ?? [], await ctx.data.rows('water_logs'))
   return buildInsightsReport(raw, {
     kind, range: periodFor(kind, anchor, ctx.weekStartsOn), today: ctx.today, weekStartsOn: ctx.weekStartsOn, plan: ctx.settings.workout_plan, tz: ctx.tz,
     historyMonths: 1,
-  })
+  }) as InsightsReport
 }
 
 async function periodOverview(ctx: ToolContext, kind: 'week' | 'month', anchor: string) {
   const report = await insightsReport(ctx, kind, anchor)
-  const c: any = report.current
+  const c = report.current
   const out: Record<string, unknown> = {
     period: { ...report.ranges.current, partial: report.ranges.partial },
     currency: ctx.settings.currency,
@@ -137,7 +142,7 @@ async function periodOverview(ctx: ToolContext, kind: 'week' | 'month', anchor: 
   if (c.finance) {
     out.finance = {
       income: money(c.finance.income), expense: money(c.finance.expense), savings: money(c.finance.savings), net: money(c.finance.net),
-      top_categories: c.finance.categories.slice(0, 5).map((x: any) => ({ category: x.category, amount: money(x.paise) })),
+      top_categories: c.finance.categories.slice(0, 5).map((x) => ({ category: x.category, amount: money(x.paise) })),
     }
   }
   return out

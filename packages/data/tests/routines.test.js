@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { zonedToMs } from '@lifetrack/utils'
-import { chain, validateWorkflow } from '@lifetrack/core/automation'
+import { chain } from '@lifetrack/core/automation'
 import { AppError } from '../src/errors'
 import { createApi } from '../src/api'
-import { HANDOVER_MS, backoffMs, createAutomationApi, isTemporary } from '../src/automation'
+import { HANDOVER_MS, createAutomationApi } from '../src/automation'
 import { createMemorySupabase } from '../src/testing/memorySupabase'
 import { createSupabaseAdapter } from '../src/supabaseAdapter'
 import { withSchemaValidation } from '../src/validatingAdapter'
@@ -12,7 +12,6 @@ import { insertSchemas, updateSchemas } from '@lifetrack/schemas'
 
 // Routine automation against the in-memory database: weekly goals, month-end reports, archiving, notification preferences, time zones and the server stamp.
 const A = '11111111-1111-4111-8111-111111111111'
-const B = '22222222-2222-4222-8222-222222222222'
 const TZ = 'Asia/Kolkata'
 const TODAY = '2026-12-14' // a Monday
 const NOW = zonedToMs(TODAY, '08:01', TZ)
