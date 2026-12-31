@@ -7,6 +7,11 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Faster (phone)
+- **The app opens faster.** From the tap on the icon until Home shows your rows it took about 3.1 seconds on the test phones (emulators with Android 11 and 14), now 2.2. The first picture comes after
+  1.9 seconds instead of 2.5, and Home is up to date and quiet after 3.2 instead of 4.5. The app lock is as strict as before. Not measured on a real phone; how and what:
+  `docs/NATIVE.md`, "How fast the app opens".
+
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.

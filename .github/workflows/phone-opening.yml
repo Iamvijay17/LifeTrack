@@ -11,8 +11,6 @@ on:
   pull_request:
     paths:
       - '.github/workflows/phone-opening.yml'
-  push:
-    branches: ['vijay/phone-start-*'] # TEMPORARY
 
 concurrency:
   group: phone-opening-${{ github.ref }}
@@ -36,8 +34,7 @@ jobs:
       ANDROID_API: ${{ matrix.api }}
       SCREEN: ${{ matrix.screen }}
       DENSITY: ${{ matrix.density }}
-      COMPARE: ${{ inputs.versions || 'here=HEAD' }}
-      ROUNDS: 1 # TEMPORARY, like the five versions above
+      COMPARE: ${{ inputs.versions || 'main=origin/main here=HEAD' }}
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
@@ -120,9 +117,6 @@ jobs:
 
       - name: Open them in turns
         run: node apps/mobile/e2e/opening.mjs
-
-      - name: What the threads do (TEMPORARY)
-        run: node apps/mobile/e2e/opening-threads.mjs
 
       - name: What Android wrote, on failure
         if: failure()
