@@ -110,7 +110,7 @@ export default function HealthPage() {
         }
       />
       <DataGate loading={loading} error={error} onRetry={refetch}>
-        <div className="space-y-5">
+        <div className="space-y-[21px]">
           <Segmented aria-label="Health sections" value={tab} onChange={setTab} options={TABS} />
           {tab === 'sleep' && <SleepTab logs={logs} today={today} goalMinutes={sleepGoal} />}
           {tab === 'water' && <WaterTab logs={logs} today={today} goalMl={settings.water_goal_ml} />}
