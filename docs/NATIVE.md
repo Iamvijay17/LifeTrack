@@ -136,18 +136,19 @@ speed, and the signed release build. Nothing has been run on an iPhone.
 Measured on 31 December 2026 on GitHub's Android emulators, from the tap on the icon, with the app's process ended before each opening. **An emulator is not a phone**: these times say which version is
 faster, not how long your phone takes. It was not measured on a real phone. How it is measured: [`apps/mobile/e2e`](../apps/mobile/e2e/README.md#how-fast-the-app-opens).
 
-The middle one of 12 openings with the server beside the app, and of 6 with a slow network (300 ms there and back), in milliseconds:
+`main` against the finished change: the middle one of 16 openings with the server beside the app, and of 8 with a slow network (300 ms there and back), in milliseconds:
 
 | | Android 11 before | after | Android 14 before | after |
 |---|---|---|---|---|
-| First frame | 2491 | 1948 | 2479 | 1846 |
-| Home shows its rows (the saved copy) | 3184 | 2267 | 2973 | 2174 |
-| The server's rows are there, and the app is at rest | 4456 | 3184 | 4580 | 3180 |
-| First frame, slow network | 2846 | 2303 | 2769 | 2225 |
-| Home shows its rows, slow network | 3286 | 2620 | 3066 | 2559 |
-| The server's rows are there, slow network | 5445 | 5361 (no clear gain) | 6134 | 5175 |
+| First frame | 1882 | 1531 | 1832 | 1482 |
+| Home shows its rows (the saved copy) | 2326 | 1732 | 2018 | 1674 |
+| The server's rows are there, and the app is at rest | 3246 | 2359 | 3410 | 2331 |
+| First frame, slow network | 2303 | 1959 | 2134 | 1868 |
+| Home shows its rows, slow network | 2630 | 2206 | 2263 | 2024 |
+| The server's rows are there, slow network | 4794 | 4826 (no gain) | 4622 | 4553 (no clear gain) |
 
-What made the difference, each measured on top of the one before:
+What made the difference, each measured on top of the one before. These come from an earlier run on slower machines (12 openings each; Home's rows after 3184 / 2973 ms before and 2267 / 2174
+after), so they add up to more than the table above:
 
 | Change | Gain with the server beside it (Android 11 / 14) |
 |---|---|
@@ -159,7 +160,7 @@ What made the difference, each measured on top of the one before:
 The app lock is as strict as before: nothing is mounted, read or decrypted before it has been answered. While the app runs, the sign-in now stays in its memory between
 two requests; signing out removes it there and in the key store.
 
-**What is left:** about a second passes before the app's own code begins (Android starting the process and React Native), and most of the rest is the question to the server whether a lock is on, which must
+**What is left:** 0.7 to 1 second passes before the app's own code begins (Android starting the process and React Native), and most of the rest is the question to the server whether a lock is on, which must
 come first. The release build already shrinks its native code (R8), so there is nothing to gain there.
 
 ## Device test checklist (for a real phone)

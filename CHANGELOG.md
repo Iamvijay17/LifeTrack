@@ -37,6 +37,11 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
 - For whoever builds LifeTrack: no build of the phone app accepts a secret key any more in place of the public one, and the GitHub workflows run only actions
   pinned to an exact version.
 
+### Faster (phone)
+- **The app opens faster.** From the tap on the icon until Home shows your rows it took 2.0 to 2.3 seconds on the test phones (emulators with Android 14 and 11), now 1.7. The first
+  picture comes after 1.5 seconds instead of 1.9, and Home is up to date and quiet after 2.3 to 2.4 instead of 3.2 to 3.4. With a slow network your rows come 0.2 to 0.4 seconds
+  earlier. The app lock is as strict as before. Not measured on a real phone; how and what: `docs/NATIVE.md`, "How fast the app opens".
+
 ### Fixed (web: every page looked at again, on a phone, a tablet and a laptop, light and dark)
 - **No page is wider than the phone** (Automation, two tabs of Challenges), the workflow's name and the exercise names in a routine have a line of their own there, and
   the widget list fits.
@@ -48,11 +53,6 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   History and System Health are visible in the dark theme.
 - **A note's preview keeps its hyphens** ("data-intensive" was shown as "dataintensive").
 - **Colours that did not exist**: a few names of colours and rings were unknown to the theme, so nothing was drawn. A test now finds such a name.
-
-### Faster (phone)
-- **The app opens faster.** From the tap on the icon until Home shows your rows it took about 3.1 seconds on the test phones (emulators with Android 11 and 14), now 2.2. The first picture comes after
-  1.9 seconds instead of 2.5, and Home is up to date and quiet after 3.2 instead of 4.5. The app lock is as strict as before. Not measured on a real phone; how and what:
-  `docs/NATIVE.md`, "How fast the app opens".
 
 ### Fixed (phone: found by using the app on a real Android system)
 - **Reminders come at their minute.** From Android 12 on, the system could give any reminder late, by up to three quarters of its waiting time: one planned three minutes ahead
