@@ -19,6 +19,8 @@ export interface QuickLogDeps {
   /** Schedule one reminder for a moment in time, under the given id (the same id again replaces it). */
   schedule: (content: QuickContent, atMs: number, id: string) => Promise<void>
   cancel: (ids: string[]) => Promise<void>
+  /** The ids of everything this app has scheduled, of any feature, and that has not been shown yet. */
+  scheduled: () => Promise<string[]>
   /** Show a notification now. The same id as an earlier one replaces it (that is how "Logged 250 ml" takes the reminder's place). */
   present: (content: QuickContent, id: string) => Promise<void>
   dismiss: (id: string) => Promise<void>
@@ -64,6 +66,7 @@ const DUE_MS = 5_000 // planAll leaves out what comes this soon
 const AT_ONCE = 30
 const FEW = 10
 const PAUSE_MS = 3_000
+const LATE_MS = 15 * 60_000 // a phone that saves battery may give a reminder some minutes late
 export const slotId = (itemId: string, atMs: number) => `ql-${itemId}-${atMs}`
 const slotOf = (p: Planned): Slot => ({ id: slotId(p.itemId, p.atMs), atMs: p.atMs, type: p.type })
 const SLOT_ID = /^ql-([a-z0-9]+)-(\d{10,})$/
@@ -154,7 +157,7 @@ export function createQuickLogs(d: QuickLogDeps) {
     const old = await read<State | null>(STATE_KEY, null)
     const slots = plan.map(slotOf)
     const wanted = new Set(slots.map((x) => x.id))
-    // One that is due this very moment is not in the plan any more, but it is wanted.
+    // One that is due this very moment is not in the plan any more, but it is wanted. What is long past is for takeMissed().
     const stale = (old?.slots ?? []).filter((x) => !wanted.has(x.id) && x.atMs > nowMs + DUE_MS).map((x) => x.id)
     if (stale.length) await d.cancel(stale).catch(() => {})
     const before = new Map((old?.slots ?? []).map((x) => [x.id, JSON.stringify(says(old?.from, x))]))
@@ -186,6 +189,16 @@ export function createQuickLogs(d: QuickLogDeps) {
     await schedule(from, fresh)
     await write(STATE_KEY, { ...state, slots: [...state.slots.filter((x) => x.atMs > nowMs), ...fresh] } satisfies State)
     return fresh.length
+  })
+
+  /**
+   * How many reminders never came; each is counted once. Android takes a reminder off its list when it shows it, so one that is long due and still there had no
+   * alarm any more: the phone had stopped LifeTrack, or was switched off.
+   */
+  const takeMissed = () => serial(async () => {
+    const missed = (await d.scheduled()).filter((id) => now() - Number(SLOT_ID.exec(id)?.[2]) > LATE_MS)
+    if (missed.length) await d.cancel(missed)
+    return missed.length
   })
 
   /** Writes one answer. Water goes through `log_water` (falling back to the day's total on a database without it); the rest set a column of the day's health log. */
@@ -310,6 +323,7 @@ export function createQuickLogs(d: QuickLogDeps) {
   return {
     sync,
     planAhead,
+    takeMissed,
     handleResponse,
     flushPending,
     /** Remove every scheduled reminder (sign-out, or everything was switched off). */

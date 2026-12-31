@@ -27,6 +27,7 @@ function make(opts: { rpc?: QuickLogDeps['rpc']; upsert?: (t: string, r: any, c:
   const deps: QuickLogDeps = {
     schedule: async (content, atMs, id) => { scheduled.set(id, { atMs, content }) },
     cancel: async (ids) => { for (const id of ids) { cancelled.push(id); scheduled.delete(id) } },
+    scheduled: async () => [`snooze-a-${NOW - 86_400_000}`, 'rest-timer', ...scheduled.keys()], // of other features too
     present: async (c, id) => { presented.push({ id, title: c.title, body: c.body }) },
     dismiss: async (id) => { dismissed.push(id) },
     defineCategory: async (id, actions) => { categories.set(id, actions) },
@@ -396,6 +397,31 @@ describe('with the app closed for days', () => {
     await svc.signOut()
     expect(await svc.planAhead()).toBe(0)
     expect([...scheduled.values()].filter((s) => s.atMs > now)).toEqual([])
+  })
+})
+
+describe('reminders that never came', () => {
+  it('are those long due that the phone still has on its list; each is counted once, and taken off', async () => {
+    let now = NOW
+    const { svc, deps, scheduled, cancelled } = make({ now: () => now })
+    await svc.sync(input([water()]))
+    // 11:00 came: Android showed it and took it off its list. Then the phone stopped LifeTrack until 14:10.
+    scheduled.delete(slotId('wtr001', zonedToMs('2026-12-10', '11:00', tz)))
+    now = zonedToMs('2026-12-10', '14:10', tz)
+    const next = createQuickLogs(deps)
+    expect(await next.takeMissed()).toBe(2) // 12:00 and 13:00; the one of 14:00 may only be late
+    expect(cancelled).toEqual(['12:00', '13:00'].map((t) => slotId('wtr001', zonedToMs('2026-12-10', t, tz))))
+    expect(await next.takeMissed()).toBe(0)
+    await next.sync(input([water()]))
+    expect(scheduled.has(slotId('wtr001', zonedToMs('2026-12-10', '15:00', tz)))).toBe(true)
+  })
+  it('none, when every one of them came', async () => {
+    let now = NOW
+    const { svc, deps, scheduled } = make({ now: () => now })
+    await svc.sync(input([mood()]))
+    scheduled.delete(slotId('mood01', zonedToMs('2026-12-10', '20:00', tz)))
+    now = zonedToMs('2026-12-11', '08:00', tz)
+    expect(await createQuickLogs(deps).takeMissed()).toBe(0)
   })
 })
 

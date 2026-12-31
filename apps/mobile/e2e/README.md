@@ -14,6 +14,7 @@ The unit and component tests have no Android underneath: no layout, no alarms, n
 | A habit is made, ticked, and the tick taken back; a task is added and done | the daily things |
 | **A reminder is answered with the app closed**: it comes within half a minute, the drink is saved, once | it was broken until 2.9.62: the button of a reminder saved nothing. And from Android 12 on reminders came minutes late |
 | After "Force stop" the next reminder comes once the app was open again | Android forgets every alarm of an app that was stopped |
+| A reminder that did not come is told, with the way to the phone's settings | phones that stop apps to save battery (OPPO and others): nothing else says so |
 | Without a connection a tick is kept, also over the end of the app, and saved once later | the offline queue |
 | Every page once more with Android's largest text size | rows that are too narrow for it |
 

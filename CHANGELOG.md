@@ -12,7 +12,9 @@ See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN
   came two and a half minutes late. LifeTrack now asks Android for exact times, for reminders, snoozes and the ends of timers. Android does not ask you anything for it.
 - **Quick-log reminders go on when you do not open LifeTrack.** They were planned for today and tomorrow only: whoever just answered the notifications got no more after two
   days, and one for Sundays came only if the app had been open on Saturday or Sunday. Now a week is planned, and each answer plans on from there. With "usual amounts", the
-  buttons of tomorrow no longer leave out what was too much for the rest of today. Once a reminder is on, a button leads to the phone's own settings for LifeTrack.
+  buttons of tomorrow no longer leave out what was too much for the rest of today.
+- **LifeTrack tells you when reminders did not come.** Some phones (OPPO, Xiaomi, Vivo, OnePlus) stop apps to save battery, and the reminders with them, without a word. The next
+  time you open LifeTrack it says how many did not come, and a button leads to the phone's own settings for it.
 - The middle of the Finance chart says "₹17.6K" as on the web, no longer "₹17,600.8".
 - **A tap on the tab that is open brings the page back to the top.**
 - The Time Audit bar and the time zone in Settings follow your clock and your way of writing dates. A goal without milestones no longer says "0/0" (also on the web).

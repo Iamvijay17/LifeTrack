@@ -126,6 +126,12 @@ export async function close() {
 }
 /** Ends it like "Force stop" in Android's settings: its alarms are gone. */
 export const forceStop = () => shell(`am force-stop ${APP}`)
+/** Puts the phone's clock so many minutes ahead; 0 puts it right again. Needs `adb root`. */
+export const clockAhead = (minutes) => {
+  shell(`settings put global auto_time ${minutes ? 0 : 1}`)
+  const [year, month, day, hour, minute, second] = new Date(Date.now() + minutes * 60_000).toISOString().match(/\d+/g)
+  shell(`date -u ${month}${day}${hour}${minute}${year}.${second}`)
+}
 export const online = (on) => shell(`cmd connectivity airplane-mode ${on ? 'disable' : 'enable'}`)
 
 // ---- notifications

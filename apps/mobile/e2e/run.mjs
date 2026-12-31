@@ -3,7 +3,7 @@
 import { appendFileSync } from 'node:fs'
 import { newAccount } from './backend.mjs'
 import { addSample } from './sample.mjs'
-import { APP, ask, clear, clearLog, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
+import { APP, ask, clear, clearLog, clockAhead, close, crashes, forceStop, gone, home, nameless, notified, online, open, overlaps, picture, screen, scrollTo, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -204,6 +204,27 @@ await check('Without a connection a tick is kept, also when the app is closed, a
   await gone(/waiting to be saved|Saving 1 change/, { within: 60_000 })
   expect('Ticks in the database', (await ticks()).length, 1)
 }).finally(() => online(true))
+
+await check('A reminder that did not come, because the phone had stopped the app, is told, with the way to the phone\'s settings', async () => {
+  await remindIn(5)
+  forceStop()
+  open()
+  await see('Dashboard', { within: 60_000 })
+  await until('the reminders of a week are planned', () => alarms() >= 7, { within: 60_000 })
+  forceStop()
+  clockAhead(30)
+  open()
+  await see('Dashboard', { within: 60_000 })
+  await sleep(8000)
+  open('habits') // the message waits for the next page: it does not push down the one in use
+  await see('1 reminder did not come', { within: 60_000 })
+  picture('reminder-did-not-come')
+  await tap('What to do')
+  await scrollTo('Open phone settings')
+  await tap('Open phone settings')
+  await see(/^force stop$/i) // Android's page about the app
+  await home()
+}).finally(() => clockAhead(0))
 
 await check('With the largest text nothing lies on something else', async () => {
   shell('settings put system font_scale 1.3')

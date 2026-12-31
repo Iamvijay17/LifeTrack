@@ -68,7 +68,7 @@ export function QuickLogCard() {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         {QUICK_TYPES.map((t) => <Button key={t.value} title={`＋ ${t.label}`} variant="ghost" disabled={items.length >= 8} onPress={() => add(t.value)} />)}
       </View>
-      {android ? <Txt variant="small" muted>If reminders come late or not at all, your phone may be stopping LifeTrack in the background (OPPO, Xiaomi, Vivo and OnePlus do this). In the phone settings, allow LifeTrack to run in the background and to auto-start.</Txt> : null}
+      {android ? <Txt variant="small" muted>If reminders come late or not at all, your phone may be stopping LifeTrack in the background (OPPO, Xiaomi, Vivo and OnePlus do this). In the phone settings, allow LifeTrack to run in the background and to auto-start. Also lock it in the list of recent apps, so that clearing the list does not stop it.</Txt> : null}
       {message ? <Txt variant="small">{message}</Txt> : null}
       {blocked || (android && items.some((i) => i.on)) ? <Button title="Open phone settings" variant={blocked ? 'primary' : 'ghost'} onPress={() => Linking.openSettings().catch(() => {})} /> : null}
       {editing ? (
