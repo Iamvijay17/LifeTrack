@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Clock, History, Lock, Search, SearchX, SlidersHorizontal, X } from 'lucide-react'
-import { PAGE_SIZE, SEARCH_MODULES, SOURCE_BY_KIND, hasCriteria, parseQuery } from '@lifetrack/core/globalSearch'
+import { PAGE_SIZE, SEARCH_MODULES, SOURCE_BY_KIND, hasCriteria, parseQuery, shownTitle } from '@lifetrack/core/globalSearch'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { FirstUseHint } from '@/components/shared/FirstUseHint'
 import { EmptyState, ErrorState } from '@/components/shared/states'
@@ -189,7 +189,7 @@ export default function SearchPage() {
     top.current?.scrollIntoView?.({ block: 'start' })
   }
   const open = (r) => {
-    rememberViewed({ id: String(r.id), kind: r.kind, label: r.title, sub: SOURCE_BY_KIND[r.kind]?.label, to: r.to, module: r.module })
+    rememberViewed({ id: String(r.id), kind: r.kind, label: shownTitle(r), sub: SOURCE_BY_KIND[r.kind]?.label, to: r.to, module: r.module })
     if (p.q.trim()) rememberQuery(p.q)
   }
   const clearFilters = () => update({ modules: [], status: [], category: [], priority: [], from: '', to: '' })
@@ -287,7 +287,7 @@ export default function SearchPage() {
               className={cn(
                 'lt-press inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors md:h-8',
                 on
-                  ? 'border-mod/60 bg-mod/15 text-mod-text'
+                  ? 'border-mod/60 bg-mod/10 text-mod-text dark:bg-mod/15'
                   : 'border-border bg-card/50 text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground',
               )}
             >

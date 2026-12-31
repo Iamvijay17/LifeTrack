@@ -2,6 +2,8 @@
 // context-aware actions. Nothing here reads or writes data; the palette hands it rows and acts on the result.
 import { addDays, format, parseISO } from 'date-fns'
 import { tableClosed } from '@lifetrack/core/moduleLocks'
+import { STATUS_LABEL } from '@lifetrack/core/jobs'
+import { asLabel, fmtDay } from '@lifetrack/utils'
 import { NAV } from '@/lib/nav'
 
 const norm = (s) =>
@@ -59,6 +61,7 @@ export function highlightParts(text, query) {
 // ------------------------------------------------------------------------------------------------------------------ data search
 
 const ymd = (iso) => String(iso ?? '').slice(0, 10)
+const day = (d) => (d ? fmtDay(d, 'd MMM yyyy') : '')
 
 /** Each source: which fields to match, and how to show and open a row. `kind` names the group and keys the recents. */
 const SOURCES = [
@@ -70,7 +73,7 @@ const SOURCES = [
     text: (t) => [t.title, t.notes, t.category],
     item: (t) => ({
       label: t.title,
-      sub: t.status === 'done' ? 'Done' : (t.due_date ?? 'No date'),
+      sub: t.status === 'done' ? 'Done' : (day(t.due_date) || 'No date'),
       to: t.due_date ? `/planner?date=${t.due_date}` : '/planner',
     }),
   },
@@ -88,7 +91,7 @@ const SOURCES = [
     title: 'Goals',
     module: 'goals',
     text: (g) => [g.title, g.notes],
-    item: (g) => ({ label: g.title, sub: g.status, to: '/goals' }),
+    item: (g) => ({ label: g.title, sub: asLabel(g.status), to: '/goals' }),
   },
   {
     table: 'job_applications',
@@ -96,7 +99,7 @@ const SOURCES = [
     title: 'Job applications',
     module: 'jobs',
     text: (a) => [`${a.company} ${a.job_title}`, a.location],
-    item: (a) => ({ label: `${a.company} — ${a.job_title}`, sub: a.status, to: `/jobs?app=${a.id}` }),
+    item: (a) => ({ label: `${a.company} — ${a.job_title}`, sub: STATUS_LABEL[a.status] ?? a.status, to: `/jobs?app=${a.id}` }),
   },
   {
     table: 'habits',
@@ -112,7 +115,7 @@ const SOURCES = [
     title: 'Transactions',
     module: 'finance',
     text: (t) => [t.note, t.category],
-    item: (t) => ({ label: t.note || t.category, sub: t.txn_date, to: `/finance?month=${String(t.txn_date).slice(0, 7)}-01` }),
+    item: (t) => ({ label: t.note || t.category, sub: day(t.txn_date), to: `/finance?month=${String(t.txn_date).slice(0, 7)}-01` }),
   },
   {
     table: 'reminders',
@@ -120,7 +123,7 @@ const SOURCES = [
     title: 'Reminders',
     module: 'notifications',
     text: (r) => [r.title, r.body],
-    item: (r) => ({ label: r.title, sub: r.remind_date, to: '/notifications?tab=reminders' }),
+    item: (r) => ({ label: r.title, sub: day(r.remind_date), to: '/notifications?tab=reminders' }),
   },
   {
     table: 'calendar_events',
@@ -128,7 +131,7 @@ const SOURCES = [
     title: 'Events',
     module: 'calendar',
     text: (e) => [e.title, e.description, e.location],
-    item: (e) => ({ label: e.title, sub: ymd(e.starts_at), to: `/calendar?date=${ymd(e.starts_at)}` }),
+    item: (e) => ({ label: e.title, sub: day(ymd(e.starts_at)), to: `/calendar?date=${ymd(e.starts_at)}` }),
   },
   {
     table: 'food_logs',
@@ -136,7 +139,7 @@ const SOURCES = [
     title: 'Food log',
     module: 'nutrition',
     text: (f) => [f.name, f.meal_type],
-    item: (f) => ({ label: f.name, sub: f.log_date, to: '/nutrition' }),
+    item: (f) => ({ label: f.name, sub: day(f.log_date), to: '/nutrition' }),
   },
   {
     table: 'workouts',
@@ -144,7 +147,7 @@ const SOURCES = [
     title: 'Workouts',
     module: 'fitness',
     text: (w) => [w.name, w.notes],
-    item: (w) => ({ label: w.name, sub: w.workout_date, to: '/fitness' }),
+    item: (w) => ({ label: w.name, sub: day(w.workout_date), to: '/fitness' }),
   },
   {
     table: 'learning_topics',

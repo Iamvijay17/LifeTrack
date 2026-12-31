@@ -49,7 +49,7 @@ export function SpendingCard({ sum, money, recent = [], className }) {
           <Fact label="Expenses" value={money(sum.expense)} />
           <Fact
             label={sum.remaining == null ? 'Left to spend' : sum.remaining >= 0 ? 'Budget left' : 'Over budget'}
-            value={sum.remaining == null ? null : money(Math.abs(sum.remaining))}
+            value={sum.remaining == null ? '—' : money(Math.abs(sum.remaining))}
             tone={sum.remaining != null && sum.remaining < 0 ? 'danger' : undefined}
             sub={sum.remaining == null ? 'no budget set' : undefined}
           />

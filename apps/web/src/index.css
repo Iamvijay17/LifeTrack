@@ -389,6 +389,18 @@ html[data-motion='reduced'] .lt-ambient {
 .dark [data-module='integrations'] {
   --mod-text: 165 180 252;
 }
+.dark[data-module='developers'],
+.dark [data-module='developers'] {
+  --mod-text: 196 181 253;
+}
+.dark[data-module='audit'],
+.dark [data-module='audit'] {
+  --mod-text: 165 180 252;
+}
+.dark[data-module='system'],
+.dark [data-module='system'] {
+  --mod-text: 110 231 183;
+}
 
 /* Motion and breakpoint tokens for plain CSS. They mirror components/motion/tokens.js (durations, easing) and Tailwind's screens (sm 640 · md 768 · lg 1024 · xl 1280). */
 :root {

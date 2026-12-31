@@ -20,7 +20,7 @@ function Weekdays({ value = [], onChange, label }) {
           onClick={() => onChange(on.has(i) ? value.filter((x) => x !== i) : [...value, i].sort())}
           className={cn(
             'h-9 min-w-10 rounded-lg border px-2 text-xs font-medium transition-colors',
-            on.has(i) ? 'border-mod bg-mod/15 text-mod-text' : 'border-border text-muted-foreground hover:bg-muted',
+            on.has(i) ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border text-muted-foreground hover:bg-muted',
           )}
         >
           {d}

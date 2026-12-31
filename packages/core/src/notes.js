@@ -80,7 +80,8 @@ export function filterNotes(notes, { q = '', category = '', tag = '' } = {}) {
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || compareText(b.updated_at, a.updated_at))
 }
 /** Plain-text preview of a Markdown body for list cards. */
-export const notePreview = (body) => body.replace(/[#*`>\-\[\]]/g, '').trim()
+/** The note without its Markdown signs. A dash goes only where it starts a list item: "data-intensive" keeps its own. */
+export const notePreview = (body) => body.replace(/^\s*-\s+/gm, '').replace(/^\s*-{3,}\s*$/gm, '').replace(/[#*`>\[\]]/g, '').trim()
 
 // ---- journal
 export const journalDraft = (entry) => ({ mood: entry?.mood ?? null, content: entry?.content ?? '', wins: entry?.wins ?? '' })

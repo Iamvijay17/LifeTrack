@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/misc'
 import { fmtGrams, macroSplit, percentOfGoal, remainingOf, round } from '@/domain/nutrition'
+import { formatNumber } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 
 const MACROS = [
@@ -60,7 +61,7 @@ export function CalorieHero({ totals, goals, isToday, onEditGoals }) {
           value={percent == null ? null : Math.min(100, percent)}
           size={160}
           stroke={13}
-          label={goal ? `${Math.round(totals.kcal)} of ${goal} calories` : `${Math.round(totals.kcal)} calories`}
+          label={goal ? `${formatNumber(Math.round(totals.kcal))} of ${formatNumber(goal)} calories` : `${formatNumber(Math.round(totals.kcal))} calories`}
           className="mx-auto sm:mx-0"
           {...(over ? { from: '#F43F5E', to: '#FB923C' } : {})}
         >

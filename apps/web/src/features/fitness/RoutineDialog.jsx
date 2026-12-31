@@ -77,7 +77,15 @@ export function RoutineDialog({ open, onOpenChange, routine, library }) {
         <Input autoFocus placeholder="e.g. Push day, Full body A" {...register('name')} />
       </Field>
       <div ref={listRef} className="space-y-2">
-        <p className="text-[13px] font-medium">Exercises</p>
+        {/* The number fields are filled in, so their placeholders never show: these say what they are. */}
+        <div className="grid grid-cols-[1fr_3.5rem_3.5rem_4.5rem_2rem] items-end gap-1.5">
+          <p className="text-[13px] font-medium">Exercises</p>
+          {['Sets', 'Reps', 'kg'].map((h) => (
+            <span key={h} aria-hidden className="text-center text-xs text-muted-foreground">
+              {h}
+            </span>
+          ))}
+        </div>
         <SupersetBlocks exercises={fields} onSplit={split}>
           {(f, i, superset) => {
             const rowError = firstRowError(errors.exercises?.[i])

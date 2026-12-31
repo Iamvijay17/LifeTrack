@@ -4,6 +4,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/form'
 import { Badge, Segmented } from '@/components/ui/misc'
+import { ShowMore } from '@/components/shared/ShowMore'
 import { EmptyState } from '@/components/shared/states'
 import { useConfirm } from '@/components/shared/Confirm'
 import { useAction } from '@/hooks/useAction'
@@ -23,6 +24,7 @@ import {
   servingUnit,
   supportsCustomWeight,
 } from '@/domain/nutrition'
+import { formatNumber } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { logEntries, logEntry } from './logEntry'
 
@@ -39,7 +41,7 @@ function Chip({ active, children, ...p }) {
       aria-pressed={active}
       className={cn(
         'lt-press shrink-0 rounded-full border px-3 py-2 text-[13px] font-medium transition-colors md:py-1',
-        active ? 'border-mod bg-mod/15 text-mod-text' : 'border-border bg-card/60 text-muted-foreground hover:text-foreground',
+        active ? 'border-mod bg-mod/10 text-mod-text dark:bg-mod/15' : 'border-border bg-card/60 text-muted-foreground hover:text-foreground',
       )}
       {...p}
     >
@@ -81,7 +83,7 @@ function Tray({ items, meal, onMeal, onQuantity, onRemove, onSave, pending }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{draft.name}</p>
               <p className="truncate text-[11px] tabular-nums text-muted-foreground">
-                {draft.serving_label} · {Math.round(scaleNutrition(draft.per, draft.quantity).kcal)} kcal
+                {draft.serving_label} · {formatNumber(Math.round(scaleNutrition(draft.per, draft.quantity).kcal))} kcal
               </p>
             </div>
             <Button
@@ -114,7 +116,7 @@ function Tray({ items, meal, onMeal, onQuantity, onRemove, onSave, pending }) {
       <Segmented aria-label="Meal" className="w-full [&>button]:flex-1" value={meal} onChange={onMeal} options={MEAL_OPTIONS} />
       <Button className="w-full" loading={pending} onClick={onSave}>
         <Check className="h-4 w-4" aria-hidden />
-        Add {items.length} food{items.length === 1 ? '' : 's'} to {MEAL_LABEL[meal]} · {Math.round(kcal)} kcal
+        Add {items.length} food{items.length === 1 ? '' : 's'} to {MEAL_LABEL[meal]} · {formatNumber(Math.round(kcal))} kcal
       </Button>
     </div>
   )
@@ -240,7 +242,7 @@ function Detail({ food, ctx, meal, onMeal, listing, onList, onBack, onSaved, onD
 
       <div className="rounded-xl border border-border bg-mod/5 p-3" aria-live="polite">
         <p className="lt-stat-value text-2xl">
-          {Math.round(total.kcal)} <span className="text-sm font-normal text-muted-foreground">kcal</span>
+          {formatNumber(Math.round(total.kcal))} <span className="text-sm font-normal text-muted-foreground">kcal</span>
         </p>
         <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
           Protein {total.protein_g} g · Carbs {total.carbs_g} g · Fat {total.fat_g} g · Fibre {total.fiber_g} g
@@ -457,7 +459,7 @@ export function FoodPickerDialog({ open, onOpenChange, catalog, favorites, logs,
                       <p className="truncate text-[11px] tabular-nums text-muted-foreground/90">{macroLine(f)}</p>
                     </div>
                     <span className="shrink-0 text-sm font-semibold tabular-nums">
-                      {Math.round(f.kcal)}
+                      {formatNumber(Math.round(f.kcal))}
                       <span className="ml-0.5 text-[11px] font-normal text-muted-foreground">kcal</span>
                     </span>
                   </button>
@@ -477,11 +479,7 @@ export function FoodPickerDialog({ open, onOpenChange, catalog, favorites, logs,
               ))}
             </ul>
           )}
-          {results.length > shown && (
-            <Button variant="ghost" size="sm" className="w-full" onClick={() => setShown((n) => n + PAGE)}>
-              Show more ({results.length - shown} more)
-            </Button>
-          )}
+          <ShowMore more={results.length - shown} step={PAGE} onClick={() => setShown((n) => n + PAGE)} />
           <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
             <p className="text-xs text-muted-foreground">
               {results.length} food{results.length === 1 ? '' : 's'} · Built-in values are approximate. Edit any food in the Foods tab.

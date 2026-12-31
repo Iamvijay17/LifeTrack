@@ -89,7 +89,7 @@ export function Dialog({ open, onOpenChange, title, description, children, class
                     <X className="h-4 w-4" />
                   </D.Close>
                 </div>
-                <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4', !footer && 'pb-safe-3')}>{children}</div>
+                <div className={cn('min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 empty:hidden', !footer && 'pb-safe-3')}>{children}</div>
                 {footer && <div className="flex justify-end gap-2 border-t border-border px-5 pb-safe-3 pt-3">{footer}</div>}
               </m.div>
             </D.Content>

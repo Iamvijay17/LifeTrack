@@ -3,9 +3,10 @@ import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart } from 'recharts'
 import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { Segmented } from '@/components/ui/misc'
 import { Reveal } from '@/components/motion/primitives'
+import { useSettings } from '@/hooks/useSettings'
 import { fmtDay, fmtDuration } from '@/lib/dates'
 import { Delta, Panel, Metric } from './parts'
-import { formatValue } from './format'
+import { formatValue, fromWeekStart } from './format'
 import { plural } from '@/lib/format'
 
 const TREND = [
@@ -112,12 +113,14 @@ export function TrendPanel({ series, money }) {
 
 /** Where recorded time went: share by activity, and which weekdays carry it. */
 export function TimePanel({ time }) {
+  const { settings } = useSettings()
   if (!time || time.totalMinutes === 0)
     return (
       <Panel title="Time distribution" hint="Study, focus and workout time you recorded.">
         <Chart height={220} empty emptyText="No study, focus or workout time recorded in this period." />
       </Panel>
     )
+  const byWeekday = fromWeekStart(time.byWeekday, settings.week_starts_on)
   const parts = time.parts.filter((p) => p.minutes > 0)
   const colors = { study: PALETTE[0], focus: PALETTE[3], workout: PALETTE[1] }
   return (
@@ -162,8 +165,8 @@ export function TimePanel({ time }) {
         </div>
       </Panel>
       <Panel title="Time by weekday" hint="Total minutes recorded on each weekday.">
-        <Chart height={200} summary={seriesSummary('Minutes by weekday', time.byWeekday, 'total', ' min')}>
-          <BarChart data={time.byWeekday}>
+        <Chart height={200} summary={seriesSummary('Minutes by weekday', byWeekday, 'total', ' min')}>
+          <BarChart data={byWeekday}>
             {grid()}
             {xAxis({ dataKey: 'label' })}
             {yAxis({ width: 40 })}

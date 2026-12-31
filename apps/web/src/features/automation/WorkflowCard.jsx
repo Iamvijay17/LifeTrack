@@ -8,7 +8,8 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/misc'
 import { Switch } from '@/components/ui/form'
 import { Menu } from '@/components/ui/menu'
-import { ago, statusMeta } from './format'
+import { relativeTime } from '@/lib/format'
+import { statusMeta } from './format'
 
 /** One workflow in the list: what starts it, whether it is on, how its last run went. */
 export function WorkflowCard({ workflow: w, last, act }) {
@@ -33,7 +34,7 @@ export function WorkflowCard({ workflow: w, last, act }) {
           {last?.source === 'server' && <Badge tone="neutral">Ran on the server</Badge>}
           {s ? (
             <Badge tone={s.tone}>
-              {s.label} {ago(last.created_at)}
+              {s.label} {relativeTime(last.created_at)}
             </Badge>
           ) : (
             <Badge>Never run</Badge>

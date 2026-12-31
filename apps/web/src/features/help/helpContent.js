@@ -19,7 +19,7 @@ export const QUICK_START = [
   {
     id: 'dashboard',
     title: 'Shape your dashboard',
-    body: 'Use Customize on the Dashboard to choose which widgets show and drag them into your order. It is saved to your account.',
+    body: 'Use Edit dashboard on the Dashboard to choose which widgets show and drag them into your order. It is saved to your account.',
     to: '/',
   },
   {
@@ -48,7 +48,7 @@ export const GUIDES = [
     summary: 'Your day at a glance: today’s score, priorities, upcoming items, goals, spending and food.',
     steps: [
       'Open the Dashboard to see everything due today and your daily score.',
-      'Choose Customize to switch widgets on or off and drag them into the order you like.',
+      'Choose Edit dashboard to switch widgets on or off and drag them into the order you like.',
       'Use the quick actions to add a task, log water or start studying without leaving the page.',
     ],
     tips: ['The first-run “Getting started” checklist ticks itself off as you add real data, and goes away once complete or dismissed.'],
@@ -490,7 +490,7 @@ export const FAQ = [
   {
     cat: 'Basics',
     q: 'How do I change what shows on the Dashboard?',
-    a: 'Open the Dashboard and choose Customize. Switch widgets on or off and drag them into the order you want. The layout is saved to your account and follows you to other devices.',
+    a: 'Open the Dashboard and choose Edit dashboard. Switch widgets on or off and drag them into the order you want. The layout is saved to your account and follows you to other devices.',
   },
   {
     cat: 'Basics',

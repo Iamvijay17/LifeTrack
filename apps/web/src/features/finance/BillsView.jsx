@@ -70,8 +70,11 @@ function BillRow({ bill, money, paying, onPay, items }) {
         <p className={cn('truncate text-sm font-medium', !running && 'text-muted-foreground')}>{title}</p>
         <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span className={cn('font-medium', DUE_TONE[state])}>{due}</span>
+          <span aria-hidden className="max-sm:hidden">
+            ·
+          </span>
           <span>
-            · {frequencyLabel(rule.frequency)}
+            {frequencyLabel(rule.frequency)}
             {owed > 1 && ` · ${owed} charges waiting`}
             {running && rule.end_date && ` · until ${day(rule.end_date)}`}
             {lastPaid && ` · last paid for ${day(lastPaid)}`}

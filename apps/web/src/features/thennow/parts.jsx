@@ -60,14 +60,14 @@ export function ChangeBadge({ m, money, className }) {
       data-testid="change-badge"
       data-verdict={m.verdict}
       className={cn(
-        'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
+        'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium tabular-nums',
         TONE[c.tone],
         className,
       )}
     >
       <Icon className="h-3 w-3 shrink-0" aria-hidden />
       <span>{c.text}</span>
-      {!unavailable && word !== c.text && <span className="font-normal opacity-80">· {word}</span>}
+      {!unavailable && word !== c.text && <span className="font-normal">· {word}</span>}
     </span>
   )
 }
@@ -237,7 +237,7 @@ export function PeriodBanner({ periods }) {
 const BREAKDOWNS = {
   finance: { key: 'spending', title: 'Spending by category', kind: 'money', col: 'Category' },
   learning: { key: 'study', title: 'Study time by topic', kind: 'minutes', col: 'Topic' },
-  fitness: { key: 'workouts', title: 'Workouts by type', kind: 'count', col: 'Type' },
+  fitness: { key: 'workouts', title: 'Workouts by type', kind: 'count', col: 'Type', word: (t) => t.charAt(0).toUpperCase() + t.slice(1) },
   habits: { key: 'habits', title: 'Completion by habit', kind: 'rate', col: 'Habit' },
   time: { key: 'time', title: 'Time per tracked day by category', kind: 'minutes', col: 'Category' },
 }
@@ -267,7 +267,7 @@ export function BreakdownTable({ group, rows, money, names }) {
                 <th scope="col" className="px-3 py-2 text-left font-medium">
                   {def.col}
                 </th>
-                <th scope="col" className="px-3 py-2 text-right font-medium">
+                <th scope="col" className="hidden px-3 py-2 text-right font-medium sm:table-cell">
                   {names[1]}
                 </th>
                 <th scope="col" className="px-3 py-2 text-right font-medium">
@@ -281,11 +281,16 @@ export function BreakdownTable({ group, rows, money, names }) {
             <tbody className="divide-y divide-border">
               {shown.map((r) => (
                 <tr key={r.label}>
-                  <th scope="row" className="max-w-[14rem] truncate px-3 py-2 text-left font-normal">
-                    {r.label}
+                  <th scope="row" className="px-3 py-2 text-left font-normal sm:max-w-[14rem] sm:truncate">
+                    {def.word ? def.word(r.label) : r.label}
                   </th>
-                  <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{formatValue(def.kind, r.prev, money)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{formatValue(def.kind, r.cur, money)}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-2 text-right tabular-nums text-muted-foreground sm:table-cell">
+                    {formatValue(def.kind, r.prev, money)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
+                    {formatValue(def.kind, r.cur, money)}
+                    <span className="block text-xs text-muted-foreground sm:hidden">was {formatValue(def.kind, r.prev, money)}</span>
+                  </td>
                   <td className="px-3 py-2 text-right">
                     <ChangeBadge m={{ ...r, kind: def.kind }} money={money} />
                   </td>
@@ -529,7 +534,7 @@ export function ExplorePanel({ result, money, groupedMetrics, selected, onSelect
                 ? 'Gaps mean nothing had been recorded in that month. The latest month may still be running.'
                 : active === 'days'
                   ? 'Dashed line: the earlier period. Day 1 of each period is lined up with day 1 of the other. A gap is a day with no record.'
-                  : `${names[1]} in grey, ${names[0]} in colour.`}
+                  : `Grey: ${names[1].toLowerCase()}. Colour: ${names[0].toLowerCase()}.`}
             </p>
             <details className="text-xs text-muted-foreground">
               <summary className="cursor-pointer select-none rounded-md py-1 outline-none focus-visible:ring-2 focus-visible:ring-primary">

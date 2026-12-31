@@ -3,9 +3,10 @@ import { Briefcase, Dumbbell, GraduationCap, Repeat, UtensilsCrossed, Wallet } f
 import { Chart, C, PALETTE, grid, legend, seriesSummary, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { AnimatedValue, Reveal } from '@/components/motion/primitives'
 import { CALORIE_TOLERANCE, loggedDaysText } from '@lifetrack/core/nutritionReport'
-import { fmtDuration } from '@/lib/dates'
+import { useSettings } from '@/hooks/useSettings'
+import { fmtDay, fmtDuration } from '@/lib/dates'
 import { pctText, plural } from '@/lib/format'
-import { formatValue } from './format'
+import { formatValue, fromWeekStart, weekdayPlural } from './format'
 import { BarList, Metric, ModuleEmpty, Panel } from './parts'
 
 const rowOf = (report, key) => report.comparison.find((r) => r.key === key)
@@ -165,7 +166,7 @@ export function FitnessTab({ report, money, locked }) {
         />
       </Reveal>
     )
-  const weights = f.weights.map((w) => ({ label: w.date.slice(5), kg: w.kg }))
+  const weights = f.weights.map((w) => ({ label: fmtDay(w.date, 'd MMM'), kg: w.kg }))
   const sleep = c.series.rows.filter((r) => r.sleepHours != null)
   return (
     <Reveal className="space-y-4">
@@ -466,7 +467,7 @@ export function FinanceTab({ report, money, locked }) {
             <BarChart data={rows}>
               {grid()}
               {xAxis({ dataKey: 'label' })}
-              {yAxis({ width: 52 })}
+              {yAxis({ width: 56, tickFormatter: (v) => money(Math.round(v * 100), { compact: true }) })}
               {tooltip({ formatter: (v, n) => [money(Math.round(v * 100)), n] })}
               {legend()}
               <Bar dataKey="incomeMajor" name="Income" fill={PALETTE[1]} radius={[5, 5, 2, 2]} maxBarSize={26} />
@@ -491,7 +492,7 @@ export function FinanceTab({ report, money, locked }) {
           {f.biggest && (
             <p className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground">
               Largest expense: <span className="font-medium text-foreground">{money(f.biggest.paise)}</span> on {f.biggest.category}
-              {f.biggest.note ? ` (${f.biggest.note})` : ''}, {f.biggest.date}.
+              {f.biggest.note ? ` (${f.biggest.note})` : ''}, {fmtDay(f.biggest.date, 'd MMM yyyy')}.
             </p>
           )}
         </Panel>
@@ -518,6 +519,8 @@ export function HabitsTab({ report, money }) {
         />
       </Reveal>
     )
+  const { settings } = useSettings()
+  const byWeekday = fromWeekStart(h?.byWeekday ?? [], settings.week_starts_on)
   const best = h ? [...h.byWeekday].filter((d) => d.perDay != null).sort((a, b) => b.perDay - a.perDay)[0] : null
   return (
     <Reveal className="space-y-4">
@@ -593,14 +596,14 @@ export function HabitsTab({ report, money }) {
             </LineChart>
           </Chart>
         </Panel>
-        <Panel title="Habits by weekday" hint={best ? `Strongest on ${best.label}s` : 'Completions per day, by weekday'}>
+        <Panel title="Habits by weekday" hint={best ? `Strongest on ${weekdayPlural(best.weekday)}` : 'Completions per day, by weekday'}>
           <Chart
             height={220}
             empty={!h || h.done === 0}
             emptyText="No habits completed in this period."
-            summary={seriesSummary('Habits per day', h?.byWeekday ?? [], 'perDay')}
+            summary={seriesSummary('Habits per day', byWeekday, 'perDay')}
           >
-            <BarChart data={h?.byWeekday ?? []}>
+            <BarChart data={byWeekday}>
               {grid()}
               {xAxis({ dataKey: 'label' })}
               {yAxis({ width: 32, allowDecimals: true })}

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/misc'
 import { calendarTotals, dayMeals, dayTotals, firstLogDate, missingDays } from '@/domain/nutrition'
-import { addDays, fmtDay, monthEnd, monthStart } from '@/lib/dates'
+import { addDays, fmtDay, formatNumber, monthEnd, monthStart } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { MealSection } from './MealSection'
@@ -101,7 +101,7 @@ export function CalendarTab({ n, today, weekStartsOn, selected, onSelect, action
             <div className="min-w-0">
               <CardTitle>{selected === today ? 'Today' : fmtDay(selected, 'EEEE, d MMMM yyyy')}</CardTitle>
               <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                {Math.round(totals.kcal)} kcal{goal ? ` of ${goal}` : ''} · P {Math.round(totals.protein_g)} · C{' '}
+                {formatNumber(Math.round(totals.kcal))}{goal ? ` of ${formatNumber(goal)}` : ''} kcal · P {Math.round(totals.protein_g)} · C{' '}
                 {Math.round(totals.carbs_g)} · F {Math.round(totals.fat_g)} · Fibre {Math.round(totals.fiber_g)}
               </p>
             </div>
