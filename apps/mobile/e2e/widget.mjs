@@ -55,6 +55,9 @@ const elsewhere = await (async () => {
 const PIN = '4826'
 console.log(`An account in ${timezone} (now ${local().slice(11, 16)}) with two habits, a task and a drink.`)
 
+/** After `close()`. The launcher ends with the app, whose picture it shows, and comes back: opened before that, the app could lie behind it. */
+const openAgain = async () => { await see(ADD); await sleep(3000); open() }
+
 /** What the widget did with taps for which its size had changed in between (patches/react-native-android-widget). A restart empties Android's log, so ask before it. */
 const sayJudged = () => {
   const taps = ask('logcat -d -v time | grep "RNWidget.*Tap"')
@@ -182,8 +185,11 @@ if (ready) {
     await tap('Stretch, habit, done')
     await see('Undo Stretch', { within: 60_000 })
     await close()
-    open()
-    await see(/^Good (morning|afternoon|evening)/, { within: 60_000 })
+    await openAgain()
+    await see(/^Good (morning|afternoon|evening)/, { within: 60_000 }).catch((e) => {
+      console.log(ask(`logcat -d -v time | grep -E 'ActivityTaskManager|ReactNativeJS|FATAL|AndroidRuntime|has died|Killing' | tail -40`))
+      throw e
+    })
   })
 
   await check('A task is done on the widget with the app closed', async () => {
@@ -262,7 +268,7 @@ if (ready) {
     await account.settings({ habit_prefs: { ...habit_prefs, quick_logs: [item] } })
     due = Math.floor(Date.now() / 60_000 + minutes) * 60_000
     await close()
-    open()
+    await openAgain()
     await see('Dashboard', { within: 60_000 })
     await until('the reminder is planned', () => alarms() > 0, { within: 60_000 })
     await close()
@@ -272,7 +278,10 @@ if (ready) {
     sayJudged()
     execFileSync('adb', ['reboot'], { timeout: 60_000 })
     await until('the phone has gone down and answers again', () => { const now = start(); return now && now !== before }, { within: 300_000, every: 2000 })
-    execFileSync('bash', [fileURLToPath(new URL('./start.sh', import.meta.url))], { stdio: 'inherit', timeout: 600_000 })
+    for (let i = 1; ; i++) { // the connection to a phone that is starting may break off once more
+      try { execFileSync('bash', [fileURLToPath(new URL('./start.sh', import.meta.url))], { stdio: 'inherit', timeout: 600_000 }); break }
+      catch (e) { if (i === 3) throw e; await sleep(5000) }
+    }
     const up = Math.round((Date.now() - from) / 1000)
     await home()
     await drawn(180_000)
