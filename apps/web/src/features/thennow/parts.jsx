@@ -292,7 +292,11 @@ export function BreakdownTable({ group, rows, money, names }) {
                     <span className="block text-xs text-muted-foreground sm:hidden">was {formatValue(def.kind, r.prev, money)}</span>
                   </td>
                   <td className="px-3 py-2 text-right">
-                    <ChangeBadge m={{ ...r, kind: def.kind }} money={money} />
+                    <ChangeBadge
+                      m={{ ...r, kind: def.kind }}
+                      money={money}
+                      className="max-sm:max-w-[6.25rem] max-sm:flex-wrap max-sm:justify-end max-sm:gap-y-0" // the word goes under the figure
+                    />
                   </td>
                 </tr>
               ))}

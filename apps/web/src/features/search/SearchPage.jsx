@@ -266,7 +266,10 @@ export default function SearchPage() {
                 ) : (
                   <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 )}
-                <span className="min-w-0 flex-1 truncate">{s.text}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {/* What is searched for keeps the day as it is stored; what is read has it written out. */}
+                  {s.text.replace(/^Journal — (\d{4}-\d\d-\d\d)$/, (_, day) => shownTitle({ kind: 'journal', day }))}
+                </span>
                 {s.type === 'recent' && <span className="text-[11px] text-muted-foreground">Recent</span>}
               </li>
             ))}

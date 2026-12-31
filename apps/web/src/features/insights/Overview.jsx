@@ -229,7 +229,9 @@ export function ComparisonTable({ report, money }) {
                       {formatValue(r.kind, r.cur, money)}
                       {/* A phone has no room for the third column: the earlier figure goes under the current one. */}
                       {r.prev != null && (
-                        <span className="block text-xs text-muted-foreground sm:hidden">was {formatValue(r.kind, r.prev, money)}</span>
+                        <span className="block whitespace-nowrap text-xs text-muted-foreground sm:hidden">
+                          was {formatValue(r.kind, r.prev, money)}
+                        </span>
                       )}
                     </td>
                     <td className="hidden py-1.5 text-right tabular-nums text-muted-foreground sm:table-cell">
