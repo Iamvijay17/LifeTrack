@@ -16,7 +16,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 
 | # | Area | Issue | Sev | Status |
 | --- | --- | --- | --- | --- |
-| B1 | Global search | Does not search foods, food logs, workouts or exercises; the command palette has no "Log food" action | Medium | 🟡 gap |
+| B1 | Global search | ~~Does not search foods, food logs, workouts or exercises; no "Log food" action~~ Both exist: `/search` and the command palette find the food log and workouts, and the palette logs food | – | ✅ closed |
 | B2 | Analytics page | Has no food section (Reports and Insights do since Dec 2026); the daily score ignores food and water entries except through `health_logs.water_ml` | Low | 🟡 partly closed |
 | B3 | Finance | ~~Only the overall monthly budget is editable~~ Category budgets can be set, edited and copied from last month on the web and the phone | Low | ✅ closed |
 | B4 | Fitness | ~~No set types or supersets~~ Both exist on the web and the phone (migration 0043; without it workouts are saved as before, and only one with marks asks for it). Tempo, RPE and a plate calculator do not | Low | ✅ closed |
@@ -47,10 +47,10 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | # | Item | Sev |
 | --- | --- | --- |
 | U1 | ~~The GitHub Actions workflows~~ `ci.yml`, the version bump and the Android release run on every push to `main` | ✅ |
-| U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
+| U2 | ~~`ci-backend.yml`: real-Supabase API-level RLS and two-device sync~~ runs every night and for pull requests, against a local Supabase | ✅ |
 | U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders, calendar alerts and smart notifications |
-| U4 | Maestro device flows, and the native parts on a real phone. Pickers, keyboard and deep links were checked on an Android 12 emulator on 24 Dec 2026 ([NATIVE.md](NATIVE.md)) | Medium |
-| U5 | Screen-reader (VoiceOver/TalkBack) and dynamic-type behaviour | Medium |
+| U4 | The native parts on a **real phone**. On an emulator GitHub uses the released app every night and with every change of it ([`apps/mobile/e2e`](../apps/mobile/e2e/README.md)). The older Maestro flows have never run | Medium |
+| U5 | TalkBack and VoiceOver used by a person. On Android every page is checked for buttons without a name and, with the largest text, for texts that lie on each other ([`apps/mobile/e2e`](../apps/mobile/e2e/README.md)) | Low |
 | U6 | `npx expo install --check` SDK alignment | Medium |
 | U7 | Hosted Supabase Auth hardening (confirmation, leaked-password protection, redirect list) | **High** before launch |
 | U8 | Whether migrations `0009` and `0010` have been applied to any hosted project cannot be determined from the repository; the changelog marks them "run before releasing" | **High** until confirmed |
@@ -65,10 +65,10 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | T2 | Two state/cache implementations: web `hooks/store.js` (custom) vs mobile TanStack Query | Medium |
 | T3 | Whole-table loading on both apps (see [PERFORMANCE.md](PERFORMANCE.md)) | Medium |
 | T4 | No central error reporting/crash analytics ([ERROR_HANDLING.md](ERROR_HANDLING.md)) | Medium |
-| T5 | Lint/format cover `apps/web` only; mobile and packages rely on `tsc` | Low |
-| T6 | Unused or odd dependencies: mobile `@react-native-community/datetimepicker`, `@types/jest` 30 vs `jest` 29, web `workbox-window` ([DEPENDENCIES.md](DEPENDENCIES.md)) | Low |
+| T5 | Lint covers both apps; the formatter `apps/web` only, and `packages/*` rely on `tsc` | Low |
+| T6 | ~~Unused or odd dependencies~~ The phone's unused date picker is gone, and its test runner has the version Expo uses ([DEPENDENCIES.md](DEPENDENCIES.md)) | – |
 | T7 | CI actions pinned by major tag, not SHA | Low |
-| T8 | Dependabot ignores all majors: Tailwind 4, Recharts 3, Jest 30, TypeScript 7 await manual migration | Low |
+| T8 | Dependabot ignores all majors: Tailwind 4, Recharts 3, TypeScript 7 await manual migration | Low |
 | T9 | `supabase/setup-all.sql` and migrations must be kept in sync by `pnpm sql:build` (CI-checked) | Low |
 | T10 | `apps/web/dist` and `apps/web/dist-perf` in the working tree are stale builds (git-ignored) | Low |
 | T11 | The Edge Function's `_shared/` code is generated; forgetting `sync-function-core.mjs` fails CI | Low |

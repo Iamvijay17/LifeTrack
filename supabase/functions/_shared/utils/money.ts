@@ -32,7 +32,7 @@ const STEPS: Record<string, [size: number, name: string][]> = {
 function shortMoney(paise: number, code: string): string {
   const steps = STEPS[code]
   const all = Math.abs(paise)
-  let at = steps.findLastIndex(([size]) => all >= size * 100)
+  let at = steps.filter(([size]) => all >= size * 100).length - 1
   if (at < 0) return formatMoney(all < 100_000 ? paise : Math.round(paise / 100) * 100, code)
   let tenths = Math.round(all / (steps[at][0] * 10))
   if (at + 1 < steps.length && tenths * steps[at][0] >= steps[at + 1][0] * 10) { at += 1; tenths = 10 } // 99,999 is "1L", not "100K"
