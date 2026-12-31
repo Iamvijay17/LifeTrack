@@ -10,6 +10,8 @@ RUN npm install -g pnpm@10.28.0
 
 # Manifests first, so dependencies are cached until they change.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc tsconfig.base.json ./
+# The lockfile names the patches of the phone app; pnpm wants the files to be there.
+COPY patches patches
 COPY apps/mcp-server/package.json apps/mcp-server/tsconfig.json apps/mcp-server/
 COPY packages/constants/package.json packages/constants/
 COPY packages/core/package.json packages/core/

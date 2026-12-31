@@ -1,6 +1,6 @@
 {
   "name": "@lifetrack/mobile",
-  "version": "2.9.76",
+  "version": "2.9.78",
   "private": true,
   "main": "index.ts",
   "scripts": {

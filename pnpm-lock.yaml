@@ -16,6 +16,11 @@ overrides:
   postcss-selector-parser@>=6.0.0 <6.1.6: ^6.1.6
   parse5@>=8.0.0 <8.1.1: ^8.1.1
 
+patchedDependencies:
+  react-native-android-widget@0.26.1:
+    hash: efe8492d0e4d7cf05bdba120e3526cd35d6ded3b3b08e8729f7d7dce753babc3
+    path: patches/react-native-android-widget@0.26.1.patch
+
 importers:
 
   .:
@@ -206,7 +211,7 @@ importers:
         version: 0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0)
       react-native-android-widget:
         specifier: 0.26.1
-        version: 0.26.1(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
+        version: 0.26.1(patch_hash=efe8492d0e4d7cf05bdba120e3526cd35d6ded3b3b08e8729f7d7dce753babc3)(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
       react-native-health-connect:
         specifier: 5.2.0
         version: 5.2.0(@expo/config-plugins@58.0.11(typescript@5.9.3))(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0)
@@ -15356,7 +15361,7 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-native-android-widget@0.26.1(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0):
+  react-native-android-widget@0.26.1(patch_hash=efe8492d0e4d7cf05bdba120e3526cd35d6ded3b3b08e8729f7d7dce753babc3)(expo@58.0.22)(react-native@0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.21)(@react-native/metro-config@0.88.1(@babel/core@7.29.21))(@types/react@19.2.18)(react@19.3.0)
