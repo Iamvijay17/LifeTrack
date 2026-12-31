@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, Image, Linking, Pressable, Text, View } from 'react-native'
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native'
 import { CATALOG_CATEGORIES, categoryCounts, facetValues, hasImages, imagePair, inLibrary, libraryRowFor, searchCatalog } from '@lifetrack/core/exerciseCatalog'
-import { store } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { useAddOnce } from '../../hooks/useAddOnce'
+import { openLink } from '../../lib/openLink'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { Badge, Chip, SelectField } from '../../ui/controls'
@@ -29,13 +29,13 @@ export function ExerciseImage({ path, alt, label, width }: { path: string | null
 
 function Detail({ exercise: e, mine, onClose, source }: { exercise: CatalogExercise | null; mine: RowOf<'exercises'>; onClose: () => void; source: { source: string; url: string; license: string; licenseUrl: string } | null }) {
   const { colors } = useTheme()
-  const [add, adding] = useAction(async () => { await store.insert('exercises', libraryRowFor(e)) })
+  const [add, adding] = useAddOnce('exercises')
   if (!e) return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>
   const { start, end } = imagePair(e)
   const none = !start && !end
   const rows: [string, string | null | undefined][] = [['Primary muscles', e.primary.join(', ')], ['Secondary muscles', e.secondary.join(', ')], ['Equipment', e.equipment], ['Level', e.level], ['Type', e.type], ['Force', e.force], ['Mechanic', e.mechanic]]
   return (
-    <Sheet visible title={e.name} onClose={onClose} footer={mine ? <Txt muted>✓ In your exercises</Txt> : <Button title="Add to my exercises" loading={adding} onPress={async () => { if (await add()) onClose() }} />}>
+    <Sheet visible title={e.name} onClose={onClose} footer={mine ? <Txt muted>✓ In your exercises</Txt> : <Button title="Add to my exercises" loading={adding} onPress={() => { void add(e.id, libraryRowFor(e)) }} />}>
       {none ? <ExerciseImage path={null} label="No demonstration images for this exercise" /> : (<>
         <View style={{ gap: 4 }}><ExerciseImage path={start} alt={`${e.name}: start position`} label={`${e.name}: no start image`} /><Text style={{ color: colors.mutedForeground, fontSize: 12, textAlign: 'center', letterSpacing: 0.5 }}>START</Text></View>
         <View style={{ gap: 4 }}><ExerciseImage path={end} alt={`${e.name}: end position`} label={`${e.name}: no end image`} /><Text style={{ color: colors.mutedForeground, fontSize: 12, textAlign: 'center', letterSpacing: 0.5 }}>END</Text></View>
@@ -45,7 +45,7 @@ function Detail({ exercise: e, mine, onClose, source }: { exercise: CatalogExerc
         <Txt variant="heading">Instructions</Txt>
         {e.instructions.length ? e.instructions.map((s, i) => <Text key={i} style={{ color: colors.foreground, lineHeight: 21 }}>{i + 1}. {s}</Text>) : <Txt muted>The database has no written instructions for this exercise.</Txt>}
       </View>
-      {source ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Exercise data and photos from <Text style={{ textDecorationLine: 'underline' }} onPress={() => Linking.openURL(source.url)}>{source.source}</Text> — {source.license} (public domain).</Text> : null}
+      {source ? <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Exercise data and photos from <Text style={{ textDecorationLine: 'underline' }} onPress={() => openLink(source.url)}>{source.source}</Text> — {source.license} (public domain).</Text> : null}
     </Sheet>
   )
 }

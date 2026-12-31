@@ -9,7 +9,7 @@ import type { MoneyStats } from '../../lib/coreTypes'
 type Group = { key: string; paise: number; count: number; share: number }
 
 /** The numbers for exactly the filtered transactions (`stats` is transactionStats() of them). */
-export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }: { stats: MoneyStats; total: number; periodLabel: string; money: (p: number) => string; onClear: () => void }) {
+export function FilteredSummary({ stats: s, total, periodLabel, money, onClear, onShowList }: { stats: MoneyStats; total: number; periodLabel: string; money: (p: number) => string; onClear: () => void; onShowList: () => void }) {
   const { colors } = useTheme()
   const row = (label: string, value: string, sub?: string) => (
     <View key={label} style={{ flexBasis: '46%', flexGrow: 1 }}>
@@ -38,6 +38,7 @@ export function FilteredSummary({ stats: s, total, periodLabel, money, onClear }
       <Txt variant="heading">Filtered results</Txt>
       <Txt variant="small" muted>{s.count} of {plural(total, 'transaction')} · {periodLabel}</Txt>
       {s.count === 0 ? <Txt muted>No transactions match these filters.</Txt> : (<>
+        <Button title="Show in list" variant="ghost" onPress={onShowList} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
           {row('Expenses', money(s.expense))}
           {row('Income', money(s.income))}

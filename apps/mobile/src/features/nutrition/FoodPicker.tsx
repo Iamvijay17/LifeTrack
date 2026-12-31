@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { ESTIMATE_BASIS, FOOD_CATEGORIES } from '@lifetrack/constants/foods'
 import { MEALS, MEAL_LABEL, categoriesInUse, customServing, entryDraftFromFood, entryRow, foodNutrition, recentFoods, scaleNutrition, searchFoods, servingOptions, servingUnit, supportsCustomWeight } from '@lifetrack/core/nutrition'
-import { uid } from '@lifetrack/utils'
-import { api } from '../../data/client'
-import { useAction } from '../../hooks/useAction'
+import { formatNumber } from '@lifetrack/utils'
+import { useSheetSave } from '../../hooks/useSheetSave'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { Badge, Chip, ChipGroup, EmptyState, Segmented } from '../../ui/controls'
@@ -13,6 +12,7 @@ import { Button, Field, Txt } from '../../ui'
 import type { RowOf } from '../../data/rows'
 import type { CatalogFood, FoodDraft } from '../../lib/coreTypes'
 import { estimateOf } from './estimate'
+import { useLogFood } from './useLogFood'
 
 type Scope = 'all' | 'recent' | 'favorites'
 const CUSTOM_WEIGHT = '__custom_weight__'
@@ -38,28 +38,24 @@ export function CategoryRow({ query, value, categories, onChange }: { query: str
   )
 }
 
-function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDetails }: { food: CatalogFood; ctx: { date: string; meal: string; time: string }; favorite: boolean; onToggleFavorite: () => void; onBack: () => void; onSaved: () => void; onDetails: (draft: FoodDraft) => void }) {
-  const { colors } = useTheme()
+/** How much of the food that was picked, as it is entered so far. */
+interface Choice { variant: string; serving: string; grams: string; qty: string; meal: string }
+const firstChoice = (food: CatalogFood, meal: string): Choice => ({ variant: '', serving: servingOptions(food)[0].label, grams: '', qty: '1', meal })
+function portionOf(food: CatalogFood, c: Choice) {
   const options = servingOptions(food)
-  const [variant, setVariant] = useState('')
-  const [servingLabel, setServingLabel] = useState(options[0].label)
-  const [grams, setGrams] = useState('')
-  const [qty, setQty] = useState('1')
-  const [meal, setMeal] = useState(ctx.meal)
-  const byWeight = servingLabel === CUSTOM_WEIGHT
-  const unit = servingUnit(food)
-  const customOption = byWeight ? customServing(food, grams) : null
-  const serving = byWeight ? customOption ?? options[0] : options.find((o) => o.label === servingLabel) ?? options[0]
-  const q = Number(qty)
-  const valid = q > 0 && q <= 100 && (!byWeight || !!customOption)
-  const total = scaleNutrition(scaleNutrition(foodNutrition(food, variant), 1, serving.factor), valid ? q : 0)
-  const draft = () => entryDraftFromFood(food, { variant, serving, quantity: valid ? Math.round(q * 100) / 100 : 1, meal, date: ctx.date, time: ctx.time })
-  const [newId] = useState(uid) // added again after a lost answer, it is the same entry (see api.addRow)
-  const here = useRef(true)
-  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
-  // Gone back to the foods meanwhile, or closed: what is open by then stays.
-  const [add, pending] = useAction(async () => { await api.addRow('food_logs', newId, entryRow(draft())); if (here.current) onSaved() })
-  const step = (d: number) => setQty(String(Math.max(0.5, Math.round(((valid ? q : 1) + d) * 100) / 100)))
+  const byWeight = c.serving === CUSTOM_WEIGHT
+  const weighed = byWeight ? customServing(food, c.grams) : null
+  const serving = byWeight ? weighed ?? options[0] : options.find((o) => o.label === c.serving) ?? options[0]
+  const q = Number(c.qty)
+  const valid = q > 0 && q <= 100 && (!byWeight || !!weighed)
+  const total = scaleNutrition(scaleNutrition(foodNutrition(food, c.variant), 1, serving.factor), valid ? q : 0)
+  return { options, byWeight, weighed, serving, valid, quantity: valid ? Math.round(q * 100) / 100 : 1, total }
+}
+
+function Detail({ food, choice: c, portion, set, favorite, onToggleFavorite, onBack, onDetails }: { food: CatalogFood; choice: Choice; portion: ReturnType<typeof portionOf>; set: (patch: Partial<Choice>) => void; favorite: boolean; onToggleFavorite: () => void; onBack: () => void; onDetails: () => void }) {
+  const { colors } = useTheme()
+  const { options, byWeight, weighed, valid, total } = portion
+  const step = (d: number) => set({ qty: String(Math.max(0.5, Math.round(((valid ? Number(c.qty) : 1) + d) * 100) / 100)) })
   return (<>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <Pressable accessibilityRole="button" accessibilityLabel="Back to results" onPress={onBack} hitSlop={8} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Ionicons name="arrow-back" size={22} color={colors.foreground} /></Pressable>
@@ -70,22 +66,21 @@ function Detail({ food, ctx, favorite, onToggleFavorite, onBack, onSaved, onDeta
       </View>
       <Star on={favorite} onPress={onToggleFavorite} name={food.name} />
     </View>
-    {food.variants.length > 0 ? <ChipGroup label="Preparation" value={variant} options={[{ value: '', label: 'Standard' }, ...food.variants.map((v) => ({ value: v.label, label: v.label }))]} onChange={setVariant} /> : null}
-    <ChipGroup label="Serving size" value={servingLabel} options={[...options.map((o) => ({ value: o.label, label: o.label })), ...(supportsCustomWeight(food) ? [{ value: CUSTOM_WEIGHT, label: 'Custom weight' }] : [])]} onChange={setServingLabel} />
-    {byWeight ? <Field label={`Amount in ${unit === 'ml' ? 'millilitres' : 'grams'}`} value={grams} onChangeText={setGrams} keyboardType="decimal-pad" placeholder="e.g. 175" error={grams !== '' && !customOption ? 'Enter an amount above 0' : undefined} /> : null}
+    {food.variants.length > 0 ? <ChipGroup label="Preparation" value={c.variant} options={[{ value: '', label: 'Standard' }, ...food.variants.map((v) => ({ value: v.label, label: v.label }))]} onChange={(variant) => set({ variant })} /> : null}
+    <ChipGroup label="Serving size" value={c.serving} options={[...options.map((o) => ({ value: o.label, label: o.label })), ...(supportsCustomWeight(food) ? [{ value: CUSTOM_WEIGHT, label: 'Custom weight' }] : [])]} onChange={(serving) => set({ serving })} />
+    {byWeight ? <Field label={`Amount in ${servingUnit(food) === 'ml' ? 'millilitres' : 'grams'}`} value={c.grams} onChangeText={(grams) => set({ grams })} keyboardType="decimal-pad" placeholder="e.g. 175" error={c.grams !== '' && !weighed ? 'Enter an amount above 0' : undefined} /> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <View style={{ flex: 1 }}><Txt>How many?</Txt></View>
       <Button title="−" variant="ghost" onPress={() => step(-0.5)} />
-      <View style={{ width: 84 }}><Field label="Quantity" value={qty} onChangeText={setQty} keyboardType="decimal-pad" error={valid ? undefined : 'Enter 0.01–100'} /></View>
+      <View style={{ width: 84 }}><Field label="Quantity" value={c.qty} onChangeText={(qty) => set({ qty })} keyboardType="decimal-pad" error={valid ? undefined : 'Enter 0.01–100'} /></View>
       <Button title="+" variant="ghost" onPress={() => step(0.5)} />
     </View>
     <View accessibilityLiveRegion="polite" style={{ padding: 12, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.muted }}>
-      <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: '700' }}>{Math.round(total.kcal)} <Text style={{ fontSize: 14, fontWeight: '400', color: colors.mutedForeground }}>kcal</Text></Text>
+      <Text style={{ color: colors.foreground, fontSize: 24, fontWeight: '700' }}>{formatNumber(Math.round(total.kcal))} <Text style={{ fontSize: 14, fontWeight: '400', color: colors.mutedForeground }}>kcal</Text></Text>
       <Txt variant="small" muted>Protein {total.protein_g} g · Carbs {total.carbs_g} g · Fat {total.fat_g} g · Fibre {total.fiber_g} g</Txt>
     </View>
-    <ChipGroup label="Meal" value={meal} options={MEALS.map((m) => ({ value: m.id, label: m.label }))} onChange={setMeal} />
-    <Button title={`Add to ${MEAL_LABEL[meal]}`} onPress={() => add()} loading={pending} disabled={!valid} />
-    <Button title="Add notes, date or time" variant="ghost" onPress={() => onDetails(draft() as FoodDraft)} />
+    <ChipGroup label="Meal" value={c.meal} options={MEALS.map((m) => ({ value: m.id, label: m.label }))} onChange={(meal) => set({ meal })} />
+    <Button title="Add notes, date or time" variant="ghost" onPress={onDetails} />
   </>)
 }
 
@@ -96,6 +91,7 @@ export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, on
   const [scope, setScope] = useState<Scope>('all')
   const [category, setCategory] = useState('all')
   const [picked, setPicked] = useState<string | null>(null)
+  const [choice, setChoice] = useState<Choice | null>(null)
   useEffect(() => { if (visible) { setQuery(''); setScope('all'); setCategory('all'); setPicked(null); setShown(PAGE) } }, [visible])
   const recentRefs = useMemo(() => recentFoods(logs, 40).map((r) => r.ref).filter(Boolean) as string[], [logs])
   const categories = useMemo(() => categoriesInUse(catalog, FOOD_CATEGORIES), [catalog])
@@ -106,22 +102,30 @@ export function FoodPicker({ visible, onClose, catalog, favorites, logs, ctx, on
     if (query.trim() || scope !== 'all') return found
     return [...found.filter((f) => f.meals.includes(ctx.meal)), ...found.filter((f) => !f.meals.includes(ctx.meal))]
   }, [catalog, query, category, scope, favorites, recentRefs, ctx.meal])
-  const current = picked ? catalog.find((f) => f.ref === picked) : null
+  const current = picked && choice ? catalog.find((f) => f.ref === picked) : null
+  const portion = current && choice ? portionOf(current, choice) : null
+  const draft = () => entryDraftFromFood(current, { variant: choice!.variant, serving: portion!.serving, quantity: portion!.quantity, meal: choice!.meal, date: ctx.date, time: ctx.time }) as FoodDraft
+  const pick = (f: CatalogFood) => { setChoice(firstChoice(f, ctx.meal)); setPicked(f.ref) }
+  const log = useLogFood()
+  // Gone back to the foods meanwhile, or closed: what is open by then stays.
+  const [add, pending] = useSheetSave(visible && picked, onClose, async (newId) => { await log(newId, entryRow(draft())); return true })
   return (
-    <Sheet visible={visible} title={current ? 'Add food' : `Add to ${MEAL_LABEL[ctx.meal]}`} onClose={onClose}>
-      {current ? (
-        <Detail key={current.ref} food={current} ctx={ctx} favorite={favorites.includes(current.ref)} onToggleFavorite={() => onToggleFavorite(current.ref)} onBack={() => setPicked(null)} onSaved={onClose} onDetails={onDetails} />
+    // The button that adds is always in reach, also with the keyboard open; Back returns to the foods that were found.
+    <Sheet visible={visible} title={current ? 'Add food' : `Add to ${MEAL_LABEL[ctx.meal]}`} onClose={onClose} onBack={current ? () => setPicked(null) : undefined} saving={pending}
+      footer={current && choice && portion ? <Button title={`Add to ${MEAL_LABEL[choice.meal]}`} onPress={add} loading={pending} disabled={!portion.valid} /> : undefined}>
+      {current && choice && portion ? (
+        <Detail food={current} choice={choice} portion={portion} set={(patch) => setChoice((c) => c && { ...c, ...patch })} favorite={favorites.includes(current.ref)} onToggleFavorite={() => onToggleFavorite(current.ref)} onBack={() => setPicked(null)} onDetails={() => onDetails(draft())} />
       ) : (<>
         <Field label="Search foods" value={query} onChangeText={setQuery} placeholder="Idli, biryani, இட்லி…" autoFocus returnKeyType="search" />
         <Segmented value={scope} onChange={setScope} options={[{ value: 'all', label: 'All' }, { value: 'recent', label: 'Recent' }, { value: 'favorites', label: 'Favourites' }]} />
         <CategoryRow query={query} value={category} categories={categories} onChange={setCategory} />
         {results.length === 0 ? <EmptyState title={scope === 'favorites' ? 'No favourites yet' : scope === 'recent' ? 'Nothing eaten recently' : 'No match'} description={scope === 'favorites' ? 'Tap the star on a food to keep it here.' : 'Try another spelling, or enter it yourself.'} /> : results.slice(0, shown).map((f) => (
           <View key={f.ref} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${f.name}, ${Math.round(f.kcal)} calories`} onPress={() => setPicked(f.ref)} style={{ flex: 1, minHeight: 56, paddingVertical: 6, justifyContent: 'center' }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${f.name}, ${Math.round(f.kcal)} calories`} onPress={() => pick(f)} style={{ flex: 1, minHeight: 56, paddingVertical: 6, justifyContent: 'center' }}>
               <Text style={{ color: colors.foreground, fontWeight: '500', fontSize: 16 }}>{f.name}{f.source !== 'starter' ? <Text style={{ color: colors.primary, fontSize: 12 }}>{f.source === 'custom' ? '  yours' : '  edited'}</Text> : null}</Text>
               <Txt variant="small" muted>{f.serving_label} · P {f.protein_g} · C {f.carbs_g} · F {f.fat_g}</Txt>
             </Pressable>
-            <Text style={{ color: colors.foreground, fontWeight: '700' }}>{Math.round(f.kcal)}<Text style={{ color: colors.mutedForeground, fontWeight: '400', fontSize: 12 }}> kcal</Text></Text>
+            <Text style={{ color: colors.foreground, fontWeight: '700' }}>{formatNumber(Math.round(f.kcal))}<Text style={{ color: colors.mutedForeground, fontWeight: '400', fontSize: 12 }}> kcal</Text></Text>
             <Star on={favorites.includes(f.ref)} onPress={() => onToggleFavorite(f.ref)} name={f.name} />
           </View>
         ))}

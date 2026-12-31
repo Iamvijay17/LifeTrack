@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { compareText, fmtDay, fmtDuration, weekday } from '@lifetrack/utils'
+import { compareText, fmtDay, fmtDuration, formatNumber, weekday } from '@lifetrack/utils'
 import { bestEstimates, estimateText, MAX_ESTIMATE_REPS, personalRecords, recordText } from '@lifetrack/core/records'
 import { DAY_NAMES, dayStatus, exerciseGroups, fitnessWeek, measurementLine, offDayWorkout, planFor, sortedHistory, summarizeSets, todayHeadline, weightHistory, workoutMeta } from '@lifetrack/core/fitness'
 import { store } from '../../../src/data/client'
@@ -10,6 +10,8 @@ import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
+import { useAddOnce } from '../../../src/hooks/useAddOnce'
+import { useWanted } from '../../../src/hooks/useWanted'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { ExerciseDatabase } from '../../../src/features/fitness/ExerciseDatabase'
 import { ExerciseProgressSheet } from '../../../src/features/fitness/ExerciseProgressSheet'
@@ -19,7 +21,8 @@ import { BarChart, LineChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, DataGate, EmptyState, Segmented, SelectField, StatTile, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, DataGate, EmptyState, Segmented, SelectField, StatTile, pullToRefresh, type SelectOption } from '../../../src/ui/controls'
+import { details } from '../../../src/ui/details'
 import { AnimatedNumber, Hero } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
 import type { Insert, RowOf } from '../../../src/data/rows'
@@ -27,6 +30,14 @@ import type { ExerciseGroups, PersonalRecord, WeightHistory } from '../../../src
 
 type Tab = 'week' | 'routines' | 'history' | 'library' | 'body'
 type Menu = { kind: 'workout'; item: RowOf<'workouts'> } | { kind: 'routine'; item: RowOf<'routines'> } | { kind: 'exercise'; item: RowOf<'exercises'> } | { kind: 'measurement'; item: RowOf<'body_measurements'> }
+
+const PAGE = 100
+
+/** What is planned for a weekday. The choice shows at once, and another day can be chosen while it is being saved. */
+function PlanField({ label, value, options, onSave }: { label: string; value: string; options: SelectOption[]; onSave: (v: string) => unknown }) {
+  const [shown, want, saving] = useWanted(value)
+  return <SelectField label={label} value={shown} options={options} onChange={(v) => { if (!saving) want(v, onSave(v)) }} />
+}
 
 export default function Fitness() {
   const { colors } = useTheme()
@@ -43,9 +54,11 @@ export default function Fitness() {
   const [progress, setProgress] = useState({ open: false, exercise: '' })
   const [openId, setOpenId] = useState<string | null>(null)
   const [menu, setMenu] = useState<Menu | null>(null)
-  const [del] = useAction((table: string, id: string) => store.remove(table, id))
-  const [setOff] = useAction((status: 'rest' | 'skipped', date: string) => store.insert('workouts', offDayWorkout(status, date) as Insert<'workouts'>))
-  const [setPlan, planning] = useAction((dow: string, value: string) => saveSettings({ workout_plan: { ...settings.workout_plan, [dow]: value || null } }))
+  const [limit, setLimit] = useState(PAGE)
+  const [del] = useAction((table: string, id: string) => store.remove(table, id), { errorTitle: 'Could not delete' })
+  const [addOff, settingOff] = useAddOnce('workouts')
+  const setOff = (status: 'rest' | 'skipped', date: string) => addOff(`${status} ${date}`, offDayWorkout(status, date) as Insert<'workouts'>)
+  const [setPlan] = useAction((dow: string, value: string) => saveSettings({ workout_plan: { ...settings.workout_plan, [dow]: value || null } }), { per: (dow) => dow })
 
   const routines = data.routines.filter((r) => !r.archived_at)
   const plan = useMemo(() => settings.workout_plan ?? {}, [settings.workout_plan])
@@ -87,7 +100,7 @@ export default function Fitness() {
           </Hero>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <StatTile label="Training time" value={fmtDuration(stats.minutes)} sub={stats.cardio ? `${fmtDuration(stats.cardio)} cardio` : 'this week'} />
-            <StatTile label="Volume" value={`${Math.round(stats.vol).toLocaleString('en-IN')} kg`} sub="reps × weight, this week" />
+            <StatTile label="Volume" value={`${formatNumber(Math.round(stats.vol))} kg`} sub="reps × weight, this week" />
             <StatTile label="Body weight" value={wh.latest ? `${wh.latest.weight_kg} kg` : '—'} sub={wh.latest ? `as of ${fmtDay(wh.latest.log_date, 'd MMM')}` : 'not logged yet'} />
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -104,12 +117,12 @@ export default function Fitness() {
                 <View style={{ gap: 8, marginTop: 6 }}>
                   <Button title="Log workout" onPress={() => setWForm({ open: true, workout: null, date: today, routineId: null })} />
                   <View style={{ flexDirection: 'row', gap: 8 }}>
-                    <View style={{ flex: 1 }}><Button title="Rest day" variant="ghost" onPress={() => setOff('rest', today)} /></View>
-                    <View style={{ flex: 1 }}><Button title="Skip" variant="ghost" onPress={() => setOff('skipped', today)} /></View>
+                    <View style={{ flex: 1 }}><Button title="Rest day" variant="ghost" disabled={settingOff} onPress={() => setOff('rest', today)} /></View>
+                    <View style={{ flex: 1 }}><Button title="Skip" variant="ghost" disabled={settingOff} onPress={() => setOff('skipped', today)} /></View>
                   </View>
                 </View>
               ) : null}
-              {todayDone.some((x) => x.status !== 'completed') ? <Button title="Undo" variant="ghost" onPress={() => todayDone.filter((x) => x.status !== 'completed').forEach((x) => store.remove('workouts', x.id))} /> : null}
+              {todayDone.some((x) => x.status !== 'completed') ? <Button title="Undo" variant="ghost" onPress={() => todayDone.filter((x) => x.status !== 'completed').forEach((x) => { void del('workouts', x.id) })} /> : null}
             </Card>
             <Card>
               <Txt variant="heading">Weekly plan</Txt>
@@ -122,7 +135,7 @@ export default function Fitness() {
                       <Text style={{ color: colors.foreground, fontWeight: '600' }}>{DAY_NAMES[Number(dow)].slice(0, 3)} · {fmtDay(d, 'd MMM')}{d === today ? '  TODAY' : ''}</Text>
                       {st ? <Badge tone={st === 'done' ? 'success' : 'neutral'}>{st === 'done' ? 'Done' : st === 'rest' ? 'Rest' : 'Skipped'}</Badge> : null}
                     </View>
-                    <SelectField label={`Plan for ${DAY_NAMES[Number(dow)]}`} value={plan[dow] ?? ''} onChange={(v) => { if (!planning) setPlan(dow, v) }}
+                    <PlanField label={`Plan for ${DAY_NAMES[Number(dow)]}`} value={plan[dow] ?? ''} onSave={(v) => setPlan(dow, v)}
                       options={[{ value: '', label: 'Flexible' }, { value: 'rest', label: 'Rest day' }, ...routines.map((r) => ({ value: r.id, label: r.name }))]} />
                   </View>
                 )
@@ -165,7 +178,7 @@ export default function Fitness() {
           ) : null}
           {tab === 'history' ? (history.length === 0
             ? <EmptyState title="No workouts logged" description="Your sets, reps and weights will be listed here." />
-            : history.slice(0, 100).map((x) => {
+            : (<>{history.slice(0, limit).map((x) => {
               const sets = byWorkout.get(x.id) ?? [], open = openId === x.id
               return (
                 <Card key={x.id}>
@@ -184,7 +197,9 @@ export default function Fitness() {
                   </View>) : null}
                 </Card>
               )
-            })) : null}
+            })}
+              {history.length > limit ? <Button title={`Show more (${history.length - limit})`} variant="ghost" onPress={() => setLimit(limit + PAGE)} /> : null}
+            </>)) : null}
 
           {tab === 'library' ? (<>
             <Segmented value={libView} onChange={setLibView} options={[{ value: 'mine', label: 'My exercises' }, { value: 'database', label: 'Exercise database' }]} />
@@ -195,7 +210,7 @@ export default function Fitness() {
               <View key={group} style={{ gap: 6 }}>
                 <Text accessibilityRole="header" style={{ color: colors.mutedForeground, fontSize: 12, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 }}>{group}</Text>
                 {items.map((e) => (
-                  <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Options for ${e.name}`} onPress={() => setMenu({ kind: 'exercise', item: e })} style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Pressable key={e.id} accessibilityRole="button" accessibilityLabel={`Options for ${e.name}`} accessibilityValue={details(e.equipment)} onPress={() => setMenu({ kind: 'exercise', item: e })} style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text style={{ color: colors.foreground }}>{e.name}{e.equipment ? <Text style={{ color: colors.mutedForeground }}> · {e.equipment}</Text> : null}</Text>
                   </Pressable>
                 ))}
@@ -213,7 +228,7 @@ export default function Fitness() {
             <Card>
               <Txt variant="heading">Measurements</Txt>
               {data.body_measurements.length === 0 ? <Txt muted>No measurements yet.</Txt> : [...data.body_measurements].sort((a, b) => compareText(b.measured_on, a.measured_on)).map((x) => (
-                <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Options for ${fmtDay(x.measured_on, 'd MMMM yyyy')}`} onPress={() => setMenu({ kind: 'measurement', item: x })} style={{ paddingVertical: 8, minHeight: 44 }}>
+                <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Options for ${fmtDay(x.measured_on, 'd MMMM yyyy')}`} accessibilityValue={details(measurementLine(x))} onPress={() => setMenu({ kind: 'measurement', item: x })} style={{ paddingVertical: 8, minHeight: 44 }}>
                   <Text style={{ color: colors.foreground, fontWeight: '600' }}>{fmtDay(x.measured_on, 'd MMM yyyy')}</Text>
                   <Txt variant="small" muted>{measurementLine(x) || '—'}</Txt>
                 </Pressable>

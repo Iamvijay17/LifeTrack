@@ -6,9 +6,9 @@ const SECTIONS = [
   {
     title: 'Getting around',
     items: [
-      { q: 'Where is everything?', a: 'The tab bar has your daily essentials: Today, Planner, Habits and Finance. Tap More for every other module, Settings and your account.' },
-      { q: 'How do I get started?', a: 'Open More, then Settings, and set your timezone, currency and daily targets. Then add a task in Planner and a habit, and log water or a meal. Today fills in as you go.' },
-      { q: 'What can I do on the phone?', a: 'Planner, Habits, Finance, Focus, Learning, Jobs, Goals, Notes, Fitness, Health, Food, Analytics, Notifications and Settings are all in the app. Everything you log shows up in the web app too, because both use the same account.' },
+      { q: 'Where is everything?', a: 'The tab bar has your daily essentials: Dashboard, Planner, Habits and Finance. Tap More for every other module, Settings and your account.' },
+      { q: 'How do I get started?', a: 'Open More, then Settings, and set your timezone, currency and daily targets. Then add a task in Planner and a habit, and log water or a meal. The Dashboard fills in as you go.' },
+      { q: 'What can I do on the phone?', a: 'Planner, Calendar, Habits, Finance, Focus, Learning, Jobs, Goals, Notes, Fitness, Health, Food, Time Audit, Then vs Now, Routines, Analytics, Notifications and Settings are all in the app. Everything you log shows up in the web app too, because both use the same account.' },
       { q: 'How do I sign out?', a: 'Open More and tap Sign out at the bottom.' },
     ],
   },
@@ -26,7 +26,7 @@ const SECTIONS = [
       { q: 'Is my data private?', a: 'Your data is stored against your own account and is only readable by you.' },
       { q: 'How do I back up my data?', a: 'Use Data Export on the web app: download a JSON backup, or export tables as CSV. A backup can be restored into any account and never deletes what is already there.' },
       { q: 'Can I use it without a connection?', a: 'Yes, for everyday changes: tasks, habit ticks, transactions, notes, the journal, food, the day log, sleep and body measurements. They are kept on the phone and saved to your account when the connection is back and LifeTrack is open. A line at the bottom says how many are waiting; tap it to see them. Water, workouts and calendar events need a connection.' },
-      { q: 'Why does LifeTrack not open without a connection?', a: 'It does when your account has no app lock: Home shows the data it had last. With an app lock it needs a connection, because only your account knows whether it is unlocked.' },
+      { q: 'Why does LifeTrack not open without a connection?', a: 'It does when your account has no app lock: the Dashboard shows the data it had last. With an app lock it needs a connection, because only your account knows whether it is unlocked.' },
       { q: 'My changes are not showing on another device.', a: 'Both devices must be signed in to the same account. Reopen the app, or refresh the web page, to fetch the latest data. Account & sync check in More shows which account you are signed in to.' },
     ],
   },

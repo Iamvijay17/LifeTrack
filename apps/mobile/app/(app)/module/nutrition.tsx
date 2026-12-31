@@ -2,16 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { FOOD_CATEGORIES } from '@lifetrack/constants/foods'
-import { eachDay, fmtDay, fmtMl, fmtTimeOfDay, monthEnd, monthStart, timeStrInTz, plural } from '@lifetrack/utils'
+import { eachDay, fmtDay, fmtMl, fmtTimeOfDay, formatNumber, monthEnd, monthStart, timeStrInTz, plural, uid } from '@lifetrack/utils'
 import {
   analyze, calendarTotals, dayMeals, dayTotals, duplicateDraft, entriesOn, entryRow, firstLogDate, fmtKcal, foodKeyOf, frequentFoods, guessMeal, missingDays,
   categoriesInUse, healthLogsWithDrinks, percentOfGoal, perServing, recentFoods, remainingOf, round, searchFoods, viewRange, waterDay, weeklyTrend, withFavorite,
 } from '@lifetrack/core/nutrition'
 import { foodLogDraftToForm, type FoodLogForm } from '@lifetrack/schemas'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
 import { saveOnNewest } from '../../../src/hooks/saveOnNewest'
 import { useAction } from '../../../src/hooks/useAction'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useTheme } from '../../../src/providers/ThemeProvider'
@@ -20,6 +21,7 @@ import { FoodForm } from '../../../src/features/nutrition/FoodForm'
 import { CategoryRow, FoodPicker, Star } from '../../../src/features/nutrition/FoodPicker'
 import { GoalsForm } from '../../../src/features/nutrition/GoalsForm'
 import { WaterCard } from '../../../src/features/nutrition/WaterCard'
+import { useLogFood } from '../../../src/features/nutrition/useLogFood'
 import { useNutrition } from '../../../src/features/nutrition/useNutrition'
 import { BarChart, DonutChart } from '../../../src/ui/charts'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
@@ -31,7 +33,6 @@ import { Button, Card, Field, Txt } from '../../../src/ui'
 import type { RowOf } from '../../../src/data/rows'
 import type { CatalogFood, DayMeal, NutritionAnalysis, NutritionPoint } from '../../../src/lib/coreTypes'
 import type { FoodDraft, Nutrition } from '../../../src/lib/coreTypes'
-import type {  } from '../../../src/lib/coreTypes'
 import { estimateOf } from '../../../src/features/nutrition/estimate'
 
 type Tab = 'today' | 'history' | 'insights' | 'foods'
@@ -51,7 +52,7 @@ function EntryRow({ entry, onPress }: { entry: RowOf<'food_logs'>; onPress: () =
         <Txt variant="small" muted>{q === 1 ? entry.serving_label : `${q} × ${entry.serving_label}`}{entry.log_time ? ` · ${fmtTimeOfDay(entry.log_time)}` : ''}</Txt>
         <Txt variant="small" muted>P {round(entry.protein_g)} · C {round(entry.carbs_g)} · F {round(entry.fat_g)}</Txt>
       </View>
-      <Text style={{ color: colors.foreground, fontWeight: '700' }}>{Math.round(entry.kcal)}<Text style={{ color: colors.mutedForeground, fontWeight: '400', fontSize: 12 }}> kcal</Text></Text>
+      <Text style={{ color: colors.foreground, fontWeight: '700' }}>{formatNumber(Math.round(entry.kcal))}<Text style={{ color: colors.mutedForeground, fontWeight: '400', fontSize: 12 }}> kcal</Text></Text>
     </Pressable>
   )
 }
@@ -62,9 +63,9 @@ function MealCard({ meal, onAdd, onEntry }: { meal: DayMeal; onAdd: () => void; 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Txt variant="heading">{meal.label}</Txt>
-          <Txt variant="small" muted>{meal.entries.length ? `${Math.round(meal.totals.kcal)} kcal · P ${Math.round(meal.totals.protein_g)} · C ${Math.round(meal.totals.carbs_g)} · F ${Math.round(meal.totals.fat_g)}` : 'Nothing logged'}</Txt>
+          <Txt variant="small" muted>{meal.entries.length ? `${fmtKcal(meal.totals.kcal)} · P ${Math.round(meal.totals.protein_g)} · C ${Math.round(meal.totals.carbs_g)} · F ${Math.round(meal.totals.fat_g)}` : 'Nothing logged'}</Txt>
         </View>
-        <Button title="Add" variant="ghost" onPress={onAdd} />
+        <Button title="Add" accessibilityLabel={`Add food to ${meal.label}`} variant="ghost" onPress={onAdd} />
       </View>
       {meal.entries.map((e) => <EntryRow key={e.id} entry={e} onPress={() => onEntry(e)} />)}
     </Card>
@@ -91,11 +92,12 @@ export default function Nutrition() {
 
   const [setStar] = useAction(star, { per: (food, on) => `${food.ref} ${on}` })
   const toggleFavorite = (ref: string) => setStar(n.catalog.find((f) => f.ref === ref), !n.favorites.includes(ref))
+  const log = useLogFood()
   const [quickAdd] = useAction(async (entry: RowOf<'food_logs'>, date: string) => {
     const meal = date === today ? guessMeal(Number(nowTime().slice(0, 2))) : entry.meal_type
-    await store.insert('food_logs', entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
+    await log(uid(), entryRow(duplicateDraft(entry, { date, meal, time: date === today ? nowTime() : '' })))
   }, { per: foodKeyOf })
-  const [del] = useAction((id: string) => store.remove('food_logs', id))
+  const [del] = useRemove('food_logs')
   const [removeFood] = useAction((food: { id: string }) => api.deleteFood(food))
   useOpenRecord(n, { food: { rows: n.logs, open: (e) => { setTab('today'); setChosen(e.log_date); setMenuFor(e) } } })
 
@@ -120,7 +122,7 @@ export default function Nutrition() {
   const entryActions = (e: RowOf<'food_logs'>) => [
     { label: 'Edit', onPress: () => openEdit(e) },
     { label: 'Duplicate', onPress: () => openDuplicate(e, day) },
-    { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this entry?', `${e.name} · ${Math.round(e.kcal)} kcal`)) del(e.id) } },
+    { label: 'Delete', destructive: true, onPress: async () => { if (await confirm('Delete this entry?', `${e.name} · ${fmtKcal(e.kcal)}`)) del(e.id) } },
   ]
 
   return (
@@ -134,13 +136,13 @@ export default function Nutrition() {
             <DateNav date={day} today={today} onChange={setChosen} />
             <Card>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-                <ProgressRing value={percent == null ? null : Math.min(100, percent)} size={128} stroke={12} label={goal ? `${Math.round(totals.kcal)} of ${goal} calories` : `${Math.round(totals.kcal)} calories`}>
-                  <AnimatedNumber value={Math.round(totals.kcal).toLocaleString('en-IN')} style={{ color: colors.foreground, fontSize: 26, fontWeight: '700' }} />
-                  <Txt variant="small" muted>{goal ? `of ${goal} kcal` : 'kcal eaten'}</Txt>
+                <ProgressRing value={percent == null ? null : Math.min(100, percent)} size={128} stroke={12} label={`${formatNumber(Math.round(totals.kcal))}${goal ? ` of ${formatNumber(goal)}` : ''} calories`}>
+                  <AnimatedNumber value={formatNumber(Math.round(totals.kcal))} style={{ color: colors.foreground, fontSize: 26, fontWeight: '700' }} />
+                  <Txt variant="small" muted>{goal ? `of ${fmtKcal(goal)}` : 'kcal eaten'}</Txt>
                 </ProgressRing>
                 <View style={{ flex: 1, gap: 2 }}>
                   <Txt variant="small" muted>{left != null && left < 0 ? 'Over your goal by' : 'Remaining'}</Txt>
-                  <Text style={{ color: left != null && left < 0 ? colors.danger : colors.foreground, fontSize: 22, fontWeight: '700' }}>{left == null ? '—' : `${Math.abs(Math.round(left)).toLocaleString('en-IN')} kcal`}</Text>
+                  <Text style={{ color: left != null && left < 0 ? colors.danger : colors.foreground, fontSize: 22, fontWeight: '700' }}>{left == null ? '—' : fmtKcal(Math.abs(left))}</Text>
                   {!goal ? <Button title="Set daily targets" variant="ghost" onPress={() => setGoalsOpen(true)} /> : null}
                 </View>
               </View>
@@ -163,7 +165,7 @@ export default function Nutrition() {
                 <Txt variant="small" muted>Quick add</Txt>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {[...frequent, ...recent.filter((r) => !frequent.some((f) => f.key === r.key)).slice(0, 6)].map((f) => (
-                    <Chip key={f.key} label={`${f.name.length > 22 ? f.name.slice(0, 21) + '…' : f.name} · ${Math.round(f.entry.kcal)}`} onPress={() => quickAdd(f.entry, day)} />
+                    <Chip key={f.key} label={`${f.name.length > 22 ? f.name.slice(0, 21) + '…' : f.name} · ${Math.round(f.entry.kcal)}`} about="calories, adds it again" onPress={() => quickAdd(f.entry, day)} />
                   ))}
                 </ScrollView>
               </View>
@@ -246,7 +248,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
     {view === 'monthly' ? <MonthNav month={anchor} thisMonth={monthStart(today)} onChange={setMonth} /> : <Txt variant="small" muted>{view === 'daily' ? 'Last 14 days' : 'Last 8 weeks'}</Txt>}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
       <StatTile label="Avg daily calories" value={a.averages.kcal == null ? '—' : fmtKcal(a.averages.kcal)} sub={goal ? `goal ${fmtKcal(goal)}` : 'on days you logged'} />
-      <StatTile label="Days logged" value={`${a.averages.loggedDays} / ${a.series.filter((p) => p.d <= today).length}`} sub={`${Math.round(a.totals.kcal).toLocaleString('en-IN')} kcal in total`} />
+      <StatTile label="Days logged" value={`${a.averages.loggedDays} / ${a.series.filter((p) => p.d <= today).length}`} sub={`${fmtKcal(a.totals.kcal)} in total`} />
       <StatTile label="Avg protein" value={a.averages.protein_g == null ? '—' : `${a.averages.protein_g} g`} sub={n.goals.protein_g ? `goal ${n.goals.protein_g} g` : 'per logged day'} />
       <StatTile label="Avg water" value={avgWater == null ? '—' : fmtMl(avgWater)} sub={waterGoal ? `goal ${fmtMl(waterGoal)}` : 'per day with water'} />
     </View>
@@ -265,7 +267,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
       <Txt variant="heading">Calories by meal</Txt>
       {a.meals.map((m) => (
         <View key={m.id} style={{ gap: 4, marginTop: 6 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt>{m.label}</Txt><Txt muted>{Math.round(m.kcal).toLocaleString('en-IN')} kcal · {m.percent}%</Txt></View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt>{m.label}</Txt><Txt muted>{fmtKcal(m.kcal)} · {m.percent}%</Txt></View>
           <ProgressBar value={m.percent} label={`${m.label} share of calories`} />
         </View>
       ))}
@@ -279,7 +281,7 @@ function Insights({ n, today, weekStartsOn, waterGoal, onOpenDay }: { n: ReturnT
       {a.top.length === 0 ? <Txt muted>Foods you log will be counted here.</Txt> : a.top.map((f) => (
         <View key={f.name} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 }}>
           <View style={{ flex: 1 }}><Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '500' }}>{f.name}</Text><Txt variant="small" muted>last {fmtDay(f.last, 'd MMM')}</Txt></View>
-          <Txt>{f.count}×</Txt><Txt muted>{Math.round(f.kcal)} kcal</Txt>
+          <Txt>{f.count}×</Txt><Txt muted>{fmtKcal(f.kcal)}</Txt>
         </View>
       ))}
     </Card>
@@ -314,7 +316,7 @@ function Foods({ n, toggleFavorite, onCreate, onEdit, onRemove }: { n: ReturnTyp
               <Txt variant="small" muted>{f.category} · {f.serving_label}</Txt>
               <Txt variant="small" muted>P {f.protein_g} · C {f.carbs_g} · F {f.fat_g} · Fibre {f.fiber_g}</Txt>
             </Pressable>
-            <Text style={{ color: colors.foreground, fontWeight: '700' }}>{Math.round(f.kcal)}</Text>
+            <Text style={{ color: colors.foreground, fontWeight: '700' }}>{formatNumber(Math.round(f.kcal))}<Text style={{ color: colors.mutedForeground, fontWeight: '400', fontSize: 12 }}> kcal</Text></Text>
             <Star on={n.favorites.includes(f.ref)} onPress={() => toggleFavorite(f.ref)} name={f.name} />
           </View>
         ))}

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Alert, Switch, Text, View } from 'react-native'
+import { Alert, Text, View } from 'react-native'
 import { CATEGORIES, LEAD_CHOICES, categoryEnabled, inQuietHours, quietEndsAtMs, validateSettings } from '@lifetrack/core/notifications'
 import { toAppError } from '@lifetrack/data'
 import { useTheme } from '../../providers/ThemeProvider'
-import { ChipGroup, TimeField } from '../../ui/controls'
+import { ChipGroup, SavedSwitch, TimeField } from '../../ui/controls'
 import { Card, Txt } from '../../ui'
 import type { NotificationSettings, SettingsPatch } from './settingsWriter'
 
 const leadLabel = (m: number) => (m < 60 ? `${m} minutes` : m === 60 ? '1 hour' : m < 1440 ? `${m / 60} hours` : '1 day')
 const failed = (e: unknown) => Alert.alert('Could not save your notification settings', toAppError(e).message)
 
-function Row({ title, desc, value, onChange }: { title: string; desc?: string; value: boolean; onChange: (v: boolean) => void }) {
+function Row({ title, desc, value, onChange }: { title: string; desc?: string; value: boolean; onChange: (v: boolean) => unknown }) {
   const { colors } = useTheme()
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
@@ -18,7 +18,7 @@ function Row({ title, desc, value, onChange }: { title: string; desc?: string; v
         <Text style={{ color: colors.foreground, fontSize: 16 }}>{title}</Text>
         {desc ? <Txt variant="small" muted>{desc}</Txt> : null}
       </View>
-      <Switch accessibilityLabel={title} value={value} onValueChange={onChange} trackColor={{ true: colors.primary }} />
+      <SavedSwitch label={title} value={value} onChange={onChange} />
     </View>
   )
 }
@@ -88,7 +88,7 @@ export function NotificationPreferences({ settings, prefs, tz, now, when, onSett
     <Card>
       <Txt variant="heading">Categories</Txt>
       <Txt variant="small" muted>Turn a category off and its reminders and nudges stop everywhere: this phone, your other devices and the website.</Txt>
-      {CATEGORIES.filter((c) => c.value !== 'system').map((c) => <Row key={c.value} title={c.label} value={categoryEnabled(prefs, c.value)} onChange={(on) => { onCategory(c.value, on).catch(failed) }} />)}
+      {CATEGORIES.filter((c) => c.value !== 'system').map((c) => <Row key={c.value} title={c.label} value={categoryEnabled(prefs, c.value)} onChange={(on) => onCategory(c.value, on).catch(failed)} />)}
     </Card>
   </>)
 }

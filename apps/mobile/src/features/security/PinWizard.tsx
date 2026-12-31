@@ -108,12 +108,12 @@ export function PinWizard({ visible, onClose, mode, currentLength = 4, checkCurr
   return (
     <Sheet visible={visible} title={TITLES[mode]} onClose={onClose}>
       <View style={{ backgroundColor: LOCK.panel, borderRadius: 20, paddingVertical: short ? 12 : 20, paddingHorizontal: 12, alignItems: 'center', gap: short ? 6 : 12 }}>
-        <View style={{ minHeight: 34, justifyContent: 'center' }}>
+        <View style={{ minHeight: 46, justifyContent: 'center' }}>
           {choosingLength ? (
             <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', borderRadius: 12, borderWidth: 1, borderColor: LOCK.border, overflow: 'hidden' }}>
               {PIN_LENGTHS.map((n) => (
                 <Pressable key={n} accessibilityRole="radio" accessibilityLabel={`${n} digits`} accessibilityState={{ selected: length === n }} onPress={() => { setLength(n); setPin('') }}
-                  style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: length === n ? LOCK.primary : 'transparent' }}>
+                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: length === n ? LOCK.primary : 'transparent' }}>
                   <Text style={{ color: length === n ? '#fff' : LOCK.muted, fontWeight: '500' }}>{n} digits</Text>
                 </Pressable>
               ))}

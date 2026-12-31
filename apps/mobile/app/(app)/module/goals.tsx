@@ -4,8 +4,9 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { asLabel, fmtDay, uid } from '@lifetrack/utils'
 import { daysLeft, daysLeftLabel, goalList, goalSourceLabel, goalsSummary, isOverdue, orderedMilestones, PERIODS, periodLabel } from '@lifetrack/core/goals'
 import { milestoneFormSchema } from '@lifetrack/schemas'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
 import { useSettings } from '../../../src/hooks/useSettings'
@@ -16,6 +17,7 @@ import { GoalForm } from '../../../src/features/goals/GoalForm'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
+import { details } from '../../../src/ui/details'
 import { CheckCircle, StrikeText, useConfetti } from '../../../src/ui/motion'
 import { Badge, Chip, DataGate, DateField, EmptyState, ProgressBar, Segmented, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { Button, Card, Field, Txt } from '../../../src/ui'
@@ -38,7 +40,7 @@ function Milestones({ goal, milestones }: { goal: RowOf<'goals'>; milestones: Ro
     setDraft((d) => (d === draft ? nextMilestone() : { ...d, id: uid() })) // the next one may be typed by now
   })
   const [toggle] = useAction((m: RowOf<'milestones'>) => api.toggleMilestone(m))
-  const [remove] = useAction((id: string) => store.remove('milestones', id))
+  const [remove] = useRemove('milestones')
   return (
     <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 10, marginTop: 8 }}>
       {mine.map((m) => (
@@ -69,7 +71,7 @@ export default function Goals() {
   const [form, setForm] = useState<{ open: boolean; goal: RowOf<'goals'> | null }>({ open: false, goal: null })
   const [menu, setMenu] = useState<RowOf<'goals'> | null>(null)
   const [setStatus] = useAction((g: RowOf<'goals'>, s: RowOf<'goals'>['status']) => api.setGoalStatus(g, s))
-  const [del] = useAction((id: string) => store.remove('goals', id))
+  const [del] = useRemove('goals')
   useOpenRecord({ loading, unconfirmed, error, refetch }, { goal: { rows: data.goals, open: (r) => { setTab(r.status === 'active' ? 'active' : 'history'); setPeriod(''); setMenu(r) } } })
 
   const shown = useMemo(() => goalList(data.goals, data.milestones, data.study_sessions, { tab, period }), [data, tab, period])
@@ -107,7 +109,7 @@ export default function Goals() {
               const ms = data.milestones.filter((m) => m.goal_id === goal.id)
               return (
                 <Card key={goal.id}>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${goal.title}`} onPress={() => setMenu(goal)} style={{ gap: 6 }}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${goal.title}`} accessibilityValue={details(`${p.percent}%`, over && 'overdue', goal.due_date ? `target ${fmtDay(goal.due_date, 'd MMM yyyy')}` : 'no target date', goal.status === 'active' && left != null && !over && daysLeftLabel(left))} onPress={() => setMenu(goal)} style={{ gap: 6 }}>
                     <Text style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{goal.title}</Text>
                     <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
                       <Badge tone="primary">{periodLabel(goal.period)}</Badge><Badge>{goal.category}</Badge>

@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react'
-import { Linking, Pressable, Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { asLabel, fmtDateTime, fmtDay, dateStrInTz, paiseToLpa, uid } from '@lifetrack/utils'
 import { isSafeUrl } from '@lifetrack/core/notes'
 import { DEFAULT_PREP, applicationEvents, applicationHistory, interviewTone, prepProgress, statusTone } from '@lifetrack/core/jobs'
 import { api, store } from '../../data/client'
 import { saveOnNewest } from '../../hooks/saveOnNewest'
 import { useAction } from '../../hooks/useAction'
+import { useRemove } from '../../hooks/useRemove'
 import { useSheetSave } from '../../hooks/useSheetSave'
+import { useWanted } from '../../hooks/useWanted'
+import { openLink } from '../../lib/openLink'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
 import { confirm } from '../../ui/confirm'
@@ -32,16 +35,41 @@ function Section({ title, action, children }: { title: string; action?: React.Re
   )
 }
 
+/** How far an application is. The stage that is tapped is marked at once, and goes back if it could not be saved. */
+function Stages({ app, today }: { app: RowOf<'job_applications'>; today: string }) {
+  const [move] = useAction((s: JobStatus) => api.setApplicationStatus(app, s, today))
+  const [stage, want, saving] = useWanted<string>(app.status)
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {STATUSES.map((s) => <Chip key={s} label={JOB_LABEL[s]} selected={stage === s} onPress={() => { if (!saving && stage !== s) want(s, move(s)) }} />)}
+    </View>
+  )
+}
+
+/** One thing to prepare. `onDone` gives the save back: its box shows the tick at once. */
+function PrepItem({ item, onDone, onRemove }: { item: Prep; onDone: (done: boolean) => unknown; onRemove: () => void }) {
+  const { colors } = useTheme()
+  const [done, want, saving] = useWanted(!!item.done)
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={item.text} onPress={() => { if (!saving) want(!done, onDone(!done)) }} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: done ? colors.success : colors.mutedForeground, backgroundColor: done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{done ? <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text> : null}</View>
+        <Text style={{ flex: 1, color: done ? colors.mutedForeground : colors.foreground, textDecorationLine: done ? 'line-through' : 'none' }}>{item.text}</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${item.text}`} onPress={onRemove} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 16 }}>✕</Text></Pressable>
+    </View>
+  )
+}
+
 export function ApplicationDetail({ app, history, events, tz, today, onClose, onEdit, onSchedule, onEditInterview }: { app: RowOf<'job_applications'> | null; history: RowOf<'application_history'>[]; events: RowOf<'interview_events'>[]; tz: string; today: string; onClose: () => void; onEdit: (a: RowOf<'job_applications'>) => void; onSchedule: (appId: string) => void; onEditInterview: (e: RowOf<'interview_events'>) => void }) {
   const { colors } = useTheme()
   const [draft, setDraft] = useState({ id: '', text: '' }) // the prep item being typed, and the application it is for
   const failed = useRef({ id: '', text: '' }) // an item that could not be saved. It may have arrived all the same, so the same text keeps its id.
-  const [move, moving] = useAction((s: JobStatus) => api.setApplicationStatus(app!, s, today))
-  const [del] = useSheetSave(app?.id, onClose, async () => { await store.remove('job_applications', app!.id); return true })
+  const [del] = useSheetSave(app?.id, onClose, async () => { await store.remove('job_applications', app!.id); return true }, { errorTitle: 'Could not delete' })
   // The list is saved whole, so each change is made on the list as the account has it by then: what another device added or ticked stays. `what` names the
   // change: only a repeat of the same one is ignored while it is on its way.
   const [savePrep] = useAction((_what: string, change: (list: Prep[]) => Prep[]) => saveOnNewest('job_applications', (row) => ({ prep_checklist: change(row?.prep_checklist ?? []) }), app!.id), { per: (what) => what })
-  const [delEvent] = useAction((id: string) => store.remove('interview_events', id))
+  const [delEvent] = useRemove('interview_events')
   if (!app) return <Sheet visible={false} title="" onClose={onClose}>{null}</Sheet>
   const checklist: Prep[] = app.prep_checklist ?? []
   const newItem = draft.id === app.id ? draft.text : ''
@@ -65,13 +93,11 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
     <Sheet visible title={app.company} onClose={onClose}>
       <Txt muted>{app.job_title}</Txt>
       <Section title="Status">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-          {STATUSES.map((s) => <Chip key={s} label={JOB_LABEL[s]} selected={app.status === s} onPress={() => { if (!moving && app.status !== s) move(s) }} />)}
-        </View>
+        <Stages key={app.id} app={app} today={today} />
       </Section>
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 100 }}><Button title="Edit" variant="ghost" onPress={() => { onClose(); afterSheetClose(() => onEdit(app)) }} /></View>
-        {isSafeUrl(app.jd_url ?? '') ? <View style={{ flex: 1, minWidth: 100 }}><Button title="Job post" variant="ghost" onPress={() => Linking.openURL(app.jd_url).catch(() => {})} /></View> : null}
+        {isSafeUrl(app.jd_url ?? '') ? <View style={{ flex: 1, minWidth: 100 }}><Button title="Job post" variant="ghost" onPress={() => openLink(app.jd_url)} /></View> : null}
         <View style={{ flex: 1, minWidth: 100 }}><Button title="Delete" variant="danger" onPress={async () => { if (await confirm(`Delete ${app.company}?`, 'This also deletes its status history and interviews.')) del() }} /></View>
       </View>
       {facts.length ? <View style={{ gap: 6 }}>{facts.map(([k, v]) => <View key={k as string} style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Txt variant="small" muted>{k}</Txt><Txt variant="small">{v}</Txt></View>)}</View> : null}
@@ -95,15 +121,10 @@ export function ApplicationDetail({ app, history, events, tz, today, onClose, on
       <Section title={`Preparation${checklist.length ? ` (${prep.done}/${prep.total} · ${prep.percent}%)` : ''}`} action={checklist.length === 0 ? <Button title="Use template" variant="ghost" onPress={addTemplate} /> : undefined}>
         {checklist.length ? <ProgressBar value={prep.percent} label="Preparation progress" /> : null}
         {checklist.map((i) => (
-          <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} accessibilityLabel={i.text} onPress={() => savePrep(i.id, (l) => l.map((x) => (x.id === i.id ? { ...x, done: !i.done } : x)))} style={{ flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? colors.success : colors.mutedForeground, backgroundColor: i.done ? colors.success : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontSize: 12 }}>✓</Text> : null}</View>
-              <Text style={{ flex: 1, color: i.done ? colors.mutedForeground : colors.foreground, textDecorationLine: i.done ? 'line-through' : 'none' }}>{i.text}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${i.text}`} onPress={async () => { if (await confirm('Remove this item?', i.text, 'Remove')) savePrep(`remove ${i.id}`, (l) => l.filter((x) => x.id !== i.id)) }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.mutedForeground, fontSize: 16 }}>✕</Text></Pressable>
-          </View>
+          <PrepItem key={i.id} item={i} onDone={(done) => savePrep(i.id, (l) => l.map((x) => (x.id === i.id ? { ...x, done } : x)))}
+            onRemove={async () => { if (await confirm('Remove this item?', i.text, 'Remove')) savePrep(`remove ${i.id}`, (l) => l.filter((x) => x.id !== i.id)) }} />
         ))}
-        <Field label="New prep item" value={newItem} onChangeText={(text) => setDraft({ id: app.id, text })} placeholder="Add a prep item" returnKeyType="done" onSubmitEditing={addItem} />
+        <Field label="New prep item" value={newItem} onChangeText={(text) => setDraft({ id: app.id, text })} placeholder="Add a prep item" returnKeyType="done" submitBehavior="submit" onSubmitEditing={addItem} />
       </Section>
 
       <Section title="Status history">

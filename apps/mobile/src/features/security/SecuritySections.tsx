@@ -2,11 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Alert, View } from 'react-native'
 import { AUTO_LOCK_OPTIONS } from '@lifetrack/core/security'
 import { toAppError } from '@lifetrack/data'
+import { dateStrInTz, fmtDay } from '@lifetrack/utils'
 import { authService } from '../../lib/supabase'
 import { signOutCleanly } from '../../lib/signOut'
 import { UNREACHABLE } from '../../data/lostConnection'
 import { useAction } from '../../hooks/useAction'
+import { useSettings } from '../../hooks/useSettings'
+import { useWanted } from '../../hooks/useWanted'
 import { useAuth } from '../../providers/AuthProvider'
+import { toastSaved } from '../smart/SmartToast'
 import { warningFor } from '../sync/leaving'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet, afterSheetClose } from '../../ui/Sheet'
@@ -38,7 +42,7 @@ function ForgotPinSheet({ visible, onClose, onVerified }: { visible: boolean; on
     finally { setBusy(false) }
   }
   return (
-    <Sheet visible={visible} title="Reset your PIN" onClose={onClose} footer={<Button title="Continue" onPress={submit} loading={busy} disabled={!password} />}>
+    <Sheet visible={visible} title="Reset your PIN" onClose={onClose} saving={busy} footer={<Button title="Continue" onPress={submit} loading={busy} disabled={!password} />}>
       <Txt muted>Enter your account password to prove it's you. Your other devices will be locked again.</Txt>
       <Field label="Account password" value={password} onChangeText={setPassword} error={error} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" textContentType="password" onSubmitEditing={submit} />
     </Sheet>
@@ -47,13 +51,15 @@ function ForgotPinSheet({ visible, onClose, onVerified }: { visible: boolean; on
 
 export function AppLockSection() {
   const sec = useSecurity()
+  const { settings } = useSettings()
   const st = sec.state
   const api = sec.api
   const [wizard, setWizardNow] = useState<PinMode | null>(null)
   const lastMode = useRef<PinMode>('setup') // the sheet keeps its mode while it animates closed
   const setWizard = (m: PinMode | null) => { if (m) lastMode.current = m; setWizardNow(m) }
   const [forgot, setForgot] = useState(false)
-  const [setAuto, saving] = useAction(async (seconds: number) => { await api!.setAutoLock(seconds); await sec.refresh() })
+  const [auto, wantAuto, saving] = useWanted(String(st?.autoLockSeconds ?? ''))
+  const [setAuto] = useAction(async (seconds: number) => { await api!.setAutoLock(seconds); await sec.refresh(); toastSaved('Auto-lock updated') })
 
   if (sec.status === 'unsupported' || !api) {
     return (
@@ -63,7 +69,7 @@ export function AppLockSection() {
     )
   }
   if (!st) return <Section title="App lock"><Txt muted>{UNREACHABLE.message}</Txt></Section> // open on the server's last word
-  const since = st.pinSetAt ? new Date(st.pinSetAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null
+  const since = st.pinSetAt ? fmtDay(dateStrInTz(st.pinSetAt, settings.timezone), 'd MMM yyyy') : null
   const mode = wizard ?? lastMode.current
   return (
     <Section title="App lock" desc="Ask for a PIN (or your fingerprint or face) when LifeTrack has been idle or you come back to it.">
@@ -73,7 +79,7 @@ export function AppLockSection() {
       </View>
       {!st.appLockEnabled ? <Button title="Turn on app lock" onPress={() => setWizard('setup')} /> : (
         <>
-          <ChipGroup label="Lock automatically" value={String(st.autoLockSeconds)} options={AUTO_LOCK_OPTIONS.map((o: { seconds: number; label: string }) => ({ value: String(o.seconds), label: o.label }))} onChange={(v) => { if (!saving) void setAuto(Number(v)) }} />
+          <ChipGroup label="Lock automatically" value={auto} options={AUTO_LOCK_OPTIONS.map((o: { seconds: number; label: string }) => ({ value: String(o.seconds), label: o.label }))} onChange={(v) => { if (!saving) wantAuto(v, setAuto(Number(v))) }} />
           <Txt variant="small" muted>Counts from your last touch. Leaving the app starts the same clock.</Txt>
           <Button title="Lock now" onPress={() => { void sec.lockNow() }} />
           <Button title="Change PIN" variant="ghost" onPress={() => setWizard('change')} />
@@ -144,7 +150,7 @@ export function BiometricSection() {
     Alert.alert(`${bio.support?.label ?? 'Biometric'} unlock is on`, 'LifeTrack will offer it on the lock screen. Your PIN always works too.')
   }, { errorTitle: 'Could not turn it on' })
   const [turnOff, turningOff] = useAction(async () => { await deviceKeys!.disable(userId!); await load() }, { errorTitle: 'Could not turn it off' })
-  const [remove] = useAction(async (k: PhoneKey) => {
+  const [remove, , removing] = useAction(async (k: PhoneKey) => {
     if (k.id === bio.keyId) await deviceKeys!.disable(userId!)
     else await api!.deviceKeys.remove(k.id)
     await load()
@@ -186,7 +192,7 @@ export function BiometricSection() {
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <View style={{ flex: 1 }}><Button title="Rename" variant="ghost" onPress={() => { setName(k.label); setRenaming(k) }} /></View>
                 <View style={{ flex: 1 }}>
-                  <Button title="Remove" variant="ghost" onPress={async () => { if (await confirm(`Remove ${k.label}?`, 'It will ask for your PIN from now on.', 'Remove')) void remove(k) }} />
+                  <Button title="Remove" variant="ghost" loading={removing(k.id)} onPress={async () => { if (await confirm(`Remove ${k.label}?`, 'It will ask for your PIN from now on.', 'Remove')) void remove(k) }} />
                 </View>
               </View>
             </View>
@@ -194,7 +200,7 @@ export function BiometricSection() {
         </View>
       ) : null}
 
-      <Sheet visible={!!renaming} title="Rename this phone" onClose={() => setRenaming(null)} footer={<Button title="Save" onPress={() => { void saveName() }} loading={saving} disabled={!name.trim()} />}>
+      <Sheet visible={!!renaming} title="Rename this phone" onClose={() => setRenaming(null)} unsaved={!!renaming && name !== renaming.label} saving={saving} footer={<Button title="Save" onPress={() => { void saveName() }} loading={saving} disabled={!name.trim()} />}>
         <Field label="Name" value={name} onChangeText={setName} maxLength={60} />
       </Sheet>
     </Section>
@@ -218,8 +224,8 @@ export function SessionsSection() {
   }, [api])
   useEffect(() => { if (ready) void load() }, [ready, load])
 
-  const [untrust] = useAction(async (s: SessionRow) => { await api!.sessions.untrust(s.id); await load() })
-  const [revoke] = useAction(async (s: SessionRow) => { await api!.sessions.revoke(s.id); await load() })
+  const [untrust, , untrusting] = useAction(async (s: SessionRow) => { await api!.sessions.untrust(s.id); await load() })
+  const [revoke, , revoking] = useAction(async (s: SessionRow) => { await api!.sessions.revoke(s.id); await load() })
   const [others, signingOthers] = useAction(async () => { await api!.sessions.signOutOthers(); await load() })
   const [everywhere, signingAll] = useAction(async () => { await api!.sessions.signOutEverywhere() })
   const askEverywhere = async () => {
@@ -246,9 +252,9 @@ export function SessionsSection() {
             <Txt variant="small" muted>{[s.ip, `active ${timeAgo(s.lastActiveAt)}`, `signed in ${timeAgo(s.createdAt)}`].filter(Boolean).join(' · ')}</Txt>
             {!s.current ? (
               <View style={{ flexDirection: 'row', gap: 8 }}>
-                {lockOn && s.trusted ? <View style={{ flex: 1 }}><Button title="Ask for PIN" variant="ghost" onPress={() => { void untrust(s) }} /></View> : null}
+                {lockOn && s.trusted ? <View style={{ flex: 1 }}><Button title="Ask for PIN" variant="ghost" loading={untrusting(s.id)} onPress={() => { void untrust(s) }} /></View> : null}
                 <View style={{ flex: 1 }}>
-                  <Button title="Sign out" variant="ghost" onPress={async () => { if (await confirm(`Sign out ${d.label}?`, 'That device will have to sign in again.', 'Sign out')) void revoke(s) }} />
+                  <Button title="Sign out" variant="ghost" loading={revoking(s.id)} onPress={async () => { if (await confirm(`Sign out ${d.label}?`, 'That device will have to sign in again.', 'Sign out')) void revoke(s) }} />
                 </View>
               </View>
             ) : null}

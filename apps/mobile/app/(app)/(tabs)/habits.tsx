@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { habitHeatmap, habitStats, habitSummary, isScheduledOn, pctText, scheduleLabel } from '@lifetrack/core/habits'
 import { api, store } from '../../../src/data/client'
 import { useOpenRecord } from '../../../src/hooks/useOpenRecord'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
@@ -14,6 +15,7 @@ import { HabitForm } from '../../../src/features/habits/HabitForm'
 import { Heatmap } from '../../../src/ui/Heatmap'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
+import { details } from '../../../src/ui/details'
 import { Badge, Chip, DataGate, DateNav, EmptyState, ProgressBar, StatTile, pullToRefresh } from '../../../src/ui/controls'
 import { AnimatedNumber, CheckCircle, Hero, ProgressRing, useConfetti } from '../../../src/ui/motion'
 import { Button, Card, Txt } from '../../../src/ui'
@@ -29,14 +31,15 @@ function HabitRow({ s, date, onMenu }: { s: HabitStat; date: string; onMenu: (s:
   const log = s.logs.find((l) => l.log_date === date)
   const done = log?.status === 'done'
   const off = log && !done
-  const [setStatus, pending] = useAction((st: RowOf<'habit_logs'>['status'] | null) => api.setHabitStatus(habit.id, date, st))
+  const [setStatus] = useAction((st: RowOf<'habit_logs'>['status'] | null) => api.setHabitStatus(habit.id, date, st))
   const last = useRef(0)
-  const tap = () => { const n = Date.now(); if (n - last.current < 600) return; last.current = n; setStatus(done ? null : 'done') } // ignore accidental double taps
+  const tap = () => { const n = Date.now(); if (n - last.current < 600) return; last.current = n; return setStatus(done ? null : 'done') } // ignore accidental double taps
+  const state = off ? (log.status === 'rest' ? 'Rest day' : 'Skipped') : !isScheduledOn(habit, date) && !log ? 'Not scheduled' : null
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: habit.archived_at ? 0.6 : 1 }}>
-        <CheckCircle done={done} color={habit.color} size={44} disabled={pending || !!habit.archived_at} onPress={tap} label={`${done ? 'Undo' : 'Complete'} ${habit.name}`} />
-        <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${habit.name}`} onPress={() => onMenu(s)} style={{ flex: 1, gap: 4 }}>
+        <CheckCircle done={done} color={habit.color} size={44} disabled={!!habit.archived_at} onPress={tap} label={`${done ? 'Undo' : 'Complete'} ${habit.name}`} />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Options for ${habit.name}`} accessibilityValue={details(state, scheduleLabel(habit), `streak ${s.current}${s.unit}`, `${pctText(s.rate30)} in 30 days`, habit.archived_at && 'archived')} onPress={() => onMenu(s)} style={{ flex: 1, gap: 4 }}>
           <Text numberOfLines={1} style={{ color: off ? colors.mutedForeground : colors.foreground, fontSize: 16, fontWeight: '600' }}>{habit.name}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{scheduleLabel(habit)} ·</Text>
@@ -44,8 +47,7 @@ function HabitRow({ s, date, onMenu }: { s: HabitStat; date: string; onMenu: (s:
             <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>{s.current}{s.unit} · {pctText(s.rate30)} (30d)</Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
-            {off ? <Badge>{log.status === 'rest' ? 'Rest day' : 'Skipped'}</Badge> : null}
-            {!isScheduledOn(habit, date) && !log ? <Badge>Not scheduled</Badge> : null}
+            {state ? <Badge>{state}</Badge> : null}
             {habit.archived_at ? <Badge>Archived</Badge> : null}
           </View>
         </Pressable>
@@ -72,7 +74,7 @@ export default function Habits() {
   const [showArchived, setShowArchived] = useState(false)
   const [setStatus] = useAction((id: string, st: RowOf<'habit_logs'>['status'] | null) => api.setHabitStatus(id, day, st))
   const [patch] = useAction((id: string, p: Record<string, unknown>) => store.update('habits', id, p))
-  const [del] = useAction((id: string) => store.remove('habits', id))
+  const [del] = useRemove('habits')
 
   const stats = useMemo((): HabitStat[] => habitStats(habits, data.habit_logs, today, w), [habits, data.habit_logs, today, w])
   const summary = useMemo(() => habitSummary(stats, day), [stats, day])
@@ -126,16 +128,17 @@ export default function Habits() {
                 </View>
               </View>
             </Hero>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-              <StatTile label="Best current streak" value={summary.bestCurrent.text} sub={summary.bestCurrent.habit?.name ?? 'across all habits'} />
-              <StatTile label="Longest streak" value={summary.longest.text} sub={summary.longest.habit?.name ?? 'across all habits'} />
-              <StatTile label="30-day completion" value={pctText(summary.avg30)} progress={summary.avg30 == null ? null : summary.avg30 * 100} />
-            </View>
             <DateNav date={day} today={today} onChange={setDate} />
             <View style={{ gap: 10 }}>{visible.map((s) => <HabitRow key={s.habit.id} s={s} date={day} onMenu={setMenu} />)}</View>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Txt muted variant="small">Show archived</Txt>
               <Switch accessibilityLabel="Show archived habits" value={showArchived} onValueChange={setShowArchived} trackColor={{ true: colors.primary }} />
+            </View>
+            {/* As on the web on a small screen, the check-ins come before the streak numbers: ticking today's habits is what the page is opened for. */}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              <StatTile label="Best current streak" value={summary.bestCurrent.text} sub={summary.bestCurrent.habit?.name ?? 'across all habits'} />
+              <StatTile label="Longest streak" value={summary.longest.text} sub={summary.longest.habit?.name ?? 'across all habits'} />
+              <StatTile label="30-day completion" value={pctText(summary.avg30)} progress={summary.avg30 == null ? null : summary.avg30 * 100} />
             </View>
             <Card>
               <Txt variant="heading">Consistency</Txt>

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { passwordSchema } from '@lifetrack/schemas'
 import { toAppError } from '@lifetrack/data'
 import { authService, supabase } from '../src/lib/supabase'
+import { useFieldChain } from '../src/hooks/useFieldChain'
 import { useAuth } from '../src/providers/AuthProvider'
 import { Button, Field, Screen, Txt } from '../src/ui'
 import { useTheme } from '../src/providers/ThemeProvider'
@@ -22,6 +23,7 @@ export default function ResetPassword() {
   const [formError, setFormError] = useState('')
   const [busy, setBusy] = useState(false)
   const tried = useRef(false)
+  const chain = useFieldChain(['password', 'confirm'])
 
   useEffect(() => {
     if (tried.current || !code) return
@@ -44,8 +46,8 @@ export default function ResetPassword() {
   return (
     <Screen>
       <Txt variant="title">New password</Txt>
-      <Field label="New password" value={v.password} onChangeText={(password) => setV({ ...v, password })} error={errors.password} secureTextEntry autoComplete="new-password" />
-      <Field label="Confirm password" value={v.confirm} onChangeText={(confirm) => setV({ ...v, confirm })} error={errors.confirm} secureTextEntry autoComplete="new-password" onSubmitEditing={submit} />
+      <Field label="New password" value={v.password} onChangeText={(password) => setV({ ...v, password })} error={errors.password} secureTextEntry autoComplete="new-password" {...chain('password')} />
+      <Field label="Confirm password" value={v.confirm} onChangeText={(confirm) => setV({ ...v, confirm })} error={errors.confirm} secureTextEntry autoComplete="new-password" {...chain('confirm')} onSubmitEditing={submit} />
       {formError ? <Txt style={{ color: colors.danger }}>{formError}</Txt> : null}
       <Button title="Update password" onPress={submit} loading={busy} />
     </Screen>

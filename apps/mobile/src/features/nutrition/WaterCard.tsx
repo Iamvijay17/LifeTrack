@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Text, View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 import { MAX_WATER_ML, WATER_PRESETS, fmtMl, isValidWaterAmount, percentOfGoal } from '@lifetrack/core/nutrition'
 import { fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
@@ -20,7 +20,7 @@ export function WaterCard({ day, goal, date, nowTime, isToday }: { day: WaterDay
   typed.current = custom
   const [show, setShow] = useState(false)
   const [add, adding] = useAction((ml: number) => api.logWater(date, ml, isToday ? nowTime() : null))
-  const [remove, removing] = useAction((entry: RowOf<'water_logs'>) => api.removeWaterLog(entry))
+  const [remove, removing] = useAction((entry: RowOf<'water_logs'>) => api.removeWaterLog(entry), { errorTitle: 'Could not delete' })
   const { last } = day
   const n = Math.floor(Number(custom))
   const busy = adding || removing
@@ -43,10 +43,10 @@ export function WaterCard({ day, goal, date, nowTime, isToday }: { day: WaterDay
       ) : null}
       {last ? <Button title={`Undo last (${fmtMl(last.amount_ml)})`} variant="ghost" disabled={busy} onPress={() => remove(last)} /> : null}
       {[...day.entries].reverse().slice(0, 5).map((w) => (
-        <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 }}>
+        <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
           <Text style={{ color: colors.mutedForeground }}>{fmtTimeOfDay(w.log_time) || '—'}</Text>
           <Text style={{ color: colors.foreground }}>{fmtMl(w.amount_ml)}</Text>
-          <Text accessibilityRole="button" accessibilityLabel={`Delete ${fmtMl(w.amount_ml)} entry`} onPress={async () => { if (await confirm('Delete this water entry?', `${fmtMl(w.amount_ml)} will come off the day's total.`)) remove(w) }} style={{ color: colors.danger, padding: 10 }}>Delete</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${fmtMl(w.amount_ml)} entry`} onPress={async () => { if (await confirm('Delete this water entry?', `${fmtMl(w.amount_ml)} will come off the day's total.`)) remove(w) }} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 10 }}><Text style={{ color: colors.danger }}>Delete</Text></Pressable>
         </View>
       ))}
       {day.other > 0 ? <Txt variant="small" muted>+ {fmtMl(day.other)} logged in Sleep &amp; Health</Txt> : null}

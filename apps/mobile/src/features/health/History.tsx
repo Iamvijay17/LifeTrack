@@ -6,6 +6,7 @@ import { historyLine } from '@lifetrack/core/health'
 import { SLEEP_QUALITY_LABELS, fmtDay, sleepQualityLabel, plural } from '@lifetrack/utils'
 import { useTheme } from '../../providers/ThemeProvider'
 import { DateField, SelectField } from '../../ui/controls'
+import { details } from '../../ui/details'
 import { Button, Card, Txt } from '../../ui'
 import type { RowOf } from '../../data/rows'
 
@@ -44,12 +45,12 @@ export function History({ logs, today, goalMinutes, onSelect }: { logs: RowOf<'h
               {filters.date ? <Button title={`Log ${fmtDay(filters.date, 'd MMM yyyy')}`} variant="ghost" onPress={() => onSelect(filters.date)} /> : null}
             </View>
           ) : null}
-          {shown.rows.map((x) => (
-            <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Open ${fmtDay(x.log_date, 'd MMMM')}`} onPress={() => onSelect(x.log_date)} style={{ paddingVertical: 10, minHeight: 44 }}>
+          {shown.rows.map((x) => { const logged = [x.sleep_quality ? `${sleepQualityLabel(x.sleep_quality)} sleep` : '', historyLine(x), importedNote(x)].filter(Boolean); return (
+            <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`Open ${fmtDay(x.log_date, 'd MMMM')}`} accessibilityValue={details(...logged)} onPress={() => onSelect(x.log_date)} style={{ paddingVertical: 10, minHeight: 44 }}>
               <Text style={{ color: colors.foreground, fontWeight: '500' }}>{fmtDay(x.log_date, x.log_date.slice(0, 4) === today.slice(0, 4) ? 'EEE, d MMM' : 'EEE, d MMM yyyy')}</Text>
-              <Txt variant="small" muted>{[x.sleep_quality ? `${sleepQualityLabel(x.sleep_quality)} sleep` : '', historyLine(x), importedNote(x)].filter(Boolean).join('  ·  ')}</Txt>
+              <Txt variant="small" muted>{logged.join('  ·  ')}</Txt>
             </Pressable>
-          ))}
+          ) })}
           {shown.pages > 1 ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Button title="Newer" variant="ghost" disabled={shown.page === 0} onPress={() => setPage(shown.page - 1)} />

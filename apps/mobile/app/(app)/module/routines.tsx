@@ -1,24 +1,27 @@
-import { useMemo, useState } from 'react'
-import { ScrollView, Switch, Text, View } from 'react-native'
+import { useEffect, useMemo, useState } from 'react'
+import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { useLocalSearchParams } from 'expo-router'
 import { isScheduleTrigger, triggerNode, triggerSummary, validateWorkflow, fromTemplate, TEMPLATES } from '@lifetrack/core/automation'
 import { nextSlot } from '@lifetrack/core/automationEngine'
-import { compareText, fmtDateTime } from '@lifetrack/utils'
+import { asLabel, compareText, fmtDateTime } from '@lifetrack/utils'
 import { relTime } from '@lifetrack/core/dashboard'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { useTables } from '../../../src/hooks/useTables'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useToday } from '../../../src/hooks/useToday'
 import { useAction } from '../../../src/hooks/useAction'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { ActionSheet } from '../../../src/ui/Sheet'
 import { confirm } from '../../../src/ui/confirm'
-import { Badge, DataGate, EmptyState, Segmented, pullToRefresh } from '../../../src/ui/controls'
+import { Badge, DataGate, EmptyState, SavedSwitch, Segmented, pullToRefresh } from '../../../src/ui/controls'
 import { Card, Txt } from '../../../src/ui'
 import type { RowOf } from '../../../src/data/rows'
 
-type Tab = 'routines' | 'history' | 'add'
+const TABS = ['routines', 'history', 'add'] as const
+type Tab = (typeof TABS)[number]
 const TONE: Record<string, 'success' | 'danger' | 'neutral' | 'primary'> = { completed: 'success', failed: 'danger', skipped: 'neutral', running: 'primary', pending: 'neutral' }
 
 /**
@@ -32,16 +35,18 @@ export default function Routines() {
   const { settings } = useSettings()
   const { data, loading, refreshing, error, refetch } = useTables('automation_workflows', 'automation_executions')
   const [tab, setTab] = useState<Tab>('routines')
+  const asked = useLocalSearchParams<{ tab?: string }>()?.tab // "Routine failed" opens on the history, where it can be retried
+  useEffect(() => { const named = TABS.find((t) => t === asked); if (named) setTab(named) }, [asked])
   const [menu, setMenu] = useState<RowOf<'automation_workflows'> | { run: RowOf<'automation_executions'> } | null>(null)
   const [toggle] = useAction((w: RowOf<'automation_workflows'>, on: boolean) => api.setWorkflowEnabled(w, on))
   const [pause] = useAction((paused: boolean) => api.setAutomationsPaused(paused))
-  const [del] = useAction((id: string) => store.remove('automation_workflows', id))
+  const [del] = useRemove('automation_workflows')
   const [retry] = useAction((id: string) => api.retryExecution(id, { today, nowMs: Date.now() }))
-  const [add] = useAction(async (key: string) => {
+  const [add, , adding] = useAction(async (key: string) => {
     const seed = fromTemplate(key)!
     await api.saveWorkflow(null, { name: seed.name, description: seed.description, graph: seed.graph, template_key: key, ...(seed.notify_on ? { notify_on: seed.notify_on } : {}) })
     setTab('routines')
-  })
+  }, { per: (key) => key })
 
   const workflows = useMemo(() => [...data.automation_workflows].sort((a, b) => compareText(b.updated_at, a.updated_at)), [data.automation_workflows])
   const runs = useMemo(() => [...data.automation_executions].sort((a, b) => compareText(b.created_at, a.created_at)).slice(0, 40), [data.automation_executions])
@@ -59,10 +64,11 @@ export default function Routines() {
             <View style={{ flex: 1 }}>
               <Txt variant="heading">{paused ? 'All routines are paused' : 'Routines are on'}</Txt>
               <Txt variant="small" muted>
-                {lastServer ? `Running on the server, even with the app closed (last server run ${relTime(lastServer.created_at)}).` : 'They run while LifeTrack is open. To run them with the app closed, set up the server job (see docs/ROUTINE_AUTOMATION.md).'}
+                {paused ? 'Nothing new starts until you resume. Runs already started finish.' : lastServer ? `Running on the server, even with the app closed (last server run ${relTime(lastServer.created_at)}).` : 'They run while LifeTrack is open. To run them with the app closed, set up the server job (see docs/ROUTINE_AUTOMATION.md).'}
               </Txt>
             </View>
-            <Switch accessibilityLabel="Pause all routines" value={paused} onValueChange={(v) => { pause(v) }} trackColor={{ true: colors.primary }} />
+            {/* It says what the switch does: beside "Routines are on", one that is off would look like the opposite. */}
+            <View style={{ alignItems: 'center', gap: 4 }}><Txt variant="small">Pause all</Txt><SavedSwitch label="Pause all routines" value={paused} onChange={(v) => pause(v)} /></View>
           </View>
         </Card>
         <Segmented value={tab} onChange={setTab} options={[{ value: 'routines', label: 'Routines' }, { value: 'history', label: 'History' }, { value: 'add', label: 'Add' }]} />
@@ -78,7 +84,7 @@ export default function Routines() {
               return (
                 <Card key={w.id} onPress={() => setMenu(w)}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Switch accessibilityLabel={`${w.enabled ? 'Switch off' : 'Switch on'} ${w.name}`} value={w.enabled} disabled={problems > 0 && !w.enabled} onValueChange={(v) => { toggle(w, v) }} trackColor={{ true: colors.primary }} />
+                    <SavedSwitch label={`${w.enabled ? 'Switch off' : 'Switch on'} ${w.name}`} value={w.enabled} disabled={problems > 0 && !w.enabled} onChange={(v) => toggle(w, v)} />
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text numberOfLines={1} style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{w.name}</Text>
                       <Txt variant="small" muted>{t ? triggerSummary(t.kind, t.config) : 'No trigger yet'}</Txt>
@@ -87,7 +93,7 @@ export default function Routines() {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                     {problems > 0 ? <Badge tone="warning">Incomplete</Badge> : null}
                     {next ? <Badge tone="primary">{`Next: ${fmtDateTime(new Date(next.at).toISOString(), tz)}`}</Badge> : null}
-                    {last ? <Badge tone={TONE[last.status] ?? 'neutral'}>{`${last.status} ${relTime(last.created_at)}`}</Badge> : <Badge>Never run</Badge>}
+                    {last ? <Badge tone={TONE[last.status] ?? 'neutral'}>{`${asLabel(last.status)} ${relTime(last.created_at)}`}</Badge> : <Badge>Never run</Badge>}
                   </View>
                 </Card>
               )
@@ -99,7 +105,7 @@ export default function Routines() {
               <Card key={e.id} onPress={e.status === 'failed' && e.retryable ? () => setMenu({ run: e }) : undefined}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Text numberOfLines={1} style={{ flex: 1, color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{e.workflow_name || 'Deleted routine'}</Text>
-                  <Badge tone={TONE[e.status] ?? 'neutral'}>{e.status}</Badge>
+                  <Badge tone={TONE[e.status] ?? 'neutral'}>{asLabel(e.status)}</Badge>
                 </View>
                 <Txt variant="small" muted>{`${e.trigger_info?.label || e.trigger_kind} · ${relTime(e.created_at)}${e.source === 'server' ? ' · on the server' : ''}`}</Txt>
                 {e.status === 'failed' && e.error ? <Txt variant="small">{e.error}{e.retryable ? ' Tap to retry.' : ''}</Txt> : null}
@@ -112,7 +118,7 @@ export default function Routines() {
             {routineTemplates.map((t) => (
               <Card key={t.key} onPress={() => { add(t.key) }}>
                 <Text style={{ color: colors.foreground, fontWeight: '600', fontSize: 16 }}>{t.name}</Text>
-                <Txt variant="small" muted>{t.description}</Txt>
+                <Txt variant="small" muted>{adding(t.key) ? 'Adding…' : t.description}</Txt>
               </Card>
             ))}
           </>) : null}

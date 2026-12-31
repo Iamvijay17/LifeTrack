@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
-import { Linking, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 import { parseBlocks, tokenizeInline } from '@lifetrack/core/notes'
+import { openLink } from '../lib/openLink'
 import { useTheme } from '../providers/ThemeProvider'
 
 /** Renders the shared Markdown AST with native Text. Only http(s)/mailto links are tappable; nothing is interpreted as HTML. */
@@ -13,7 +14,7 @@ export function Markdown({ source }: { source: string }) {
         t.type === 'bold' ? <Text key={i} style={{ fontWeight: '700' }}>{t.text}</Text>
         : t.type === 'italic' ? <Text key={i} style={{ fontStyle: 'italic' }}>{t.text}</Text>
         : t.type === 'code' ? <Text key={i} style={{ fontFamily: 'Courier', backgroundColor: colors.muted }}>{t.text}</Text>
-        : t.type === 'link' ? <Text key={i} accessibilityRole="link" style={{ color: colors.secondary, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(t.url).catch(() => {})}>{t.text}</Text>
+        : t.type === 'link' ? <Text key={i} accessibilityRole="link" style={{ color: colors.secondary, textDecorationLine: 'underline' }} onPress={() => openLink(t.url)}>{t.text}</Text>
         : <Fragment key={i}>{t.text}</Fragment>)}
     </Text>
   )

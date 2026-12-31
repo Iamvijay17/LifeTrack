@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ComponentRef } from 'react'
-import type { ScrollView } from 'react-native'
+import { useEffect, useRef, type ComponentRef, type RefObject } from 'react'
+import type { ScrollView, View } from 'react-native'
 
 const tabs = new Map<string, () => void>()
 /** What a ref on a ScrollView holds. */
@@ -22,4 +22,14 @@ export function useToTop<T = ScrollPage>(tab: string) {
     return () => { if (tabs.get(tab) === up) tabs.delete(tab) }
   }, [tab])
   return ref
+}
+
+/** A part of a page that a button elsewhere on it scrolls to: `<View ref={part.ref} collapsable={false}>` and `part.show()`. */
+export function usePagePart(page: RefObject<ScrollPage | null>) {
+  const ref = useRef<View>(null)
+  const show = () => {
+    const inside = page.current?.getInnerViewRef()
+    if (inside) ref.current?.measureLayout(inside, (_x, y) => page.current?.scrollTo({ y: Math.max(0, y - 12), animated: true }))
+  }
+  return { ref, show }
 }

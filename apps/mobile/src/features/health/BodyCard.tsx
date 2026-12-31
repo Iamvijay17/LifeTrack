@@ -1,21 +1,25 @@
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
 import { BMI_NOTE, bmiOf, bodyPrefsOf, bodyPrefsPatch, targetProgress, weightTrend } from '@lifetrack/core/healthTracking'
+import { sameValue } from '@lifetrack/core/formChanges'
 import { fmtDay } from '@lifetrack/utils'
+import { useFieldChain } from '../../hooks/useFieldChain'
 import { useSheetSave } from '../../hooks/useSheetSave'
-import { useSettings } from '../../hooks/useSettings'
+import { useSettings, type Settings } from '../../hooks/useSettings'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Sheet } from '../../ui/Sheet'
 import { DateField, ProgressBar } from '../../ui/controls'
 import { Button, Card, Field, Txt } from '../../ui'
 import type { RowOf } from '../../data/rows'
 
+const fieldsOf = (settings: Settings) => { const p = bodyPrefsOf(settings); return { height_cm: String(p.heightCm ?? ''), target_weight_kg: String(p.targetKg ?? ''), target_date: p.targetDate ?? '' } }
+
 /** Weight averages, BMI and progress to a target. One day's reading is noise, so the numbers shown are averages. */
 export function BodyCard({ logs, latestKg, today }: { logs: RowOf<'health_logs'>[]; latestKg: number | null; today: string }) {
   const { colors } = useTheme()
   const { settings, save } = useSettings()
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState({ height_cm: '', target_weight_kg: '', target_date: '' })
+  const [form, setForm] = useState(() => fieldsOf(settings))
   const [from, setFrom] = useState(settings) // what the form was filled with: only what differs from it is saved
   const prefs = bodyPrefsOf(settings)
   const trend = weightTrend(logs, today, { days: 30, weekStartsOn: settings.week_starts_on })
@@ -27,7 +31,8 @@ export function BodyCard({ logs, latestKg, today }: { logs: RowOf<'health_logs'>
     await save({ habit_prefs }, from)
     return true
   })
-  const open = () => { setFrom(settings); setForm({ height_cm: String(prefs.heightCm ?? ''), target_weight_kg: String(prefs.targetKg ?? ''), target_date: prefs.targetDate ?? '' }); setEditing(true) }
+  const open = () => { setFrom(settings); setForm(fieldsOf(settings)); setEditing(true) }
+  const chain = useFieldChain(['height', 'target'])
   const kg = (n: number | null) => (n == null ? '—' : `${n.toFixed(1)} kg`)
   const facts: [string, string][] = [
     ['7-day average', kg(trend.weekAverage)],
@@ -51,10 +56,10 @@ export function BodyCard({ logs, latestKg, today }: { logs: RowOf<'health_logs'>
       ) : prefs.targetKg != null ? <Txt variant="small" muted>Log your weight to see progress to the target.</Txt> : null}
       <Txt variant="small" muted>{bmi ? BMI_NOTE : 'Add your height and a weight to see BMI.'}</Txt>
       <Button title={prefs.heightCm || prefs.targetKg ? 'Edit height and target' : 'Set height and target'} variant="ghost" onPress={open} />
-      <Sheet visible={editing} title="Height and weight target" onClose={() => setEditing(false)} footer={<Button title="Save" loading={saving} onPress={submit} />}>
+      <Sheet visible={editing} title="Height and weight target" onClose={() => setEditing(false)} unsaved={!sameValue(form, fieldsOf(from))} saving={saving} footer={<Button title="Save" loading={saving} onPress={submit} />}>
         <Txt muted>All optional. Leave a field empty to clear it.</Txt>
-        <Field label="Height (cm)" value={form.height_cm} onChangeText={(height_cm) => setForm((f) => ({ ...f, height_cm }))} keyboardType="decimal-pad" />
-        <Field label="Target weight (kg)" value={form.target_weight_kg} onChangeText={(target_weight_kg) => setForm((f) => ({ ...f, target_weight_kg }))} keyboardType="decimal-pad" />
+        <Field label="Height (cm)" {...chain('height')} value={form.height_cm} onChangeText={(height_cm) => setForm((f) => ({ ...f, height_cm }))} keyboardType="decimal-pad" />
+        <Field label="Target weight (kg)" {...chain('target')} value={form.target_weight_kg} onChangeText={(target_weight_kg) => setForm((f) => ({ ...f, target_weight_kg }))} keyboardType="decimal-pad" />
         <DateField label="Target date" value={form.target_date} onChange={(target_date) => setForm((f) => ({ ...f, target_date }))} clearable />
       </Sheet>
     </Card>

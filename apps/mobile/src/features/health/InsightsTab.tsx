@@ -8,7 +8,9 @@ import { fmtDay } from '@lifetrack/utils'
 import { useAction } from '../../hooks/useAction'
 import { useSettings, type Settings } from '../../hooks/useSettings'
 import { useTheme } from '../../providers/ThemeProvider'
+import { toastSaved } from '../smart/SmartToast'
 import { ChipGroup, Segmented, TimeField } from '../../ui/controls'
+import { useUnsaved } from '../../ui/LeaveGuard'
 import { Button, Card, Txt } from '../../ui'
 import type { RowOf } from '../../data/rows'
 
@@ -52,7 +54,9 @@ function RecapReminder() {
     await save({ habit_prefs: { ...settings.habit_prefs, health_recap: prefs } }, { ...settings, habit_prefs: { ...settings.habit_prefs, health_recap: before ?? prefs } })
     setBefore(prefs)
     setDraft((d) => (d === prefs ? null : d)) // a change made meanwhile stays, to be saved next
+    toastSaved('Recap reminder saved')
   })
+  useUnsaved(!!draft)
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>

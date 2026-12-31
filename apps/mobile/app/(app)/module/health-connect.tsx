@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Linking, Platform, ScrollView, View } from 'react-native'
+import { Platform, ScrollView, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { toAppError } from '@lifetrack/data'
 import { FIRST_IMPORT_DAYS, IMPORT_TYPES, importSummary } from '@lifetrack/core/healthImport'
@@ -8,6 +8,7 @@ import { healthConnect } from '../../../src/features/healthconnect'
 import { useHealthConnectStatus } from '../../../src/features/healthconnect/parts'
 import { healthConnectMessage, type ImportType, type SyncResult } from '../../../src/features/healthconnect/service'
 import { useHealthAccount } from '../../../src/features/healthconnect/useHealthAccount'
+import { openLink } from '../../../src/lib/openLink'
 import { useTheme } from '../../../src/providers/ThemeProvider'
 import { ModuleHeader } from '../../../src/ui/ModuleHeader'
 import { confirm } from '../../../src/ui/confirm'
@@ -99,7 +100,7 @@ export default function HealthConnectScreen() {
           <Txt variant="small" muted>Only empty values are filled in. Anything you type, change or clear yourself stays that way, and a day or nap you delete is not imported again.</Txt>
           <Txt variant="small" muted>If several apps count your steps, Health Connect avoids counting them twice. You can set which app comes first in its settings.</Txt>
           <Txt variant="small" muted>Imported values are saved to your LifeTrack account, like the ones you type, so you also see them on the web. They are not shared, sold or used for ads.</Txt>
-          {WEB_URL ? <Button title="Privacy policy" variant="ghost" onPress={() => { Linking.openURL(`${WEB_URL}/privacy`).catch(() => {}) }} /> : null}
+          {WEB_URL ? <Button title="Privacy policy" variant="ghost" onPress={() => openLink(`${WEB_URL}/privacy`)} /> : null}
         </Card>
       </>
     )

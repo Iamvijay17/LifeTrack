@@ -4,9 +4,10 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { fmtDay } from '@lifetrack/utils'
 import { periodFor } from '@lifetrack/core/insights'
 import { BUILTIN_CATEGORIES, categoryIndex, daySummary, entryKey, rangeSummary, runningEntry } from '@lifetrack/core/timeAudit'
-import { api, store } from '../../../src/data/client'
+import { api } from '../../../src/data/client'
 import { useAction } from '../../../src/hooks/useAction'
 import { useNow } from '../../../src/hooks/useNow'
+import { useRemove } from '../../../src/hooks/useRemove'
 import { useSettings } from '../../../src/hooks/useSettings'
 import { useTables } from '../../../src/hooks/useTables'
 import { useToday } from '../../../src/hooks/useToday'
@@ -33,7 +34,8 @@ export default function TimeAudit() {
   const { data, loading, refreshing, error, refetch } = useTables('time_entries', 'time_categories')
   const entries = data.time_entries ?? NONE
   const categories = data.time_categories ?? NONE
-  const [date, setDate] = useState(today)
+  const [chosen, setDate] = useState<string | null>(null)
+  const date = chosen ?? today // after midnight it is the new day, unless another one was chosen
   const [sheet, setSheet] = useState<{ open: boolean; entry: RowOf<'time_entries'> | null; range: { start_at: string; end_at: string } | null }>({ open: false, entry: null, range: null })
   const [pick, setPick] = useState('work')
   const [note, setNote] = useState('')
@@ -55,7 +57,7 @@ export default function TimeAudit() {
     const done = await api.stopTimer(e)
     if (done) { setNote(''); return }
   })
-  const [remove] = useAction((id: string) => store.remove('time_entries', id))
+  const [remove] = useRemove('time_entries')
   const ask = async (e: RowOf<'time_entries'>) => { if (await confirm('Delete this entry?', 'The time becomes "not logged". This cannot be undone.')) remove(e.id) }
 
   const week = useMemo(() => {

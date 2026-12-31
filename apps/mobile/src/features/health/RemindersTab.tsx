@@ -4,7 +4,9 @@ import { WATER_INTERVALS, healthReminders, healthRemindersProblem } from '@lifet
 import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
 import { useTheme } from '../../providers/ThemeProvider'
+import { toastSaved } from '../smart/SmartToast'
 import { ChipGroup, TimeField } from '../../ui/controls'
+import { useUnsaved } from '../../ui/LeaveGuard'
 import { Button, Card, Txt } from '../../ui'
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -31,7 +33,9 @@ export function RemindersTab() {
     await save({ habit_prefs: { ...settings.habit_prefs, health_reminders: r } }, { ...settings, habit_prefs: { ...settings.habit_prefs, health_reminders: before ?? r } })
     setBefore(r)
     setDraft((d) => (d === r ? null : d)) // a change made meanwhile stays, to be saved next
+    toastSaved('Reminders saved')
   })
+  useUnsaved(!!draft)
   return (
     <Card>
       <Txt variant="heading">Health reminders</Txt>

@@ -82,7 +82,7 @@ function MissingInfoForm({ sectionKey }: { sectionKey: string }) {
   const symbol = (CURRENCIES as Record<string, { symbol: string }>)[setup.snapshot.settings.currency]?.symbol ?? '₹'
   const set = (k: string, v: string) => setValues((cur) => ({ ...cur, [k]: v }))
   return (
-    <Sheet visible title={section.title} onClose={closeSmartModal} footer={<Button title="Save" onPress={save} loading={saving} />}>
+    <Sheet visible title={section.title} onClose={closeSmartModal} unsaved={Object.values(values).some(Boolean)} saving={saving} footer={<Button title="Save" onPress={save} loading={saving} />}>
       <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>{section.blurb}</Text>
       {fields.map((f, i) => f.kind === 'time'
         ? <TimeField key={f.key} label={f.label} value={values[f.key] ?? ''} onChange={(v) => set(f.key, v)} error={errors[f.key]} />

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Alert, Text, View } from 'react-native'
+import { sameValue } from '@lifetrack/core/formChanges'
 import { waterByHour, waterHistory } from '@lifetrack/core/healthWellness'
 import { addDays, compareText, fmtDay, fmtMl, fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
@@ -15,10 +16,12 @@ import { Button, Card, Field, Txt } from '../../ui'
 import { Facts } from './Facts'
 import type { RowOf } from '../../data/rows'
 
+const fieldsOf = (w: RowOf<'water_logs'>) => ({ ml: String(w.amount_ml), time: w.log_time?.slice(0, 5) ?? '' })
+
 /** Daily totals and goal history, the separate drinks of a day (edit or delete), and the time of day you drink. */
 export function WaterTab({ logs, today, goalMl }: { logs: RowOf<'health_logs'>[]; today: string; goalMl: number }) {
   const { colors } = useTheme()
-  const { rows, error } = useTable('water_logs')
+  const { rows, loading, error } = useTable('water_logs')
   const [date, setDate] = useState<string | null>(null)
   const day = date ?? today
   const [editing, setEditing] = useState<RowOf<'water_logs'> | null>(null)
@@ -34,7 +37,7 @@ export function WaterTab({ logs, today, goalMl }: { logs: RowOf<'health_logs'>[]
     await api.editWaterLog(editing!, ml, form.time || null)
     return true
   })
-  const [remove] = useAction((w: RowOf<'water_logs'>) => api.removeWaterLog(w))
+  const [remove] = useAction((w: RowOf<'water_logs'>) => api.removeWaterLog(w), { errorTitle: 'Could not delete' })
   return (
     <View style={{ gap: 14 }}>
       <Card>
@@ -47,21 +50,21 @@ export function WaterTab({ logs, today, goalMl }: { logs: RowOf<'health_logs'>[]
           <Card>
             <Txt variant="heading">Drinks · {fmtMl(total)}</Txt>
             <DateNav date={day} today={today} onChange={setDate} />
-            {entries.length === 0 ? <Txt muted>No separate drinks on this day.</Txt> : entries.map((w) => (
+            {entries.length === 0 ? <Txt muted>{loading ? 'Loading…' : 'No separate drinks on this day.'}</Txt> : entries.map((w) => (
               <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingVertical: 4 }}>
                 <Text style={{ color: colors.foreground, flex: 1 }}>{fmtTimeOfDay(w.log_time) || '—'} · {fmtMl(w.amount_ml)}</Text>
-                <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${fmtMl(w.amount_ml)}`} onPress={() => { setForm({ ml: String(w.amount_ml), time: w.log_time?.slice(0, 5) ?? '' }); setEditing(w) }} />
+                <Button title="Edit" variant="ghost" accessibilityLabel={`Edit ${fmtMl(w.amount_ml)}`} onPress={() => { setForm(fieldsOf(w)); setEditing(w) }} />
                 <Button title="Delete" variant="ghost" accessibilityLabel={`Delete ${fmtMl(w.amount_ml)}`} onPress={async () => { if (await confirm('Delete this water entry?', `${fmtMl(w.amount_ml)} comes off the day.`)) remove(w) }} />
               </View>
             ))}
           </Card>
           <Card>
             <Txt variant="heading">When you drink (30 days)</Txt>
-            {hours.length === 0 ? <Txt muted>Add drinks to see the time of day you have them.</Txt> : <BarChart data={hours} color={colors.secondary} summary={`Water by hour: ${hours.map((h) => `${h.label} ${fmtMl(h.value)}`).join(', ')}`} />}
+            {hours.length === 0 ? <Txt muted>{loading ? 'Loading…' : 'Add drinks to see the time of day you have them.'}</Txt> : <BarChart data={hours} color={colors.secondary} summary={`Water by hour: ${hours.map((h) => `${h.label} ${fmtMl(h.value)}`).join(', ')}`} />}
           </Card>
         </>
       )}
-      <Sheet visible={!!editing} title="Edit water entry" onClose={() => setEditing(null)} footer={<Button title="Save" loading={saving} onPress={save} />}>
+      <Sheet visible={!!editing} title="Edit water entry" onClose={() => setEditing(null)} unsaved={!!editing && !sameValue(form, fieldsOf(editing))} saving={saving} footer={<Button title="Save" loading={saving} onPress={save} />}>
         <Field label="Amount (ml)" value={form.ml} onChangeText={(ml) => setForm((f) => ({ ...f, ml }))} keyboardType="number-pad" maxLength={4} />
         <TimeField label="Time" value={form.time} onChange={(time) => setForm((f) => ({ ...f, time }))} clearable />
       </Sheet>

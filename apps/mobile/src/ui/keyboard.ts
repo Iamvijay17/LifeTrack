@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Keyboard } from 'react-native'
 
-/** True while the on-screen keyboard is up. It covers the system navigation bar, so nothing has to keep clear of that bar meanwhile. */
-export function useKeyboardOpen(): boolean {
-  const [open, setOpen] = useState(() => Keyboard.isVisible())
+/** How high the on-screen keyboard is; 0 while there is none. */
+export function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(() => (Keyboard.isVisible() ? (Keyboard.metrics()?.height ?? 1) : 0))
   useEffect(() => {
-    const subs = [Keyboard.addListener('keyboardDidShow', () => setOpen(true)), Keyboard.addListener('keyboardDidHide', () => setOpen(false))]
+    const subs = [Keyboard.addListener('keyboardDidShow', (e) => setHeight(e?.endCoordinates?.height || 1)), Keyboard.addListener('keyboardDidHide', () => setHeight(0))]
     return () => subs.forEach((s) => s.remove())
   }, [])
-  return open
+  return height
 }
+/** True while the on-screen keyboard is up. It covers the system navigation bar, so nothing has to keep clear of that bar meanwhile. */
+export const useKeyboardOpen = () => useKeyboardHeight() > 0

@@ -4,6 +4,7 @@ import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'r
 import { Ionicons } from '@expo/vector-icons'
 import { motion, type ModuleName } from '@lifetrack/design-tokens'
 import { drawCountable, hasCountable, parseCountable } from '@lifetrack/utils'
+import { useWanted } from '../hooks/useWanted'
 import { haptics } from '../lib/haptics'
 import { useTheme } from '../providers/ThemeProvider'
 import { useAccent } from './accent'
@@ -216,9 +217,10 @@ export function Hero({ children, module, style }: { children: ReactNode; module?
   )
 }
 
-/** The check-off circle. Springs when ticked, with a little tap on the device. */
-export function CheckCircle({ done, onPress, label, color, size = 26, disabled }: { done: boolean; onPress: () => void; label: string; color?: string; size?: number; disabled?: boolean }) {
+/** The check-off circle. Springs when ticked, with a little tap on the device. `onPress` gives the save back: the tick shows while it runs, and goes back if it fails. */
+export function CheckCircle({ done: stored, onPress, label, color, size = 26, disabled }: { done: boolean; onPress: () => unknown; label: string; color?: string; size?: number; disabled?: boolean }) {
   const { colors } = useTheme()
+  const [done, want, saving] = useWanted(stored)
   const a = useAccent()
   const tint = color ?? a.from
   const v = useRef(new Animated.Value(done ? 1 : 0)).current
@@ -227,7 +229,7 @@ export function CheckCircle({ done, onPress, label, color, size = 26, disabled }
   const [burst, setBurst] = useState(0)
   return (
     <PressableScale accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled: !!disabled }} accessibilityLabel={label} disabled={disabled} hitSlop={8} scaleTo={0.88}
-      onPress={() => { if (!done) { haptics.success(); if (!off) setBurst((b) => b + 1) } else haptics.tap(); onPress() }}
+      onPress={() => { if (saving) return; if (!done) { haptics.success(); if (!off) setBurst((b) => b + 1) } else haptics.tap(); want(!done, onPress()) }}
       style={{ minWidth: Math.max(44, size), minHeight: Math.max(44, size), alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.6 : 1 }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color ?? (done ? tint : colors.mutedForeground), alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View style={{ position: 'absolute', width: size, height: size, borderRadius: size / 2, backgroundColor: tint, opacity: v, transform: [{ scale: v }] }} />

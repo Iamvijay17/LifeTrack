@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { withAlpha } from '@lifetrack/design-tokens'
 import { nameSets, SET_TYPES, setTypeOf } from '@lifetrack/core/workoutSets'
+import { useFieldChain } from '../../hooks/useFieldChain'
 import { useTheme } from '../../providers/ThemeProvider'
 import { Button, Field } from '../../ui'
 import { useAccent } from '../../ui/accent'
@@ -18,6 +19,7 @@ export function WorkoutSets({ sets, onChange, onTick }: { sets: DraftSet[]; onCh
   const accent = useAccent()
   const [sheet, setSheet] = useState({ open: false, k: 0 })
   const names = nameSets(sets)
+  const chain = useFieldChain(sets.flatMap((_, k) => [`${k} reps`, `${k} kg`]))
   const edit = (k: number, patch: Partial<DraftSet>) => onChange(sets.map((s, q) => (q === k ? { ...s, ...patch } : s)))
   const remove = (k: number) => onChange(sets.filter((_, q) => q !== k))
   const close = () => setSheet((x) => ({ ...x, open: false }))
@@ -30,8 +32,8 @@ export function WorkoutSets({ sets, onChange, onTick }: { sets: DraftSet[]; onCh
             style={{ width: 44, minHeight: 48, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: kind === 'normal' ? 'transparent' : withAlpha(accent.from, 0.15), alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ color: kind === 'normal' ? colors.mutedForeground : accent.text, fontWeight: kind === 'normal' ? '400' : '700' }}>{mark}</Text>
           </Pressable>
-          <View style={{ flex: 1 }}><Field label="Reps" accessibilityLabel={`${name} reps`} value={String(s.reps ?? '')} onChangeText={(t) => edit(k, { reps: t })} keyboardType="number-pad" maxLength={4} /></View>
-          <View style={{ flex: 1 }}><Field label="kg" accessibilityLabel={`${name} weight`} value={String(s.weight ?? '')} onChangeText={(t) => edit(k, { weight: t })} keyboardType="decimal-pad" maxLength={6} /></View>
+          <View style={{ flex: 1 }}><Field label="Reps" {...chain(`${k} reps`)} accessibilityLabel={`${name} reps`} value={String(s.reps ?? '')} onChangeText={(t) => edit(k, { reps: t })} keyboardType="number-pad" maxLength={4} /></View>
+          <View style={{ flex: 1 }}><Field label="kg" {...chain(`${k} kg`)} accessibilityLabel={`${name} weight`} value={String(s.weight ?? '')} onChangeText={(t) => edit(k, { weight: t })} keyboardType="decimal-pad" maxLength={6} /></View>
           {onTick
             ? <View style={{ height: 48, justifyContent: 'center' }}><CheckCircle done={!!s.done} label={`${name} done`} onPress={() => onTick(k)} /></View>
             : <Button title="✕" accessibilityLabel={`Remove ${name}`} variant="ghost" onPress={() => remove(k)} />}

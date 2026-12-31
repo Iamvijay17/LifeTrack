@@ -12,6 +12,7 @@ import { useAction } from '../../hooks/useAction'
 import { useSettings } from '../../hooks/useSettings'
 import { useSheetSave } from '../../hooks/useSheetSave'
 import { useToday } from '../../hooks/useToday'
+import { useWanted } from '../../hooks/useWanted'
 import { habitsToday } from '@lifetrack/core/habits'
 import { useTheme } from '../../providers/ThemeProvider'
 import { ApplicationForm } from '../jobs/forms'
@@ -33,17 +34,23 @@ export const useQuick = () => useContext(Ctx)
 function StudyStart({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const today = useToday()
-  const { data } = useTables('goals', 'learning_topics', 'study_sessions')
+  const { data, loading } = useTables('goals', 'learning_topics', 'study_sessions')
   const [target, setTarget] = useState('')
   const running = data.study_sessions.some((s) => s.status === 'running')
   const openTimer = () => { onClose(); afterSheetClose(() => router.push('/module/learning')) }
   const [start, pending] = useSheetSave(true, openTimer, async () => { await api.startStudy(parseStudyTarget(target, data.goals), today); return true })
   return (
-    <Sheet visible title="Start study session" onClose={onClose} footer={running ? <Button title="Open timer" onPress={openTimer} /> : <Button title="Start timer" onPress={start} loading={pending} />}>
+    <Sheet visible title="Start study session" onClose={onClose} footer={running ? <Button title="Open timer" onPress={openTimer} /> : <Button title="Start timer" onPress={start} loading={pending || loading} />}>
       {running ? <Txt muted>A timer is already running. Stop it on the Learning screen before starting another.</Txt>
         : (<><Txt muted>The timer keeps running on all your devices.</Txt><SelectField label="What are you studying?" value={target} options={studyTargetOptions(data.goals, data.learning_topics)} onChange={setTarget} /></>)}
     </Sheet>
   )
+}
+
+function HabitCheck({ s, onToggle }: { s: HabitToday; onToggle: (id: string, done: boolean) => unknown }) {
+  const { id, name } = s.habit
+  const [done, want, saving] = useWanted(s.today?.status === 'done')
+  return <Button title={`${done ? '✓' : '○'} ${name}`} accessibilityLabel={`${name}, ${done ? 'done' : 'not done'}`} variant={done ? 'primary' : 'ghost'} onPress={() => { if (!saving) want(!done, onToggle(id, done)) }} />
 }
 
 function HabitQuick({ onClose }: { onClose: () => void }) {
@@ -52,15 +59,12 @@ function HabitQuick({ onClose }: { onClose: () => void }) {
   const { settings } = useSettings()
   const { data, loading, error } = useTables('habits', 'habit_logs')
   const habits = useHabitRows(data.habits)
-  const [toggle, pending] = useAction((id: string, done: boolean) => api.setHabitStatus(id, today, done ? null : 'done'))
+  const [toggle] = useAction((id: string, done: boolean) => api.setHabitStatus(id, today, done ? null : 'done'))
   const list = (habitsToday(habits, data.habit_logs, today, settings.week_starts_on) as HabitToday[]).filter((s) => !s.habit.archived_at && (s.due || s.today))
   return (
     <Sheet visible title="Complete habits" onClose={onClose}>
       <Txt muted>Tap to check in for today.</Txt>
-      {loading ? <Txt muted>Loading…</Txt> : error ? <Txt muted>{error.message}</Txt> : list.length === 0 ? <Txt muted style={{ textAlign: 'center' }}>No habits due today. 🎉</Txt> : list.map((s) => {
-        const done = s.today?.status === 'done'
-        return <Button key={s.habit.id} title={`${done ? '✓ ' : '○ '}${s.habit.name}`} variant={done ? 'primary' : 'ghost'} disabled={pending} onPress={() => toggle(s.habit.id, done)} />
-      })}
+      {loading ? <Txt muted>Loading…</Txt> : error ? <Txt muted>{error.message}</Txt> : list.length === 0 ? <Txt muted style={{ textAlign: 'center' }}>No habits due today. 🎉</Txt> : list.map((s) => <HabitCheck key={s.habit.id} s={s} onToggle={toggle} />)}
       <View style={{ height: 4, backgroundColor: colors.background }} />
     </Sheet>
   )

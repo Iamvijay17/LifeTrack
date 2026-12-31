@@ -1,9 +1,10 @@
-import { useState } from 'react'
 import { toAppError } from '@lifetrack/data'
 import { useAuth } from '../../src/providers/AuthProvider'
 import { store } from '../../src/data/client'
 import { useTable } from '../../src/data/useTable'
+import { useAction } from '../../src/hooks/useAction'
 import { Button, Card, Screen, Txt } from '../../src/ui'
+import { ModuleHeader } from '../../src/ui/ModuleHeader'
 import { useTheme } from '../../src/providers/ThemeProvider'
 
 /** Proves the same account/RLS/realtime path works from mobile: edit here, watch it change on web (and vice versa). */
@@ -11,17 +12,11 @@ export default function SyncCheck() {
   const { email, session } = useAuth()
   const { colors } = useTheme()
   const { rows, loading, error, fetching, refetch } = useTable('user_settings')
-  const [err, setErr] = useState('')
   const s = rows[0]
-  const bump = async (d: number) => {
-    if (!s) return
-    setErr('')
-    try { await store.update('user_settings', s.id, { daily_study_target_minutes: Math.max(0, Math.min(1440, s.daily_study_target_minutes + d)) }) }
-    catch (e) { setErr(toAppError(e).message) }
-  }
+  const [bump, saving] = useAction(async (d: number) => { if (s) await store.update('user_settings', s.id, { daily_study_target_minutes: Math.max(0, Math.min(1440, s.daily_study_target_minutes + d)) }) })
   return (
     <Screen>
-      <Txt variant="title">Account &amp; sync check</Txt>
+      <ModuleHeader title="Account & sync check" />
       <Card><Txt variant="small" muted>Signed in as</Txt><Txt>{email}</Txt><Txt variant="small" muted>User id</Txt><Txt variant="small">{session?.user.id}</Txt></Card>
       <Card>
         <Txt variant="heading">Daily study target</Txt>
@@ -32,8 +27,7 @@ export default function SyncCheck() {
           </>
         ) : <Txt muted>No settings row found.</Txt>}
       </Card>
-      {s ? <><Button title="+15 min" onPress={() => bump(15)} /><Button title="−15 min" variant="ghost" onPress={() => bump(-15)} /></> : null}
-      {err ? <Txt style={{ color: colors.danger }}>{err}</Txt> : null}
+      {s ? <><Button title="+15 min" onPress={() => bump(15)} disabled={saving} /><Button title="−15 min" variant="ghost" onPress={() => bump(-15)} disabled={saving} /></> : null}
       <Button title="Refresh" variant="ghost" onPress={() => refetch()} />
     </Screen>
   )

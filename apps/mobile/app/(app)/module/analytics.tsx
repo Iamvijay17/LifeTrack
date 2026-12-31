@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { addDays, fmtDay, fmtDuration, fmtMl, formatMoney, plural } from '@lifetrack/utils'
+import { addDays, fmtDay, fmtDuration, fmtMl, formatMoney, formatNumber, plural } from '@lifetrack/utils'
 import { ANALYTICS_PRESETS, analyticsRange, pctText, resolveRange } from '@lifetrack/core/analytics'
 import { salaryProgression } from '@lifetrack/core/jobs'
 import { useTables } from '../../../src/hooks/useTables'
@@ -87,7 +87,7 @@ export default function Analytics() {
             <Tiles>
               <StatTile label="Average sleep" value={a.sleepAvg == null ? '—' : fmtDuration(a.sleepAvg)} />
               <StatTile label="Average water" value={a.waterAvg == null ? '—' : fmtMl(a.waterAvg)} />
-              <StatTile label="Average steps" value={a.stepsAvg == null ? '—' : Math.round(a.stepsAvg).toLocaleString('en-IN')} />
+              <StatTile label="Average steps" value={a.stepsAvg == null ? '—' : formatNumber(Math.round(a.stepsAvg))} />
             </Tiles>
             <Panel title="Sleep (hours)">{a.sleepSeries.every((x) => x.hours == null) ? <Empty text="No sleep logged in this range." /> : <BarChart data={a.sleepSeries.map((x) => ({ label: x.label, value: x.hours ?? null }))} unit="h" refLine={8} maxValue={10} color={colors.secondary} summary={`Average sleep ${a.sleepAvg == null ? 'none' : fmtDuration(a.sleepAvg)}`} />}</Panel>
           </Block>

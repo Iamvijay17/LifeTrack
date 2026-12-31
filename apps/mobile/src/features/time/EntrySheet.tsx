@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Text, View } from 'react-native'
-import { formBaseline } from '@lifetrack/core/formChanges'
+import { formBaseline, sameValue } from '@lifetrack/core/formChanges'
 import { localParts, timesFromForm } from '@lifetrack/core/timeAudit'
 import { timeStrInTz, fmtTimeOfDay } from '@lifetrack/utils'
 import { api } from '../../data/client'
@@ -27,23 +27,22 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
   const [form, setForm] = useState<Form>({ date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
   const [clash, setClash] = useState<Clash | null>(null)
   const [problem, setProblem] = useState('')
-  const [opened, setOpened] = useState<{ entry: RowOf<'time_entries'>; form: Form } | null>(null) // the entry and the fields as they were when the sheet was filled
+  const [opened, setOpened] = useState<{ entry: RowOf<'time_entries'> | null; form: Form }>({ entry: null, form }) // the entry and the fields as they were when the sheet was filled
   useEffect(() => {
     if (!visible) return
     setClash(null)
     setProblem('')
+    const fill = (filled: Form) => { setForm(filled); setOpened({ entry, form: filled }) }
     if (entry) {
       const p = localParts(entry, tz)
-      const filled = { date: p.date, startTime: p.startTime, endTime: p.endTime || '', category: fieldValue(entry), note: entry.note ?? '' }
-      setForm(filled)
-      setOpened({ entry, form: filled })
+      fill({ date: p.date, startTime: p.startTime, endTime: p.endTime || '', category: fieldValue(entry), note: entry.note ?? '' })
     } else if (range) {
       const p = localParts(range, tz)
-      setForm({ date: p.date, startTime: p.startTime, endTime: p.endTime, category: 'work', note: '' })
+      fill({ date: p.date, startTime: p.startTime, endTime: p.endTime, category: 'work', note: '' })
     } else {
       const end = Math.floor(Date.now() / 300_000) * 300_000
       const todayHere = localParts({ start_at: new Date(end).toISOString() }, tz).date === date
-      setForm(todayHere ? { date: localParts({ start_at: new Date(end - 3_600_000).toISOString() }, tz).date, startTime: timeStrInTz(end - 3_600_000, tz), endTime: timeStrInTz(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
+      fill(todayHere ? { date: localParts({ start_at: new Date(end - 3_600_000).toISOString() }, tz).date, startTime: timeStrInTz(end - 3_600_000, tz), endTime: timeStrInTz(end, tz), category: 'work', note: '' } : { date, startTime: '09:00', endTime: '10:00', category: 'work', note: '' })
     }
   }, [visible, entry?.id, range?.start_at, date]) // eslint-disable-line react-hooks/exhaustive-deps -- filled once per opening: a newer copy of the row must not replace what is being typed
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }))
@@ -53,14 +52,14 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
   const crosses = !!span && span.endDate !== span.date
 
   const [save, pending] = useSheetSave(visible, onClose, async (_newId, still, f: Form, fit: boolean = false) => {
-    const from = entry ? opened : null
+    const from = opened.entry
     const toRow = (x: Form) => {
-      const times = timesFromForm(from?.entry ?? range, x, tz)
+      const times = timesFromForm(from ?? range, x, tz)
       return times && { ...columnsOf(x.category), note: x.note, start_at: times.start_at as string, ...(running ? {} : { end_at: times.end_at as string }) }
     }
     const row = toRow(f)
     if (!row) { setProblem('Check the date and the times.'); return }
-    const before = from && formBaseline(from.entry, () => toRow(from.form))
+    const before = from && formBaseline(from, () => toRow(opened.form))
     try { await api.saveTimeEntry(entry ?? null, row, { fit, tz, nowMs: Date.now(), before }) }
     catch (error) {
       const e = error as Failure
@@ -72,7 +71,7 @@ export function EntrySheet({ visible, entry, range, date, options, tz, onClose }
     return true
   })
   return (
-    <Sheet visible={visible} title={entry ? 'Edit time' : 'Add time'} onClose={onClose} footer={<Button title={entry ? 'Save changes' : 'Log time'} onPress={() => { setClash(null); setProblem(''); save(form) }} loading={pending} />}>
+    <Sheet visible={visible} title={entry ? 'Edit time' : 'Add time'} onClose={onClose} unsaved={!sameValue(form, opened.form)} saving={pending} footer={<Button title={entry ? 'Save changes' : 'Log time'} onPress={() => { setClash(null); setProblem(''); save(form) }} loading={pending} />}>
       <SelectField label="Category" value={form.category} options={options} onChange={set('category')} />
       <DateField label="Date the block starts" value={form.date} onChange={set('date')} />
       <View style={{ flexDirection: 'row', gap: 12 }}>
