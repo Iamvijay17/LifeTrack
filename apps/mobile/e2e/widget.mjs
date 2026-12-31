@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { newAccount } from './backend.mjs'
-import { APP, ask, clearLog, close, crashes, home, notified, open, picture, running, screen, see, shade, shell, sleep, tap, type, until, wordsOf } from './device.mjs'
+import { APP, ask, clearLog, close, crashes, home, notified, open, phone, picture, running, screen, see, shade, shell, sleep, swipeUp, tap, type, until, wordsOf } from './device.mjs'
 
 const results = []
 async function check(name, run) {
@@ -74,7 +74,7 @@ const ADD = 'Add 250 ml of water'
 const drawn = async (within = 60_000) => {
   const b = await see(ADD, { within })
   let last = ''
-  await until(() => `The button for water is not violet but ${last}.`, () => { last = colourAt(b.box.left + 16, b.y); return VIOLET.every((c, i) => Math.abs(c - last[i]) < 16) }, { within: 15_000 })
+  await until(() => `The button for water is not violet but ${last}.`, () => { last = colourAt(b.box.left + Math.round(6 * phone().dp), b.y); return VIOLET.every((c, i) => Math.abs(c - last[i]) < 16) }, { within: 15_000 })
 }
 /** One tap on the widget with nothing of the app running, until `saved`. A tap that did nothing is a fault, also when the next one works. */
 const tapClosed = async (what, saved) => {
@@ -110,7 +110,7 @@ const ready = await check('Signing in', async () => {
   await home() // twice: the first page of the home screen
   await tell('The home screen')
   // An empty spot: no icon and no widget near it.
-  const [w, h] = /(\d+)x(\d+)/.exec(shell('wm size').split('\n').pop()).slice(1).map(Number)
+  const { width: w, height: h } = phone()
   const things = (await screen()).filter((n) => (n.text || n.label) && n.box.bottom - n.box.top < h * 0.4)
   const free = [0.45, 0.4, 0.5, 0.35, 0.55, 0.3].map((part) => Math.round(h * part)).find((y) => !things.some((n) => n.box.left < w / 2 && n.box.right > w / 2 && n.box.top - 20 < y && n.box.bottom + 20 > y))
   if (!free) throw new Error('There is no empty spot on the home screen.')
@@ -125,8 +125,7 @@ const ready = await check('Signing in', async () => {
     for (let i = 0; i < 15; i++) {
       const n = await inView(what)
       if (n) return n
-      shell(`input swipe ${w / 2} ${Math.round(h * 0.75)} ${w / 2} ${Math.round(h * 0.45)} 500`)
-      await sleep(800)
+      await swipeUp(0.3, 500)
     }
     await tell('The end of the list')
     throw new Error(`${what} is not in the launcher's list of widgets.`)
