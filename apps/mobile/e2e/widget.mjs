@@ -55,6 +55,12 @@ const elsewhere = await (async () => {
 const PIN = '4826'
 console.log(`An account in ${timezone} (now ${local().slice(11, 16)}) with two habits, a task and a drink.`)
 
+/** What the widget did with taps for which its size had changed in between (patches/react-native-android-widget). A restart empties Android's log, so ask before it. */
+const sayJudged = () => {
+  const taps = ask('logcat -d -v time | grep "RNWidget.*Tap"')
+  if (taps) console.log(`       Taps after a change of size:\n${taps}`)
+}
+
 // ---- the widget
 const placed = () => {
   const list = /\nWidgets:([\s\S]*?)(\n\S|$)/.exec(ask('dumpsys appwidget'))?.[1] ?? ''
@@ -263,6 +269,7 @@ if (ready) {
     const start = () => ask('cat /proc/sys/kernel/random/boot_id')
     const before = start()
     const from = Date.now()
+    sayJudged()
     execFileSync('adb', ['reboot'], { timeout: 60_000 })
     await until('the phone has gone down and answers again', () => { const now = start(); return now && now !== before }, { within: 300_000, every: 2000 })
     execFileSync('bash', [fileURLToPath(new URL('./start.sh', import.meta.url))], { stdio: 'inherit', timeout: 600_000 })
@@ -300,6 +307,7 @@ if (ready) {
   })
 }
 await home()
+sayJudged()
 
 const failed = results.filter((r) => !r.ok)
 const table = ['| | Check | Seconds |', '|---|---|---|', ...results.map((r) => `| ${r.ok ? '✅' : '❌'} | ${r.name} | ${r.seconds} |`)].join('\n')

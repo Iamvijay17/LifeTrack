@@ -1,20 +1,37 @@
 diff --git a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
-index f1e16e7d8cb18435c5b0faabedbcfdd37ca6d8b0..ebb12f2e4bb9608169d2e8dd2d2ef0ec1874f6b3 100644
+index f1e16e7d8cb18435c5b0faabedbcfdd37ca6d8b0..b8fe62e8e52510b0af9c625c5f6c15d1ef8bc044 100644
 --- a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
 +++ b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetProvider.java
-@@ -51,12 +51,14 @@ public class RNWidgetProvider extends AppWidgetProvider {
+@@ -6,6 +6,7 @@ import android.content.Context;
+ import android.content.Intent;
+ import android.net.Uri;
+ import android.os.Bundle;
++import android.util.Log;
+ 
+ import androidx.work.Data;
+ 
+@@ -51,12 +52,22 @@ public class RNWidgetProvider extends AppWidgetProvider {
              RNWidgetSizing.updateStoredSize(context, widgetId);
              Data resizeData = RNWidgetJsCommunication.buildData(context, getClass().getSimpleName(), widgetId, "WIDGET_RESIZED");
              RNWidgetJsCommunication.startBackgroundTask(context, resizeData);
 -            // Before correction, the image and hit areas may disagree. Consume this tap
 -            // instead of executing a potentially unintended custom or native action.
+-            return;
 +            // LifeTrack: the tap is only thrown away when the picture was drawn so much too large or too small
 +            // that it may have hit something else. Otherwise the first tap on a new widget did nothing.
 +            if (!RNWidgetSizing.isCloseEnough(context, widgetId, incomingIntent)) return;
-+        } else if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)
-+            && !RNWidgetSizing.isCloseEnough(context, widgetId, incomingIntent)) {
-+            // A second tap can arrive before the corrective render replaces the old overlays.
-             return;
++        } else if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)) {
++            // LifeTrack: a launcher that starts again may tell other numbers for the same widget. The picture and its
++            // overlays still fit then, but every tap was thrown away, without a new picture, until the next update.
++            boolean fits = RNWidgetSizing.isCloseEnough(context, widgetId, incomingIntent);
++            Log.i("RNWidget", (fits ? "Tap used" : "Tap not used, drawing again")
++                + ": " + RNWidgetSizing.describe(context, widgetId, incomingIntent));
++            if (!fits) {
++                RNWidgetSizing.updateStoredSize(context, widgetId);
++                Data resizeData = RNWidgetJsCommunication.buildData(context, getClass().getSimpleName(), widgetId, "WIDGET_RESIZED");
++                RNWidgetJsCommunication.startBackgroundTask(context, resizeData);
++                return;
++            }
          }
 -        // A second tap can arrive before the corrective render replaces the old overlays.
 -        if (RNWidgetSizing.hasOutdatedSize(context, widgetId, incomingIntent)) return;
@@ -22,10 +39,10 @@ index f1e16e7d8cb18435c5b0faabedbcfdd37ca6d8b0..ebb12f2e4bb9608169d2e8dd2d2ef0ec
          if (clickAction != null) {
              switch (clickAction) {
 diff --git a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java
-index 425e0e0e1222a8724355e081ad0afdee42e1b0a4..4c94b36c9033d2bfceeea84857e78b8348771087 100644
+index 425e0e0e1222a8724355e081ad0afdee42e1b0a4..dfed9ea0a6c5c93e2fbd652971fbbd8b0499bfdf 100644
 --- a/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java
 +++ b/android/src/main/java/com/reactnativeandroidwidget/RNWidgetSizing.java
-@@ -104,6 +104,16 @@ public final class RNWidgetSizing {
+@@ -104,6 +104,28 @@ public final class RNWidgetSizing {
              || !renderedSize.equals(getSize(context, id)));
      }
  
@@ -35,15 +52,27 @@ index 425e0e0e1222a8724355e081ad0afdee42e1b0a4..4c94b36c9033d2bfceeea84857e78b83
 +    static boolean isCloseEnough(Context context, int id, Intent intent) {
 +        Point drawn = intent.getParcelableExtra(RENDERED_SIZE);
 +        Point size = getSize(context, id);
-+        return drawn != null && profile(context, id).equals(intent.getStringExtra(PROFILE))
++        return drawn != null && screenOf(profile(context, id)).equals(screenOf(intent.getStringExtra(PROFILE)))
 +            && Math.abs(drawn.x - size.x) <= TOLERANCE && Math.abs(drawn.y - size.y) <= TOLERANCE;
++    }
++
++    /** "orientation:density", the start of a profile: with another one the overlays are in other places. */
++    private static String screenOf(String profile) {
++        if (profile == null) return "";
++        int end = profile.indexOf(':', profile.indexOf(':') + 1);
++        return end < 0 ? profile : profile.substring(0, end);
++    }
++
++    static String describe(Context context, int id, Intent intent) {
++        return "drawn " + intent.getParcelableExtra(RENDERED_SIZE) + " for " + intent.getStringExtra(PROFILE)
++            + ", now " + getSize(context, id) + " for " + profile(context, id);
 +    }
 +
      static boolean correct(Context context, int id, Intent intent) {
          if (id <= 0 || !profile(context, id).equals(intent.getStringExtra(PROFILE))) return false;
          Rect padding = intent.getParcelableExtra(PADDING);
 diff --git a/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java b/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
-index 867f716191d66ff4750b8101c2e317fb27d851c8..c8c95162b28626b3c5af8c0729cf5fb7f3d67d83 100644
+index 867f716191d66ff4750b8101c2e317fb27d851c8..51413d3fc6c74f1ea0337a7f1f30ce4d8f080aed 100644
 --- a/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
 +++ b/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
 @@ -74,7 +74,9 @@ public abstract class HeadlessJsTaskWorker extends ListenableWorker implements H

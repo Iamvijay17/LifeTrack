@@ -92,7 +92,11 @@ jobs:
           image="system-images;android-$ANDROID_API;google_apis;x86_64"
           (yes || true) | "$tools/sdkmanager" --install platform-tools emulator "$image" > /dev/null
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
-          printf 'hw.keyboard=yes\ndisk.dataPartition.size=4G\n' >> "$HOME/.android/avd/phone.avd/config.ini"
+          # The screen belongs to the emulator itself. Set later with `wm size`, it is forgotten when the phone restarts: the launcher then measures the widget on
+          # another screen, and its buttons have no height once the screen is changed back.
+          config="$HOME/.android/avd/phone.avd/config.ini"
+          sed -i -E '/^(hw\.lcd\.|skin\.|showDeviceFrame|hw\.keyboard=|disk\.dataPartition\.size=)/d' "$config"
+          printf 'hw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\nhw.keyboard=yes\ndisk.dataPartition.size=4G\n' "${SCREEN%x*}" "${SCREEN#*x}" "$DENSITY" >> "$config"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -memory 4096 -cores 3 > emulator.log 2>&1 &
           bash apps/mobile/e2e/start.sh
 
