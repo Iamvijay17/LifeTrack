@@ -5,7 +5,7 @@ import { register } from './helpers'
 // twice on one machine, first of main and then of the change, and lists the pages that differ (scripts/look.sh; docs/CI.md, "The look").
 //
 // What keeps them the same from one run to the next: the clock stands still, chance is not random, the demo's data is made from the date, animations and
-// transitions are off, and the few live readouts and the build number are hidden. A picture is taken when the page has stopped loading and changing. The window
+// transitions are off, and the saving and syncing signs, the toasts and the build number are left out. A picture is taken when the page has stopped loading and changing. The window
 // is as tall as the longest page, so that every card is drawn.
 const NOW = new Date('2026-11-24T10:00:00Z')
 const LAPTOP = { viewport: { width: 1280, height: 3000 } }
@@ -66,23 +66,6 @@ async function picture(page, name) {
   await settled(page)
   // The sidebar's "build 261231.0930" is the minute the app was built.
   await page.getByText(/build \d{6}\.\d{4}/).evaluateAll((all) => all.forEach((el) => (el.style.visibility = 'hidden')))
-  // DEBUG
-  if (/settings|time/.test(name))
-    console.log(
-      'DEBUGTEXT',
-      name,
-      await page.evaluate(() =>
-        [...document.querySelectorAll('main *')]
-          .filter((e) => !e.children.length)
-          .map((e) => [e, e.getBoundingClientRect()])
-          .filter(([, r]) => r.width)
-          .map(
-            ([e, r]) =>
-              `${Math.round(r.y)},${Math.round(r.x)},${Math.round(r.width)}:${e.tagName} ${(e.textContent || String(e.className?.baseVal ?? e.className)).slice(0, 40)}`,
-          )
-          .join(' | '),
-      ),
-    )
   // Soft: all pages that differ are listed, not only the first.
   await expect.soft(page).toHaveScreenshot(`${name}.png`, { threshold: 0.02, maxDiffPixels: 0, timeout: 20_000 })
 }

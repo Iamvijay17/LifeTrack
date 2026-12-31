@@ -45,7 +45,7 @@ pictures() { # <folder of the app> <options for Playwright>
 rm -rf "$baseline" "$results"
 pictures "$other" --update-snapshots=all || { echo "The pictures of $1 could not be taken: see the output above." >&2; exit 1; }
 echo "$(find "$baseline" -name '*.png' | wc -l) pictures of $1. The same picture under two names (a page that did not open?): $(find "$baseline" -name '*.png' -exec git hash-object {} + | sort | uniq -d | wc -l)" >&2
-pictures "$here" --update-snapshots=none --repeat-each=4 && exit 0
+pictures "$here" --update-snapshots=none && exit 0
 
 # A picture that differs leaves before, after and difference; a page that never stood still also leaves "previous". Every other error is a test that broke.
 node - "$report" "$results/look" << 'JS'
@@ -65,13 +65,6 @@ for (const { errors, attachments } of suites.flatMap(tests).flatMap((t) => t.res
   broken += errors.length - names.length
   for (const name of names) {
     changed.push(name)
-    { // DEBUG
-      const { PNG } = require(process.cwd() + '/node_modules/.pnpm/node_modules/playwright-core/lib/utilsBundle')
-      const [a, b] = ['expected', 'actual'].map((k) => PNG.sync.read(readFileSync(file[`${name}-${k}.png`])))
-      const rows = {}
-      for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) { const i = (y * a.width + x) * 4; if (a.data[i] !== b.data[i] || a.data[i + 1] !== b.data[i + 1] || a.data[i + 2] !== b.data[i + 2]) { const r = (rows[Math.floor(y / 20) * 20] ??= [x, x, 0, [...a.data.slice(i, i + 3)] + ' > ' + [...b.data.slice(i, i + 3)]]); r[0] = Math.min(r[0], x); r[1] = Math.max(r[1], x); r[2]++ } }
-      console.error('DEBUG', name, JSON.stringify(rows))
-    }
     for (const [from, to] of [['expected', '1-before'], ['actual', '2-after'], ['diff', '3-difference']])
       copyFileSync(file[`${name}-${from}.png`], `${folder}/${name}-${to}.png`)
   }
