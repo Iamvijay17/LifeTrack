@@ -6,6 +6,7 @@ import { addDays, todayStr } from '@lifetrack/utils'
 import { queryClient } from '../src/data/client'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { Accent, moduleForSegment } from '../src/ui/accent'
+import { useToTop } from '../src/lib/toTop'
 import { LifeTabBar } from '../src/ui/TabBar'
 import Dashboard from '../app/(app)/(tabs)/index'
 import Habits from '../app/(app)/(tabs)/habits'
@@ -188,6 +189,21 @@ describe('LifeTabBar', () => {
     expect(screen.getByRole('tab', { name: 'habits' })).toBeSelected()
     await fireEvent.press(screen.getByRole('tab', { name: 'finance' }))
     expect(navigateToTab).toHaveBeenCalledWith('finance')
+  })
+  it('a tap on the tab that is open brings its page back to the top', async () => {
+    const pages: Record<string, { current: unknown }> = {}
+    const Page = ({ tab }: { tab: string }) => { pages[tab] = useToTop(tab); return null }
+    const navigateToTab = jest.fn(), scrollTo = jest.fn(), other = jest.fn()
+    const bar = { state: { index: 2, routes }, descriptors, emitter: { emit: () => ({ defaultPrevented: false }) }, navigateToTab, insets: { top: 0, right: 0, bottom: 0, left: 0 } } as unknown as ComponentProps<typeof LifeTabBar>
+    await render(<SafeAreaProvider initialMetrics={metrics}><ThemeProvider><Page tab="habits" /><Page tab="planner" /><LifeTabBar {...bar} /></ThemeProvider></SafeAreaProvider>)
+    pages.planner.current = { getScrollResponder: () => ({ scrollTo: other }) }
+    pages.habits.current = { scrollTo }
+    await fireEvent.press(screen.getByRole('tab', { name: 'habits' }))
+    expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: true })
+    pages.habits.current = { getScrollResponder: () => ({ scrollTo }) } // a sectioned list, like the planner's
+    await fireEvent.press(screen.getByRole('tab', { name: 'habits' }))
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+    expect([other.mock.calls.length, navigateToTab.mock.calls.length]).toEqual([0, 0])
   })
 })
 

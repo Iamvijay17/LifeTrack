@@ -1,4 +1,4 @@
-import { Platform } from 'react-native'
+import { Linking, Platform } from 'react-native'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { ThemeProvider } from '../src/providers/ThemeProvider'
 import { defaultQuickLog } from '@lifetrack/core/quickLog'
@@ -83,6 +83,17 @@ describe('quick-log reminders card', () => {
     await waitFor(() => expect(screen.getByText(/blocked for LifeTrack/)).toBeTruthy())
     expect(mockSave).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Open phone settings' })).toBeTruthy()
+  })
+  it('leads to the phone settings, where a phone that stops apps can be told not to, once a reminder is on', async () => {
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue()
+    mockSettings = { ...mockSettings, habit_prefs: { quick_logs: [item()] } }
+    await show()
+    expect(screen.queryByRole('button', { name: 'Open phone settings' })).toBeNull()
+    await cleanup()
+    mockSettings = { ...mockSettings, habit_prefs: { quick_logs: [item({ on: true })] } }
+    await show()
+    await press('Open phone settings')
+    expect(open).toHaveBeenCalledTimes(1)
   })
   it('edits, tests and deletes a saved reminder', async () => {
     mockSettings = { ...mockSettings, habit_prefs: { quick_logs: [item(), { ...defaultQuickLog('sleep', 'slp001'), on: true }] } }

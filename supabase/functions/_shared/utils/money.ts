@@ -22,19 +22,36 @@ export function paiseToInput(paise: number | null | undefined): string {
   return f === '00' ? String(w) : `${w}.${f}`
 }
 
+// The steps of a short amount, as the currency's readers write them, smallest first.
+const STEPS: Record<string, [size: number, name: string][]> = {
+  INR: [[1e3, 'K'], [1e5, 'L'], [1e7, 'Cr'], [1e10, 'KCr'], [1e12, 'LCr']],
+  USD: [[1e3, 'K'], [1e6, 'M'], [1e9, 'B'], [1e12, 'T']],
+  EUR: [[1e6, '\u00a0Mio.'], [1e9, '\u00a0Mrd.'], [1e12, '\u00a0Bio.']],
+}
+/** Written here, not by Intl: the phone's JavaScript engine takes no notice of `notation: 'compact'` and said "₹17,600.8" where the web said "₹17.6K". */
+function shortMoney(paise: number, code: string): string {
+  const steps = STEPS[code]
+  const all = Math.abs(paise)
+  let at = steps.filter(([size]) => all >= size * 100).length - 1
+  if (at < 0) return formatMoney(all < 100_000 ? paise : Math.round(paise / 100) * 100, code)
+  let tenths = Math.round(all / (steps[at][0] * 10))
+  if (at + 1 < steps.length && tenths * steps[at][0] >= steps[at + 1][0] * 10) { at += 1; tenths = 10 } // 99,999 is "1L", not "100K"
+  const number = (tenths / 10).toFixed(tenths % 10 ? 1 : 0)
+  const said = code === 'EUR' ? `${number.replace('.', ',')}${steps[at][1]}\u00a0€` : `${CURRENCIES[code].symbol}${number}${steps[at][1]}`
+  return paise < 0 ? `-${said}` : said
+}
+
 const moneyFormatters = new Map<string, Intl.NumberFormat>() // making one costs far more than using it, and a list formats hundreds of amounts
 export function formatMoney(paise: number | null | undefined, currency = 'INR', { compact = false }: { compact?: boolean } = {}): string {
   const code = CURRENCIES[currency] ? currency : 'INR' // unknown codes fall back to INR consistently (locale, symbol and currency)
+  if (compact) return shortMoney(paise ?? 0, code)
   const cfg = CURRENCIES[code]
   const value = (paise ?? 0) / 100
-  const hasFraction = !compact && Math.abs(paise ?? 0) % 100 !== 0
-  const key = `${code}|${compact}|${hasFraction}`
+  const hasFraction = Math.abs(paise ?? 0) % 100 !== 0
+  const key = `${code}|${hasFraction}`
   let f = moneyFormatters.get(key)
   if (!f) {
-    f = new Intl.NumberFormat(cfg.locale, {
-      style: 'currency', currency: code, notation: compact ? 'compact' : 'standard',
-      minimumFractionDigits: hasFraction ? 2 : 0, maximumFractionDigits: compact ? 1 : 2,
-    })
+    f = new Intl.NumberFormat(cfg.locale, { style: 'currency', currency: code, minimumFractionDigits: hasFraction ? 2 : 0, maximumFractionDigits: 2 })
     moneyFormatters.set(key, f)
   }
   return f.format(value)

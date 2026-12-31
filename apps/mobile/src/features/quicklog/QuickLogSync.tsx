@@ -3,12 +3,15 @@ import { AppState, Platform } from 'react-native'
 import { useQuery } from '@tanstack/react-query'
 import { quickLogsOf } from '@lifetrack/core/quickLog'
 import { waterDay } from '@lifetrack/core/nutrition'
+import { DAY_MS } from '@lifetrack/core/banners'
+import { plural } from '@lifetrack/utils'
 import { listTable, store } from '../../data/client'
 import { connection } from '../../data/connection'
 import { tableKey } from '../../data/queryStore'
 import { db } from '../../lib/supabase'
 import { useSettings } from '../../hooks/useSettings'
 import { useToday } from '../../hooks/useToday'
+import { pushLocalBanner } from '../smart/state'
 import { quickLogs } from './index'
 import type { RowOf, TableName } from '../../data/rows'
 
@@ -32,6 +35,17 @@ export function QuickLogSync() {
   const ready = water.ready && health.ready
   const healthLog = health.rows.find((h) => h.log_date === today) ?? null
   const waterMl: number = waterDay(water.rows, healthLog, today).total
+
+  // Before the plan is made anew: did some never come? The person cannot see that, and only they can tell the phone to leave LifeTrack on.
+  useEffect(() => {
+    if (!wanted) return
+    quickLogs.takeMissed().then((n) => {
+      if (n > 0) pushLocalBanner({
+        key: 'reminders:missed', source: 'signal', kind: 'reminder', dismiss_days: 14, title: `${plural(n, 'reminder')} did not come`,
+        body: 'Your phone was off, or had stopped LifeTrack in the background to save battery.', primary: { label: 'What to do', action: { type: 'route', to: '/notifications?tab=prefs' } },
+      }, { ttlMs: DAY_MS })
+    }).catch(() => {})
+  }, [wanted])
 
   const [visit, setVisit] = useState(0) // back on the screen: notifications may have been allowed in the phone's settings meanwhile
 

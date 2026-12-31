@@ -24,7 +24,7 @@ import { Badge, Segmented } from '@/components/ui/misc'
 import { Select } from '@/components/ui/form'
 import { Chart, grid, tooltip, xAxis, yAxis } from '@/components/shared/charts'
 import { useLoad } from '@/hooks/useLoad'
-import { clockInTz, fmtDateTime, fmtTimeOfDay } from '@/lib/dates'
+import { timeStrInTz, fmtDateTime, fmtTimeOfDay } from '@/lib/dates'
 import { deviceZone } from '@/lib/device'
 import { LATENCY_BUCKETS, availability, errorRate, overallStatus, percentileFromHistogram } from '@lifetrack/core/systemHealth'
 import { isPlatformAdmin, platformAvailable, systemErrors, systemMetrics, systemOverview } from '@/services/platform'
@@ -64,7 +64,7 @@ function Charts({ hours }) {
   const { data, loading, error, reload } = useLoad(() => systemMetrics(hours), [hours])
   const rows = (data?.series ?? []).map((r) => ({
     ...r,
-    label: hours > 24 ? fmtDateTime(r.hour, deviceZone()) : fmtTimeOfDay(clockInTz(r.hour, deviceZone())),
+    label: hours > 24 ? fmtDateTime(r.hour, deviceZone()) : fmtTimeOfDay(timeStrInTz(r.hour, deviceZone())),
   }))
   const anyTraffic = rows.some((r) => r.requests > 0)
   const anyErrors = rows.some((r) => r.client_errors > 0)

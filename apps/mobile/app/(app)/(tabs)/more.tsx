@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router'
 import { View } from 'react-native'
 import { MODULES } from '../../../src/lib/modules'
+import { useToTop } from '../../../src/lib/toTop'
 import { useAuth } from '../../../src/providers/AuthProvider'
 import { moduleForSegment } from '../../../src/ui/accent'
 import { IconTile } from '../../../src/ui/motion'
@@ -14,8 +15,9 @@ export default function More() {
   const router = useRouter()
   const { email, session } = useAuth()
   const update = useOptionalAppUpdate()
+  const page = useToTop('more')
   return (
-    <Screen>
+    <Screen scrollRef={page}>
       <BannerSlot />
       <Txt variant="title">More</Txt>
       {MODULES.map((m) => (

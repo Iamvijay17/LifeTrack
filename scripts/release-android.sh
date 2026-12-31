@@ -16,6 +16,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MOBILE="$ROOT/apps/mobile"
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 
+unset PHONE_TEST_BUILD # only for the checks on an emulator: it would let a release talk to a server without https
+
 UPLOAD=""
 for arg in "$@"; do
   case "$arg" in

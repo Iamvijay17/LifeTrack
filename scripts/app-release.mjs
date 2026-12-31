@@ -37,7 +37,7 @@ export function compareVersions(a, b) {
 
 const RELEVANT = [/^apps\/mobile\//, /^packages\//, /^pnpm-lock\.yaml$/]
 // Things in those folders that cannot change what ships in the APK.
-const IRRELEVANT = [/^apps\/mobile\/tests(-rn)?\//, /^packages\/[^/]+\/tests?\//, /\.md$/i, /^apps\/mobile\/\.maestro\//]
+const IRRELEVANT = [/^apps\/mobile\/(tests|tests-rn|e2e)\//, /^packages\/[^/]+\/tests?\//, /\.md$/i, /^apps\/mobile\/\.maestro\//]
 export const isBuildRelevant = (file) => RELEVANT.some((r) => r.test(file)) && !IRRELEVANT.some((r) => r.test(file))
 
 /** The `Version bump` workflow rewrites only the version number in these files on every merge; that alone must not trigger a build. */

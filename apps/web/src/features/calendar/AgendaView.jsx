@@ -1,6 +1,6 @@
 import { CalendarDays, Repeat, SearchX } from 'lucide-react'
 import { PRIORITY_META, describeRule } from '@/domain/calendar'
-import { RECURRENCES } from '@/domain/recurrence'
+import { recurrenceLabel } from '@/domain/recurrence'
 import { fmtDay } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/misc'
@@ -51,7 +51,7 @@ function PendingRow({ task, onEdit }) {
 const repeatText = (item) =>
   item.kind === 'event'
     ? describeRule(item.row.rrule, item.occurrenceDate ?? item.date, (d) => fmtDay(d, 'd MMM yyyy'))
-    : (RECURRENCES.find((r) => r.value === item.row?.recurrence)?.label ?? 'Repeats')
+    : recurrenceLabel(item.row?.recurrence)
 
 /**
  * Everything coming up, in the order you would do it: overdue first, then today, then each upcoming day, then what has no date, what repeats, and

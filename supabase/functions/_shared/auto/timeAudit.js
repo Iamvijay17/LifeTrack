@@ -9,7 +9,7 @@
 //   * TRACKED time is what was logged. UNTRACKED time is the rest of the day so far. It is never called wasted, never counted as
 //     "non-productive", and never guessed: it is shown on its own, and a day with nothing logged says "nothing logged", not "0 productive".
 //   * A comparison needs data on BOTH sides. A period with no entries at all is "not available", not zero.
-import { addDays, clockInTz, dateStrInTz, eachDay, fmtTimeOfDay, zonedToMs } from '@lifetrack/utils'
+import { addDays, timeStrInTz, dateStrInTz, eachDay, fmtTimeOfDay, zonedToMs } from '@lifetrack/utils'
 
 const MIN = 60_000
 export const MAX_ENTRY_MINUTES = 24 * 60
@@ -108,7 +108,7 @@ export function timesFromForm(original, form, tz) {
 
 /** Splits an entry back into the local date and times a form shows. */
 export function localParts(e, tz) {
-  return { date: dateStrInTz(startMs(e), tz), startTime: clockInTz(startMs(e), tz), endTime: e.end_at ? clockInTz(e.end_at, tz) : '', endDate: e.end_at ? dateStrInTz(Date.parse(e.end_at), tz) : '' }
+  return { date: dateStrInTz(startMs(e), tz), startTime: timeStrInTz(startMs(e), tz), endTime: e.end_at ? timeStrInTz(e.end_at, tz) : '', endDate: e.end_at ? dateStrInTz(Date.parse(e.end_at), tz) : '' }
 }
 
 // ----------------------------------------------------------------------------------------------------------------- days
@@ -195,7 +195,7 @@ export function fitToFreeTime(entries, cand, nowMs) {
 /** A readable sentence about a clash, for the form: "That overlaps Work (09:00 to 11:30)." */
 export function overlapMessage(overlaps, index, tz, nowMs) {
   if (!overlaps.length) return ''
-  const at = (instant) => fmtTimeOfDay(clockInTz(instant, tz))
+  const at = (instant) => fmtTimeOfDay(timeStrInTz(instant, tz))
   const one = (o) => `${categoryOf(index, entryKey(o)).label} (${at(startMs(o))} to ${o.end_at ? at(o.end_at) : 'now'})`
   return overlaps.length === 1 ? `That time is already logged as ${one(overlaps[0])}.` : `That time is already logged: ${overlaps.slice(0, 3).map(one).join(', ')}${overlaps.length > 3 ? ` and ${overlaps.length - 3} more` : ''}.`
 }

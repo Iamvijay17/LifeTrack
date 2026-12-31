@@ -71,6 +71,7 @@ describe('Time Audit screen', () => {
     mockTables = { user_settings: settings, time_entries: [E('2026-12-15', '09:00', '10:30', 'work', { note: 'Standup' }), E('2026-12-15', '11:00', '11:30', 'learning'), E('2026-12-14', '09:00', '10:00')] }
     await show()
     expect(await screen.findByTestId('time-timeline', {}, { timeout: 8000 })).toBeTruthy()
+    expect(screen.getByText('6:00 AM', { includeHiddenElements: true })).toBeTruthy() // the hours under it follow the chosen clock
     expect(screen.getAllByTestId('time-block')).toHaveLength(2)
     expect(screen.getAllByTestId('time-gap').length).toBeGreaterThanOrEqual(2)
     expect(screen.getByText('Not logged')).toBeTruthy()

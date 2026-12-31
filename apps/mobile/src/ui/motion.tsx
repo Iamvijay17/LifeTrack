@@ -174,7 +174,9 @@ type IconName = React.ComponentProps<typeof Ionicons>['name']
 export function IconTile({ name, size = 40, module, soft }: { name: IconName; size?: number; module?: ModuleName; soft?: boolean }) {
   const a = useAccent(module)
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: soft ? a.from + '24' : undefined }}>
+    // Only a picture: without the last two, TalkBack reads a row as ", Search".
+    <View style={{ width: size, height: size, borderRadius: size * 0.3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: soft ? a.from + '24' : undefined }}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {soft ? null : <Gradient from={a.from} to={a.to} />}
       <Ionicons name={name} size={size * 0.5} color={soft ? a.text : '#FFFFFF'} />
     </View>

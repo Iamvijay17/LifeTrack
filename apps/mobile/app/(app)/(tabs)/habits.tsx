@@ -20,6 +20,7 @@ import { Button, Card, Txt } from '../../../src/ui'
 import { BannerSlot } from '../../../src/features/smart/BannerSlot'
 import type { RowOf } from '../../../src/data/rows'
 import type { HabitStat } from '../../../src/lib/coreTypes'
+import { useToTop } from '../../../src/lib/toTop'
 import { useHabitRows } from '../../../src/features/habits/useHabitRows'
 
 function HabitRow({ s, date, onMenu }: { s: HabitStat; date: string; onMenu: (s: HabitStat) => void }) {
@@ -56,6 +57,7 @@ function HabitRow({ s, date, onMenu }: { s: HabitStat; date: string; onMenu: (s:
 const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365, 500, 1000]
 
 export default function Habits() {
+  const page = useToTop('habits')
   const { colors } = useTheme()
   const today = useToday()
   const { settings } = useSettings()
@@ -103,7 +105,7 @@ export default function Habits() {
   const m = menu, h = m?.habit, mlog = m?.logs.find((l) => l.log_date === day)
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
+      <ScrollView ref={page} refreshControl={pullToRefresh(refreshing, refetch)} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 32 }}>
         <BannerSlot />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <Txt variant="title">Habits</Txt>

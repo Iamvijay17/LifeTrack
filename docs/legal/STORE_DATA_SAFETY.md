@@ -14,7 +14,7 @@ Derived from the code in this repository. Re-verify against the final build befo
 | Health Connect | On Android the user may connect it to import steps, sleep and weight (**Health info**). Collected, linked to the account, optional, app functionality only, not shared |
 | Optional? | All tracking data is user-provided or imported at the user's choice, and optional; email is required for an account; push token only if notifications are enabled |
 | Ads / analytics SDKs | None |
-| Required permissions | Notifications (Android 13+ `POST_NOTIFICATIONS`); install packages (in-app update of the directly distributed APK); Health Connect read access: `READ_STEPS`, `READ_SLEEP`, `READ_WEIGHT`. No health write, background or history access. No location, camera, contacts, microphone or storage permission requested |
+| Required permissions | Notifications (Android 13+ `POST_NOTIFICATIONS`); exact alarms (`USE_EXACT_ALARM`, `SCHEDULE_EXACT_ALARM`: calendar alerts, reminders and timers at their minute); install packages (in-app update of the directly distributed APK); Health Connect read access: `READ_STEPS`, `READ_SLEEP`, `READ_WEIGHT`. No health write, background or history access. No location, camera, contacts, microphone or storage permission requested |
 
 ### Health apps declaration (Play Console, needed for the Health Connect permissions)
 | Permission | Feature that needs it |

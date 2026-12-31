@@ -4,6 +4,11 @@ export const parseTags = (s: unknown): string[] =>
 
 /** Whole-number percentage of n out of d (0 when d is 0). */
 export const pct = (n: number, d: number): number => (d ? Math.round((n / d) * 100) : 0)
+/** A word from the database the way a screen writes it: "in_progress" → "In progress", "high" → "High". */
+export const asLabel = (word: string | null | undefined): string => {
+  const said = String(word ?? '').replaceAll('_', ' ')
+  return said.charAt(0).toUpperCase() + said.slice(1)
+}
 /** "1 session" / "3 sessions". */
 export const plural = (n: number, s: string, p: string = s + 's'): string => `${n} ${n === 1 ? s : p}`
 

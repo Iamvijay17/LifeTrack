@@ -42,7 +42,7 @@ Direct counts: web 36 (22 runtime, 14 dev), mobile 42, `core` 3, `data` 7, `sche
 | `expo-build-properties` ~58.0.12 | Sets the Android minimum version to 26, which Health Connect needs |
 | `@expo/vector-icons` ^15.1.1 | Icons |
 | `zod` ^4.6.6 | Forms |
-| Dev: `jest` ^29.7.0, `jest-expo` ~58.0.13, `@testing-library/react-native` ^14.1.0, `react-test-renderer` 19.3.0, `vitest`, `js-yaml` (reads Maestro flows in a test), `typescript` | Tests and types |
+| Dev: `jest` ^30.5.2, `jest-expo` ~58.0.13, `@testing-library/react-native` ^14.1.0, `react-test-renderer` 19.3.0, `vitest`, `js-yaml` (reads Maestro flows in a test), `typescript` | Tests and types |
 
 ## 3. Shared packages
 
@@ -75,18 +75,16 @@ CI actions (`.github/workflows`): `actions/checkout@v7`, `pnpm/action-setup@v5`,
 
 | Package | Finding | Recommendation |
 | --- | --- | --- |
-| `@react-native-community/datetimepicker` (mobile) | Declared, but nothing in `apps/mobile/src` or `app` imports it (custom pickers replaced it in commit `b61be67`) | Remove, or keep only if native pickers are planned; it adds a native module |
 | `@supabase/supabase-js` and `date-fns` (web) | Not imported by `apps/web/src`; used through `@lifetrack/data` / `@lifetrack/utils` | Harmless under pnpm (strict hoisting is why they exist); remove for tidiness or keep for explicitness |
-| `@types/jest` ^30 with `jest` ^29.7 (mobile) | Type/runtime major mismatch | Align on one major |
 | `react-native-screens` | No direct import, but a required peer of Expo Router | Keep |
-| `workbox-window` (web) | No import in `apps/web/src` or `vite.config.js`; `registerSW` comes from the plugin's virtual module | Probably removable; verify the PWA build first |
+| `workbox-window` (web) | No import in `apps/web/src` or `vite.config.js`; the code behind the plugin's `virtual:pwa-register` imports it | Keep |
 
 No automated unused-dependency tool (depcheck/knip) is configured.
 
 ## 7. Version skew to be aware of
 
 - **React 18 (web) vs React 19 (mobile).** Both share `@lifetrack/core`, which has no React code, so this works; hooks in `apps/web/src` and `apps/mobile/src` are separate.
-- **Dependabot** ignores all semver-major bumps and the Expo/React family; majors waiting: Tailwind 4, Recharts 3, Jest 30, TypeScript 7, plus whatever the lockfile lags (`.github/dependabot.yml`).
+- **Dependabot** ignores all semver-major bumps and the Expo/React family; majors waiting: Tailwind 4, Recharts 3, TypeScript 7, plus whatever the lockfile lags (`.github/dependabot.yml`).
 - **Expo SDK alignment** (`npx expo install --check`) has never been run in this project's CI sandbox ([RELEASE_AUDIT.md](RELEASE_AUDIT.md)).
 
 ## 8. Alternatives and maintenance concerns

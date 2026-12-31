@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, addMonths, dateStrInTz, diffDays, eachDay, fmtDuration, formatMoney, isValidDay, monthEnd, parseMoney, paiseToInput, startOfWeek, uid, zonedToIso } from '../src'
+import { addDays, addMonths, asLabel, dateStrInTz, diffDays, eachDay, fmtDuration, formatMoney, isValidDay, monthEnd, parseMoney, paiseToInput, startOfWeek, uid, zonedToIso } from '../src'
 
 describe('dates', () => {
   it('does day arithmetic independent of device timezone', () => {
@@ -23,6 +23,12 @@ describe('dates', () => {
   it('formats durations', () => {
     expect(fmtDuration(125)).toBe('2h 5m')
     expect(fmtDuration(null)).toBe('—')
+  })
+})
+
+describe('words', () => {
+  it('writes a word from the database the way a screen does', () => {
+    expect(['high', 'in_progress', 'Job Search', '', null, undefined].map(asLabel)).toEqual(['High', 'In progress', 'Job Search', '', '', ''])
   })
 })
 

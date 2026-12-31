@@ -18,6 +18,7 @@ import {
   Target,
   Wallet,
 } from 'lucide-react'
+import { asLabel } from '@lifetrack/utils'
 import { highlightParts, SOURCE_BY_KIND } from '@lifetrack/core/globalSearch'
 import { Badge, Skeleton } from '@/components/ui/misc'
 import { Button } from '@/components/ui/button'
@@ -38,12 +39,6 @@ export const KIND_ICON = {
   reminder: Bell,
   food: Salad,
   topic: Library,
-}
-
-/** "in_progress" → "In progress". */
-export const prettify = (v) => {
-  const s = String(v ?? '').replace(/_/g, ' ')
-  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 const TONE = {
@@ -115,9 +110,9 @@ export function ResultCard({ result, terms, onOpen }) {
           )}
           <span className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
             {result.day && <span className="tabular-nums">{dayLabel(result.day)}</span>}
-            {result.status && <Badge tone={TONE[result.status] ?? 'neutral'}>{prettify(result.status)}</Badge>}
-            {result.category && <Badge>{prettify(result.category)}</Badge>}
-            {result.priority && <Badge tone={TONE[result.priority] ?? 'neutral'}>{prettify(result.priority)} priority</Badge>}
+            {result.status && <Badge tone={TONE[result.status] ?? 'neutral'}>{asLabel(result.status)}</Badge>}
+            {result.category && <Badge>{asLabel(result.category)}</Badge>}
+            {result.priority && <Badge tone={TONE[result.priority] ?? 'neutral'}>{asLabel(result.priority)} priority</Badge>}
           </span>
         </span>
       </Link>
@@ -147,7 +142,7 @@ export function MultiFilter({ label, options, value, onChange, custom }) {
   const [open, setOpen, anchor, popup] = usePopup()
   const [draft, setDraft] = useState('')
   const known = new Set(options.map((o) => o.value))
-  const all = [...options, ...value.filter((v) => !known.has(v)).map((v) => ({ value: v, label: prettify(v) }))]
+  const all = [...options, ...value.filter((v) => !known.has(v)).map((v) => ({ value: v, label: asLabel(v) }))]
   const toggle = (v) => onChange(value.includes(v) ? value.filter((x) => x !== v) : [...value, v])
   const add = () => {
     const v = draft.trim()

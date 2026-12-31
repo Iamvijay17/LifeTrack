@@ -67,6 +67,7 @@ A link opened while signed out is remembered and followed after sign-in. Notific
 |---|---|---|
 | Notifications (iOS prompt / Android 13+ `POST_NOTIFICATIONS`) | Reminder pushes; focus-timer end | Reminders: when you tap **Enable push notifications** (Notifications → Preferences). Timer: once, the first time you start a timer. Never on first launch. |
 | Vibration (Android, normal permission) | Timer alert | — |
+| Exact alarms (Android 12 and later: `USE_EXACT_ALARM`, on Android 12 itself `SCHEDULE_EXACT_ALARM`) | Reminders, snoozes and ends of timers at their minute. Without it Android gives an alarm up to three quarters of its waiting time late, an hour at most | — (allowed at installation; Google Play accepts it for calendar and alarm apps) |
 | Internet | Supabase | — |
 | Health Connect: read steps, sleep, weight (Android) | Import into Sleep & Health ([HEALTH_AUDIT.md](HEALTH_AUDIT.md), P2) | When you tap **Connect** in Sleep & Health → Health Connect. Each can be refused. Nothing is written, no background or older-history access |
 No location, camera, contacts, microphone or tracking. Denied/blocked permission shows an explanation and an **Open phone settings** button.
@@ -79,7 +80,9 @@ No location, camera, contacts, microphone or tracking. Denied/blocked permission
 ## Assets
 Regenerate icons/splash from the brand mark: `cd apps/web && node scripts/generate-mobile-assets.mjs` (writes `apps/mobile/assets/`).
 
-## Checked on an emulator (24 December 2026)
+## Checked on an emulator, by hand (24 December 2026)
+Since 31 December the main things are checked by GitHub every night and with every change of the phone app, on Android 11 and 14: [`apps/mobile/e2e`](../apps/mobile/e2e/README.md).
+
 A debug build for x86_64 on a Pixel 6 emulator with **Android 12 (API 31)**, buttons at the bottom, against a local stand-in for the server (PGlite with this repo's
 migrations and access rules) and sample data. The native part was built from 2.9.37 and the JavaScript came from Metro in production mode, on top of 2.9.40; the rows marked 2.9.47 were looked at again, or for the first time, on that version, on a 360 x 640 dp screen.
 
@@ -87,7 +90,7 @@ migrations and access rules) and sample data. The native part was built from 2.9
 |---|---|---|
 | Saved copy | Files are written and hold no readable text. Home shows them before a slow server answers, about 6 s after the app's code starts. Nothing shows while locked. The offline line appears, and a tap on it loads again. Sign-out removes files and key. Planner waits for the server, so a form opens with the newest values | Secure hardware of a real phone |
 | App lock | Turning on and off, changing the PIN, wrong PIN, the whole PIN pad on a 360 x 640 dp screen (lock screen and sheets), locking on leaving the app, cold start while locked, no server | Fingerprint and face |
-| Snooze alert (2.9.47) | With the app closed, in the background and open; the tap opens the record, also from a cold start; bringing the notification back or dismissing it elsewhere takes the alert back | Being on time: it came up to 73 s late (see below) |
+| Snooze alert (2.9.47) | With the app closed, in the background and open; the tap opens the record, also from a cold start; bringing the notification back or dismissing it elsewhere takes the alert back | |
 | Notification Center | Tabs, snooze with date and time, Undo, quiet hours | Push; the permission question (Android 13+) |
 | Search | Keyboard opens by itself, a task and an event open, Back returns to the results | |
 | Focus (2.9.47) | A session that ends without a connection is kept, also after closing the app, and *Save now* saves it once; *Stop & save* | |
@@ -114,8 +117,8 @@ migrations and access rules) and sample data. The native part was built from 2.9
 **Still needs a real phone:** push, fingerprint and face, Health Connect (not part of Android 12), Android 13 and later, gesture navigation, makers that stop apps in the background,
 speed, and the signed release build. Nothing has been run on an iPhone.
 
-- **Timers ring late in the background.** A 60 s rest was announced after 104 and 106 s, because Android may delay an alarm that is not exact. The screen itself is on time.
-  Exact alarms need the `SCHEDULE_EXACT_ALARM` permission, which people must allow themselves from Android 14 on.
+- **Timers rang late in the background (fixed on 31 December).** A 60 s rest was announced after 104 and 106 s, because from Android 12 on an alarm that is not exact may be delayed.
+  The app has the permission for exact ones now.
 - **One save could reach the server twice (seen on 2.9.55, fixed after 2.9.59).** When a connection that was being used again broke after the server had written, but before its
   answer arrived, OkHttp (Android's network library, with `retryOnConnectionFailure` on as React Native leaves it) sent the same request a second time by itself, and the app got a
   normal answer. `modules/send-once` marks every request body as "one shot", so it is not repeated once sending has begun; the app hears that the connection was lost, and

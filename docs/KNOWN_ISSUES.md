@@ -16,7 +16,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 
 | # | Area | Issue | Sev | Status |
 | --- | --- | --- | --- | --- |
-| B1 | Global search | Does not search foods, food logs, workouts or exercises; the command palette has no "Log food" action | Medium | 🟡 gap |
+| B1 | Global search | ~~Does not search foods, food logs, workouts or exercises; no "Log food" action~~ Both exist: `/search` and the command palette find the food log and workouts, and the palette logs food | – | ✅ closed |
 | B2 | Analytics page | Has no food section (Reports and Insights do since Dec 2026); the daily score ignores food and water entries except through `health_logs.water_ml` | Low | 🟡 partly closed |
 | B3 | Finance | ~~Only the overall monthly budget is editable~~ Category budgets can be set, edited and copied from last month on the web and the phone | Low | ✅ closed |
 | B4 | Fitness | ~~No set types or supersets~~ Both exist on the web and the phone (migration 0043; without it workouts are saved as before, and only one with marks asks for it). Tempo, RPE and a plate calculator do not | Low | ✅ closed |
@@ -38,7 +38,7 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | B21 | Notification Center | Desktop notifications need an open browser tab (no Web Push: no service-worker handler, VAPID keys or sender) | Medium | by design |
 | B22 | Notification Center | The phone's alert at the end of a snooze is planned on that phone: one dismissed, changed or snoozed on another device is only put right the next time the phone app is open ([NOTIFICATIONS.md](NOTIFICATIONS.md) §10). A notification deleted from History can be made again today by a device that never saw it, and a deleted budget warning at the next morning or evening while the budget is still over | Low | gap |
 | B23 | Phone, saved copy | The encryption, files and key store work on an Android 12 emulator ([NATIVE.md](NATIVE.md)), not yet proven on a real phone; if they fail the app opens as before, without the copy. The changes that wait for a connection use the same kind of files and key; if those fail, a change made without a connection says that it was not saved. Without a connection the app opens only for an account without an app lock ([OFFLINE_SYNC.md](OFFLINE_SYNC.md#opening-without-a-connection)); that has not been tried on a device either | Low | emulator only |
-| B24 | Phone, timers | The notification at the end of a rest or focus timer, or of a snooze, can be about 45 s late while the app is in the background (Android delays inexact alarms; exact ones need a permission) | Low | open decision |
+| B24 | Phone, timers and reminders | ~~Reminders, snoozes and the ends of timers come late from Android 12 on~~ **Fixed Dec 31 2026**: the app has the permission for exact alarms ([NATIVE.md](NATIVE.md#permissions)). A phone whose maker holds back apps in the background can still delay them ([QUICK_LOG.md](QUICK_LOG.md)) | – | fixed |
 | B25 | Fitness, older phone apps | An app from before set types keeps the marks of a workout it edits, but counts warm-ups in its own numbers, and changing a routine's exercises in it splits the routine's supersets. Taking one set out and adding another to the same exercise in one edit can move a mark to the next set | Low | documented |
 | B14 | Seed data | New accounts get default learning topics oriented to a software career (Frontend, Backend, DSA, AI, Projects) | Low | product choice |
 
@@ -47,10 +47,10 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | # | Item | Sev |
 | --- | --- | --- |
 | U1 | ~~The GitHub Actions workflows~~ `ci.yml`, the version bump and the Android release run on every push to `main` | ✅ |
-| U2 | `ci-backend.yml`: real-Supabase API-level RLS and two-device sync | Medium |
+| U2 | ~~`ci-backend.yml`: real-Supabase API-level RLS and two-device sync~~ runs every night and for pull requests, against a local Supabase | ✅ |
 | U3 | `send-reminders` against a live project, `pg_cron` scheduling, Expo → APNs/FCM delivery | **High** for reminders, calendar alerts and smart notifications |
-| U4 | Maestro device flows, and the native parts on a real phone. Pickers, keyboard and deep links were checked on an Android 12 emulator on 24 Dec 2026 ([NATIVE.md](NATIVE.md)) | Medium |
-| U5 | Screen-reader (VoiceOver/TalkBack) and dynamic-type behaviour | Medium |
+| U4 | The native parts on a **real phone**. On an emulator GitHub uses the released app every night and with every change of it ([`apps/mobile/e2e`](../apps/mobile/e2e/README.md)). The older Maestro flows have never run | Medium |
+| U5 | TalkBack and VoiceOver used by a person. On Android every page is checked for buttons without a name and, with the largest text, for texts that lie on each other ([`apps/mobile/e2e`](../apps/mobile/e2e/README.md)) | Low |
 | U6 | `npx expo install --check` SDK alignment | Medium |
 | U7 | Hosted Supabase Auth hardening (confirmation, leaked-password protection, redirect list) | **High** before launch |
 | U8 | Whether migrations `0009` and `0010` have been applied to any hosted project cannot be determined from the repository; the changelog marks them "run before releasing" | **High** until confirmed |
@@ -65,10 +65,10 @@ D1–D5, D7–D10 and D12–D14 were checked again on 24 December 2026 and are f
 | T2 | Two state/cache implementations: web `hooks/store.js` (custom) vs mobile TanStack Query | Medium |
 | T3 | Whole-table loading on both apps (see [PERFORMANCE.md](PERFORMANCE.md)) | Medium |
 | T4 | No central error reporting/crash analytics ([ERROR_HANDLING.md](ERROR_HANDLING.md)) | Medium |
-| T5 | Lint/format cover `apps/web` only; mobile and packages rely on `tsc` | Low |
-| T6 | Unused or odd dependencies: mobile `@react-native-community/datetimepicker`, `@types/jest` 30 vs `jest` 29, web `workbox-window` ([DEPENDENCIES.md](DEPENDENCIES.md)) | Low |
+| T5 | Lint covers both apps; the formatter `apps/web` only, and `packages/*` rely on `tsc` | Low |
+| T6 | ~~Unused or odd dependencies~~ The phone's unused date picker is gone, and its test runner has the version Expo uses ([DEPENDENCIES.md](DEPENDENCIES.md)) | – |
 | T7 | CI actions pinned by major tag, not SHA | Low |
-| T8 | Dependabot ignores all majors: Tailwind 4, Recharts 3, Jest 30, TypeScript 7 await manual migration | Low |
+| T8 | Dependabot ignores all majors: Tailwind 4, Recharts 3, TypeScript 7 await manual migration | Low |
 | T9 | `supabase/setup-all.sql` and migrations must be kept in sync by `pnpm sql:build` (CI-checked) | Low |
 | T10 | `apps/web/dist` and `apps/web/dist-perf` in the working tree are stale builds (git-ignored) | Low |
 | T11 | The Edge Function's `_shared/` code is generated; forgetting `sync-function-core.mjs` fails CI | Low |

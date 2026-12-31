@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Pressable, Text, View } from 'react-native'
 import { motion, moduleAccents } from '@lifetrack/design-tokens'
 import { haptics } from '../lib/haptics'
+import { pageToTop } from '../lib/toTop'
 import { useTheme } from '../providers/ThemeProvider'
 import { moduleForSegment } from './accent'
 import { useNotice } from './SavedCopyNotice'
@@ -36,7 +37,9 @@ export function LifeTabBar({ state, descriptors, emitter, navigateToTab, insets 
           haptics.tap()
           // expo-router's tab bar hands over the navigator's emitter and navigateToTab, not a `navigation` object.
           const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-          if (!focused && !event.defaultPrevented) navigateToTab(route.key)
+          if (event.defaultPrevented) return
+          if (focused) pageToTop(route.name)
+          else navigateToTab(route.key)
         }
         return (
           <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: focused }} accessibilityLabel={options.title} onPress={onPress}

@@ -7,7 +7,7 @@
 // Anything else was typed, changed or cleared by the person, so it stays. No save elsewhere has to know about imports: the moment a value differs from
 // the remembered one it is the person's own. The database function `import_health` applies the same rule again, so an edit made on another device while
 // a sync is running is safe too. An import also never erases: a source with no data for a day leaves that day alone.
-import { addDays, diffDays, localDayMinutes, minutesToTime } from '@lifetrack/utils'
+import { addDays, asLabel, diffDays, localDayMinutes, minutesToTime } from '@lifetrack/utils'
 import { validateMainSleep, validateSession } from './healthWellness.js'
 
 export const HEALTH_SOURCE = 'health_connect'
@@ -67,7 +67,7 @@ export function importedNote(log) {
   const names = IMPORT_TYPES.filter((t) => isImported(log, t.key)).map((t) => t.label.toLowerCase())
   if (!names.length) return null
   const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
-  return `${list[0].toUpperCase()}${list.slice(1)} from ${HEALTH_SOURCE_LABEL}`
+  return `${asLabel(list)} from ${HEALTH_SOURCE_LABEL}`
 }
 
 /** An imported nap whose date and times are still what the import wrote. */

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocalSearchParams } from 'expo-router'
 import { ScrollView, Text, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, sleepMinutes } from '@lifetrack/utils'
+import { fmtDay, fmtDuration, fmtMl, fmtTimeOfDay, formatNumber, sleepMinutes } from '@lifetrack/utils'
 import { addedCardioSteps } from '@lifetrack/core/fitness'
 import { assertWaterCoversDrinks, drinksTotal, formWithDrinks, healthLogsWithDrinks } from '@lifetrack/core/nutrition'
 import { healthSummary, signedKg } from '@lifetrack/core/health'
@@ -142,7 +142,7 @@ export default function Health() {
           />
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
             <StatTile label="Water today" value={fmtMl(h.todayLog?.water_ml)} sub={settings.water_goal_ml ? `goal ${fmtMl(settings.water_goal_ml)}` : undefined} progress={settings.water_goal_ml ? ((h.todayLog?.water_ml ?? 0) / settings.water_goal_ml) * 100 : null} />
-            <StatTile label="Steps today" value={stepsToday.toLocaleString('en-IN')} sub={settings.steps_goal ? `goal ${settings.steps_goal.toLocaleString('en-IN')}${cardio > 0 ? ` · incl. ~${cardio.toLocaleString('en-IN')} cardio` : ''}` : undefined} progress={settings.steps_goal ? (stepsToday / settings.steps_goal) * 100 : null} />
+            <StatTile label="Steps today" value={formatNumber(stepsToday)} sub={settings.steps_goal ? `goal ${formatNumber(settings.steps_goal)}${cardio > 0 ? ` · incl. ~${formatNumber(cardio)} cardio` : ''}` : undefined} progress={settings.steps_goal ? (stepsToday / settings.steps_goal) * 100 : null} />
             <StatTile label="Latest weight" value={h.latestWeight != null ? `${h.latestWeight} kg` : '—'} sub={h.weightChange != null ? `${signedKg(h.weightChange)} since first log` : undefined} />
           </View>
 

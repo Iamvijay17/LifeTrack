@@ -27,8 +27,8 @@ export const QUICK_INTERVALS = [30, 45, 60, 90, 120, 180, 240]
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6]
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const QUESTION_MAX = 80
-/** Reminders are scheduled this many days ahead, so they keep coming when the app is not opened for a while. */
-export const HORIZON_DAYS = 2
+/** Reminders are scheduled this many days ahead, so they keep coming when the app is not opened for a while. A tap on one of them plans on from there. */
+export const HORIZON_DAYS = 7
 /** The most reminders kept scheduled on the phone at once, over all items. The soonest ones are kept. */
 export const MAX_SCHEDULED = 100
 
