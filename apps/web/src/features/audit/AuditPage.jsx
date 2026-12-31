@@ -181,7 +181,7 @@ export default function AuditPage() {
     const events = await exportAuditEvents(filters)
     if (!events.length) throw new Error('Nothing to export for these filters.')
     const cols = Object.keys(auditExportRows(events)[0]).map((k) => ({ header: k, value: (r) => r[k] }))
-    download(`lifetrack-audit-${new Date().toISOString().slice(0, 10)}.csv`, toCsv(auditExportRows(events), cols))
+    download(`lifetrack-audit-${dateStrInTz(new Date(), deviceZone())}.csv`, toCsv(auditExportRows(events), cols))
     void logAudit('export', 'audit', 'Audit history exported', { events: events.length })
     toast.success(`Exported ${events.length} event${events.length === 1 ? '' : 's'}`)
   })

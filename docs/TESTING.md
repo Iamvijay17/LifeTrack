@@ -84,13 +84,54 @@ No fuzzing, DAST, penetration test or third-party security review exists ([SECUR
 The PR gate (`ci.yml`) runs: typecheck + lint + format + secrets + SQL drift + migration safety; unit/component tests with coverage; RLS/SQL/Postgres tests; Edge Function (Deno) with generated-copy drift check; web build + bundle checks;
 Playwright in four parts; mobile `expo export` for Android and iOS plus a secrets scan; a dependency audit job. `ci-backend.yml` (nightly/on demand) starts a real Supabase stack. Local equivalent: `pnpm verify` then `pnpm test:e2e`.
 
-## 8. Not covered / unproven
+## 8. Tests on other days
+
+A test can pass today and fail on a Sunday, on the 1st of a month or just after midnight. `.github/workflows/clock.yml` ("Tests on other days") looks for such tests. It runs every Saturday, when somebody starts it, and on a pull request
+that changes the file itself. It is not part of "All checks passed", so it never holds up a merge.
+
+- It runs all unit and component tests (web, phone, shared packages, MCP server, in-memory database) with the clock moved: 45 and 200 days ahead, 28 and 29 February, around midnight, New Year, a Monday, a Sunday, and the days on which summer
+  time ends in Europe and starts in America. The list is at the top of the file. Move the years on when they have passed.
+- Only the tests get the other clock (`libfaketime`). With the clock of the whole machine moved, GitHub loses the job's log.
+- Every red job ends with "ALL FAILING TESTS" and the full list. The summary page of the run shows the same list.
+- Not in it: Playwright, the Deno test, and the test on a real PostgreSQL server (that server does not start under `libfaketime`).
+
+When it is red: if the test is at fault, let it say which moment it means (`vi.useFakeTimers({ toFake: ['Date'], now: … })`), or take the day from `todayStr('Asia/Kolkata')`. Do not use `new Date().toISOString().slice(0, 10)` for "today":
+that is the UTC day, which is still yesterday in India until 05:30. If the app is at fault, fix the app and add a test for that moment.
+
+**One test file at another moment, on GitHub** (works for every package, also for the phone's `tests-rn`):
+
+```bash
+gh workflow run clock.yml --ref my-branch -f at='2028-01-01 00:00:30' -f zone=Asia/Kolkata -f package=apps/web -f file=tests/moduleLocks.test.jsx
+```
+
+**On your own machine** (Vitest only; the machine's clock stays as it is). Save this as `/tmp/at.mjs`:
+
+```js
+const Real = Date
+const shift = Real.parse(process.env.AT) - Real.now()
+globalThis.Date = class Date extends Real {
+  constructor(...a) {
+    a.length ? super(...a) : super(Real.now() + shift)
+  }
+  static now() {
+    return Real.now() + shift
+  }
+}
+```
+
+Then, inside the package:
+
+```bash
+AT=2028-01-01T00:00:30+05:30 NODE_OPTIONS=--import=/tmp/at.mjs ./node_modules/.bin/vitest run --maxWorkers=1 tests/moduleLocks.test.jsx
+```
+
+## 9. Not covered / unproven
 
 - GitHub Actions workflows, the real-Supabase suite, EAS builds, Maestro flows and push delivery have not run in a live environment.
 - No device testing of the native apps; no TalkBack/VoiceOver testing; no load/performance regression tests beyond `apps/web/scripts/measure-perf.mjs` (lab numbers).
 - The mobile exercise database loads its catalog from the deployed web app; the automated tests (`tests-rn/exerciseDatabase.test.tsx`) do not hit a real deployment.
 - The web `lint` and `format:check` scripts cover only `apps/web`; other packages are covered by `tsc` only.
 
-## 9. How to run
+## 10. How to run
 
 See [INSTALLATION.md §8](INSTALLATION.md) for the commands and [INSTALLATION.md §9](INSTALLATION.md) for troubleshooting (Playwright browser location via `PW_CHROMIUM_PATH`, `test:pg` skipping when PostgreSQL binaries are absent).
