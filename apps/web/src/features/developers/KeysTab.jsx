@@ -165,7 +165,7 @@ function Usage() {
             ))}
           </dl>
           <Chart height={140} empty={!t?.requests} emptyText="No API requests yet." summary="API requests per day over the last 14 days">
-            <AreaChart data={(data?.daily ?? []).map((d) => ({ ...d, label: fmtDay(d.day, 'd MMM') }))}>
+            <AreaChart data={(data?.daily ?? []).map((d) => ({ ...d, label: fmtDay(d.day.slice(0, 10), 'd MMM') }))}>
               {grid()}
               {xAxis({ dataKey: 'label' })}
               {yAxis({ allowDecimals: false })}
