@@ -38,6 +38,7 @@ Base URL `https://<project-ref>.supabase.co/functions/v1/api`. The endpoints, sc
 
 Events: see Documentation (`task.created`, `task.updated`, `task.completed`, `goal.created`, `goal.completed`, `habit.completed`, `expense.created`, `workout.logged`, `study.session.completed`, `calendar.event.created`, `data.restored`). They are produced by database triggers on the existing tables, so every client (web, phone, API, import) emits them.
 
+* **Discord:** a channel webhook URL (`https://discord.com/api/webhooks/<id>/<token>`) is sent a one-line chat message in place of the event (Discord refuses the event's own shape), with mentions switched off. A habit shows its date, not its name: the event carries only the habit's id. Every other address gets the event as it is.
 * **Never blocks a write:** the trigger only inserts a row into `webhook_deliveries` and swallows its own errors; delivery happens later in `webhook-dispatch`.
 * **Idempotent:** one delivery per (endpoint, event key); the same event is never queued twice. Receivers also get a stable `X-LifeTrack-Delivery` id, the same on every retry.
 * **Signed:** `X-LifeTrack-Signature: v1=HMAC_SHA256(secret, "<timestamp>.<body>")`, `X-LifeTrack-Timestamp` renewed every attempt; receivers reject timestamps older than 5 minutes (sample code in the Documentation tab; `verifyWebhook()` in `_shared/platformApi.js`). The signing secret is stored server-side (a hash cannot sign) in `webhook_secrets`, which no client role can read; it is shown once and can be rotated.

@@ -1,6 +1,6 @@
 import net from 'node:net'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { deliverOne, runDispatch } from '../../../supabase/functions/webhook-dispatch/logic.js'
+import { deliverOne, eventMessage, runDispatch } from '../../../supabase/functions/webhook-dispatch/logic.js'
 import { pinnedPost } from '../../../supabase/functions/webhook-dispatch/pinnedPost.js'
 import { verifyWebhook } from '../src/platformApi.js'
 
@@ -26,6 +26,27 @@ describe('one delivery', () => {
     expect(JSON.parse(init.body)).toMatchObject({ id: 'd-1111', type: 'task.created', data: { task: { title: 'Hi' } } })
     expect(await verifyWebhook({ secret: 'whsec_x', signature: init.headers['X-LifeTrack-Signature'], timestamp: init.headers['X-LifeTrack-Timestamp'], body: init.body, now: 1_700_000_001_000 })).toEqual({ ok: true })
     expect(store.done[0]).toMatchObject({ id: 'd-1111', ok: true, status: 200, dead: false, next: null })
+  })
+  it('sends a Discord webhook a readable message it accepts, without letting the text ping anyone', async () => {
+    const post = okPost(204)
+    const url = 'https://discord.com/api/webhooks/123456/abc-DEF_token'
+    const r = await deliverOne(delivery({ url, payload: { type: 'task.completed', data: { task: { title: '@everyone pay rent' } } } }), base(mkStore(), post))
+    expect(r.ok).toBe(true)
+    const [, init] = post.mock.calls[0]
+    expect(JSON.parse(init.body)).toEqual({ content: 'LifeTrack: Task completed — @everyone pay rent', allowed_mentions: { parse: [] } })
+    expect(await verifyWebhook({ secret: 'whsec_x', signature: init.headers['X-LifeTrack-Signature'], timestamp: init.headers['X-LifeTrack-Timestamp'], body: init.body, now: 1_700_000_001_000 })).toEqual({ ok: true })
+  })
+  it('keeps the event as it is for any other address, including Discord\'s Slack-shaped one', async () => {
+    const post = okPost()
+    for (const url of ['https://discord.com/api/webhooks/123456/token/slack', 'https://notdiscord.com/api/webhooks/123456/token'])
+      await deliverOne(delivery({ url }), base(mkStore(), post))
+    for (const [, init] of post.mock.calls) expect(JSON.parse(init.body)).toMatchObject({ id: 'd-1111', type: 'task.created' })
+  })
+  it('words each kind of event', () => {
+    expect(eventMessage({ type: 'expense.created', data: { transaction: { amount_paise: 125000, category: 'Food', note: 'Lunch' } } })).toBe('LifeTrack: Expense added — ₹1,250 · Food · Lunch')
+    expect(eventMessage({ type: 'study.session.completed', data: { study_session: { duration_seconds: 1500 } } })).toBe('LifeTrack: Study session completed — 25 min')
+    expect(eventMessage({ type: 'habit.completed', data: { habit_log: { log_date: '2027-01-02', note: '' } } })).toBe('LifeTrack: Habit completed — 2027-01-02')
+    expect(eventMessage({ type: 'webhook.test', data: { message: 'This is a test event from LifeTrack.' } })).toBe('LifeTrack: Test — This is a test event from LifeTrack.')
   })
   it('schedules a retry with backoff after a failure, and dead-letters after the last attempt', async () => {
     const store = mkStore()

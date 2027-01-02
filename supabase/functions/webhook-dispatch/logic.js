@@ -15,6 +15,37 @@ import { backoffSeconds, checkWebhookUrl, isPublicIp, signWebhook } from '../_sh
 const RETENTION_JOB = 'retention-purge'
 const DAY = 24 * 3600 * 1000
 
+// A Discord channel webhook refuses the event as it is: it takes a message of its own shape. (Its /slack and /github variants take theirs, so they are left alone.)
+const DISCORD_HOST = /^((ptb|canary)\.)?discord(app)?\.com$/
+const DISCORD_PATH = /^\/api(\/v\d+)?\/webhooks\/\d+\/[^/]+\/?$/
+const EVENT_LABELS = {
+  'task.created': 'Task added', 'task.updated': 'Task updated', 'task.completed': 'Task completed', 'goal.created': 'Goal added', 'goal.completed': 'Goal completed',
+  'habit.completed': 'Habit completed', 'expense.created': 'Expense added', 'workout.logged': 'Workout logged', 'study.session.completed': 'Study session completed',
+  'calendar.event.created': 'Calendar event added', 'data.restored': 'Data restored', 'webhook.test': 'Test',
+}
+
+/** One readable line about an event. */
+export function eventMessage({ type, data = {} } = {}) {
+  const row = data.task ?? data.goal ?? data.habit_log ?? data.transaction ?? data.workout ?? data.study_session ?? data.calendar_event ?? data
+  const details = [
+    row.title ?? row.name ?? row.message ?? row.entity,
+    row.amount_paise != null ? `₹${(row.amount_paise / 100).toLocaleString('en-IN')}` : null,
+    row.amount_paise != null ? row.category : null,
+    row.duration_seconds != null ? `${Math.round(row.duration_seconds / 60)} min` : null,
+    row.log_date,
+    row.note,
+  ].filter(Boolean)
+  return [`LifeTrack: ${EVENT_LABELS[type] ?? type}`, details.join(' · ')].filter(Boolean).join(' — ')
+}
+
+/** What is sent (and signed) for one delivery: a chat message for a Discord webhook, the event itself for everyone else. */
+function requestBody(d, url) {
+  const { hostname, pathname } = new URL(url)
+  if (!DISCORD_HOST.test(hostname) || !DISCORD_PATH.test(pathname)) return JSON.stringify({ id: d.id, ...d.payload })
+  // No mentions: a task called "@everyone" must not ping the whole server.
+  return JSON.stringify({ content: eventMessage(d.payload).slice(0, 2000), allowed_mentions: { parse: [] } })
+}
+
 /** Sends one claimed delivery and reports the attempt. Never throws. */
 export async function deliverOne(d, deps) {
   const { post, resolve, now = Date.now, random = Math.random, allowHttp = false } = deps
@@ -39,7 +70,7 @@ export async function deliverOne(d, deps) {
     if (!addresses?.length) return await finish(false, null, 'dns_failed')
     if (!(allowHttp && /^(localhost|127\.0\.0\.1)$/.test(host)) && addresses.some((a) => !isPublicIp(a))) return await finish(false, null, 'blocked_address', { dead: true })
 
-    const body = JSON.stringify({ id: d.id, ...d.payload })
+    const body = requestBody(d, check.url)
     const timestamp = String(Math.floor(now() / 1000))
     const signature = await signWebhook(d.secret, timestamp, body)
     const ctl = new AbortController()
