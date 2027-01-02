@@ -160,7 +160,8 @@ export function createApp(config: Config, options: AppOptions = {}) {
     const path = url.pathname.replace(/(?<=.)\/+$/, '')
     const method = request.method
 
-    if (path === '/health' && method === 'GET') return json(200, { status: 'ok', version: VERSION, transport: 'streamable-http' })
+    // HEAD too: uptime monitors ask with it, and a 404 reads as "down".
+    if (path === '/health' && (method === 'GET' || method === 'HEAD')) return json(200, { status: 'ok', version: VERSION, transport: 'streamable-http' })
     // The logo clients show next to the app. Public, static, and answered before any host check so a browser can fetch it.
     if (method === 'GET' && (path === '/favicon.ico' || path === '/icon.png' || path === '/apple-touch-icon.png'))
       return new Response(ICON_PNG, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', ...OPEN_CORS } })

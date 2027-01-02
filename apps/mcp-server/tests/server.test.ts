@@ -46,6 +46,11 @@ describe('startup and configuration', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ status: 'ok', transport: 'streamable-http' })
   })
+  it('answers a monitor that asks with HEAD', async () => {
+    const res = await fetch(`${h.url}/health`, { method: 'HEAD' })
+    expect(res.status).toBe(200)
+    expect(await res.text()).toBe('')
+  })
   it('serves the logo without a sign-in', async () => {
     for (const path of ['/favicon.ico', '/icon.png']) {
       const res = await fetch(`${h.url}${path}`)

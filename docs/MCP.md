@@ -185,7 +185,7 @@ Host it anywhere that runs a **long-lived** Node process or a container. It is n
 - Set `HOST=0.0.0.0` when the proxy is not on the same machine or the server is in a container. Set `PORT` if your platform requires one.
 - The `Host` header that reaches the server must be the public host name (pass the original through) or `localhost`; anything else gets `403` on every route except `/health`. The proxy should not buffer or cache `/mcp`.
 - Set `TRUST_PROXY=true` only behind **one** proxy that appends to `X-Forwarded-For`. Without it behind a proxy, all callers share one address and one set of per-IP limits.
-- Health check: `GET /health`. It shows that the process is up, not that the database is reachable. The app's **Running** badge is the database check (heartbeat every minute; "Not responding" after 3).
+- Health check: `GET /health` (`HEAD` answers too, for uptime monitors). It shows that the process is up, not that the database is reachable. The app's **Running** badge is the database check (heartbeat every minute; "Not responding" after 3).
 - One server per Supabase project: the status shown in the app is a single row.
 
 Without a container (`start` does not read `.env`; set the variables in the host's environment):
