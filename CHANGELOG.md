@@ -7,6 +7,9 @@ store build numbers are auto-incremented by EAS. Releases raise the patch number
 
 See `docs/UX_AUDIT.md` for the full audit behind these changes, and `docs/DESIGN_SYSTEM.md` for the design and motion system.
 
+### Fixed (MCP server)
+- An uptime monitor no longer reports the server as down: `/health` answers `HEAD` as well as `GET`.
+
 ### Fixed (phone: every screen gone through, one after the other)
 - **What you typed is no longer lost by accident.** Back, or a tap beside a form, closed it with everything in it. Now it asks first, as on the web; Cancel still closes at
   once. The health log, the mood check-in, the journal, reminders and Settings ask too when you leave the page or choose another day, and keep their text when you look at another tab.
